@@ -392,7 +392,9 @@ public class CardDealAnimator : MonoBehaviour
 
         foreach (var cv in hand)
         {
-            bool canPlay = isMyTurn && playableIds.Contains(cv.Card.Id);
+            bool canPlay = !isMyTurn || playableIds.Contains(cv.Card.Id);
+
+            cv.SetPlayable(canPlay);
 
             var interaction = cv.GetComponent<CardInteraction>();
             if (interaction != null)

@@ -41,6 +41,8 @@ public class HokmUIManager : MonoBehaviour
     [Header("Match Over Panel")]
     [SerializeField] private GameObject matchOverPanel;
     [SerializeField] private TextMeshProUGUI matchOverText;
+    [SerializeField] private Button backToMenuButton;
+    [SerializeField] private string mainMenuSceneName = "MainMenu";
 
     [Header("Colors")]
     [SerializeField] private Color turnHighlight = Color.yellow;
@@ -131,6 +133,7 @@ public class HokmUIManager : MonoBehaviour
         if (btnDiamonds != null) btnDiamonds.onClick.AddListener(() => OnTrumpClicked(Suit.Diamonds));
         if (btnHearts != null) btnHearts.onClick.AddListener(() => OnTrumpClicked(Suit.Hearts));
         if (btnSpades != null) btnSpades.onClick.AddListener(() => OnTrumpClicked(Suit.Spades));
+        if (backToMenuButton != null) backToMenuButton.onClick.AddListener(OnBackToMenu);
     }
 
     private void HandleDealClearAll()
@@ -282,6 +285,12 @@ public class HokmUIManager : MonoBehaviour
                 matchOverText.text = $"Team {winningTeam} Wins the Match!\n" +
                     $"Final: {session.Team0MatchScore} - {session.Team1MatchScore}";
         }
+    }
+
+    private void OnBackToMenu()
+    {
+        session.Giveup();
+        UnityEngine.SceneManagement.SceneManager.LoadScene(mainMenuSceneName);
     }
 
     private void OnTrumpClicked(Suit suit) => session.RequestChooseTrump((int)suit);

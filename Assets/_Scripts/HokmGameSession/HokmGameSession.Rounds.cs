@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Hokm;
+using Tetra;
 
 public partial class HokmGameSession
 {
@@ -18,7 +19,8 @@ public partial class HokmGameSession
 
         team0MatchScore = 0;
         team1MatchScore = 0;
-        currentHandInRound = 0; 
+        currentHandInRound = 0;
+
         TurnTimerManager.I.Initialize(this);
 
         roundSeed = RandomRange(0, 999999);
@@ -50,11 +52,15 @@ public partial class HokmGameSession
 
         bool hakemIsLocal = (hakemIndex == MyPlayerIndex);
         OnDealBatch?.Invoke(hakemIndex, new List<Card>(firstFive), hakemIsLocal);
+
+        HokmAudioManager.Instance?.PlayCardDeal();
+
         yield return IEWait(firstFive.Count * 0.15f + 0.5f);
 
         SetPhase(GamePhase.ChoosingTrump);
         OnHakemMustChooseTrump?.Invoke(hakemIndex, new List<Card>(firstFive));
         TurnTimerManager.I.StartTimer(TimerType.ChoosingTrump, TurnTimerConfig.I.chooseTrumpDuration, this);
+        TryBotAction();
     }
 
 
@@ -91,6 +97,9 @@ public partial class HokmGameSession
 
                 bool isLocal = (pIdx == MyPlayerIndex);
                 OnDealBatch?.Invoke(pIdx, new List<Card>(cards), isLocal);
+
+                HokmAudioManager.Instance?.PlayCardDeal();
+
                 yield return IEWait(cards.Count * 0.15f + 0.2f);
             }
         }
@@ -108,11 +117,13 @@ public partial class HokmGameSession
         OnDealAllDone?.Invoke();
         OnCardsDealt?.Invoke();
         SetPhase(GamePhase.Playing);
+        HokmAudioManager.Instance?.PlayRoundStart();
 
         currentTurnIndex = hakemIndex;
         currentTrick = new TrickManager(trumpSuit);
         OnTurnChanged?.Invoke(currentTurnIndex);
         TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
+        TryBotAction();
     }
 
 
@@ -132,10 +143,13 @@ public partial class HokmGameSession
                   $"Score: T0={team0MatchScore} T1={team1MatchScore}");
 
         SetPhase(GamePhase.RoundOver);
+        HokmAudioManager.Instance?.PlayRoundEnd();
         OnRoundOver?.Invoke(winningTeam);
         OnRoundScored?.Invoke(winningTeam, points, winningTeam == 0 ? team0MatchScore : team1MatchScore);
 
         yield return IEWait(HokmMatchConfig.I.RoundEndDelay);
+
+        Debug.Log($"[CHECK] currentHandInRound={currentHandInRound}, HandsPerRound={HokmMatchConfig.I.HandsPerRound}, condition={currentHandInRound >= HokmMatchConfig.I.HandsPerRound}");
 
         if (currentHandInRound >= HokmMatchConfig.I.HandsPerRound)
         {
@@ -158,10 +172,23 @@ public partial class HokmGameSession
         IECall(IE_StartRound());
     }
 
+    public override void OnEnterMember(SessionMember sp)
+    {
+        base.OnEnterMember(sp);
+        InitBots();
+        Debug.Log($"<color=cyan>[Join] Member joined, re-initializing bots. Members.Count={Members.Count}</color>");
+    }
+
     private void EndMatch(int winnerTeam)
     {
         Debug.Log($"[MATCH] 🏆 Team {winnerTeam} wins! Final: T0={team0MatchScore} T1={team1MatchScore}");
         SetPhase(GamePhase.MatchOver);
+        
+        int myTeam = players[MyPlayerIndex].TeamIndex;
+        if (myTeam == winnerTeam) HokmAudioManager.Instance?.PlayWin();
+        else
+            HokmAudioManager.Instance?.PlayLose();
+
         OnMatchOver?.Invoke(winnerTeam);
         FinishGame();
     }

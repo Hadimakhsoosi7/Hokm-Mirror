@@ -37,8 +37,10 @@ public partial class HokmGameSession
 
         TurnTimerManager.I.Stop();
         trumpSuit = (Suit)suitIndex;
+        HokmAudioManager.Instance?.PlayTrumpSelected();
         OnTrumpChosen?.Invoke(trumpSuit);
         IECall(IE_DealAndStartPlay());
+        TryBotAction();
     }
 
     public void Net_PlayCard(int playerIndex, int cardId)
@@ -53,6 +55,7 @@ public partial class HokmGameSession
         player.PlayCard(card);
         currentTrick.AddCard(playerIndex, card);
         TurnTimerManager.I.Stop();
+        HokmAudioManager.Instance?.PlayCardPlay();
         OnCardPlayed?.Invoke(playerIndex, card);
 
         if (currentTrick.IsComplete)
@@ -64,6 +67,7 @@ public partial class HokmGameSession
             currentTurnIndex = (currentTurnIndex + 1) % PLAYER_COUNT;
             OnTurnChanged?.Invoke(currentTurnIndex);
             TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
+            TryBotAction();
         }
     }
 
@@ -71,6 +75,12 @@ public partial class HokmGameSession
     {
         int winner = currentTrick.DetermineWinner();
         int winnerTeam = players[winner].TeamIndex;
+
+        var winningCard = currentTrick.GetWinningCard();
+        if (winningCard.Suit == trumpSuit && currentTrick.LeadSuit != trumpSuit)
+        {
+            HokmAudioManager.Instance?.PlayCardCut();
+        }
 
         if (winnerTeam == 0) team0Tricks++; else team1Tricks++;
         trickNumber++;
@@ -85,5 +95,7 @@ public partial class HokmGameSession
         currentTurnIndex = winner;
         OnTurnChanged?.Invoke(currentTurnIndex);
         TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
+        TryBotAction();
     }
+
 }

@@ -135,17 +135,12 @@ public class CardInteraction : MonoBehaviour,
 
     private void Select()
     {
-        // اگه کارت دیگه‌ای سلکت بود، اول اون رو دی‌سلکت کن
         if (_currentSelected != null && _currentSelected != this)
             _currentSelected.Deselect();
 
         _isSelected = true;
         _currentSelected = this;
 
-        // بیار بالای بقیه کارت‌ها
-        _rt.SetAsLastSibling();
-
-        // انیمیشن بالا رفتن
         LeanTween.cancel(gameObject);
         LeanTween.moveLocal(gameObject, _selectedLocalPos, selectAnimDuration)
             .setEase(selectEase);
@@ -160,9 +155,6 @@ public class CardInteraction : MonoBehaviour,
         _isSelected = false;
         if (_currentSelected == this)
             _currentSelected = null;
-
-        // برگرد سر جات
-        _rt.SetSiblingIndex(_originalSiblingIndex);
 
         LeanTween.cancel(gameObject);
         LeanTween.moveLocal(gameObject, _originalLocalPos, selectAnimDuration)

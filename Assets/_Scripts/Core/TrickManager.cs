@@ -62,6 +62,25 @@ namespace Hokm
             return PlayedCards[winnerIdx].PlayerIndex;
         }
 
+        public Card GetWinningCard()
+        {
+            if (!IsComplete) return null;
+
+            int winnerIdx = 0;
+            Card winning = PlayedCards[0].Card;
+
+            for (int i = 1; i < PlayedCards.Count; i++)
+            {
+                Card current = PlayedCards[i].Card;
+                if (Beats(current, winning))
+                {
+                    winnerIdx = i;
+                    winning = current;
+                }
+            }
+            return winning;
+        }
+
         private bool Beats(Card challenger, Card current)
         {
             if (current.Suit == TrumpSuit && challenger.Suit != TrumpSuit)
