@@ -3,27 +3,14 @@ using System.Linq;
 using CardGame.Core;
 using CardGame.Visuals;
 using UnityEngine;
-
+/*
 namespace CardGame.AI
 {
     public static class AICardPicker
     {
-        /// <param name="trumpSuit">اگه null باشه trump هنوز انتخاب نشده</param>
-        public static CardView SelectCard(
-            List<CardView> hand,
-            Suit? leadSuit,
-            Suit? trumpSuit,   // ← Suit? شد
-            AIDifficulty difficulty)
+        public static CardView SelectCard(List<CardView> hand, Suit? leadSuit, Suit trumpSuit, AIDifficulty difficulty)
         {
-            // ── اگه trump انتخاب نشده → فقط random بازی کن ──
-            if (trumpSuit == null)
-            {
-                Debug.LogWarning("Trump not selected yet. AI plays random.");
-                return hand[Random.Range(0, hand.Count)];
-            }
-
             List<CardView> legalMoves = GetLegalMoves(hand, leadSuit);
-
             if (legalMoves.Count == 0)
             {
                 Debug.LogWarning("No legal moves? Returning first card.");
@@ -34,68 +21,70 @@ namespace CardGame.AI
             {
                 case AIDifficulty.Easy:
                     return SelectEasy(legalMoves);
-
                 case AIDifficulty.Medium:
-                    return SelectMedium(legalMoves, leadSuit, trumpSuit.Value);
-
+                    return SelectMedium(legalMoves, leadSuit, trumpSuit);
                 case AIDifficulty.Hard:
-                    return SelectHard(legalMoves, leadSuit, trumpSuit.Value);
-
+                    return SelectHard(legalMoves, leadSuit, trumpSuit);
                 default:
                     return legalMoves[0];
             }
         }
-
-        // ═══════════════════════════════════════════
-        //  DIFFICULTY STRATEGIES
-        // ═══════════════════════════════════════════
 
         private static CardView SelectEasy(List<CardView> legalMoves)
         {
             return legalMoves[Random.Range(0, legalMoves.Count)];
         }
 
-        private static CardView SelectMedium(
-            List<CardView> legalMoves,
-            Suit? leadSuit,
-            Suit trumpSuit)
+        private static CardView SelectMedium(List<CardView> legalMoves, Suit? leadSuit, Suit trumpSuit)
         {
             var trickCards = TrickManager.Instance?.cardsOnTable ?? new List<CardView>();
-            var currentBest = GetCurrentBestCard(trickCards, leadSuit, trumpSuit);
+            CardView currentBest = GetCurrentBestCard(trickCards, leadSuit, trumpSuit);
 
             if (currentBest == null)
-                return GetLowestCard(legalMoves);
-
-            var winningCard = GetSmallestWinningCard(legalMoves, currentBest, leadSuit, trumpSuit);
-            return winningCard ?? GetLowestCard(legalMoves);
-        }
-
-        private static CardView SelectHard(
-            List<CardView> legalMoves,
-            Suit? leadSuit,
-            Suit trumpSuit)
-        {
-            var trickCards = TrickManager.Instance?.cardsOnTable ?? new List<CardView>();
-            bool isLast = trickCards.Count == 3;
-            var currentBest = GetCurrentBestCard(trickCards, leadSuit, trumpSuit);
-
-            if (currentBest == null)
-                return GetLowestCard(legalMoves);
-
-            var winningCard = GetSmallestWinningCard(legalMoves, currentBest, leadSuit, trumpSuit);
-
-            if (winningCard != null)
             {
-                // TODO: اگه isLast بود و شریک داره میبره → نیازی به بازی نیست
-                return winningCard;
+                return GetLowestCard(legalMoves);
             }
-
-            return GetLowestCard(legalMoves);
+            else
+            {
+                CardView winningCard = GetSmallestWinningCard(legalMoves, currentBest, leadSuit, trumpSuit);
+                if (winningCard != null)
+                    return winningCard;
+                else
+                    return GetLowestCard(legalMoves);
+            }
         }
 
-        // ═══════════════════════════════════════════
-        //  HELPERS
-        // ═══════════════════════════════════════════
+        private static CardView SelectHard(List<CardView> legalMoves, Suit? leadSuit, Suit trumpSuit)
+        {
+            var trickCards = TrickManager.Instance?.cardsOnTable ?? new List<CardView>();
+            int cardsPlayed = trickCards.Count; 
+            bool isLastPlayer = (cardsPlayed == 3);
+
+            CardView currentBest = GetCurrentBestCard(trickCards, leadSuit, trumpSuit);
+
+            if (currentBest == null) 
+            {
+                return GetLowestCard(legalMoves);
+            }
+            else
+            {
+                CardView winningCard = GetSmallestWinningCard(legalMoves, currentBest, leadSuit, trumpSuit);
+                if (winningCard != null)
+                {
+                    if (isLastPlayer)
+                        return winningCard;
+                    else
+                    {
+                        return winningCard;
+                    }
+                }
+                else 
+                {
+                    return GetLowestCard(legalMoves);
+                }
+            }
+        }
+
 
         private static List<CardView> GetLegalMoves(List<CardView> hand, Suit? leadSuit)
         {
@@ -104,13 +93,9 @@ namespace CardGame.AI
             return followSuit.Count > 0 ? followSuit : hand;
         }
 
-        private static CardView GetCurrentBestCard(
-            List<CardView> cards,
-            Suit? leadSuit,
-            Suit trumpSuit)
+        private static CardView GetCurrentBestCard(List<CardView> cards, Suit? leadSuit, Suit trumpSuit)
         {
             if (cards == null || cards.Count == 0) return null;
-
             CardView best = cards[0];
             for (int i = 1; i < cards.Count; i++)
             {
@@ -120,16 +105,11 @@ namespace CardGame.AI
             return best;
         }
 
-        private static bool IsBetterCard(
-            CardView a,
-            CardView b,
-            Suit? leadSuit,
-            Suit trumpSuit)
+        private static bool IsBetterCard(CardView a, CardView b, Suit? leadSuit, Suit trumpSuit)
         {
             var aData = a.Model.Data;
             var bData = b.Model.Data;
 
-            // ── trump هر چیزی رو میبره ──
             if (aData.suit == trumpSuit)
             {
                 if (bData.suit != trumpSuit) return true;
@@ -137,7 +117,6 @@ namespace CardGame.AI
             }
             if (bData.suit == trumpSuit) return false;
 
-            // ── lead suit ──
             if (leadSuit.HasValue)
             {
                 if (aData.suit == leadSuit.Value)
@@ -153,19 +132,37 @@ namespace CardGame.AI
 
         private static CardView GetLowestCard(List<CardView> cards)
         {
-            return cards.OrderBy(c => (int)c.Model.Data.rank).First();
+            CardView lowest = cards[0];
+            int lowestRank = (int)lowest.Model.Data.rank;
+            foreach (var card in cards)
+            {
+                int rank = (int)card.Model.Data.rank;
+                if (rank < lowestRank)
+                {
+                    lowest = card;
+                    lowestRank = rank;
+                }
+            }
+            return lowest;
         }
 
-        private static CardView GetSmallestWinningCard(
-            List<CardView> legalMoves,
-            CardView currentBest,
-            Suit? leadSuit,
-            Suit trumpSuit)
+        private static CardView GetSmallestWinningCard(List<CardView> legalMoves, CardView currentBest, Suit? leadSuit, Suit trumpSuit)
         {
-            return legalMoves
-                .Where(c => IsBetterCard(c, currentBest, leadSuit, trumpSuit))
-                .OrderBy(c => (int)c.Model.Data.rank)
-                .FirstOrDefault();
+            CardView smallestWinner = null;
+            int smallestRank = int.MaxValue;
+            foreach (var card in legalMoves)
+            {
+                if (IsBetterCard(card, currentBest, leadSuit, trumpSuit))
+                {
+                    int rank = (int)card.Model.Data.rank;
+                    if (rank < smallestRank)
+                    {
+                        smallestRank = rank;
+                        smallestWinner = card;
+                    }
+                }
+            }
+            return smallestWinner;
         }
     }
-}
+}*/

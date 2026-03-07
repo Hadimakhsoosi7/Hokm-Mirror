@@ -164,7 +164,6 @@ GameObject:
   m_Component:
   - component: {fileID: 89945725}
   - component: {fileID: 89945726}
-  - component: {fileID: 89945727}
   m_Layer: 0
   m_Name: TableManager
   m_TagString: Untagged
@@ -199,87 +198,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b2698c0421f5309499431fd1f1e91e26, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TableManager
-  cardPrefab: {fileID: 5185447352759932322, guid: 9f8b52f11f2d27b479dd4dbd82276e4b, type: 3}
-  deckSpawnPoint: {fileID: 1357134685}
-  canvasParent: {fileID: 1925791175}
-  allPlayerHands:
-  - {fileID: 1452321895}
-  - {fileID: 1781772711}
-  - {fileID: 1396409596}
-  - {fileID: 639108641}
-  cardSlots:
+  handSplines:
+  - {fileID: 1452321893}
+  - {fileID: 1781772709}
+  - {fileID: 1396409594}
+  - {fileID: 639108639}
+  tableSlots:
   - {fileID: 26824326}
   - {fileID: 765954021}
   - {fileID: 445427837}
   - {fileID: 2030406366}
-  forceMeAsHakam: 0
---- !u!114 &89945727
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 89945723}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1f551ccde18ff444da5a8529923b3923, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CardGame.Visuals.CardAnimator
-  dealDuration: 0.4
-  arcHeight: 2
-  spinAmount: 360
---- !u!1 &123335864
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 123335865}
-  - component: {fileID: 123335866}
-  m_Layer: 0
-  m_Name: TrumpSelector
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &123335865
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 123335864}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1873227350}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &123335866
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 123335864}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1df211498e4c597478f3c1596f20e032, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TrumpSelector
-  trumpPanel: {fileID: 1742264986}
-  tableManager: {fileID: 89945726}
-  trumpDisplayImage: {fileID: 906818726}
-  suitIcons:
-  - {fileID: 21300000, guid: 3b90ab17a7c827c4eb580eb55c4cfc0a, type: 3}
-  - {fileID: 21300000, guid: 2baf409664a17c44ba228791612b7d41, type: 3}
-  - {fileID: 21300000, guid: a9d4db65c04f9c448be6de1c7bf12e28, type: 3}
-  - {fileID: 21300000, guid: c2f0d93e47c3d8346a05d79472c67b17, type: 3}
 --- !u!1 &141850656
 GameObject:
   m_ObjectHideFlags: 0
@@ -636,7 +564,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 123335866}
+      - m_Target: {fileID: 0}
         m_TargetAssemblyTypeName: TrumpSelector, Assembly-CSharp
         m_MethodName: OnTrumpButtonClicked
         m_Mode: 3
@@ -768,7 +696,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 123335866}
+      - m_Target: {fileID: 0}
         m_TargetAssemblyTypeName: TrumpSelector, Assembly-CSharp
         m_MethodName: OnTrumpButtonClicked
         m_Mode: 3
@@ -900,7 +828,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 123335866}
+      - m_Target: {fileID: 0}
         m_TargetAssemblyTypeName: TrumpSelector, Assembly-CSharp
         m_MethodName: OnTrumpButtonClicked
         m_Mode: 3
@@ -1552,57 +1480,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1868676698}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &626125984
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 626125985}
-  - component: {fileID: 626125986}
-  m_Layer: 0
-  m_Name: ScoreManager
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &626125985
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 626125984}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1873227350}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &626125986
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 626125984}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2c2dee216afac1c4581a153cbd27aea5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ScoreManager
-  teamAScore: 0
-  teamBScore: 0
-  teamAGames: 0
-  teamBGames: 0
-  gamesToWin: 3
-  roundScoreText: {fileID: 611245192}
-  gameScoreText: {fileID: 163328106}
 --- !u!1 &639108638
 GameObject:
   m_ObjectHideFlags: 0
@@ -1613,7 +1490,6 @@ GameObject:
   m_Component:
   - component: {fileID: 639108639}
   - component: {fileID: 639108640}
-  - component: {fileID: 639108641}
   m_Layer: 0
   m_Name: Pos_West
   m_TagString: Untagged
@@ -1621,21 +1497,25 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &639108639
-Transform:
+--- !u!224 &639108639
+RectTransform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 639108638}
-  serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0.7071068, w: 0.7071068}
-  m_LocalPosition: {x: -650, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1180486529}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: -90}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: -650, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &639108640
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1736,24 +1616,6 @@ MonoBehaviour:
       m_Data: []
   m_Knots:
     m_KnotsLink: []
---- !u!114 &639108641
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 639108638}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d77b99b1223fb014b99bda9ae2c36c7e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CardGame.Core.PlayerHand
-  playerIndex: 3
-  handSpline: {fileID: 639108640}
-  spacing: 0.08
-  selectionYOffset: 30
-  cardsInHand:
-  - {fileID: 67357805100639350, guid: 9f8b52f11f2d27b479dd4dbd82276e4b, type: 3}
 --- !u!1 &710663666
 GameObject:
   m_ObjectHideFlags: 0
@@ -1946,7 +1808,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 123335866}
+      - m_Target: {fileID: 0}
         m_TargetAssemblyTypeName: TrumpSelector, Assembly-CSharp
         m_MethodName: OnTrumpButtonClicked
         m_Mode: 3
@@ -2535,55 +2397,6 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!1 &1384377645
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1384377646}
-  - component: {fileID: 1384377647}
-  m_Layer: 0
-  m_Name: HokmGameSession
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1384377646
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1384377645}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1873227350}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1384377647
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1384377645}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 216f38d79f2ed734ea41c8459f80f4e4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::HokmGameSession
-  Auto2DPhysicsSimulations: 1
-  Id: 
-  IdHash: 0
-  Members: []
-  Teams: []
 --- !u!1 &1396409593
 GameObject:
   m_ObjectHideFlags: 0
@@ -2594,7 +2407,6 @@ GameObject:
   m_Component:
   - component: {fileID: 1396409594}
   - component: {fileID: 1396409595}
-  - component: {fileID: 1396409596}
   m_Layer: 0
   m_Name: Pos_North
   m_TagString: Untagged
@@ -2602,21 +2414,25 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &1396409594
-Transform:
+--- !u!224 &1396409594
+RectTransform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1396409593}
-  serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: 1, w: 0}
-  m_LocalPosition: {x: 0, y: 850, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1180486529}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 180}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 850}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1396409595
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2717,24 +2533,6 @@ MonoBehaviour:
       m_Data: []
   m_Knots:
     m_KnotsLink: []
---- !u!114 &1396409596
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1396409593}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d77b99b1223fb014b99bda9ae2c36c7e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CardGame.Core.PlayerHand
-  playerIndex: 2
-  handSpline: {fileID: 1396409595}
-  spacing: 0.08
-  selectionYOffset: 30
-  cardsInHand:
-  - {fileID: 67357805100639350, guid: 9f8b52f11f2d27b479dd4dbd82276e4b, type: 3}
 --- !u!1 &1416321224
 GameObject:
   m_ObjectHideFlags: 0
@@ -2921,7 +2719,6 @@ GameObject:
   m_Component:
   - component: {fileID: 1452321893}
   - component: {fileID: 1452321894}
-  - component: {fileID: 1452321895}
   m_Layer: 0
   m_Name: Pos_South
   m_TagString: Untagged
@@ -2929,21 +2726,25 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &1452321893
-Transform:
+--- !u!224 &1452321893
+RectTransform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1452321892}
-  serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: -950, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1180486529}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: -950}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1452321894
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3044,121 +2845,6 @@ MonoBehaviour:
       m_Data: []
   m_Knots:
     m_KnotsLink: []
---- !u!114 &1452321895
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1452321892}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d77b99b1223fb014b99bda9ae2c36c7e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CardGame.Core.PlayerHand
-  playerIndex: 0
-  handSpline: {fileID: 1452321894}
-  spacing: 0.08
-  selectionYOffset: 30
-  cardsInHand:
-  - {fileID: 67357805100639350, guid: 9f8b52f11f2d27b479dd4dbd82276e4b, type: 3}
---- !u!1 &1487456269
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1487456270}
-  - component: {fileID: 1487456271}
-  m_Layer: 0
-  m_Name: TrickManager
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1487456270
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1487456269}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1873227350}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1487456271
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1487456269}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 73eaf733f489ae54b990aacf2635fe8a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TrickManager
-  trumpSuit: 0
-  cardsOnTable: []
-  cardsPlayedThisTrick: 0
---- !u!1 &1561751017
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1561751018}
-  - component: {fileID: 1561751019}
-  m_Layer: 0
-  m_Name: HakamPicker
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1561751018
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1561751017}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1873227350}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1561751019
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1561751017}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 85a2262a5e170d5498c07269b8db6c40, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::HakamPicker
-  tableManager: {fileID: 89945726}
-  playerSlots:
-  - {fileID: 1452321893}
-  - {fileID: 1781772709}
-  - {fileID: 1396409594}
-  - {fileID: 639108639}
 --- !u!1 &1636779127
 GameObject:
   m_ObjectHideFlags: 0
@@ -3196,6 +2882,81 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1 &1638153748
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1638153749}
+  - component: {fileID: 1638153751}
+  - component: {fileID: 1638153750}
+  m_Layer: 5
+  m_Name: Image
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1638153749
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1638153748}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1877999819}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1638153750
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1638153748}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 0, g: 0, b: 0, a: 0.654902}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 0}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!222 &1638153751
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1638153748}
+  m_CullTransparentMesh: 1
 --- !u!1 &1655583508
 GameObject:
   m_ObjectHideFlags: 0
@@ -3243,7 +3004,7 @@ GameObject:
   - component: {fileID: 1670920464}
   - component: {fileID: 1670920465}
   m_Layer: 0
-  m_Name: GameManager
+  m_Name: CardVisualController
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -3273,14 +3034,13 @@ MonoBehaviour:
   m_GameObject: {fileID: 1670920463}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b4bb3ef04106b294587416d72628ffe6, type: 3}
+  m_Script: {fileID: 11500000, guid: 1ba14583d7555564e853df0edaf7343d, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::GameManager
-  currentTurnIndex: 0
-  isWaitingForMove: 0
-  isRoundActive: 0
-  aiDifficulty: 1
-  isBotSeat: 00000101
+  m_EditorClassIdentifier: Assembly-CSharp::CardVisualController
+  cardPrefab: {fileID: 5185447352759932322, guid: 9f8b52f11f2d27b479dd4dbd82276e4b, type: 3}
+  deckSpawnPoint: {fileID: 1357134685}
+  dealSpeed: 0.3
+  spacing: 0.08
 --- !u!1 &1742264986
 GameObject:
   m_ObjectHideFlags: 0
@@ -3330,10 +3090,15 @@ MonoBehaviour:
   m_GameObject: {fileID: 1742264986}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 19e9cc80918dd774e8cf3e583b8df520, type: 3}
+  m_Script: {fileID: 11500000, guid: 0c086e4964de01545af63c1b72ab9608, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TrumpUI
-  uiPanel: {fileID: 1742264986}
+  m_EditorClassIdentifier: Assembly-CSharp::SuitSelectionUI
+  selectionPanel: {fileID: 1742264986}
+  waitingPanel: {fileID: 1877999818}
+  spadesButton: {fileID: 243857454}
+  heartsButton: {fileID: 197581767}
+  clubsButton: {fileID: 251733627}
+  diamondsButton: {fileID: 783033662}
 --- !u!1 &1781772708
 GameObject:
   m_ObjectHideFlags: 0
@@ -3344,7 +3109,6 @@ GameObject:
   m_Component:
   - component: {fileID: 1781772709}
   - component: {fileID: 1781772710}
-  - component: {fileID: 1781772711}
   m_Layer: 0
   m_Name: Pos_East
   m_TagString: Untagged
@@ -3352,21 +3116,25 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &1781772709
-Transform:
+--- !u!224 &1781772709
+RectTransform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1781772708}
-  serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: 0.7071068, w: 0.7071068}
-  m_LocalPosition: {x: 650, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1180486529}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 90}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 650, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1781772710
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3467,24 +3235,6 @@ MonoBehaviour:
       m_Data: []
   m_Knots:
     m_KnotsLink: []
---- !u!114 &1781772711
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1781772708}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d77b99b1223fb014b99bda9ae2c36c7e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CardGame.Core.PlayerHand
-  playerIndex: 1
-  handSpline: {fileID: 1781772710}
-  spacing: 0.08
-  selectionYOffset: 30
-  cardsInHand:
-  - {fileID: 67357805100639350, guid: 9f8b52f11f2d27b479dd4dbd82276e4b, type: 3}
 --- !u!1 &1820097978
 GameObject:
   m_ObjectHideFlags: 0
@@ -3686,12 +3436,7 @@ Transform:
   m_Children:
   - {fileID: 1670920464}
   - {fileID: 89945725}
-  - {fileID: 1561751018}
   - {fileID: 1982988830}
-  - {fileID: 123335865}
-  - {fileID: 1487456270}
-  - {fileID: 626125985}
-  - {fileID: 1384377646}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1873603990
@@ -3769,6 +3514,43 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1873603990}
   m_CullTransparentMesh: 1
+--- !u!1 &1877999818
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1877999819}
+  m_Layer: 5
+  m_Name: WaitingPanel
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!224 &1877999819
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1877999818}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1638153749}
+  - {fileID: 1907378675}
+  m_Father: {fileID: 1925791175}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: -262}
+  m_SizeDelta: {x: 340, y: 220}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &1896568788
 GameObject:
   m_ObjectHideFlags: 0
@@ -3832,6 +3614,143 @@ MonoBehaviour:
   m_ChildScaleWidth: 0
   m_ChildScaleHeight: 0
   m_ReverseArrangement: 0
+--- !u!1 &1907378674
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1907378675}
+  - component: {fileID: 1907378677}
+  - component: {fileID: 1907378676}
+  m_Layer: 5
+  m_Name: Text (TMP)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1907378675
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1907378674}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1877999819}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1907378676
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1907378674}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_text: Wait
+  m_isRightToLeft: 0
+  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontSharedMaterials: []
+  m_fontMaterial: {fileID: 0}
+  m_fontMaterials: []
+  m_fontColor32:
+    serializedVersion: 2
+    rgba: 4294967295
+  m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+  m_enableVertexGradient: 0
+  m_colorMode: 3
+  m_fontColorGradient:
+    topLeft: {r: 1, g: 1, b: 1, a: 1}
+    topRight: {r: 1, g: 1, b: 1, a: 1}
+    bottomLeft: {r: 1, g: 1, b: 1, a: 1}
+    bottomRight: {r: 1, g: 1, b: 1, a: 1}
+  m_fontColorGradientPreset: {fileID: 0}
+  m_spriteAsset: {fileID: 0}
+  m_tintAllSprites: 0
+  m_StyleSheet: {fileID: 0}
+  m_TextStyleHashCode: -1183493901
+  m_overrideHtmlColors: 0
+  m_faceColor:
+    serializedVersion: 2
+    rgba: 4294967295
+  m_fontSize: 36
+  m_fontSizeBase: 36
+  m_fontWeight: 400
+  m_enableAutoSizing: 0
+  m_fontSizeMin: 18
+  m_fontSizeMax: 72
+  m_fontStyle: 0
+  m_HorizontalAlignment: 2
+  m_VerticalAlignment: 512
+  m_textAlignment: 65535
+  m_characterSpacing: 0
+  m_characterHorizontalScale: 1
+  m_wordSpacing: 0
+  m_lineSpacing: 0
+  m_lineSpacingMax: 0
+  m_paragraphSpacing: 0
+  m_charWidthMaxAdj: 0
+  m_TextWrappingMode: 1
+  m_wordWrappingRatios: 0.4
+  m_overflowMode: 0
+  m_linkedTextComponent: {fileID: 0}
+  parentLinkedComponent: {fileID: 0}
+  m_enableKerning: 0
+  m_ActiveFontFeatures: 6e72656b
+  m_enableExtraPadding: 0
+  checkPaddingRequired: 0
+  m_isRichText: 1
+  m_EmojiFallbackSupport: 1
+  m_parseCtrlCharacters: 1
+  m_isOrthographic: 1
+  m_isCullingEnabled: 0
+  m_horizontalMapping: 0
+  m_verticalMapping: 0
+  m_uvLineOffset: 0
+  m_geometrySortingOrder: 0
+  m_IsTextObjectScaleStatic: 0
+  m_VertexBufferAutoSizeReduction: 0
+  m_useMaxVisibleDescender: 1
+  m_pageToDisplay: 1
+  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_isUsingLegacyAnimationComponent: 0
+  m_isVolumetricText: 0
+  m_hasFontAssetChanged: 0
+  m_baseMaterial: {fileID: 0}
+  m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!222 &1907378677
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1907378674}
+  m_CullTransparentMesh: 1
 --- !u!1 &1925791171
 GameObject:
   m_ObjectHideFlags: 0
@@ -3931,6 +3850,7 @@ RectTransform:
   - {fileID: 1419734794}
   - {fileID: 1357134685}
   - {fileID: 1742264987}
+  - {fileID: 1877999819}
   - {fileID: 605232531}
   - {fileID: 1655583509}
   - {fileID: 1636779128}
@@ -3983,13 +3903,17 @@ MonoBehaviour:
   m_GameObject: {fileID: 1982988829}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 39056f46276279e488fbc41cc29377ea, type: 3}
+  m_Script: {fileID: 11500000, guid: fe58db4c15ca0614b856f1eec7de7f5f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HokmGameManager
-  trumpSelectorUI: {fileID: 123335866}
-  hakamIndex: 0
-  trumpSuit: 0
-  isTrumpChosen: 0
+  Auto2DPhysicsSimulations: 1
+  Id: 
+  IdHash: 0
+  Members: []
+  Teams: []
+  tableManager: {fileID: 89945726}
+  visualController: {fileID: 1670920465}
+  suitSelectionUI: {fileID: 1742264988}
 --- !u!1 &2014363503
 GameObject:
   m_ObjectHideFlags: 0

@@ -7,9 +7,12 @@ using Tetra;
 public class LoginManager : MonoBehaviour
 {
     [Header("UI Elements")]
-    public Slider progressBar;
+    [SerializeField] private Slider progressBar;
 
-    void Start()
+    [Header("Settings")]
+    [SerializeField] private string menuSceneName = "MenuScene";
+
+    private void Start()
     {
         progressBar.value = 0f;
 
@@ -40,7 +43,7 @@ public class LoginManager : MonoBehaviour
 
     private IEnumerator LoadMenuSceneAsync()
     {
-        AsyncOperation operation = SceneManager.LoadSceneAsync("MenuScene");
+        AsyncOperation operation = SceneManager.LoadSceneAsync(menuSceneName);
 
         while (!operation.isDone)
         {

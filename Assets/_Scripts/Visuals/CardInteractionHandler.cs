@@ -1,92 +1,103 @@
-﻿using UnityEngine;
+﻿using CardGame.Core;
+using System.Collections;
+using UnityEngine;
 using UnityEngine.EventSystems;
-using CardGame.Visuals;
-using CardGame.Core;
-using System.Linq; 
-namespace CardGame.Interaction
+
+[RequireComponent(typeof(Collider))] // Required for 3D physics raycasting in Unity
+public class CardInteractionHandler : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler
 {
-    public class CardInteractionHandler : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler
+    public CardData myCardData;
+
+    private int myPlayerIndex = 0; // Assuming Human is always Player 0 locally
+
+    private Vector3 originalPosition;
+    private bool isPlayed = false;
+    private bool isDragging = false;
+
+    public void Initialize(CardData data, int playerIndex)
     {
-        private CardView _view;
-        private PlayerHand _myHand;
-        private Transform _originalParent;
+        myCardData = data;
+        myPlayerIndex = playerIndex;
+    }
 
-        void Awake()
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        if (isPlayed || isDragging) return;
+        AttemptPlayCard();
+    }
+
+    public void OnBeginDrag(PointerEventData eventData)
+    {
+        if (isPlayed) return;
+        isDragging = true;
+        originalPosition = transform.position;
+        // Optional: Bring card forward slightly during drag
+    }
+
+    public void OnDrag(PointerEventData eventData)
+    {
+        if (isPlayed || !isDragging) return;
+
+        // Basic screen-to-world drag logic for 3D cards
+        Vector3 mousePos = Input.mousePosition;
+        mousePos.z = Camera.main.WorldToScreenPoint(transform.position).z;
+        transform.position = Camera.main.ScreenToWorldPoint(mousePos);
+    }
+
+    public void OnEndDrag(PointerEventData eventData)
+    {
+        if (isPlayed || !isDragging) return;
+        isDragging = false;
+
+        // If dragged high enough on the Y axis, attempt to play
+        if (transform.position.y > originalPosition.y + 1.5f) // Adjust threshold based on your camera
         {
-            _view = GetComponent<CardView>();
-            _myHand = GetComponentInParent<PlayerHand>();
+            AttemptPlayCard();
         }
-
-        public void OnPointerClick(PointerEventData eventData)
+        else
         {
-            if (CanInteract())
-            {
-                _myHand.OnCardClicked(_view);
-            }
+            // Snap back to spline position if not played
+            transform.position = originalPosition;
         }
+    }
 
-        public void OnBeginDrag(PointerEventData eventData)
+    private void AttemptPlayCard()
+    {
+        Debug.Log($"[Interaction] Attempting to play card: {myCardData.rank} of {myCardData.suit}");
+
+        bool success = HokmGameManager.Instance.TryPlayHumanCard(myCardData);
+
+        if (success)
         {
-            if (!CanInteract()) return;
-
-            _originalParent = transform.parent;
-
-            _myHand.SetDraggingCard(_view);
-
-            transform.SetParent(TableManager.Instance.canvasParent);
-            transform.SetAsLastSibling();
-
-            _myHand.ForceSelectCard(_view);
+            isPlayed = true;
+            isDragging = false; 
+            this.enabled = false; 
         }
-
-        public void OnDrag(PointerEventData eventData)
+        else
         {
-            if (!CanInteract()) return;
-
-            transform.position = eventData.position;
+            StartCoroutine(IEInvalidMoveFeedback());
         }
+    }
 
-        public void OnEndDrag(PointerEventData eventData)
+
+    private IEnumerator IEInvalidMoveFeedback()
+    {
+        // Snap back if dragged
+        transform.position = originalPosition;
+
+        // Visual Shake Animation for invalid move
+        float elapsed = 0f;
+        float duration = 0.3f;
+        float magnitude = 0.1f;
+        Vector3 startPos = transform.position;
+
+        while (elapsed < duration)
         {
-            if (!CanInteract()) return;
-
-            if (eventData.position.y > Screen.height * 0.4f)
-            {
-                _myHand.RequestPlayCard(_view);
-            }
-            else
-            {
-                ReturnToHand();
-            }
+            float xOffset = Mathf.Sin(elapsed * 50f) * magnitude;
+            transform.position = startPos + new Vector3(xOffset, 0, 0);
+            elapsed += Time.deltaTime;
+            yield return null;
         }
-
-        private void ReturnToHand()
-        {
-            _myHand.SetDraggingCard(null);
-            transform.SetParent(_originalParent);
-            _myHand.ArrangeCards();
-        }
-
-        private bool CanInteract()
-        {
-            if (_view == null || _view.Model == null || _myHand == null) return false;
-
-            bool isMyTurn = (GameManager.Instance != null &&
-                             GameManager.Instance.currentTurnIndex == 0 &&
-                             GameManager.Instance.isWaitingForMove);
-
-            if (!isMyTurn) return false;
-
-            if (TrickManager.Instance.leadSuit != null)
-            {
-                bool hasLeadSuit = _myHand.cardsInHand.Any(c => c.Model.Data.suit == TrickManager.Instance.leadSuit.Value);
-                if (hasLeadSuit && _view.Model.Data.suit != TrickManager.Instance.leadSuit.Value)
-                {
-                    return false; 
-                }
-            }
-
-            return _view.Model.OwnerIndex == 0;
-        }
+        transform.position = startPos;
     }
 }
