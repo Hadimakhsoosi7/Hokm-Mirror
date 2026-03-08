@@ -1,0 +1,46 @@
+﻿using UnityEngine;
+using UnityEngine.UI;
+using Tetra;
+
+namespace Hokm.UI
+{
+    public class FriendItemUI : MonoBehaviour
+    {
+        [SerializeField] private Image avatarImage;
+        [SerializeField] private Text nameText;
+        [SerializeField] private GameObject onlineIndicator;
+        [SerializeField] private Button removeButton;
+
+        private TetraServer.Friends.Friend friend;
+
+        private void Awake()
+        {
+            removeButton.onClick.AddListener(OnRemoveClicked);
+        }
+
+        public void Setup(TetraServer.Friends.Friend friendData)
+        {
+            friend = friendData;
+
+            nameText.text = friend.Info.Nickname;
+            onlineIndicator.SetActive(friend.Info.IsOnline);
+
+            // TODO: Load avatar
+        }
+
+        private void OnRemoveClicked()
+        {
+            TetraServer.Friends.RemoveFriend(friend.Info.AccountId, (result) =>
+            {
+                if (result.status == TetraServer.Friends.Result.Status.Successful)
+                {
+                    Debug.Log("Friend removed");
+                }
+                else
+                {
+                    Debug.LogError(result.ErrorCode);
+                }
+            });
+        }
+    }
+}

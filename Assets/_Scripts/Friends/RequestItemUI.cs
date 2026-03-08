@@ -1,102 +1,76 @@
-﻿using System;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
-using System.Collections.Generic;
-using System.Linq;
+using System;
 using Tetra;
-using Tetra.Core;
-using Tetra.Data;
-using Newtonsoft.Json.Linq;
-using TMPro;
 
-
-public class RequestItemUI : MonoBehaviour
+namespace Hokm.UI
 {
-    [SerializeField] private Image avatarImage;
-    [SerializeField] private TextMeshProUGUI nicknameText;
-    [SerializeField] private TextMeshProUGUI trophyText;
-    [SerializeField] private TextMeshProUGUI timeText;
-    [SerializeField] private GameObject onlineIndicator;
-    [SerializeField] private Button acceptBtn;
-    [SerializeField] private Button rejectBtn;
-    [SerializeField] private AvatarDatabase avatarDatabase;
-
-    private TetraServer.Friends.SearchResult.Row data;
-
-    private Action onHandled;
-
-    private void Awake()
+    public class RequestItemUI : MonoBehaviour
     {
-        acceptBtn.onClick.AddListener(OnAccept);
-        rejectBtn.onClick.AddListener(OnReject);
-    }
+        [SerializeField] private Image avatarImage;
+        [SerializeField] private Text nameText;
+        [SerializeField] private Button acceptButton;
+        [SerializeField] private Button rejectButton;
 
-    public void Setup(TetraServer.Friends.SearchResult.Row request, Action callback)
+        private TetraServer.Friends.SearchResult.Row requestRow;
+        private Action onHandled;
 
-    {
-        data = request;
-        onHandled = callback;
-
-        nicknameText.text = request.AccountInfo.Nickname;
-        trophyText.text = request.AccountInfo.Trophy.ToString();
-        onlineIndicator.SetActive(request.AccountInfo.IsOnline);
-        timeText.text = RelativeTime(request.CreatedAt);
-
-        if (avatarDatabase != null && !string.IsNullOrEmpty(request.AccountInfo.Avatar))
+        private void Awake()
         {
-            var sprite = avatarDatabase.GetAvatar(request.AccountInfo.Avatar);
-            if (sprite != null) avatarImage.sprite = sprite;
+            acceptButton.onClick.AddListener(OnAcceptClicked);
+            rejectButton.onClick.AddListener(OnRejectClicked);
         }
-    }
 
-    private void OnAccept()
-    {
-        SetButtons(false);
-        TetraServer.Friends.AcceptFriendRequest(data.Info.AccountId, (result) =>
+        public void Setup(TetraServer.Friends.SearchResult.Row row, Action onHandledCallback)
         {
-            if (result.Success)
-                onHandled?.Invoke();
-            else
-                SetButtons(true);
-        });
-    }
+            requestRow = row;
+            onHandled = onHandledCallback;
 
-    private void OnReject()
-    {
-        SetButtons(false);
-        TetraServer.Friends.RejectFriendRequest(data.Info.AccountId, (result) =>
+            nameText.text = row.Info.Nickname;
+
+            // TODO: Load avatar
+        }
+
+        private void OnAcceptClicked()
         {
-            if (result.Success)
-                onHandled?.Invoke();
-            else
-                SetButtons(true);
-        });
-    }
+            acceptButton.interactable = false;
+            rejectButton.interactable = false;
 
-    private void SetButtons(bool state)
-    {
-        acceptBtn.interactable = state;
-        rejectBtn.interactable = state;
-    }
+            TetraServer.Friends.AcceptFriendRequest(requestRow.Info.AccountId, (result) =>
+            {
+                if (result.status == TetraServer.Friends.Result.Status.Successful)
+                {
+                    Debug.Log("درخواست دوستی پذیرفته شد");
+                    onHandled?.Invoke();
+                }
+                else
+                {
+                    Debug.LogError($"خطا در پذیرش درخواست: {result.ErrorCode}");
+                    acceptButton.interactable = true;
+                    rejectButton.interactable = true;
+                }
+            });
+        }
 
-    private string RelativeTime(long timestamp)
-    {
-        var time = DateTimeOffset.FromUnixTimeMilliseconds(timestamp).LocalDateTime;
-        var diff = DateTime.Now - time;
+        private void OnRejectClicked()
+        {
+            acceptButton.interactable = false;
+            rejectButton.interactable = false;
 
-        if (diff.TotalMinutes < 1) return "همین الان";
-        if (diff.TotalHours < 1) return ToPersian((int)diff.TotalMinutes) + " دقیقه پیش";
-        if (diff.TotalDays < 1) return ToPersian((int)diff.TotalHours) + " ساعت پیش";
-        if (diff.TotalDays < 7) return ToPersian((int)diff.TotalDays) + " روز پیش";
-        return time.ToString("yyyy/MM/dd");
-    }
-
-    private string ToPersian(int number)
-    {
-        string[] pd = { "۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹" };
-        string r = "";
-        foreach (char c in number.ToString())
-            r += char.IsDigit(c) ? pd[c - '0'] : c.ToString();
-        return r;
+            TetraServer.Friends.RejectFriendRequest(requestRow.Info.AccountId, (result) =>
+            {
+                if (result.status == TetraServer.Friends.Result.Status.Successful)
+                {
+                    Debug.Log("درخواست دوستی رد شد");
+                    onHandled?.Invoke();
+                }
+                else
+                {
+                    Debug.LogError($"خطا در رد درخواست: {result.ErrorCode}");
+                    acceptButton.interactable = true;
+                    rejectButton.interactable = true;
+                }
+            });
+        }
     }
 }

@@ -1,123 +1,94 @@
-﻿using UnityEngine;
+﻿// SearchResultItemUI.cs
+using UnityEngine;
 using UnityEngine.UI;
-using System.Collections.Generic;
-using System.Linq;
 using Tetra;
-using Tetra.Core;
-using Tetra.Data;
-using Newtonsoft.Json.Linq;
-using TMPro;
 
-
-public class SearchResultItemUI : MonoBehaviour
+namespace Hokm.UI
 {
-    [SerializeField] private Image avatarImage;
-    [SerializeField] private TextMeshProUGUI nicknameText;
-    [SerializeField] private TextMeshProUGUI trophyText;
-    [SerializeField] private GameObject onlineIndicator;
-    [SerializeField] private Button actionButton;
-    [SerializeField] private TextMeshProUGUI actionText;
-    [SerializeField] private AvatarDatabase avatarDatabase;
-
-    [Header("Colors")]
-    [SerializeField] private Color addColor = new Color(0.2f, 0.8f, 0.2f);
-    [SerializeField] private Color pendingColor = new Color(0.9f, 0.7f, 0.1f);
-    [SerializeField] private Color disabledColor = new Color(0.5f, 0.5f, 0.5f);
-
-    private TetraServer.Friends.SearchResult.Row row;
-
-    private void Awake()
+    public class SearchResultItemUI : MonoBehaviour
     {
-        actionButton.onClick.AddListener(OnAction);
-    }
+        [SerializeField] private Image avatarImage;
+        [SerializeField] private Text nameText;
+        [SerializeField] private Text statusText;
+        [SerializeField] private Button addButton;
 
-    public void Setup(TetraServer.Friends.SearchResult.Row data)
-    {
-        row = data;
-        nicknameText.text = data.Info.Nickname;
-        trophyText.text = data.Info.Trophy.ToString();
-        onlineIndicator.SetActive(data.Info.IsOnline);
+        private TetraServer.Friends.SearchResult.Row resultRow;
 
-        if (avatarDatabase != null && !string.IsNullOrEmpty(data.Info.Avatar))
+        private void Awake()
         {
-            var sprite = avatarDatabase.GetAvatar(data.Info.Avatar);
-            if (sprite != null) avatarImage.sprite = sprite;
+            addButton.onClick.AddListener(OnAddClicked);
         }
 
-        UpdateButton();
-    }
-
-    private void UpdateButton()
-    {
-        var img = actionButton.GetComponent<Image>();
-
-        switch (row.State)
+        public void Setup(TetraServer.Friends.SearchResult.Row row)
         {
-            case TetraServer.FriendState.NotRelate:
-                actionText.text = "افزودن";
-                img.color = addColor;
-                actionButton.interactable = true;
-                break;
+            resultRow = row;
 
-            case TetraServer.FriendState.RequestPending:
-                actionText.text = "در انتظار";
-                img.color = pendingColor;
-                actionButton.interactable = false;
-                break;
+            nameText.text = row.Info.Nickname;
+            statusText.text = row.Info.IsOnline ? "آنلاین" : "آفلاین";
+            statusText.color = row.Info.IsOnline ? Color.green : Color.gray;
 
-            case TetraServer.FriendState.Requested:
-                actionText.text = "لغو درخواست";
-                img.color = pendingColor;
-                actionButton.interactable = true;
-                break;
-
-            case TetraServer.FriendState.Accepted:
-                actionText.text = "دوست شما";
-                img.color = disabledColor;
-                actionButton.interactable = false;
-                break;
-
-            case TetraServer.FriendState.Rejected:
-                actionText.text = "رد شده";
-                img.color = disabledColor;
-                actionButton.interactable = false;
-                break;
-        }
-    }
-
-    private void OnAction()
-    {
-        actionButton.interactable = false;
-
-        if (row.State == TetraServer.FriendState.NotRelate)
-        {
-            TetraServer.Friends.SendFriendRequest(row.Info.AccountId, (result) =>
+            // تنظیم دکمه بر اساس وضعیت
+            switch (row.State)
             {
-                if (result.status == TetraServer.Friends.Result.Status.Successful)
-                {
-                    row.State = TetraServer.FriendState.RequestPending;
-                    UpdateButton();
-                }
-                else
-                {
-                    actionButton.interactable = true;
-                }
-            });
+                case TetraServer.FriendState.Accepted:
+                    addButton.GetComponentInChildren<Text>().text = "دوست است";
+                    addButton.interactable = false;
+                    break;
+                case TetraServer.FriendState.RequestPending:
+                    addButton.GetComponentInChildren<Text>().text = "درخواست ارسال شده";
+                    addButton.interactable = false;
+                    break;
+                case TetraServer.FriendState.Requested:
+                    addButton.GetComponentInChildren<Text>().text = "پذیرش درخواست";
+                    addButton.interactable = true;
+                    break;
+                default:
+                    addButton.GetComponentInChildren<Text>().text = "افزودن";
+                    addButton.interactable = true;
+                    break;
+            }
+
+            // TODO: Load avatar
         }
-        else if (row.State == TetraServer.FriendState.Requested)
+
+        private void OnAddClicked()
         {
-            TetraServer.Friends.CancellFriendRequest(row.Info.AccountId, (result) =>
+            addButton.interactable = false;
+
+            if (resultRow.State == TetraServer.FriendState.Requested)
             {
-                if (result.status == TetraServer.Friends.Result.Status.Successful)
+                // اگر درخواست از طرف او آمده، قبول کن
+                TetraServer.Friends.AcceptFriendRequest(resultRow.Info.AccountId, (result) =>
                 {
-                    row.State = TetraServer.FriendState.NotRelate;
-                    UpdateButton();
-                }
-                else
+                    if (result.status == TetraServer.Friends.Result.Status.Successful)
+                    {
+                        addButton.GetComponentInChildren<Text>().text = "دوست است";
+                        Debug.Log("درخواست دوستی پذیرفته شد");
+                    }
+                    else
+                    {
+                        Debug.LogError($"خطا: {result.ErrorCode}");
+                        addButton.interactable = true;
+                    }
+                });
+            }
+            else
+            {
+                // ارسال درخواست دوستی
+                TetraServer.Friends.SendFriendRequest(resultRow.Info.AccountId, (result) =>
                 {
-                    actionButton.interactable = true;
-                }
-            });
+                    if (result.status == TetraServer.Friends.Result.Status.Successful)
+                    {
+                        addButton.GetComponentInChildren<Text>().text = "درخواست ارسال شده";
+                        Debug.Log("درخواست دوستی ارسال شد");
+                    }
+                    else
+                    {
+                        Debug.LogError($"خطا: {result.ErrorCode}");
+                        addButton.interactable = true;
+                    }
+                });
+            }
         }
     }
 }
