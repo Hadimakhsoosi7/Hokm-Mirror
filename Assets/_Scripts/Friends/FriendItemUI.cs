@@ -1,13 +1,14 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
 using Tetra;
+using RTLTMPro;
 
 namespace Hokm.UI
 {
     public class FriendItemUI : MonoBehaviour
     {
         [SerializeField] private Image avatarImage;
-        [SerializeField] private Text nameText;
+        [SerializeField] private RTLTextMeshPro nameText;
         [SerializeField] private GameObject onlineIndicator;
         [SerializeField] private Button removeButton;
 
@@ -41,6 +42,7 @@ namespace Hokm.UI
                     Debug.LogError(result.ErrorCode);
                 }
             });
+
         }
     }
 }

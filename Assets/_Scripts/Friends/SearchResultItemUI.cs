@@ -2,14 +2,15 @@
 using UnityEngine;
 using UnityEngine.UI;
 using Tetra;
+using RTLTMPro;
 
 namespace Hokm.UI
 {
     public class SearchResultItemUI : MonoBehaviour
     {
         [SerializeField] private Image avatarImage;
-        [SerializeField] private Text nameText;
-        [SerializeField] private Text statusText;
+        [SerializeField] private RTLTextMeshPro nameText;
+        [SerializeField] private RTLTextMeshPro statusText;
         [SerializeField] private Button addButton;
 
         private TetraServer.Friends.SearchResult.Row resultRow;

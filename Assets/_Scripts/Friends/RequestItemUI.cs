@@ -2,13 +2,14 @@
 using UnityEngine.UI;
 using System;
 using Tetra;
+using RTLTMPro;
 
 namespace Hokm.UI
 {
     public class RequestItemUI : MonoBehaviour
     {
         [SerializeField] private Image avatarImage;
-        [SerializeField] private Text nameText;
+        [SerializeField] private RTLTextMeshPro nameText;
         [SerializeField] private Button acceptButton;
         [SerializeField] private Button rejectButton;
 

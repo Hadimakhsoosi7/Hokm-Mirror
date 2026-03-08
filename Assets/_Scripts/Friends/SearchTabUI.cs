@@ -2,16 +2,18 @@
 using UnityEngine.UI;
 using System.Collections.Generic;
 using Tetra;
+using RTLTMPro;
+using TMPro;
 
 namespace Hokm.UI
 {
     public class SearchTabUI : MonoBehaviour
     {
-        [SerializeField] private InputField searchInput;
+        [SerializeField] private TMP_InputField searchInput;
         [SerializeField] private Button searchButton;
         [SerializeField] private Transform resultsContainer;
         [SerializeField] private GameObject resultItemPrefab;
-        [SerializeField] private Text messageText;
+        [SerializeField] private RTLTextMeshPro messageText;
 
         private List<GameObject> resultItems = new List<GameObject>();
 

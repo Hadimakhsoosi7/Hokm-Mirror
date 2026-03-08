@@ -2,6 +2,7 @@
 using UnityEngine.UI;
 using System.Collections.Generic;
 using Tetra;
+using RTLTMPro;
 
 namespace Hokm.UI
 {
@@ -9,7 +10,7 @@ namespace Hokm.UI
     {
         [SerializeField] private Transform friendsContainer;
         [SerializeField] private GameObject friendItemPrefab;
-        [SerializeField] private Text emptyMessageText;
+        [SerializeField] private RTLTextMeshPro emptyMessageText;
 
         private List<GameObject> friendItems = new List<GameObject>();
 

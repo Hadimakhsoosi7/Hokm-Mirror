@@ -525,7 +525,7 @@ GameObject:
   - component: {fileID: 2051409342169292891}
   - component: {fileID: 3471628072565488865}
   m_Layer: 5
-  m_Name: DeclineBTN
+  m_Name: RejectBTN
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -765,8 +765,9 @@ GameObject:
   - component: {fileID: 266036895823411741}
   - component: {fileID: 4558283504021321755}
   - component: {fileID: 4085953878992494398}
+  - component: {fileID: 4080517973717944599}
   m_Layer: 5
-  m_Name: FriendRequestListItem
+  m_Name: FriendRequestItem
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -833,6 +834,22 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1.5
+--- !u!114 &4080517973717944599
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6060574808003778769}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f57ec3d848b25b34a8766a98b7762a68, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Hokm.UI.RequestItemUI
+  avatarImage: {fileID: 9135679240986582112}
+  nameText: {fileID: 4706764545220637869}
+  acceptButton: {fileID: 6009904544959676887}
+  rejectButton: {fileID: 3471628072565488865}
 --- !u!1 &6214198881066578917
 GameObject:
   m_ObjectHideFlags: 0

@@ -2,6 +2,7 @@
 using UnityEngine.UI;
 using System.Collections.Generic;
 using Tetra;
+using RTLTMPro;
 
 namespace Hokm.UI
 {
@@ -9,8 +10,8 @@ namespace Hokm.UI
     {
         [SerializeField] private Transform requestsContainer;
         [SerializeField] private GameObject requestItemPrefab;
-        [SerializeField] private Text emptyMessageText;
-        [SerializeField] private Text badgeText;
+        [SerializeField] private RTLTextMeshPro emptyMessageText;
+        [SerializeField] private RTLTextMeshPro badgeText;
 
         private List<GameObject> requestItems = new List<GameObject>();
 
