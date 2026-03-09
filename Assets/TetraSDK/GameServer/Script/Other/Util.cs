@@ -241,7 +241,7 @@ namespace Tetra.Core
                 return "None";
             }
 #else
-            return "NONE";*/
+            return "NONE";
 #endif
         }
         static string BytesToHex(byte[] bytes)
