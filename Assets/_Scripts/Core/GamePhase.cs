@@ -1,0 +1,13 @@
+namespace Hokm
+{
+    public enum GamePhase
+    {
+        WaitingForPlayers,
+        DealingFirstFive,
+        ChoosingTrump,
+        DealingRemaining,
+        Playing,
+        RoundOver,
+        GameOver
+    }
+}
