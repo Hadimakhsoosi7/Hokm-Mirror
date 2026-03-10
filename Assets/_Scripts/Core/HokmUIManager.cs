@@ -215,8 +215,9 @@ public class HokmUIManager : MonoBehaviour
         if (roundOverPanel != null)
             roundOverPanel.SetActive(false);
 
-        session.RequestNextRound();
+        // Rounds auto-start after delay — just close the panel
     }
+
 
     /// <summary>Only the local player can play cards — remote clicks are ignored.</summary>
     private void OnCardClicked(int playerIndex, Card card)

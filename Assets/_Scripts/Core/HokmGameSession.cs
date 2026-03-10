@@ -21,6 +21,11 @@ public class HokmGameSession : GameSessionBase
     private int roundSeed;
     private int _myPlayerIndex = -1;
 
+    // ── Match scores (Phase 1) ──
+    private int team0MatchScore;
+    private int team1MatchScore;
+    private int lastRoundWinnerTeam = -1;
+
     private const int PLAYER_COUNT = 4;
     private const int TRICKS_TO_WIN = 7;
 
@@ -30,10 +35,13 @@ public class HokmGameSession : GameSessionBase
     public event System.Action OnCardsDealt;
     public event System.Action<int> OnTurnChanged;
     public event System.Action<int, Card> OnCardPlayed;
-    public event System.Action<int, int, int> OnTrickWon;          // winnerIndex, t0Score, t1Score
-    public event System.Action<int> OnRoundOver;                    // winningTeam
-    public event System.Action<int, List<Card>> OnHakemMustChooseTrump; // hakemIndex, first5Cards
+    public event System.Action<int, int, int> OnTrickWon;
+    public event System.Action<int> OnRoundOver;
+    public event System.Action<int, List<Card>> OnHakemMustChooseTrump;
     public event System.Action<Suit> OnTrumpChosen;
+    // ── Phase 1 events ──
+    public event System.Action<int, int, int> OnRoundScored;        // winnerTeam, roundPoints, totalScore
+    public event System.Action<int> OnMatchOver;                     // winnerTeam
 
     // ════════════ Properties ════════════
 
@@ -46,8 +54,9 @@ public class HokmGameSession : GameSessionBase
     public Suit TrumpSuit => trumpSuit;
     public Player[] Players => players;
     public TrickManager CurrentTrick => currentTrick;
+    public int Team0MatchScore => team0MatchScore;
+    public int Team1MatchScore => team1MatchScore;
 
-    /// <summary>Resolves local player index by matching OwnerPlayer against Members list. Cached after first lookup.</summary>
     public int MyPlayerIndex
     {
         get
@@ -69,7 +78,6 @@ public class HokmGameSession : GameSessionBase
 
     // ════════════ Lifecycle ════════════
 
-    /// <summary>Called by Tetra once all players are connected and session is ready.</summary>
     public override void NetStart()
     {
         Debug.Log("<color=cyan>[HokmSession] NetStart — Game is starting!</color>");
@@ -81,7 +89,9 @@ public class HokmGameSession : GameSessionBase
             players[i] = new Player(i, name);
         }
 
-        // Deterministic seed ensures identical deck on all clients
+        team0MatchScore = 0;
+        team1MatchScore = 0;
+
         roundSeed = RandomRange(0, 999999);
         hakemIndex = RandomRange(0, PLAYER_COUNT) % PLAYER_COUNT;
 
@@ -105,7 +115,6 @@ public class HokmGameSession : GameSessionBase
 
         yield return IEWait(0.5f);
 
-        // Hakem receives 5 cards first to choose trump
         List<Card> firstFive = deck.Deal(5);
         players[hakemIndex].AddCards(firstFive);
         players[hakemIndex].SortHand();
@@ -122,30 +131,24 @@ public class HokmGameSession : GameSessionBase
         SetPhase(GamePhase.DealingRemaining);
         yield return IEWait(0.3f);
 
-        // Phased dealing (5-4-4) following standard Hokm distribution
-
-        // Phase 1: 5 cards to each non-Hakem player
         for (int i = 1; i < PLAYER_COUNT; i++)
         {
             int idx = (hakemIndex + i) % PLAYER_COUNT;
             players[idx].AddCards(deck.Deal(5));
         }
 
-        // Phase 2: 4 cards to all players
         for (int i = 0; i < PLAYER_COUNT; i++)
         {
             int idx = (hakemIndex + i) % PLAYER_COUNT;
             players[idx].AddCards(deck.Deal(4));
         }
 
-        // Phase 3: 4 cards to all players
         for (int i = 0; i < PLAYER_COUNT; i++)
         {
             int idx = (hakemIndex + i) % PLAYER_COUNT;
             players[idx].AddCards(deck.Deal(4));
         }
 
-        // Sort hands and verify card counts
         for (int i = 0; i < PLAYER_COUNT; i++)
         {
             players[i].SortHand();
@@ -157,7 +160,6 @@ public class HokmGameSession : GameSessionBase
 
         OnCardsDealt?.Invoke();
 
-        // Hakem always leads the first trick
         SetPhase(GamePhase.Playing);
         currentTurnIndex = hakemIndex;
         currentTrick = new TrickManager(trumpSuit);
@@ -167,9 +169,8 @@ public class HokmGameSession : GameSessionBase
         yield break;
     }
 
-    // ════════════ Player Actions (Client → Server) ════════════
+    // ════════════ Player Actions ════════════
 
-    /// <summary>Client-side request: only Hakem can call this during ChoosingTrump phase.</summary>
     public void RequestChooseTrump(int suitIndex)
     {
         if (currentPhase != GamePhase.ChoosingTrump) return;
@@ -177,7 +178,6 @@ public class HokmGameSession : GameSessionBase
         NetCall("Net_ChooseTrump", suitIndex);
     }
 
-    /// <summary>Client-side request: validates ownership, turn, and playability before sending to server.</summary>
     public void RequestPlayCard(int cardId)
     {
         if (currentPhase != GamePhase.Playing) return;
@@ -188,14 +188,13 @@ public class HokmGameSession : GameSessionBase
         if (card == null) return;
         if (!players[MyPlayerIndex].HasCard(card)) return;
 
-        // Enforce follow-suit rule on client side as well
         List<Card> playable = players[MyPlayerIndex].GetPlayableCards(currentTrick.LeadSuit);
         if (!playable.Contains(card)) return;
 
         NetCall("Net_PlayCard", MyPlayerIndex, cardId);
     }
 
-    // ════════════ NetCall Receivers (Executed on all clients) ════════════
+    // ════════════ NetCall Receivers ════════════
 
     public void Net_ChooseTrump(int suitIndex)
     {
@@ -254,10 +253,8 @@ public class HokmGameSession : GameSessionBase
         Debug.Log($"<color=green>[HokmSession] Trick {trickNumber} → P{winnerIndex} (Team {winnerTeam}) | {team0Tricks}-{team1Tricks}</color>");
         OnTrickWon?.Invoke(winnerIndex, team0Tricks, team1Tricks);
 
-        // Brief pause so players can see the completed trick
         yield return IEWait(1.5f);
 
-        // Check win condition — pass winner directly to avoid temp field
         if (team0Tricks >= TRICKS_TO_WIN)
         {
             IECall(IE_EndRound(0));
@@ -269,7 +266,6 @@ public class HokmGameSession : GameSessionBase
             yield break;
         }
 
-        // Next trick — winner leads
         currentTrick = new TrickManager(trumpSuit);
         currentTurnIndex = winnerIndex;
         OnTurnChanged?.Invoke(currentTurnIndex);
@@ -278,25 +274,61 @@ public class HokmGameSession : GameSessionBase
 
     private IEnumerator IE_EndRound(int winningTeam)
     {
+        // Score calculation: kout = loser got 0 tricks
+        int loserTricks = (winningTeam == 0) ? team1Tricks : team0Tricks;
+        int points = (loserTricks == 0) ? HokmMatchConfig.I.KoutBonusPoints : 1;
+
+        if (winningTeam == 0) team0MatchScore += points;
+        else team1MatchScore += points;
+
+        lastRoundWinnerTeam = winningTeam;
+
+        Debug.Log($"<color=magenta>[HokmSession] ROUND OVER! Team {winningTeam} wins (+{points}) | Match: {team0MatchScore}-{team1MatchScore}</color>");
+
         SetPhase(GamePhase.RoundOver);
-        Debug.Log($"<color=magenta>[HokmSession] ROUND OVER! Team {winningTeam} wins! ({team0Tricks}-{team1Tricks})</color>");
         OnRoundOver?.Invoke(winningTeam);
+        OnRoundScored?.Invoke(winningTeam, points, winningTeam == 0 ? team0MatchScore : team1MatchScore);
+
+        yield return IEWait(HokmMatchConfig.I.RoundEndDelay);
+
+        // Check if match is over
+        if (team0MatchScore >= HokmMatchConfig.I.TargetScore)
+        {
+            SetPhase(GamePhase.MatchOver);
+            OnMatchOver?.Invoke(0);
+            FinishGame();
+            yield break;
+        }
+        if (team1MatchScore >= HokmMatchConfig.I.TargetScore)
+        {
+            SetPhase(GamePhase.MatchOver);
+            OnMatchOver?.Invoke(1);
+            FinishGame();
+            yield break;
+        }
+
+        // Auto-start next round
+        UpdateHakemForNextRound();
+        roundSeed = RandomRange(0, 999999);
+        IECall(IE_StartRound());
         yield break;
+    }
+
+    /// <summary>Legacy UI hook — rounds auto-start now, kept as no-op to avoid breaking UI.</summary>
+    public void RequestNextRound()
+    {
+        Debug.Log("[HokmSession] RequestNextRound called — rounds are auto-managed.");
     }
 
     // ════════════ Next Round ════════════
 
-    public void RequestNextRound()
+    /// <summary>Hakem rule: if hakem's team lost, hakem passes to next player. If won, hakem stays.</summary>
+    private void UpdateHakemForNextRound()
     {
-        NetCall("Net_NextRound");
-    }
-
-    /// <summary>Rotates Hakem and starts a fresh round with a new seed.</summary>
-    public void Net_NextRound()
-    {
-        roundSeed = RandomRange(0, 999999);
-        hakemIndex = (hakemIndex + 1) % PLAYER_COUNT;
-        IECall(IE_StartRound());
+        int hakemTeam = players[hakemIndex].TeamIndex;
+        if (lastRoundWinnerTeam != hakemTeam)
+            hakemIndex = (hakemIndex + 1) % PLAYER_COUNT;
+        // If hakem's team won, hakemIndex stays the same
     }
 
     // ════════════ Helpers ════════════
@@ -308,7 +340,6 @@ public class HokmGameSession : GameSessionBase
         OnPhaseChanged?.Invoke(phase);
     }
 
-    /// <summary>Returns cards the player is allowed to play this trick. Empty if not their turn.</summary>
     public List<Card> GetPlayableCardsForPlayer(int playerIndex)
     {
         if (currentPhase != GamePhase.Playing) return new List<Card>();
