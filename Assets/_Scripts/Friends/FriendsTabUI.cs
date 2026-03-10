@@ -12,19 +12,19 @@ namespace Hokm.UI
         [SerializeField] private GameObject friendItemPrefab;
         [SerializeField] private RTLTextMeshPro emptyMessageText;
 
-        private List<GameObject> friendItems = new List<GameObject>();
+        private List<FriendItemUI> friendItems = new List<FriendItemUI>();
 
         private void OnEnable()
         {
             RefreshFriendsList();
-            TetraServer.Friends.OnAddFriend += OnFriendAdded;
+            TetraServer.Friends.OnAddFriend    += OnFriendAdded;
             TetraServer.Friends.OnRemoveFriend += OnFriendRemoved;
             TetraServer.Friends.OnUpdateFriend += OnFriendUpdated;
         }
 
         private void OnDisable()
         {
-            TetraServer.Friends.OnAddFriend -= OnFriendAdded;
+            TetraServer.Friends.OnAddFriend    -= OnFriendAdded;
             TetraServer.Friends.OnRemoveFriend -= OnFriendRemoved;
             TetraServer.Friends.OnUpdateFriend -= OnFriendUpdated;
         }
@@ -39,16 +39,13 @@ namespace Hokm.UI
             {
                 emptyMessageText.gameObject.SetActive(true);
                 emptyMessageText.text = "هنوز دوستی ندارید";
+                return;
             }
-            else
-            {
-                emptyMessageText.gameObject.SetActive(false);
 
-                foreach (var friend in friends)
-                {
-                    CreateFriendItem(friend);
-                }
-            }
+            emptyMessageText.gameObject.SetActive(false);
+
+            foreach (var friend in friends)
+                CreateFriendItem(friend);
         }
 
         private void CreateFriendItem(TetraServer.Friends.Friend friend)
@@ -56,15 +53,13 @@ namespace Hokm.UI
             GameObject item = Instantiate(friendItemPrefab, friendsContainer);
             FriendItemUI itemUI = item.GetComponent<FriendItemUI>();
             itemUI.Setup(friend);
-            friendItems.Add(item);
+            friendItems.Add(itemUI);  // ✅ حالا FriendItemUI ذخیره میشه
         }
 
         private void ClearList()
         {
             foreach (var item in friendItems)
-            {
-                Destroy(item);
-            }
+                Destroy(item.gameObject);
             friendItems.Clear();
         }
 
@@ -78,9 +73,12 @@ namespace Hokm.UI
             RefreshFriendsList();
         }
 
+        // ✅ فقط آیتم مربوطه آپدیت میشه، نه کل لیست
         private void OnFriendUpdated(TetraServer.Friends.Friend friend)
         {
-            RefreshFriendsList();
+            var item = friendItems.Find(i => i.AccountId == friend.Info.AccountId);
+            if (item != null)
+                item.UpdateOnlineStatus(friend.Info.IsOnline);
         }
     }
 }

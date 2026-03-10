@@ -1,65 +1,49 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using RTLTMPro;
 using Tetra;
 
 public class LeaderboardRowUI : MonoBehaviour
 {
-    [Header("UI References")]
     [SerializeField] private TextMeshProUGUI rankText;
-    [SerializeField] private TextMeshProUGUI nameText;
+    [SerializeField] private RTLTextMeshPro nicknameText;
     [SerializeField] private TextMeshProUGUI scoreText;
+    [SerializeField] private TextMeshProUGUI deltaText;
     [SerializeField] private Image avatarImage;
     [SerializeField] private Image backgroundImage;
-
-    [Header("Rank Sprites (1-3)")]
-    [SerializeField] private Sprite rank1Sprite;
-    [SerializeField] private Sprite rank2Sprite;
-    [SerializeField] private Sprite rank3Sprite;
-
-    [Header("Colors")]
     [SerializeField] private Color normalColor = Color.white;
-    [SerializeField] private Color highlightColor = Color.yellow;
+    [SerializeField] private Color selfColor = new Color(1f, 0.9f, 0.5f, 0.3f);
 
-    public void Setup(TetraServer.Leaderboard.Result.Row row, bool isCurrentPlayer)
+    public void Setup(LeaderboardRow row)
     {
-        // رتبه
-        if (row.Rank <= 3 && GetRankSprite(row.Rank) != null)
+        rankText.text = row.Rank.ToString();
+        nicknameText.text = string.IsNullOrEmpty(row.Nickname) ? "Unknown" : row.Nickname;
+        scoreText.text = row.Score.ToString("N0");
+
+        if (row.Delta > 0)
         {
-            rankText.text = "";
-            // اگه می‌خوای از Sprite استفاده کنی، یه Image اضافه کن
+            deltaText.text = $"▲{row.Delta}";
+            deltaText.color = Color.green;
+        }
+        else if (row.Delta < 0)
+        {
+            deltaText.text = $"▼{Mathf.Abs(row.Delta)}";
+            deltaText.color = Color.red;
         }
         else
         {
-            rankText.text = row.Rank.ToString();
+            deltaText.text = "—";
+            deltaText.color = Color.gray;
         }
 
-        // نام
-        nameText.text = row.Info?.Nickname ?? "Unknown";
-
-        // امتیاز
-        scoreText.text = row.Score.ToString("N0");
-
-        // هایلایت بازیکن فعلی
+        // هایلایت ردیف خود بازیکن
         if (backgroundImage != null)
-            backgroundImage.color = isCurrentPlayer ? highlightColor : normalColor;
-
-        // آواتار (اگه داری)
-        if (avatarImage != null && row.Info != null)
         {
-            // اینجا باید آواتار رو لود کنی
-            // مثلاً: LoadAvatar(row.Info.Avatar);
+            bool isSelf = row.AccountId == TetraServer.AccountId;
+            backgroundImage.color = isSelf ? selfColor : normalColor;
         }
-    }
 
-    private Sprite GetRankSprite(int rank)
-    {
-        return rank switch
-        {
-            1 => rank1Sprite,
-            2 => rank2Sprite,
-            3 => rank3Sprite,
-            _ => null
-        };
+        // TODO: آواتار از AvatarFlexData
     }
 }

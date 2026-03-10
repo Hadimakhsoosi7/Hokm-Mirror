@@ -52,7 +52,12 @@ namespace Hokm.UI
             friendsTab.SetActive(index == 0);
             requestsTab.SetActive(index == 1);
             searchTab.SetActive(index == 2);
+
+            friendsTabBtn.gameObject.SetActive(index != 0);
+            requestsTabBtn.gameObject.SetActive(index != 1);
+            searchTabBtn.gameObject.SetActive(index != 2);
         }
+
 
         private void UpdateBadge()
         {

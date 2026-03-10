@@ -14,6 +14,8 @@ namespace Hokm.UI
 
         private TetraServer.Friends.Friend friend;
 
+        public string AccountId => friend?.Info.AccountId;  
+
         private void Awake()
         {
             removeButton.onClick.AddListener(OnRemoveClicked);
@@ -22,11 +24,13 @@ namespace Hokm.UI
         public void Setup(TetraServer.Friends.Friend friendData)
         {
             friend = friendData;
-
             nameText.text = friend.Info.Nickname;
             onlineIndicator.SetActive(friend.Info.IsOnline);
+        }
 
-            // TODO: Load avatar
+        public void UpdateOnlineStatus(bool isOnline)  
+        {
+            onlineIndicator.SetActive(isOnline);
         }
 
         private void OnRemoveClicked()
@@ -34,15 +38,10 @@ namespace Hokm.UI
             TetraServer.Friends.RemoveFriend(friend.Info.AccountId, (result) =>
             {
                 if (result.status == TetraServer.Friends.Result.Status.Successful)
-                {
                     Debug.Log("Friend removed");
-                }
                 else
-                {
                     Debug.LogError(result.ErrorCode);
-                }
             });
-
         }
     }
 }

@@ -1,5 +1,4 @@
-﻿// SearchResultItemUI.cs
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 using Tetra;
 using RTLTMPro;

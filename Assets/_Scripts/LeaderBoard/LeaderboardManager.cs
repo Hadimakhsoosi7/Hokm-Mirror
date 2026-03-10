@@ -1,78 +1,111 @@
-using UnityEngine;
 using System;
-using Tetra;
+using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
 
-public class LeaderboardManager : MonoBehaviour
+namespace Tetra
 {
-    public static LeaderboardManager Instance { get; private set; }
-
-    public TetraServer.Leaderboard.Result GlobalResult { get; private set; }
-    public TetraServer.Leaderboard.Result WeeklyResult { get; private set; }
-    public TetraServer.Leaderboard.Result DailyResult { get; private set; }
-
-    public event Action<string> OnLeaderboardLoaded;
-
-    private void Awake()
+    [Serializable]
+    public class LeaderboardRow
     {
-        if (Instance == null)
+        public int Rank;
+        public int Delta;
+        public int Score;
+        public string AccountId;
+        public string Nickname;
+        public string AvatarFlexData;
+    }
+
+    public class LeaderboardManager : MonoBehaviour
+    {
+        public static LeaderboardManager Instance { get; private set; }
+        public List<LeaderboardRow> Rows { get; private set; } = new List<LeaderboardRow>();
+
+        public event Action OnLeaderboardUpdated;
+
+        private void Awake()
         {
             Instance = this;
-            DontDestroyOnLoad(gameObject);
+            Debug.Log("[Leaderboard] Manager initialized");
         }
-        else Destroy(gameObject);
-    }
 
-    public void FetchGlobal(Action<TetraServer.Leaderboard.Result> callback = null)
-    {
-        TetraServer.Leaderboard.Get("Global", (result) =>
+        public void FetchLeaderboard()
         {
-            GlobalResult = result;
-            OnLeaderboardLoaded?.Invoke("Global");
-            callback?.Invoke(result);
-        }, gameObject);
-    }
+            Debug.Log("[Leaderboard] FetchLeaderboard called");
 
-    public void FetchWeekly(Action<TetraServer.Leaderboard.Result> callback = null)
-    {
-        TetraServer.Leaderboard.Get("Weekly", (result) =>
-        {
-            WeeklyResult = result;
-            OnLeaderboardLoaded?.Invoke("Weekly");
-            callback?.Invoke(result);
-        }, gameObject);
-    }
+            Entity entity = TetraServer.EntityManager.GetEntity("Leaderboard", "Manager");
 
-    public void FetchDaily(Action<TetraServer.Leaderboard.Result> callback = null)
-    {
-        TetraServer.Leaderboard.Get("Daily", (result) =>
-        {
-            DailyResult = result;
-            OnLeaderboardLoaded?.Invoke("Daily");
-            callback?.Invoke(result);
-        }, gameObject);
-    }
+            if (entity == null)
+            {
+                Debug.LogError("[Leaderboard] Entity not found! Check entity name='Leaderboard', group='Manager'");
+                return;
+            }
 
-    public void FetchAll(Action onComplete = null)
-    {
-        int completed = 0;
-        Action check = () => { if (++completed >= 3) onComplete?.Invoke(); };
-        FetchGlobal((_) => check());
-        FetchWeekly((_) => check());
-        FetchDaily((_) => check());
-    }
+            entity.RPC("Global", (RPCCallBack cb) =>
+            {
+                Debug.Log($"[Leaderboard] RPC response — Success: {cb.Success}, Error: {cb.Error}");
+                Debug.Log($"[Leaderboard] Raw Value: {cb.Value}");
 
-    public void AddTrophy(int amount, string desc = "Game Win")
-    {
-        TetraServer.Resource.Earn("Trophy", amount, desc);
-    }
+                if (!cb.Success)
+                {
+                    Debug.LogError("[Leaderboard] RPC failed: " + cb.Error);
+                    return;
+                }
 
-    public void RemoveTrophy(int amount, string desc = "Game Loss")
-    {
-        TetraServer.Resource.Drain("Trophy", amount, desc);
-    }
+                if (string.IsNullOrEmpty(cb.Value))
+                {
+                    Debug.LogWarning("[Leaderboard] RPC returned empty value");
+                    Rows.Clear();
+                    OnLeaderboardUpdated?.Invoke();
+                    return;
+                }
 
-    public int GetCurrentTrophy()
-    {
-        return (int)TetraServer.Resource.Get("Trophy", 0);
+                try
+                {
+                    JObject json = JObject.Parse(cb.Value);
+                    JArray rowsArray = json["rows"] as JArray;
+
+                    if (rowsArray == null)
+                    {
+                        Debug.LogWarning($"[Leaderboard] 'rows' key not found or not array. Keys: {string.Join(", ", json.Properties())}");
+                        Rows.Clear();
+                        OnLeaderboardUpdated?.Invoke();
+                        return;
+                    }
+
+                    Debug.Log($"[Leaderboard] Received {rowsArray.Count} rows");
+
+                    Rows.Clear();
+
+                    foreach (JObject row in rowsArray)
+                    {
+                        JObject info = row["PlayerInfo"] as JObject;
+
+                        if (info == null)
+                        {
+                            Debug.LogWarning($"[Leaderboard] Row missing 'PlayerInfo': {row}");
+                            continue;
+                        }
+
+                        Rows.Add(new LeaderboardRow
+                        {
+                            Rank           = (int)row["Rank"],
+                            Delta          = (int)row["Delta"],
+                            Score          = (int)row["Score"],
+                            AccountId      = (string)info["AccountId"],
+                            Nickname       = (string)info["Nickname"],
+                            AvatarFlexData = (string)info["AvatarFlexData"]
+                        });
+                    }
+
+                    Debug.Log($"[Leaderboard] Parsed {Rows.Count} rows successfully");
+                    OnLeaderboardUpdated?.Invoke();
+                }
+                catch (Exception e)
+                {
+                    Debug.LogError($"[Leaderboard] Parse error: {e.Message}\n{e.StackTrace}");
+                }
+            });
+        }
     }
 }
