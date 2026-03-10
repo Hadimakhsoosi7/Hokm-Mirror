@@ -27,14 +27,15 @@ public class ProfileUI : MonoBehaviour
 
         nicknameConfirmButton.onClick.AddListener(OnNicknameConfirm);
 
-        // ✅ اگه سرور آماده‌ست → Initialize کن
         if (TetraServer.IsOnline)
         {
-            InitializeProfile();
+            if (!initialized)
+                InitializeProfile();
+            else
+                RefreshAll(); // ✅ مورد ۱: فقط UI رفرش بشه
         }
         else
         {
-            // ✅ منتظر لاگین بمون
             TetraServer.OnLoginToServer += OnServerReady;
         }
     }
@@ -74,7 +75,7 @@ public class ProfileUI : MonoBehaviour
     }
 
     // ═══════════════════════════════════
-    //  Nickname (دست‌نخورده)
+    //  Nickname
     // ═══════════════════════════════════
 
     private void OnNicknameConfirm()
@@ -91,7 +92,7 @@ public class ProfileUI : MonoBehaviour
     }
 
     // ═══════════════════════════════════
-    //  Avatar (اصلاح‌شده)
+    //  Avatar
     // ═══════════════════════════════════
 
     private void UpdateAvatarUI(string key)
@@ -117,17 +118,11 @@ public class ProfileUI : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// آواتار رو با Key فعلی که توی Inspector نوشتی ست میکنه
-    /// </summary>
     public void ApplyAvatar()
     {
         ProfileManager.SetAvatar(avatarKey);
     }
 
-    /// <summary>
-    /// از کد هر Key ای بدی ست میشه
-    /// </summary>
     public void ApplyAvatar(string key)
     {
         avatarKey = key;

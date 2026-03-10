@@ -8,10 +8,12 @@ public static class ProfileManager
     public static event Action<string> OnNicknameChanged;
     public static event Action<string> OnAvatarChanged;
 
-    public static bool IsInitialized { get; private set; } = false;
-
     private const string AVATAR_CATEGORY = "Avatar";
     private const string SELECTED_AVATAR_KEY = "SelectedAvatar";
+
+    // ✅ مورد ۴: محدودیت Nickname
+    private const int NICKNAME_MIN_LENGTH = 2;
+    private const int NICKNAME_MAX_LENGTH = 20;
 
     public static string Nickname => TetraServer.Nickname;
 
@@ -35,13 +37,13 @@ public static class ProfileManager
             if (!TetraServer.ClientFlexData.Exist($"{AVATAR_CATEGORY}.{SELECTED_AVATAR_KEY}"))
                 SetAvatar(defaultAvatarKey);
 
-            IsInitialized = true;
             OnNicknameChanged?.Invoke(Nickname);
             OnAvatarChanged?.Invoke(CurrentAvatarKey);
             Debug.Log($"[ProfileManager] Initialized → Name: {Nickname}, Avatar: {CurrentAvatarKey}");
         });
     }
 
+    // ✅ مورد ۴: ولیدیشن Nickname
     public static void SetNickname(string newName)
     {
         if (string.IsNullOrWhiteSpace(newName))
@@ -50,11 +52,20 @@ public static class ProfileManager
             return;
         }
 
+        newName = newName.Trim();
+
+        if (newName.Length < NICKNAME_MIN_LENGTH || newName.Length > NICKNAME_MAX_LENGTH)
+        {
+            Debug.LogWarning($"[ProfileManager] Nickname must be {NICKNAME_MIN_LENGTH}-{NICKNAME_MAX_LENGTH} characters! Got: {newName.Length}");
+            return;
+        }
+
         TetraServer.Nickname = newName;
         OnNicknameChanged?.Invoke(newName);
         Debug.Log($"[ProfileManager] Nickname → {newName}");
     }
 
+    // ✅ مورد ۲: رفع دوبار Sync
     public static void SetAvatar(string avatarKey)
     {
         if (string.IsNullOrEmpty(avatarKey))
@@ -63,6 +74,7 @@ public static class ProfileManager
             return;
         }
 
+        // مرحله ۱: بروزرسانی لوکال
         string previousKey = CurrentAvatarKey;
         if (!string.IsNullOrEmpty(previousKey) && previousKey != avatarKey)
             TetraServer.ClientFlexData[AVATAR_CATEGORY][previousKey].asBool = false;
@@ -70,11 +82,13 @@ public static class ProfileManager
         TetraServer.ClientFlexData[AVATAR_CATEGORY][avatarKey].asBool = true;
         TetraServer.ClientFlexData[AVATAR_CATEGORY][SELECTED_AVATAR_KEY].asString = avatarKey;
 
-        SyncClientData();
-
+        // مرحله ۲: ارسال به سرور
         FlexData serverAvatar = new FlexData();
         serverAvatar[avatarKey].asBool = true;
         TetraServer.SetAvatar(serverAvatar);
+
+        // مرحله ۳: Sync لوکال FlexData (فقط یکبار)
+        SyncClientData();
 
         OnAvatarChanged?.Invoke(avatarKey);
         Debug.Log($"[ProfileManager] Avatar → {avatarKey}");

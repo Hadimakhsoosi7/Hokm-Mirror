@@ -8,19 +8,35 @@ public class AvatarDatabase : ScriptableObject
     [Serializable]
     public struct AvatarEntry
     {
-        public string key;      // "Avatar01", "Avatar36", ...
+        public string key;
         public Sprite sprite;
     }
 
     public List<AvatarEntry> Avatars = new List<AvatarEntry>();
 
-    public Sprite GetSprite(string key)
+    // ✅ مورد ۳: کش Dictionary
+    private Dictionary<string, Sprite> _cache;
+
+    private void BuildCache()
     {
+        _cache = new Dictionary<string, Sprite>(Avatars.Count);
         foreach (var entry in Avatars)
         {
-            if (entry.key == key)
-                return entry.sprite;
+            if (!string.IsNullOrEmpty(entry.key) && !_cache.ContainsKey(entry.key))
+                _cache[entry.key] = entry.sprite;
         }
-        return null;
+    }
+
+    public Sprite GetSprite(string key)
+    {
+        if (_cache == null)
+            BuildCache();
+
+        return _cache.TryGetValue(key, out var sprite) ? sprite : null;
+    }
+
+    private void OnValidate()
+    {
+        _cache = null;
     }
 }

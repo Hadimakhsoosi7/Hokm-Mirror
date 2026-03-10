@@ -11,6 +11,7 @@ namespace Hokm.UI
         [SerializeField] private RTLTextMeshPro nameText;
         [SerializeField] private RTLTextMeshPro statusText;
         [SerializeField] private Button addButton;
+        [SerializeField] private ProfileButton profileButton;
 
         private TetraServer.Friends.SearchResult.Row resultRow;
 
@@ -27,7 +28,17 @@ namespace Hokm.UI
             statusText.text = row.Info.IsOnline ? "آنلاین" : "آفلاین";
             statusText.color = row.Info.IsOnline ? Color.green : Color.gray;
 
-            // تنظیم دکمه بر اساس وضعیت
+            // Wire up ProfileButton
+            if (profileButton != null)
+            {
+                profileButton.SetSearchResult(row);
+                Debug.Log($"[SearchResultItemUI] ✅ SetSearchResult called for '{row.Info.Nickname}'");
+            }
+            else
+            {
+                Debug.LogError("[SearchResultItemUI] ❌ profileButton is NULL! Drag it in the prefab Inspector.");
+            }
+
             switch (row.State)
             {
                 case TetraServer.FriendState.Accepted:
@@ -47,8 +58,6 @@ namespace Hokm.UI
                     addButton.interactable = true;
                     break;
             }
-
-            // TODO: Load avatar
         }
 
         private void OnAddClicked()
@@ -57,7 +66,6 @@ namespace Hokm.UI
 
             if (resultRow.State == TetraServer.FriendState.Requested)
             {
-                // اگر درخواست از طرف او آمده، قبول کن
                 TetraServer.Friends.AcceptFriendRequest(resultRow.Info.AccountId, (result) =>
                 {
                     if (result.status == TetraServer.Friends.Result.Status.Successful)
@@ -74,7 +82,6 @@ namespace Hokm.UI
             }
             else
             {
-                // ارسال درخواست دوستی
                 TetraServer.Friends.SendFriendRequest(resultRow.Info.AccountId, (result) =>
                 {
                     if (result.status == TetraServer.Friends.Result.Status.Successful)
