@@ -8,6 +8,6 @@ namespace Hokm
         DealingRemaining,
         Playing,
         RoundOver,
-        GameOver
+        MatchOver
     }
 }

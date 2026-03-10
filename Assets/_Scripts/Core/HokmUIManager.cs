@@ -5,12 +5,9 @@ using TMPro;
 using Hokm;
 
 /// <summary>
-/// UI بازی حکم — نسخه آنلاین
-/// 
-/// تفاوت کلیدی با نسخه آفلاین:
-/// - فقط بازیکن محلی (MyPlayerIndex) می‌تونه کلیک کنه
-/// - بقیه بازیکنان فقط نمایشی هستن
-/// - اکشن‌ها از طریق Request (→ NetCall) ارسال میشن
+/// Online Hokm game UI controller.
+/// Only the local player (MyPlayerIndex) can interact; other players' hands are display-only.
+/// All actions are routed through Request → NetCall pipeline.
 /// </summary>
 public class HokmUIManager : MonoBehaviour
 {
@@ -63,7 +60,22 @@ public class HokmUIManager : MonoBehaviour
             return;
         }
 
-        // Subscribe to events
+        SubscribeToEvents();
+        SetupButtons();
+
+        if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(false);
+        if (roundOverPanel != null) roundOverPanel.SetActive(false);
+    }
+
+    private void OnDestroy()
+    {
+        UnsubscribeFromEvents();
+    }
+
+    // ════════════ Event Subscription ════════════
+
+    private void SubscribeToEvents()
+    {
         session.OnPhaseChanged += HandlePhaseChanged;
         session.OnCardsDealt += HandleCardsDealt;
         session.OnTurnChanged += HandleTurnChanged;
@@ -72,23 +84,9 @@ public class HokmUIManager : MonoBehaviour
         session.OnRoundOver += HandleRoundOver;
         session.OnHakemMustChooseTrump += HandleHakemMustChooseTrump;
         session.OnTrumpChosen += HandleTrumpChosen;
-
-        // Trump buttons
-        if (btnClubs != null) btnClubs.onClick.AddListener(() => OnTrumpClicked(Suit.Clubs));
-        if (btnDiamonds != null) btnDiamonds.onClick.AddListener(() => OnTrumpClicked(Suit.Diamonds));
-        if (btnHearts != null) btnHearts.onClick.AddListener(() => OnTrumpClicked(Suit.Hearts));
-        if (btnSpades != null) btnSpades.onClick.AddListener(() => OnTrumpClicked(Suit.Spades));
-
-        // Next round button
-        if (nextRoundButton != null)
-            nextRoundButton.onClick.AddListener(OnNextRoundClicked);
-
-        // Hide panels
-        if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(false);
-        if (roundOverPanel != null) roundOverPanel.SetActive(false);
     }
 
-    private void OnDestroy()
+    private void UnsubscribeFromEvents()
     {
         if (session == null) return;
         session.OnPhaseChanged -= HandlePhaseChanged;
@@ -101,6 +99,17 @@ public class HokmUIManager : MonoBehaviour
         session.OnTrumpChosen -= HandleTrumpChosen;
     }
 
+    private void SetupButtons()
+    {
+        if (btnClubs != null) btnClubs.onClick.AddListener(() => OnTrumpClicked(Suit.Clubs));
+        if (btnDiamonds != null) btnDiamonds.onClick.AddListener(() => OnTrumpClicked(Suit.Diamonds));
+        if (btnHearts != null) btnHearts.onClick.AddListener(() => OnTrumpClicked(Suit.Hearts));
+        if (btnSpades != null) btnSpades.onClick.AddListener(() => OnTrumpClicked(Suit.Spades));
+
+        if (nextRoundButton != null)
+            nextRoundButton.onClick.AddListener(OnNextRoundClicked);
+    }
+
     // ════════════ Event Handlers ════════════
 
     private void HandlePhaseChanged(GamePhase phase)
@@ -110,26 +119,25 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleHakemMustChooseTrump(int hakemIdx, List<Card> firstFive)
     {
-        // نمایش کارت‌های حاکم
         RefreshPlayerHand(hakemIdx);
 
-        // فقط حاکم پنل انتخاب حکم رو ببینه
+        // Only Hakem sees the trump selection panel
         bool iAmHakem = (session.MyPlayerIndex == hakemIdx);
         if (trumpSelectionPanel != null)
             trumpSelectionPanel.SetActive(iAmHakem);
 
-        // حتی اگه حاکم نیستیم، نشون بدیم کی حاکمه
+        // Update all player labels with team info and Hakem badge
         for (int i = 0; i < 4; i++)
         {
-            if (playerNameTexts != null && i < playerNameTexts.Length && playerNameTexts[i] != null)
-            {
-                string hakemBadge = (i == hakemIdx) ? "HAKEM" : "";
-                int team = i % 2;
-                string name = (session.Players != null && i < session.Players.Length)
-                    ? session.Players[i].DisplayName
-                    : $"P{i}";
-                playerNameTexts[i].text = $"{name} (T{team}){hakemBadge}";
-            }
+            if (playerNameTexts == null || i >= playerNameTexts.Length || playerNameTexts[i] == null)
+                continue;
+
+            string hakemBadge = (i == hakemIdx) ? "HAKEM" : "";
+            int team = i % 2;
+            string name = (session.Players != null && i < session.Players.Length)
+                ? session.Players[i].DisplayName
+                : $"P{i}";
+            playerNameTexts[i].text = $"{name} (T{team}){hakemBadge}";
         }
     }
 
@@ -153,6 +161,7 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleTurnChanged(int playerIndex)
     {
+        // Highlight active player's turn indicator
         for (int i = 0; i < 4; i++)
         {
             if (turnIndicators != null && i < turnIndicators.Length && turnIndicators[i] != null)
@@ -167,6 +176,7 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleCardPlayed(int playerIndex, Card card)
     {
+        // Place card on the center table
         if (tableCardTexts != null && playerIndex < tableCardTexts.Length && tableCardTexts[playerIndex] != null)
         {
             tableCardTexts[playerIndex].text = card.ToEmojiString();
@@ -179,6 +189,7 @@ public class HokmUIManager : MonoBehaviour
     private void HandleTrickWon(int winnerIndex, int t0, int t1)
     {
         UpdateScore();
+        // Delay clearing to let players see the completed trick
         Invoke(nameof(ClearTable), 1.5f);
     }
 
@@ -196,7 +207,6 @@ public class HokmUIManager : MonoBehaviour
 
     private void OnTrumpClicked(Suit suit)
     {
-        // از طریق NetCall به سرور
         session.RequestChooseTrump((int)suit);
     }
 
@@ -208,16 +218,16 @@ public class HokmUIManager : MonoBehaviour
         session.RequestNextRound();
     }
 
+    /// <summary>Only the local player can play cards — remote clicks are ignored.</summary>
     private void OnCardClicked(int playerIndex, Card card)
     {
-        // فقط بازیکن محلی می‌تونه کارت بازی کنه
         if (playerIndex != session.MyPlayerIndex) return;
-
         session.RequestPlayCard(card.Id);
     }
 
     // ════════════ Hand Rendering ════════════
 
+    /// <summary>Rebuilds the card buttons for a player's hand. Destroys old buttons first.</summary>
     private void RefreshPlayerHand(int playerIndex)
     {
         if (session == null || session.Players == null) return;
@@ -226,7 +236,7 @@ public class HokmUIManager : MonoBehaviour
         Transform container = playerHandContainers[playerIndex];
         if (container == null) return;
 
-        // پاک کردن قبلی
+        // Clear existing card buttons
         for (int i = container.childCount - 1; i >= 0; i--)
             Destroy(container.GetChild(i).gameObject);
 
@@ -236,18 +246,11 @@ public class HokmUIManager : MonoBehaviour
         for (int c = 0; c < hand.Count; c++)
         {
             Card card = hand[c];
-            GameObject btnObj;
+            GameObject btnObj = (cardButtonPrefab != null)
+                ? Instantiate(cardButtonPrefab, container)
+                : CreateFallbackCardButton(container, card);
 
-            if (cardButtonPrefab != null)
-            {
-                btnObj = Instantiate(cardButtonPrefab, container);
-            }
-            else
-            {
-                btnObj = CreateFallbackCardButton(container, card);
-            }
-
-            // ست کردن متن
+            // Card label
             TextMeshProUGUI cardText = btnObj.GetComponentInChildren<TextMeshProUGUI>();
             if (cardText != null)
             {
@@ -255,20 +258,19 @@ public class HokmUIManager : MonoBehaviour
                 cardText.color = GetSuitColor(card.Suit);
             }
 
-            // ست کردن کلیک
+            // Click handler — only local player's buttons are interactable
             Button btn = btnObj.GetComponent<Button>();
             if (btn != null)
             {
                 int pIdx = playerIndex;
                 Card captured = card;
                 btn.onClick.AddListener(() => OnCardClicked(pIdx, captured));
-
-                // فقط بازیکن محلی قابل کلیکه
                 btn.interactable = (playerIndex == session.MyPlayerIndex);
             }
         }
     }
 
+    /// <summary>Highlights playable cards for the local player. Dims non-playable ones when it's their turn.</summary>
     private void RefreshPlayableHighlights()
     {
         if (session == null || session.CurrentPhase != GamePhase.Playing) return;
@@ -276,7 +278,6 @@ public class HokmUIManager : MonoBehaviour
         int myIdx = session.MyPlayerIndex;
         int currentPlayer = session.CurrentTurnIndex;
 
-        // فقط دست بازیکن محلی رو هایلایت کن
         if (playerHandContainers == null || myIdx >= playerHandContainers.Length) return;
 
         Transform container = playerHandContainers[myIdx];
@@ -296,6 +297,7 @@ public class HokmUIManager : MonoBehaviour
 
             if (myIdx == currentPlayer)
             {
+                // My turn — show which cards are legal to play
                 Card card = player.Hand[c];
                 bool isPlayable = playable.Contains(card);
                 btn.interactable = isPlayable;
@@ -303,12 +305,14 @@ public class HokmUIManager : MonoBehaviour
             }
             else
             {
+                // Not my turn — reset to neutral state
                 btn.interactable = false;
                 img.color = normalColor;
             }
         }
     }
 
+    /// <summary>Runtime fallback when no card prefab is assigned. Creates a minimal button with TMP text.</summary>
     private GameObject CreateFallbackCardButton(Transform parent, Card card)
     {
         GameObject btnObj = new GameObject($"Card_{card.ToShortString()}");

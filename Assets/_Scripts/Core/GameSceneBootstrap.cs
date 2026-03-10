@@ -10,7 +10,7 @@ namespace HokmOnline
 
         private void Start()
         {
-            // ---------- پیدا کردن HokmGameSession ----------
+            // Find HokmGameSession
             if (hokmSession == null)
             {
                 hokmSession = FindObjectOfType<HokmGameSession>();
@@ -22,14 +22,14 @@ namespace HokmOnline
                 return;
             }
 
-            // ---------- بررسی وجود GameSession از سرور ----------
+            // ---------- Check if GameSession exists from server ----------
             if (!TetraServer.HasGameSession)
             {
                 Debug.LogError("[Bootstrap] No GameSession from server! Did matchmaking complete?");
                 return;
             }
 
-            // ---------- اتصال Session ----------
+            // ---------- Bind Session ----------
             try
             {
                 Debug.Log("<color=green>[Bootstrap] Binding HokmGameSession to TetraServer...</color>");
