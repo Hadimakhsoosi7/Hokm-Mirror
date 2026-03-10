@@ -243,6 +243,21 @@ public class ProfilePanelUI : MonoBehaviour
         }
     }
 
+    public void ShowLeaderboardProfile(string accountId, string nickname, FlexData avatarData, FriendState state)
+    {
+        if (string.IsNullOrEmpty(accountId)) return;
+
+        isSelfProfile   = false;
+        targetAccountId = accountId;
+
+        SetNickname(nickname);
+        SetAvatarFromFlexData(avatarData);
+        RefreshButtons(state, false);
+
+        profilePanel.SetActive(true);
+    }
+
+
     // ========================  Static Helper  ========================
 
     // Check friend state from local Members list

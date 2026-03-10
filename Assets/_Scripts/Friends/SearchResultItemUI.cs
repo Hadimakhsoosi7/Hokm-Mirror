@@ -1,6 +1,9 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
 using Tetra;
+using Tetra.Data;
+using Newtonsoft.Json.Linq;
+using System;
 using RTLTMPro;
 
 namespace Hokm.UI
@@ -12,6 +15,7 @@ namespace Hokm.UI
         [SerializeField] private RTLTextMeshPro statusText;
         [SerializeField] private Button addButton;
         [SerializeField] private ProfileButton profileButton;
+        [SerializeField] private AvatarDatabase avatarDatabase;
 
         private TetraServer.Friends.SearchResult.Row resultRow;
 
@@ -28,6 +32,9 @@ namespace Hokm.UI
             statusText.text = row.Info.IsOnline ? "آنلاین" : "آفلاین";
             statusText.color = row.Info.IsOnline ? Color.green : Color.gray;
 
+            // ✅ لود آواتار
+            SetAvatarFromAccountInfo(row.Info);
+
             // Wire up ProfileButton
             if (profileButton != null)
             {
@@ -36,7 +43,7 @@ namespace Hokm.UI
             }
             else
             {
-                Debug.LogError("[SearchResultItemUI] ❌ profileButton is NULL! Drag it in the prefab Inspector.");
+                Debug.LogError("[SearchResultItemUI] ❌ profileButton is NULL!");
             }
 
             switch (row.State)
@@ -59,6 +66,50 @@ namespace Hokm.UI
                     break;
             }
         }
+
+        // ======================== Avatar ========================
+
+        private void SetAvatarFromAccountInfo(TetraServer.AccountInfo info)
+        {
+            if (info?.Avatar == null) return;
+            SetAvatarFromFlexData(info.Avatar);
+        }
+
+        private void SetAvatarFromFlexData(FlexData avatarData)
+        {
+            if (avatarData == null) return;
+
+            try
+            {
+                var jObj = avatarData.ToJObject();
+                if (jObj == null) return;
+
+                foreach (var prop in jObj.Properties())
+                {
+                    if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
+                    {
+                        SetAvatar(prop.Name);
+                        return;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[SearchResultItemUI] Avatar parse error: {e.Message}");
+            }
+        }
+
+        private void SetAvatar(string avatarKey)
+        {
+            if (avatarImage == null || avatarDatabase == null) return;
+            if (string.IsNullOrEmpty(avatarKey)) return;
+
+            Sprite sprite = avatarDatabase.GetSprite(avatarKey);
+            if (sprite != null)
+                avatarImage.sprite = sprite;
+        }
+
+        // ======================== Add Friend ========================
 
         private void OnAddClicked()
         {

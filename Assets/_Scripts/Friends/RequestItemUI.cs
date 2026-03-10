@@ -2,6 +2,8 @@
 using UnityEngine.UI;
 using System;
 using Tetra;
+using Tetra.Data;
+using Newtonsoft.Json.Linq;
 using RTLTMPro;
 
 namespace Hokm.UI
@@ -12,6 +14,8 @@ namespace Hokm.UI
         [SerializeField] private RTLTextMeshPro nameText;
         [SerializeField] private Button acceptButton;
         [SerializeField] private Button rejectButton;
+        [SerializeField] private ProfileButton profileButton;
+        [SerializeField] private AvatarDatabase avatarDatabase;
 
         private TetraServer.Friends.SearchResult.Row requestRow;
         private Action onHandled;
@@ -29,8 +33,57 @@ namespace Hokm.UI
 
             nameText.text = row.Info.Nickname;
 
-            // TODO: Load avatar
+            // لود آواتار
+            SetAvatarFromAccountInfo(row.Info);
+
+            // ProfileButton
+            if (profileButton != null)
+                profileButton.SetSearchResult(row);
         }
+
+        // ======================== Avatar ========================
+
+        private void SetAvatarFromAccountInfo(TetraServer.AccountInfo info)
+        {
+            if (info?.Avatar == null) return;
+            SetAvatarFromFlexData(info.Avatar);
+        }
+
+        private void SetAvatarFromFlexData(FlexData avatarData)
+        {
+            if (avatarData == null) return;
+
+            try
+            {
+                var jObj = avatarData.ToJObject();
+                if (jObj == null) return;
+
+                foreach (var prop in jObj.Properties())
+                {
+                    if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
+                    {
+                        SetAvatar(prop.Name);
+                        return;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[RequestItemUI] Avatar parse error: {e.Message}");
+            }
+        }
+
+        private void SetAvatar(string avatarKey)
+        {
+            if (avatarImage == null || avatarDatabase == null) return;
+            if (string.IsNullOrEmpty(avatarKey)) return;
+
+            Sprite sprite = avatarDatabase.GetSprite(avatarKey);
+            if (sprite != null)
+                avatarImage.sprite = sprite;
+        }
+
+        // ======================== Accept / Reject ========================
 
         private void OnAcceptClicked()
         {
@@ -41,12 +94,10 @@ namespace Hokm.UI
             {
                 if (result.status == TetraServer.Friends.Result.Status.Successful)
                 {
-                    Debug.Log("درخواست دوستی پذیرفته شد");
                     onHandled?.Invoke();
                 }
                 else
                 {
-                    Debug.LogError($"خطا در پذیرش درخواست: {result.ErrorCode}");
                     acceptButton.interactable = true;
                     rejectButton.interactable = true;
                 }
@@ -62,12 +113,10 @@ namespace Hokm.UI
             {
                 if (result.status == TetraServer.Friends.Result.Status.Successful)
                 {
-                    Debug.Log("درخواست دوستی رد شد");
                     onHandled?.Invoke();
                 }
                 else
                 {
-                    Debug.LogError($"خطا در رد درخواست: {result.ErrorCode}");
                     acceptButton.interactable = true;
                     rejectButton.interactable = true;
                 }

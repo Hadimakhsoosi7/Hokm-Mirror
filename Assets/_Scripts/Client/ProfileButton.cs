@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using Tetra;
+using Tetra.Data;
 
 using AccountInfo  = Tetra.TetraServer.AccountInfo;
 using FriendState  = Tetra.TetraServer.FriendState;
@@ -17,106 +18,94 @@ public class ProfileButton : MonoBehaviour
     private bool         isSelf;
     private bool         isReady;
 
+    // فیلدهای جایگزین برای وقتی AccountInfo نداریم (مثل لیدربورد)
+    private bool         useRawData;
+    private string       rawAccountId;
+    private string       rawNickname;
+    private FlexData     rawAvatar;
+
     private void Awake()
     {
-        Debug.Log($"[ProfileButton] Awake on '{gameObject.name}'");
-
         var btn = GetComponent<Button>();
         if (btn != null)
-        {
-            Debug.Log($"[ProfileButton] Button component FOUND on '{gameObject.name}'");
             btn.onClick.AddListener(OnClick);
-        }
-        else
-        {
-            Debug.LogWarning($"[ProfileButton] ⚠️ NO Button component on '{gameObject.name}'!");
-        }
 
         if (openSelfOnClick)
-        {
-            Debug.Log($"[ProfileButton] openSelfOnClick is ON → SetAsSelf()");
             SetAsSelf();
-        }
-        else
-        {
-            Debug.Log($"[ProfileButton] openSelfOnClick is OFF");
-        }
     }
+
+    // ======================== Set Methods ========================
 
     public void SetAsSelf()
     {
-        Debug.Log($"[ProfileButton] SetAsSelf() called on '{gameObject.name}'");
-        isSelf  = true;
-        isReady = true;
+        useRawData = false;
+        isSelf     = true;
+        isReady    = true;
     }
 
     public void SetFriend(FriendEntry friend)
     {
-        if (friend?.Info == null)
-        {
-            Debug.LogWarning($"[ProfileButton] SetFriend() → friend or Info is NULL!");
-            return;
-        }
+        if (friend?.Info == null) return;
+
         cachedInfo  = friend.Info;
         cachedState = FriendState.Accepted;
+        useRawData  = false;
         isSelf      = false;
         isReady     = true;
-        Debug.Log($"[ProfileButton] SetFriend() → {friend.Info.Nickname}");
     }
 
     public void SetSearchResult(SearchResult.Row row)
     {
-        if (row?.Info == null)
-        {
-            Debug.LogWarning($"[ProfileButton] SetSearchResult() → row or Info is NULL!");
-            return;
-        }
+        if (row?.Info == null) return;
+
         cachedInfo  = row.Info;
         cachedState = row.State;
+        useRawData  = false;
         isSelf      = false;
         isReady     = true;
-        Debug.Log($"[ProfileButton] SetSearchResult() → {row.Info.Nickname}");
     }
 
     public void SetAccountInfo(AccountInfo info, FriendState state)
     {
-        if (info == null)
-        {
-            Debug.LogWarning($"[ProfileButton] SetAccountInfo() → info is NULL!");
-            return;
-        }
+        if (info == null) return;
+
         cachedInfo  = info;
         cachedState = state;
+        useRawData  = false;
         isSelf      = false;
         isReady     = true;
-        Debug.Log($"[ProfileButton] SetAccountInfo() → {info.Nickname}");
     }
+
+    public void SetLeaderboardRow(LeaderboardRow row)
+    {
+        if (row == null) return;
+
+        rawAccountId = row.AccountId;
+        rawNickname  = row.Nickname;
+        rawAvatar    = row.AvatarFlexData;
+        cachedState  = ProfilePanelUI.GetFriendState(row.AccountId);
+        useRawData   = true;
+        isSelf       = (row.AccountId == TetraServer.AccountId);
+        isReady      = true;
+    }
+
+    // ======================== OnClick ========================
 
     private void OnClick()
     {
-        Debug.Log($"[ProfileButton] 🔘 OnClick() fired on '{gameObject.name}'");
-        Debug.Log($"[ProfileButton]   isReady={isReady}, isSelf={isSelf}, Instance={ProfilePanelUI.Instance}");
-
-        if (!isReady)
-        {
-            Debug.LogError($"[ProfileButton] ❌ isReady is FALSE! No Set method was called.");
-            return;
-        }
-
-        if (ProfilePanelUI.Instance == null)
-        {
-            Debug.LogError($"[ProfileButton] ❌ ProfilePanelUI.Instance is NULL! Is ProfilePanelUI in the scene?");
-            return;
-        }
+        if (!isReady) return;
+        if (ProfilePanelUI.Instance == null) return;
 
         if (isSelf)
         {
-            Debug.Log($"[ProfileButton] ✅ Calling ShowSelfProfile()");
             ProfilePanelUI.Instance.ShowSelfProfile();
+        }
+        else if (useRawData)
+        {
+            ProfilePanelUI.Instance.ShowLeaderboardProfile(rawAccountId, rawNickname, rawAvatar, cachedState);
         }
         else
         {
-            Debug.Log($"[ProfileButton] ✅ Calling ShowProfile() for '{cachedInfo?.Nickname}'");
             ProfilePanelUI.Instance.ShowProfile(cachedInfo, cachedState, false);
         }
     }

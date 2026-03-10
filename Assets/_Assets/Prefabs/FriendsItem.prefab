@@ -928,6 +928,7 @@ GameObject:
   - component: {fileID: 3388744216255186423}
   - component: {fileID: 6999356579965874749}
   - component: {fileID: 1877343129465182465}
+  - component: {fileID: 91913302960513206}
   m_Layer: 5
   m_Name: FriendsItem
   m_TagString: Untagged
@@ -1013,6 +1014,21 @@ MonoBehaviour:
   nameText: {fileID: 1274311910064525626}
   onlineIndicator: {fileID: 1953087501315960693}
   removeButton: {fileID: 7971994406923468689}
+  profileButton: {fileID: 91913302960513206}
+  avatarDatabase: {fileID: 11400000, guid: 2d31dee68edc47b41bf576e1a29d52d1, type: 2}
+--- !u!114 &91913302960513206
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6461233698930496570}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5517c8e120715ae4aa24117bb8794453, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProfileButton
+  openSelfOnClick: 0
 --- !u!1 &6648746959360119549
 GameObject:
   m_ObjectHideFlags: 0
