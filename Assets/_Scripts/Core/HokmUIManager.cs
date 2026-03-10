@@ -123,7 +123,7 @@ public class HokmUIManager : MonoBehaviour
         {
             if (playerNameTexts != null && i < playerNameTexts.Length && playerNameTexts[i] != null)
             {
-                string hakemBadge = (i == hakemIdx) ? " 👑" : "";
+                string hakemBadge = (i == hakemIdx) ? "HAKEM" : "";
                 int team = i % 2;
                 string name = (session.Players != null && i < session.Players.Length)
                     ? session.Players[i].DisplayName
