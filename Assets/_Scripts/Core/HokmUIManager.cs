@@ -42,6 +42,10 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private TextMeshProUGUI roundOverText;
     [SerializeField] private Button nextRoundButton;
 
+    [Header("Match Over Panel")]
+    [SerializeField] private GameObject matchOverPanel;
+    [SerializeField] private TextMeshProUGUI matchOverText;
+
     [Header("Card Button Prefab")]
     [SerializeField] private GameObject cardButtonPrefab;
 
@@ -65,12 +69,10 @@ public class HokmUIManager : MonoBehaviour
 
         if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(false);
         if (roundOverPanel != null) roundOverPanel.SetActive(false);
+        if (matchOverPanel != null) matchOverPanel.SetActive(false);
     }
 
-    private void OnDestroy()
-    {
-        UnsubscribeFromEvents();
-    }
+    private void OnDestroy() => UnsubscribeFromEvents();
 
     // ════════════ Event Subscription ════════════
 
@@ -84,6 +86,8 @@ public class HokmUIManager : MonoBehaviour
         session.OnRoundOver += HandleRoundOver;
         session.OnHakemMustChooseTrump += HandleHakemMustChooseTrump;
         session.OnTrumpChosen += HandleTrumpChosen;
+        session.OnRoundScored += HandleRoundScored;
+        session.OnMatchOver += HandleMatchOver;
     }
 
     private void UnsubscribeFromEvents()
@@ -97,6 +101,8 @@ public class HokmUIManager : MonoBehaviour
         session.OnRoundOver -= HandleRoundOver;
         session.OnHakemMustChooseTrump -= HandleHakemMustChooseTrump;
         session.OnTrumpChosen -= HandleTrumpChosen;
+        session.OnRoundScored -= HandleRoundScored;
+        session.OnMatchOver -= HandleMatchOver;
     }
 
     private void SetupButtons()
@@ -121,75 +127,60 @@ public class HokmUIManager : MonoBehaviour
     {
         RefreshPlayerHand(hakemIdx);
 
-        // Only Hakem sees the trump selection panel
         bool iAmHakem = (session.MyPlayerIndex == hakemIdx);
         if (trumpSelectionPanel != null)
             trumpSelectionPanel.SetActive(iAmHakem);
 
-        // Update all player labels with team info and Hakem badge
         for (int i = 0; i < 4; i++)
         {
             if (playerNameTexts == null || i >= playerNameTexts.Length || playerNameTexts[i] == null)
                 continue;
-
-            string hakemBadge = (i == hakemIdx) ? "HAKEM" : "";
+            string hakemBadge = (i == hakemIdx) ? " HAKEM" : "";
             int team = i % 2;
             string name = (session.Players != null && i < session.Players.Length)
-                ? session.Players[i].DisplayName
-                : $"P{i}";
+                ? session.Players[i].DisplayName : $"P{i}";
             playerNameTexts[i].text = $"{name} (T{team}){hakemBadge}";
         }
     }
 
     private void HandleTrumpChosen(Suit suit)
     {
-        if (trumpSelectionPanel != null)
-            trumpSelectionPanel.SetActive(false);
-
-        if (trumpText != null)
-            trumpText.text = $"Trump: {GetSuitEmoji(suit)}";
+        if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(false);
+        if (trumpText != null) trumpText.text = $"Trump: {GetSuitEmoji(suit)}";
     }
 
     private void HandleCardsDealt()
     {
-        for (int i = 0; i < 4; i++)
-            RefreshPlayerHand(i);
-
+        for (int i = 0; i < 4; i++) RefreshPlayerHand(i);
         ClearTable();
         UpdateScore();
     }
 
     private void HandleTurnChanged(int playerIndex)
     {
-        // Highlight active player's turn indicator
         for (int i = 0; i < 4; i++)
         {
             if (turnIndicators != null && i < turnIndicators.Length && turnIndicators[i] != null)
                 turnIndicators[i].color = (i == playerIndex) ? turnHighlight : noTurnColor;
         }
-
         RefreshPlayableHighlights();
-
         if (trickInfoText != null)
             trickInfoText.text = $"Trick {session.TrickNumber + 1}/13 | Turn: P{playerIndex}";
     }
 
     private void HandleCardPlayed(int playerIndex, Card card)
     {
-        // Place card on the center table
         if (tableCardTexts != null && playerIndex < tableCardTexts.Length && tableCardTexts[playerIndex] != null)
         {
             tableCardTexts[playerIndex].text = card.ToEmojiString();
             tableCardTexts[playerIndex].color = GetSuitColor(card.Suit);
         }
-
         RefreshPlayerHand(playerIndex);
     }
 
     private void HandleTrickWon(int winnerIndex, int t0, int t1)
     {
         UpdateScore();
-        // Delay clearing to let players see the completed trick
         Invoke(nameof(ClearTable), 1.5f);
     }
 
@@ -199,27 +190,40 @@ public class HokmUIManager : MonoBehaviour
         {
             roundOverPanel.SetActive(true);
             if (roundOverText != null)
-                roundOverText.text = $"Team {winningTeam} Wins!\n{session.Team0Tricks} - {session.Team1Tricks}";
+                roundOverText.text = $"Team {winningTeam} Wins Round!\n" +
+                    $"Tricks: {session.Team0Tricks} - {session.Team1Tricks}\n" +
+                    $"Match: {session.Team0MatchScore} - {session.Team1MatchScore}";
+        }
+    }
+
+    private void HandleRoundScored(int winTeam, int points, int totalScore)
+    {
+        UpdateScore();
+        // Round over panel already shows match score via HandleRoundOver
+    }
+
+    private void HandleMatchOver(int winningTeam)
+    {
+        if (roundOverPanel != null) roundOverPanel.SetActive(false);
+
+        if (matchOverPanel != null)
+        {
+            matchOverPanel.SetActive(true);
+            if (matchOverText != null)
+                matchOverText.text = $"🏆 Team {winningTeam} Wins the Match!\n" +
+                    $"Final: {session.Team0MatchScore} - {session.Team1MatchScore}";
         }
     }
 
     // ════════════ UI Actions ════════════
 
-    private void OnTrumpClicked(Suit suit)
-    {
-        session.RequestChooseTrump((int)suit);
-    }
+    private void OnTrumpClicked(Suit suit) => session.RequestChooseTrump((int)suit);
 
     private void OnNextRoundClicked()
     {
-        if (roundOverPanel != null)
-            roundOverPanel.SetActive(false);
-
-        // Rounds auto-start after delay — just close the panel
+        if (roundOverPanel != null) roundOverPanel.SetActive(false);
     }
 
-
-    /// <summary>Only the local player can play cards — remote clicks are ignored.</summary>
     private void OnCardClicked(int playerIndex, Card card)
     {
         if (playerIndex != session.MyPlayerIndex) return;
@@ -228,16 +232,14 @@ public class HokmUIManager : MonoBehaviour
 
     // ════════════ Hand Rendering ════════════
 
-    /// <summary>Rebuilds the card buttons for a player's hand. Destroys old buttons first.</summary>
     private void RefreshPlayerHand(int playerIndex)
     {
-        if (session == null || session.Players == null) return;
+        if (session?.Players == null) return;
         if (playerHandContainers == null || playerIndex >= playerHandContainers.Length) return;
 
         Transform container = playerHandContainers[playerIndex];
         if (container == null) return;
 
-        // Clear existing card buttons
         for (int i = container.childCount - 1; i >= 0; i--)
             Destroy(container.GetChild(i).gameObject);
 
@@ -251,7 +253,6 @@ public class HokmUIManager : MonoBehaviour
                 ? Instantiate(cardButtonPrefab, container)
                 : CreateFallbackCardButton(container, card);
 
-            // Card label
             TextMeshProUGUI cardText = btnObj.GetComponentInChildren<TextMeshProUGUI>();
             if (cardText != null)
             {
@@ -259,7 +260,6 @@ public class HokmUIManager : MonoBehaviour
                 cardText.color = GetSuitColor(card.Suit);
             }
 
-            // Click handler — only local player's buttons are interactable
             Button btn = btnObj.GetComponent<Button>();
             if (btn != null)
             {
@@ -271,49 +271,40 @@ public class HokmUIManager : MonoBehaviour
         }
     }
 
-    /// <summary>Highlights playable cards for the local player. Dims non-playable ones when it's their turn.</summary>
     private void RefreshPlayableHighlights()
     {
         if (session == null || session.CurrentPhase != GamePhase.Playing) return;
 
         int myIdx = session.MyPlayerIndex;
-        int currentPlayer = session.CurrentTurnIndex;
-
         if (playerHandContainers == null || myIdx >= playerHandContainers.Length) return;
 
         Transform container = playerHandContainers[myIdx];
         if (container == null) return;
 
         Player player = session.Players[myIdx];
-        List<Card> playable = (myIdx == currentPlayer)
-            ? session.GetPlayableCardsForPlayer(myIdx)
-            : new List<Card>();
+        List<Card> playable = (myIdx == session.CurrentTurnIndex)
+            ? session.GetPlayableCardsForPlayer(myIdx) : new List<Card>();
 
         for (int c = 0; c < container.childCount && c < player.Hand.Count; c++)
         {
             Button btn = container.GetChild(c).GetComponent<Button>();
             Image img = container.GetChild(c).GetComponent<Image>();
-
             if (btn == null || img == null) continue;
 
-            if (myIdx == currentPlayer)
+            if (myIdx == session.CurrentTurnIndex)
             {
-                // My turn — show which cards are legal to play
-                Card card = player.Hand[c];
-                bool isPlayable = playable.Contains(card);
+                bool isPlayable = playable.Contains(player.Hand[c]);
                 btn.interactable = isPlayable;
                 img.color = isPlayable ? playableColor : notPlayableColor;
             }
             else
             {
-                // Not my turn — reset to neutral state
                 btn.interactable = false;
                 img.color = normalColor;
             }
         }
     }
 
-    /// <summary>Runtime fallback when no card prefab is assigned. Creates a minimal button with TMP text.</summary>
     private GameObject CreateFallbackCardButton(Transform parent, Card card)
     {
         GameObject btnObj = new GameObject($"Card_{card.ToShortString()}");
@@ -321,10 +312,7 @@ public class HokmUIManager : MonoBehaviour
 
         RectTransform rect = btnObj.AddComponent<RectTransform>();
         rect.sizeDelta = new Vector2(70, 100);
-
-        Image img = btnObj.AddComponent<Image>();
-        img.color = Color.white;
-
+        btnObj.AddComponent<Image>().color = Color.white;
         btnObj.AddComponent<Button>();
 
         GameObject textObj = new GameObject("Text");
@@ -338,7 +326,6 @@ public class HokmUIManager : MonoBehaviour
         tmp.alignment = TextAlignmentOptions.Center;
         tmp.fontSize = 16;
         tmp.color = Color.black;
-
         return btnObj;
     }
 
@@ -348,44 +335,33 @@ public class HokmUIManager : MonoBehaviour
     {
         if (tableCardTexts == null) return;
         for (int i = 0; i < tableCardTexts.Length; i++)
-        {
-            if (tableCardTexts[i] != null)
-            {
-                tableCardTexts[i].text = "—";
-                tableCardTexts[i].color = Color.gray;
-            }
-        }
+            if (tableCardTexts[i] != null) { tableCardTexts[i].text = "—"; tableCardTexts[i].color = Color.gray; }
     }
 
     private void UpdateScore()
     {
         if (scoreText != null && session != null)
-            scoreText.text = $"Team 0: {session.Team0Tricks}  |  Team 1: {session.Team1Tricks}";
+            scoreText.text = $"T0: {session.Team0Tricks} | T1: {session.Team1Tricks}  " +
+                $"[Match: {session.Team0MatchScore}-{session.Team1MatchScore}]";
     }
 
     // ════════════ Helpers ════════════
 
-    private Color GetSuitColor(Suit suit)
+    private Color GetSuitColor(Suit suit) => suit switch
     {
-        switch (suit)
-        {
-            case Suit.Hearts: return Color.red;
-            case Suit.Diamonds: return new Color(1f, 0.5f, 0f);
-            case Suit.Clubs: return new Color(0.1f, 0.5f, 0.1f);
-            case Suit.Spades: return new Color(0.1f, 0.1f, 0.3f);
-            default: return Color.black;
-        }
-    }
+        Suit.Hearts => Color.red,
+        Suit.Diamonds => new Color(1f, 0.5f, 0f),
+        Suit.Clubs => new Color(0.1f, 0.5f, 0.1f),
+        Suit.Spades => new Color(0.1f, 0.1f, 0.3f),
+        _ => Color.black
+    };
 
-    private string GetSuitEmoji(Suit suit)
+    private string GetSuitEmoji(Suit suit) => suit switch
     {
-        switch (suit)
-        {
-            case Suit.Clubs: return "♣";
-            case Suit.Diamonds: return "♦";
-            case Suit.Hearts: return "♥";
-            case Suit.Spades: return "♠";
-            default: return "?";
-        }
-    }
+        Suit.Clubs => "♣",
+        Suit.Diamonds => "♦",
+        Suit.Hearts => "♥",
+        Suit.Spades => "♠",
+        _ => "?"
+    };
 }
