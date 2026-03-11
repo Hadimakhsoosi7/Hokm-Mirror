@@ -12,78 +12,116 @@ public class TurnTimerUI : MonoBehaviour
     [SerializeField] private Color warningColor = Color.yellow;
     [SerializeField] private Color dangerColor = Color.red;
 
-    private float totalDuration, remainingTime;
-    private bool isActive, subscribed;
+    private TurnTimerManager _mgr;
+    private float _totalDuration;
+    private float _startRealtime;
+    private bool _isRunning;
+    private bool _subscribed;
 
-    void OnEnable() => Subscribe();
+    // ═══════════════════════════════════════════
+    void OnEnable()
+    {
+        if (timerPanel) timerPanel.SetActive(true);
+        ShowIdle();
+        TrySubscribe();
+    }
+
     void OnDisable() => Unsubscribe();
 
     void Update()
     {
-        if (!subscribed) Subscribe();
-        if (!isActive) return;
-
-        remainingTime -= Time.deltaTime;
-        if (remainingTime <= 0f)
+        if (!_subscribed || _mgr == null)
         {
-            remainingTime = 0f;
-            isActive = false;
-            UpdateDisplay(0f);
-            if (timerPanel) timerPanel.SetActive(false);
-            return;
+            _mgr = null;
+            _subscribed = false;
+            TrySubscribe();
         }
-        UpdateDisplay(remainingTime);
+
+        if (!_isRunning && _mgr != null && _mgr.IsRunning)
+        {
+            float rem = _mgr.Remaining;
+            float tot = _mgr.TotalDuration;
+            if (rem > 0f)
+            {
+                _totalDuration = tot;
+                _startRealtime = Time.realtimeSinceStartup - (tot - rem);
+                _isRunning = true;
+            }
+        }
+
+        if (_isRunning)
+        {
+            float elapsed = Time.realtimeSinceStartup - _startRealtime;
+            float remaining = Mathf.Max(0f, _totalDuration - elapsed);
+
+            UpdateDisplay(remaining);
+
+            if (remaining <= 0f)
+            {
+                _isRunning = false;
+                ShowIdle();
+            }
+        }
     }
+    // ═══════════════════════════════════════════
 
-    private void Subscribe()
+    private void TrySubscribe()
     {
-        if (subscribed) return;
-        var m = TurnTimerManager.I;
-        if (m == null) return;
+        if (_subscribed) return;
+        _mgr = TurnTimerManager.I;
+        if (_mgr == null) return;
 
-        m.OnTimerStarted += OnStarted;
-        m.OnTimerTick += OnTick;
-        m.OnTimerExpired += OnExpired;
-        subscribed = true;
+        _mgr.OnTimerStarted += OnStarted;
+        _mgr.OnTimerStopped += OnStopped;
+        _subscribed = true;
     }
 
     private void Unsubscribe()
     {
-        if (!subscribed) return;
-        var m = TurnTimerManager.I;
-        if (m == null) return;
-
-        m.OnTimerStarted -= OnStarted;
-        m.OnTimerTick -= OnTick;
-        m.OnTimerExpired -= OnExpired;
-        subscribed = false;
+        if (!_subscribed || _mgr == null) return;
+        _mgr.OnTimerStarted -= OnStarted;
+        _mgr.OnTimerStopped -= OnStopped;
+        _mgr = null;
+        _subscribed = false;
     }
 
     private void OnStarted(TimerType type, float duration)
     {
-        totalDuration = duration;
-        remainingTime = duration;
-        isActive = true;
-        if (timerPanel) timerPanel.SetActive(true);
+        _totalDuration = duration;
+        _startRealtime = Time.realtimeSinceStartup;
+        _isRunning = true;
         UpdateDisplay(duration);
     }
 
-    private void OnTick(float remaining, float total) { }
-
-    private void OnExpired(TimerType type)
+    private void OnStopped()
     {
-        isActive = false;
-        if (timerPanel) timerPanel.SetActive(false);
+        _isRunning = false;
+        ShowIdle();
     }
 
-    private void UpdateDisplay(float t)
+    private void ShowIdle()
     {
-        if (timerText) timerText.text = Mathf.CeilToInt(t).ToString();
-
-        if (fillImage && totalDuration > 0f)
+        if (timerText) timerText.text = "--";
+        if (fillImage)
         {
-            fillImage.fillAmount = t / totalDuration;
-            fillImage.color = t > 5f ? normalColor : t > 3f ? warningColor : dangerColor;
+            fillImage.fillAmount = 1f;
+            fillImage.color = normalColor;
+        }
+    }
+
+    private void UpdateDisplay(float remaining)
+    {
+        int seconds = Mathf.CeilToInt(remaining);   // ★ اینجا int بود نه in
+        if (timerText) timerText.text = seconds.ToString();
+
+        if (fillImage && _totalDuration > 0f)
+        {
+            float ratio = remaining / _totalDuration;
+            fillImage.fillAmount = ratio;
+
+            fillImage.color = remaining > 5f ? normalColor
+                            : remaining > 3f ? warningColor
+                            : dangerColor;
         }
     }
 

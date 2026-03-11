@@ -24,19 +24,27 @@ public class TurnTimerManager : MonoBehaviour
     // ── State ──
     private ITimerCallback _callback;
     private TimerType _activeType;
-    private float _total, _elapsed;
+    private float _total;
+    private float _startRealtime;
     private bool _running;
     private Coroutine _co;
 
     public bool IsRunning => _running;
-    public float Remaining => Mathf.Max(0f, _total - _elapsed);
     public float TotalDuration => _total;
     public TimerType ActiveTimerType => _activeType;
+
+    // ★ Remaining بر اساس realtime — حتی بدون فوکوس درسته
+    public float Remaining => _running
+        ? Mathf.Max(0f, _total - (Time.realtimeSinceStartup - _startRealtime))
+        : 0f;
 
     void Awake()
     {
         if (_i != null && _i != this) { Destroy(gameObject); return; }
         _i = this;
+
+        // ★ اجازه بده حتی بدون فوکوس هم اجرا بشه
+        Application.runInBackground = true;
     }
 
     public void Initialize(ITimerCallback callback) => _callback = callback;
@@ -46,7 +54,7 @@ public class TurnTimerManager : MonoBehaviour
         Stop();
         _activeType = type;
         _total = duration;
-        _elapsed = 0f;
+        _startRealtime = Time.realtimeSinceStartup;
         _callback = callback;
         _running = true;
 
@@ -64,20 +72,29 @@ public class TurnTimerManager : MonoBehaviour
 
     private IEnumerator CO_Countdown()
     {
-        while (_elapsed < _total)
+        // ★ از WaitForSecondsRealtime استفاده میکنیم — بدون فوکوس هم کار میکنه
+        while (_running)
         {
-            yield return new WaitForSeconds(0.1f);
-            _elapsed += 0.1f;
-            OnTimerTick?.Invoke(Mathf.Max(0f, _total - _elapsed), _total);
+            yield return new WaitForSecondsRealtime(0.1f);
+
+            float elapsed = Time.realtimeSinceStartup - _startRealtime;
+            float remaining = Mathf.Max(0f, _total - elapsed);
+
+            OnTimerTick?.Invoke(remaining, _total);
+
+            if (remaining <= 0f) break;
         }
+
+        if (!_running) yield break; // Stop() زده شده
 
         _running = false;
         _co = null;
+
         OnTimerExpired?.Invoke(_activeType);
         OnTimerStopped?.Invoke();
 
         float grace = TurnTimerConfig.I != null ? TurnTimerConfig.I.gracePeriod : 1f;
-        yield return new WaitForSeconds(grace);
+        yield return new WaitForSecondsRealtime(grace);
         _callback?.OnTimerExpired(_activeType);
     }
 
