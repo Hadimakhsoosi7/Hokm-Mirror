@@ -239,11 +239,11 @@ namespace Tetra.Core
             catch (Exception e)
             {
                 return "None";
-            }
+            }*/
 #else
             return "NONE";
 #endif
-        }
+            }
         static string BytesToHex(byte[] bytes)
         {
             var sb = new StringBuilder(bytes.Length * 2);
