@@ -33,7 +33,6 @@ public class TurnTimerManager : MonoBehaviour
     public float TotalDuration => _total;
     public TimerType ActiveTimerType => _activeType;
 
-    // ★ Remaining بر اساس realtime — حتی بدون فوکوس درسته
     public float Remaining => _running
         ? Mathf.Max(0f, _total - (Time.realtimeSinceStartup - _startRealtime))
         : 0f;
@@ -43,7 +42,6 @@ public class TurnTimerManager : MonoBehaviour
         if (_i != null && _i != this) { Destroy(gameObject); return; }
         _i = this;
 
-        // ★ اجازه بده حتی بدون فوکوس هم اجرا بشه
         Application.runInBackground = true;
     }
 
@@ -72,7 +70,6 @@ public class TurnTimerManager : MonoBehaviour
 
     private IEnumerator CO_Countdown()
     {
-        // ★ از WaitForSecondsRealtime استفاده میکنیم — بدون فوکوس هم کار میکنه
         while (_running)
         {
             yield return new WaitForSecondsRealtime(0.1f);
@@ -85,7 +82,7 @@ public class TurnTimerManager : MonoBehaviour
             if (remaining <= 0f) break;
         }
 
-        if (!_running) yield break; // Stop() زده شده
+        if (!_running) yield break;
 
         _running = false;
         _co = null;

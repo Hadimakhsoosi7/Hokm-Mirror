@@ -111,7 +111,7 @@ public class TurnTimerUI : MonoBehaviour
 
     private void UpdateDisplay(float remaining)
     {
-        int seconds = Mathf.CeilToInt(remaining);   // ★ اینجا int بود نه in
+        int seconds = Mathf.CeilToInt(remaining);   
         if (timerText) timerText.text = seconds.ToString();
 
         if (fillImage && _totalDuration > 0f)

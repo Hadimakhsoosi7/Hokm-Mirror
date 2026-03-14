@@ -61,14 +61,12 @@ public partial class HokmGameSession
         TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
     }
 
-    /// بقیه بازیکنا ۵ تا، بعد همه ۴+۴ تا
+    
     private void DealRemainingCards()
     {
-        // ۵ کارت به بقیه
         for (int i = 1; i < PLAYER_COUNT; i++)
             players[(hakemIndex + i) % PLAYER_COUNT].AddCards(deck.Deal(5));
 
-        // دو دور ۴ تایی برای همه
         for (int round = 0; round < 2; round++)
             for (int i = 0; i < PLAYER_COUNT; i++)
                 players[(hakemIndex + i) % PLAYER_COUNT].AddCards(deck.Deal(4));
@@ -91,12 +89,10 @@ public partial class HokmGameSession
 
         yield return IEWait(HokmMatchConfig.I.RoundEndDelay);
 
-        // بررسی پایان مسابقه
         int target = HokmMatchConfig.I.TargetScore;
         if (team0MatchScore >= target) { EndMatch(0); yield break; }
         if (team1MatchScore >= target) { EndMatch(1); yield break; }
 
-        // راند بعدی
         if (lastRoundWinnerTeam != players[hakemIndex].TeamIndex)
             hakemIndex = (hakemIndex + 1) % PLAYER_COUNT;
 
