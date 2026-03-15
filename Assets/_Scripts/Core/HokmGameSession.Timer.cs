@@ -18,6 +18,7 @@ public partial class HokmGameSession
     private void HandleTrumpTimeout()
     {
         if (currentPhase != GamePhase.ChoosingTrump) return;
+        if (IsBot(hakemIndex)) return;
         if (MyPlayerIndex != hakemIndex) return;
 
         int suit = UnityEngine.Random.Range(0, 4);
@@ -25,9 +26,11 @@ public partial class HokmGameSession
         NetCall("Net_ChooseTrump", suit);
     }
 
+
     private void HandlePlayCardTimeout()
     {
         if (currentPhase != GamePhase.Playing) return;
+        if (IsBot(currentTurnIndex)) return;
         if (MyPlayerIndex != currentTurnIndex) return;
 
         var playable = GetPlayableCardsForPlayer(MyPlayerIndex);

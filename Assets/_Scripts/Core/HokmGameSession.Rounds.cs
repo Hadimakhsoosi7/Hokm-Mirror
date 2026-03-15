@@ -14,6 +14,8 @@ public partial class HokmGameSession
             players[i] = new Player(i, name);
         }
 
+        InitBots();
+
         team0MatchScore = 0;
         team1MatchScore = 0;
         TurnTimerManager.I.Initialize(this);
@@ -39,7 +41,11 @@ public partial class HokmGameSession
 
         SetPhase(GamePhase.ChoosingTrump);
         OnHakemMustChooseTrump?.Invoke(hakemIndex, new List<Card>(firstFive));
-        TurnTimerManager.I.StartTimer(TimerType.ChoosingTrump, TurnTimerConfig.I.chooseTrumpDuration, this);
+
+        if (IsBot(hakemIndex))
+            TryBotAction();
+        else
+            TurnTimerManager.I.StartTimer(TimerType.ChoosingTrump, TurnTimerConfig.I.chooseTrumpDuration, this);
     }
 
     private IEnumerator IE_DealAndStartPlay()
@@ -58,7 +64,11 @@ public partial class HokmGameSession
         currentTurnIndex = hakemIndex;
         currentTrick = new TrickManager(trumpSuit);
         OnTurnChanged?.Invoke(currentTurnIndex);
-        TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
+
+        if (IsBot(currentTurnIndex))
+            TryBotAction();
+        else
+            TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
     }
 
     

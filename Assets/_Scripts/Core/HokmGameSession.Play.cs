@@ -63,7 +63,12 @@ public partial class HokmGameSession
         {
             currentTurnIndex = (currentTurnIndex + 1) % PLAYER_COUNT;
             OnTurnChanged?.Invoke(currentTurnIndex);
-            TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
+
+            // ← تغییر اینجا
+            if (IsBot(currentTurnIndex))
+                TryBotAction();
+            else
+                TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
         }
     }
 
@@ -84,6 +89,11 @@ public partial class HokmGameSession
         currentTrick = new TrickManager(trumpSuit);
         currentTurnIndex = winner;
         OnTurnChanged?.Invoke(currentTurnIndex);
-        TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
+
+        // ← تغییر اینجا
+        if (IsBot(currentTurnIndex))
+            TryBotAction();
+        else
+            TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
     }
 }
