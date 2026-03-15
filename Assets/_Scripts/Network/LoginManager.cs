@@ -10,7 +10,7 @@ public class LoginManager : MonoBehaviour
     [SerializeField] private Slider progressBar;
 
     [Header("Settings")]
-    [SerializeField] private string menuSceneName = "MenuScene";
+    [SerializeField] private string menuSceneName = "MenuScene 1";
 
     private void Start()
     {
