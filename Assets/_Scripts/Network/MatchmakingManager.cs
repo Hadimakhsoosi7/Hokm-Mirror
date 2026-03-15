@@ -4,7 +4,6 @@ using UnityEngine.SceneManagement;
 using Tetra;
 using Tetra.Data;
 using System.Collections;
-using TMPro;
 
 public class MatchmakingManager : MonoBehaviour
 {
@@ -14,16 +13,8 @@ public class MatchmakingManager : MonoBehaviour
     public Sprite questionMarkSprite;
     public Sprite checkmarkSprite;
 
-    [Header("Timer Display")]
-    [SerializeField] private TMP_Text timerText;
-
     private TetraServer.Lobby currentLobby;
     private bool isMatching = false;
-    private float matchTimer = 0f;
-    private bool timerStarted = false;
-
-    // تعداد بازیکن واقعی — بقیه بات هستن
-    public static int RealPlayerCount { get; private set; } = 0;
 
     void Start()
     {
@@ -31,57 +22,48 @@ public class MatchmakingManager : MonoBehaviour
             matchmakingPanel.SetActive(false);
     }
 
-    void Update()
-    {
-        if (!timerStarted) return;
-
-        matchTimer += Time.deltaTime;
-
-        if (timerText != null)
-            timerText.text = Mathf.CeilToInt(matchTimer).ToString();
-    }
-
     public void StartMatchmaking()
     {
+        Debug.Log("<color=yellow>StartMatchmaking() was called by the button!</color>");
+
         if (!TetraServer.IsConnected)
         {
-            Debug.LogError("TetraServer is NOT connected!");
+            Debug.LogError("Error: TetraServer is NOT connected yet!");
             return;
         }
 
-        if (isMatching) return;
+        if (isMatching)
+        {
+            Debug.LogWarning("Warning: isMatching is already true. Blocked double-click.");
+            return;
+        }
 
         isMatching = true;
         matchmakingPanel.SetActive(true);
         UpdateUI(0);
 
-        matchTimer = 0f;
-        timerStarted = true;
+        Debug.Log("<color=cyan>Sending Match.Make request to server...</color>");
 
         FlexData inputFlexData = new FlexData();
 
         TetraServer.Match.Make("main", inputFlexData,
-            (matchResult) =>
-            {
+            (matchResult) => {
+                Debug.Log($"Match callback received! Status: {matchResult.Status}");
+
                 if (matchResult.Status == Status.Success)
                 {
-                    Debug.Log("Match Success!");
-                    timerStarted = false;
-
-                    RealPlayerCount = currentLobby != null ? currentLobby.Members.Count : 1;
-
+                    Debug.Log("Match Success! Waiting for Server Session...");
                     StartCoroutine(WaitForGameSession());
                 }
                 else
                 {
                     Debug.LogError("Matchmaking Failed!");
                     isMatching = false;
-                    timerStarted = false;
                     matchmakingPanel.SetActive(false);
                 }
             },
-            (lobby) =>
-            {
+            (lobby) => {
+                Debug.Log($"Lobby callback received! Players inside: {lobby.Members.Count}");
                 HandleActiveLobby(lobby);
             });
     }
@@ -103,26 +85,37 @@ public class MatchmakingManager : MonoBehaviour
 
     private void OnPlayerJoined(TetraServer.Lobby.Member member)
     {
+        Debug.Log($"Player joined! Total: {currentLobby.Members.Count}");
         UpdateUI(currentLobby.Members.Count);
     }
 
     private void OnPlayerLeft(TetraServer.Lobby.Member member)
     {
+        Debug.Log($"Player left! Total: {currentLobby.Members.Count}");
         UpdateUI(currentLobby.Members.Count);
     }
 
     private void UpdateUI(int playerCount)
     {
+        int displayCount = Mathf.Min(playerCount, 4);
+
         for (int i = 0; i < 4; i++)
         {
             if (playerSlots != null && i < playerSlots.Length)
-                playerSlots[i].sprite = i < playerCount ? checkmarkSprite : questionMarkSprite;
+            {
+                if (i < displayCount)
+                    playerSlots[i].sprite = checkmarkSprite;
+                else
+                    playerSlots[i].sprite = questionMarkSprite;
+            }
         }
     }
 
     private IEnumerator WaitForGameSession()
     {
         yield return new WaitUntil(() => TetraServer.HasGameSession);
+
+        Debug.Log("<color=green>Server created GameSession! Going to GameScene...</color>");
 
         if (currentLobby != null)
         {
