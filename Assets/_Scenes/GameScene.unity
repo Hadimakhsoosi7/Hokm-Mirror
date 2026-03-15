@@ -1592,6 +1592,7 @@ MonoBehaviour:
   cardSpriteData: {fileID: 11400000, guid: 126edf120cfad2a4391b183e404857b4, type: 2}
   cardPrefab: {fileID: 6375131714136882997, guid: 9f8b52f11f2d27b479dd4dbd82276e4b, type: 3}
   deckSpawnPoint: {fileID: 1357134685}
+  cardParent: {fileID: 0}
   handSplines:
   - {fileID: 1452321894}
   - {fileID: 1781772710}
@@ -1818,7 +1819,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: -90}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -650, y: 0}
+  m_AnchoredPosition: {x: -545, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &639108640
@@ -2011,7 +2012,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &647815194
 RectTransform:
   m_ObjectHideFlags: 0
@@ -4097,7 +4098,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 180}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 850}
+  m_AnchoredPosition: {x: 0, y: 750}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1396409595
@@ -4129,23 +4130,23 @@ MonoBehaviour:
   - m_EditModeType: 1
     m_Knots:
     - Position:
-        x: -470
+        x: -450
         y: 0
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -47.26521
+        z: -45.276924
       TangentOut:
         x: 0
         y: 0
-        z: 47.26521
+        z: 45.276924
       Rotation:
         value:
-          x: -0.5257818
-          y: 0.4728144
-          z: -0.4728144
-          w: 0.52578175
+          x: 0.5268851
+          y: -0.47158468
+          z: 0.47158468
+          w: -0.5268851
     - Position:
         x: 0
         y: 50
@@ -4153,35 +4154,35 @@ MonoBehaviour:
       TangentIn:
         x: -0
         y: -0
-        z: -156.66666
+        z: -150
       TangentOut:
         x: 0
         y: 0
-        z: 156.66666
+        z: 150
       Rotation:
         value:
-          x: -0.5
-          y: 0.50000006
-          z: -0.5
-          w: 0.50000006
+          x: 0.50000006
+          y: -0.5
+          z: 0.50000006
+          w: -0.5
     - Position:
-        x: 470
+        x: 450
         y: 0
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -47.26521
+        z: -45.276924
       TangentOut:
         x: 0
         y: 0
-        z: 47.26521
+        z: 45.276924
       Rotation:
         value:
-          x: -0.4728144
-          y: 0.52578175
-          z: -0.5257818
-          w: 0.4728144
+          x: 0.47158468
+          y: -0.5268851
+          z: 0.5268851
+          w: -0.47158468
     m_MetaData:
     - Mode: 0
       Tension: 0.5
@@ -4409,7 +4410,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: -950}
+  m_AnchoredPosition: {x: 0, y: -850}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1452321894
@@ -4441,23 +4442,23 @@ MonoBehaviour:
   - m_EditModeType: 1
     m_Knots:
     - Position:
-        x: -490
+        x: -450
         y: 0
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -49.25444
+        z: -45.276924
       TangentOut:
         x: 0
         y: 0
-        z: 49.25444
+        z: 45.276924
       Rotation:
         value:
-          x: 0.5247651
-          y: -0.47394255
-          z: 0.4739426
-          w: -0.52476513
+          x: 0.52688515
+          y: -0.47158462
+          z: 0.47158474
+          w: -0.52688503
     - Position:
         x: 0
         y: 50
@@ -4465,35 +4466,35 @@ MonoBehaviour:
       TangentIn:
         x: -0
         y: -0
-        z: -163.33331
+        z: -150
       TangentOut:
         x: 0
         y: 0
-        z: 163.33331
+        z: 150
       Rotation:
         value:
-          x: 0.50000006
-          y: -0.49999994
-          z: 0.50000006
-          w: -0.49999994
+          x: -0.5
+          y: 0.5
+          z: -0.5
+          w: 0.5
     - Position:
-        x: 490
+        x: 450
         y: 0
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -49.25444
+        z: -45.276924
       TangentOut:
         x: 0
         y: 0
-        z: 49.25444
+        z: 45.276924
       Rotation:
         value:
-          x: -0.47394246
-          y: 0.52476513
-          z: -0.5247651
-          w: 0.47394273
+          x: -0.47158468
+          y: 0.5268851
+          z: -0.5268851
+          w: 0.47158468
     m_MetaData:
     - Mode: 0
       Tension: 0.5
@@ -5476,7 +5477,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 90}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 650, y: 0}
+  m_AnchoredPosition: {x: 545, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1781772710

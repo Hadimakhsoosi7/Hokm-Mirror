@@ -70,7 +70,14 @@ public class HokmUIManager : MonoBehaviour
         if (matchOverPanel != null) matchOverPanel.SetActive(false);
     }
 
-    private void OnDestroy() => UnsubscribeFromEvents();
+    private void OnDestroy()
+    {
+        if (dealAnimator != null)
+            dealAnimator.OnLocalCardPlayed -= OnLocalCardPlayed;
+
+        UnsubscribeFromEvents();
+    }
+
 
     // ════════════ Event Subscription ════════════
 
@@ -129,10 +136,14 @@ public class HokmUIManager : MonoBehaviour
     private void HandleDealClearAll()
     {
         if (dealAnimator != null)
+        {
+            dealAnimator.OnLocalCardPlayed -= OnLocalCardPlayed;
             dealAnimator.ClearAll();
+        }
 
         ClearTable();
     }
+
 
     private void HandleDealBatch(int playerIndex, List<Card> cards, bool faceUp)
     {
@@ -150,12 +161,18 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleDealAllDone()
     {
-        // پخش تمام شد — دکمه‌های کارت بازیکن محلی رو فعال کن
+        // پخش تمام شد — با سیستم جدید CardInteraction نیازی به SetupCardButtons نیست
+        // فقط event رو وصل کن تا وقتی کارت بازی شد خبردار بشیم
         if (dealAnimator != null)
-            dealAnimator.SetupCardButtons(session.MyPlayerIndex, OnCardClicked);
+            dealAnimator.OnLocalCardPlayed += OnLocalCardPlayed;
 
         UpdateScore();
     }
+    private void OnLocalCardPlayed(Card card)
+    {
+        session.RequestPlayCard(card.Id);
+    }
+
 
     // ════════════ Event Handlers ════════════
 

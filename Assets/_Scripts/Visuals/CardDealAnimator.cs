@@ -23,8 +23,15 @@ public class CardDealAnimator : MonoBehaviour
     [SerializeField] private float delayBetweenCards = 0.1f;
     [SerializeField] private LeanTweenType dealEase = LeanTweenType.easeOutQuad;
 
+    [Header("Interaction")]
+    [SerializeField] private RectTransform tableDropZone;
+    [SerializeField] private Canvas canvas;
+
     private List<CardView>[] _handCards = new List<CardView>[4];
     private int _localPlayerIndex;
+
+    // Event: وقتی بازیکن محلی کارتی رو بازی میکنه
+    public event Action<Card> OnLocalCardPlayed;
 
     public void Initialize(int localPlayerIndex)
     {
@@ -38,20 +45,14 @@ public class CardDealAnimator : MonoBehaviour
         return (playerIndex - _localPlayerIndex + 4) % 4;
     }
 
-    /// <summary>
-    /// World position روی اسپلاین با استفاده از SplineUtility
-    /// </summary>
     private void EvaluateSplineWorld(SplineContainer container, float t,
         out Vector3 worldPos, out Vector3 worldTangent)
     {
-        // SplineUtility.Evaluate با native spline و localToWorld matrix
         var spline = container.Spline;
-        Unity.Mathematics.float4x4 localToWorld = (Unity.Mathematics.float4x4)container.transform.localToWorldMatrix;
 
         Unity.Mathematics.float3 pos, tan, up;
         SplineUtility.Evaluate(spline, t, out pos, out tan, out up);
 
-        // pos از Evaluate در local space اسپلاینه — دستی transform کن
         worldPos = container.transform.TransformPoint(new Vector3(pos.x, pos.y, pos.z));
         worldTangent = container.transform.TransformDirection(new Vector3(tan.x, tan.y, tan.z)).normalized;
     }
@@ -84,15 +85,14 @@ public class CardDealAnimator : MonoBehaviour
             yield break;
         }
 
-        // parent برای کارت‌ها: اگه cardParent ست نشده، از deckSpawnPoint.parent استفاده کن
         Transform parent = cardParent != null ? cardParent : deckSpawnPoint.parent;
         SplineContainer spline = handSplines[seat];
+        bool isLocalPlayer = (playerIndex == _localPlayerIndex);
 
         for (int i = 0; i < cards.Count; i++)
         {
             var card = cards[i];
 
-            // ساخت کارت — child یه parent ثابت، نه اسپلاین
             CardView cv = Instantiate(cardPrefab, parent);
 
             if (cv == null)
@@ -108,17 +108,20 @@ public class CardDealAnimator : MonoBehaviour
             cv.Init(card, cardSpriteData, faceUp);
             _handCards[playerIndex].Add(cv);
 
-            // محاسبه world position هدف روی اسپلاین
+            // فقط برای بازیکن محلی CardInteraction اضافه کن
+            if (isLocalPlayer)
+            {
+                var interaction = cv.gameObject.AddComponent<CardInteraction>();
+                interaction.Setup(cv, tableDropZone, canvas);
+                interaction.OnCardPlayed += HandleCardPlayed;
+            }
+
             float t = GetSplineT(playerIndex, _handCards[playerIndex].Count - 1);
             Vector3 worldTarget, worldTangent;
             EvaluateSplineWorld(spline, t, out worldTarget, out worldTangent);
 
             float targetRot = GetCardRotation(worldTangent, seat);
-
-            // تبدیل world target به local نسبت به parent کارت
             Vector3 localTarget = parent.InverseTransformPoint(worldTarget);
-
-            Debug.Log($"[DEAL] Card {i} -> world={worldTarget}, local={localTarget}, rot={targetRot}, t={t}");
 
             LeanTween.moveLocal(cv.gameObject, localTarget, dealDuration).setEase(dealEase);
             LeanTween.scale(cv.gameObject, Vector3.one, dealDuration).setEase(dealEase);
@@ -128,6 +131,11 @@ public class CardDealAnimator : MonoBehaviour
         }
 
         yield return RepositionHand(playerIndex);
+
+        // بعد از reposition، موقعیت استراحت کارت‌ها رو به interaction بده
+        if (isLocalPlayer)
+            SyncInteractionRestPositions(playerIndex);
+
         Debug.Log($"[DEAL] DealCardsToPlayer DONE for player {playerIndex}");
     }
 
@@ -145,7 +153,6 @@ public class CardDealAnimator : MonoBehaviour
 
             float targetRot = GetCardRotation(worldTangent, seat);
 
-            // تبدیل به local نسبت به parent واقعی کارت
             Transform cardParentTransform = hand[i].transform.parent;
             Vector3 localTarget = cardParentTransform.InverseTransformPoint(worldTarget);
 
@@ -154,6 +161,54 @@ public class CardDealAnimator : MonoBehaviour
         }
 
         yield return new WaitForSeconds(0.25f);
+
+        // بعد از reposition، موقعیت‌ها رو sync کن
+        if (playerIndex == _localPlayerIndex)
+            SyncInteractionRestPositions(playerIndex);
+    }
+
+    /// <summary>
+    /// موقعیت استراحت هر کارت رو به CardInteraction اطلاع بده
+    /// </summary>
+    private void SyncInteractionRestPositions(int playerIndex)
+    {
+        int seat = ToSeatIndex(playerIndex);
+        SplineContainer spline = handSplines[seat];
+        List<CardView> hand = _handCards[playerIndex];
+
+        for (int i = 0; i < hand.Count; i++)
+        {
+            var interaction = hand[i].GetComponent<CardInteraction>();
+            if (interaction == null) continue;
+
+            float t = GetSplineT(playerIndex, i);
+            Vector3 worldTarget, worldTangent;
+            EvaluateSplineWorld(spline, t, out worldTarget, out worldTangent);
+
+            Transform cardParentTransform = hand[i].transform.parent;
+            Vector3 localTarget = cardParentTransform.InverseTransformPoint(worldTarget);
+
+            interaction.UpdateRestPosition(localTarget);
+        }
+    }
+
+    private void HandleCardPlayed(CardInteraction interaction)
+    {
+        Card card = interaction.CardView.Card;
+
+        // کارت رو از دست حذف کن
+        RemoveCard(_localPlayerIndex, card);
+
+        // انیمیشن رفتن به میز
+        Vector3 tableWorldPos = tableDropZone.position;
+        interaction.AnimateToTable(tableWorldPos, 0.3f, () =>
+        {
+            // بعد از انیمیشن، reposition بقیه کارت‌ها
+            StartCoroutine(RepositionHand(_localPlayerIndex));
+        });
+
+        // به بیرون اطلاع بده
+        OnLocalCardPlayed?.Invoke(card);
     }
 
     private float GetSplineT(int playerIndex, int cardIndex)
@@ -212,29 +267,6 @@ public class CardDealAnimator : MonoBehaviour
 
     public List<CardView> GetHand(int playerIndex) => _handCards[playerIndex];
 
-    public void SetupCardButtons(int playerIndex, System.Action<int, Card> onClick)
-    {
-        bool isLocal = (playerIndex == _localPlayerIndex);
-        foreach (var cv in _handCards[playerIndex])
-        {
-            var btn = cv.GetComponent<UnityEngine.UI.Button>();
-            if (btn == null) continue;
-
-            btn.onClick.RemoveAllListeners();
-            if (isLocal)
-            {
-                Card captured = cv.Card;
-                int pIdx = playerIndex;
-                btn.onClick.AddListener(() => onClick(pIdx, captured));
-                btn.interactable = true;
-            }
-            else
-            {
-                btn.interactable = false;
-            }
-        }
-    }
-
     public void UpdatePlayableState(int playerIndex, List<Card> playableCards, bool isMyTurn)
     {
         var hand = _handCards[playerIndex];
@@ -246,15 +278,21 @@ public class CardDealAnimator : MonoBehaviour
 
         foreach (var cv in hand)
         {
-            var btn = cv.GetComponent<UnityEngine.UI.Button>();
-            if (btn == null) continue;
-
             bool canPlay = isMyTurn && playableIds.Contains(cv.Card.Id);
-            btn.interactable = canPlay;
 
-            var img = cv.GetComponent<UnityEngine.UI.Image>();
-            if (img != null)
-                img.color = canPlay ? Color.white : new Color(0.6f, 0.6f, 0.6f, 1f);
+            // از CardInteraction استفاده کن اگه وجود داره
+            var interaction = cv.GetComponent<CardInteraction>();
+            if (interaction != null)
+            {
+                interaction.SetPlayable(canPlay);
+            }
+            else
+            {
+                // برای بازیکنای دیگه که interaction ندارن
+                var img = cv.GetComponent<UnityEngine.UI.Image>();
+                if (img != null)
+                    img.color = canPlay ? Color.white : new Color(0.6f, 0.6f, 0.6f, 1f);
+            }
         }
     }
 }
