@@ -29,13 +29,21 @@ public partial class HokmGameSession
         for (int i = 0; i < PLAYER_COUNT; i++) players[i].ClearHand();
 
         deck = new Deck(roundSeed);
+
+        // پاک کردن کارت‌های قبلی
+        OnDealClearAll?.Invoke();
+        yield return IEWait(0.3f);
+
         SetPhase(GamePhase.DealingFirstFive);
-        yield return IEWait(0.5f);
 
         // حکم ۵ کارت اول رو میگیره
         var firstFive = deck.Deal(5);
         players[hakemIndex].AddCards(firstFive);
         players[hakemIndex].SortHand();
+
+        bool hakemIsLocal = (hakemIndex == MyPlayerIndex);
+        OnDealBatch?.Invoke(hakemIndex, new List<Card>(firstFive), hakemIsLocal);
+        yield return IEWait(firstFive.Count * 0.15f + 0.5f);
 
         SetPhase(GamePhase.ChoosingTrump);
         OnHakemMustChooseTrump?.Invoke(hakemIndex, new List<Card>(firstFive));
@@ -45,13 +53,38 @@ public partial class HokmGameSession
     private IEnumerator IE_DealAndStartPlay()
     {
         SetPhase(GamePhase.DealingRemaining);
-        yield return IEWait(0.3f);
 
-        DealRemainingCards();
+        // مرحله ۱: ۵ کارت به هر ۳ بازیکن دیگه
+        for (int i = 1; i < PLAYER_COUNT; i++)
+        {
+            int pIdx = (hakemIndex + i) % PLAYER_COUNT;
+            var cards = deck.Deal(5);
+            players[pIdx].AddCards(cards);
+
+            bool isLocal = (pIdx == MyPlayerIndex);
+            OnDealBatch?.Invoke(pIdx, new List<Card>(cards), isLocal);
+            yield return IEWait(cards.Count * 0.15f + 0.2f);
+        }
+
+        // مرحله ۲ و ۳: ۴ کارت به هر ۴ بازیکن (دو دور)
+        for (int round = 0; round < 2; round++)
+        {
+            for (int i = 0; i < PLAYER_COUNT; i++)
+            {
+                int pIdx = (hakemIndex + i) % PLAYER_COUNT;
+                var cards = deck.Deal(4);
+                players[pIdx].AddCards(cards);
+
+                bool isLocal = (pIdx == MyPlayerIndex);
+                OnDealBatch?.Invoke(pIdx, new List<Card>(cards), isLocal);
+                yield return IEWait(cards.Count * 0.15f + 0.2f);
+            }
+        }
 
         for (int i = 0; i < PLAYER_COUNT; i++)
             players[i].SortHand();
 
+        OnDealAllDone?.Invoke();
         OnCardsDealt?.Invoke();
         SetPhase(GamePhase.Playing);
 
@@ -59,17 +92,6 @@ public partial class HokmGameSession
         currentTrick = new TrickManager(trumpSuit);
         OnTurnChanged?.Invoke(currentTurnIndex);
         TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
-    }
-
-    
-    private void DealRemainingCards()
-    {
-        for (int i = 1; i < PLAYER_COUNT; i++)
-            players[(hakemIndex + i) % PLAYER_COUNT].AddCards(deck.Deal(5));
-
-        for (int round = 0; round < 2; round++)
-            for (int i = 0; i < PLAYER_COUNT; i++)
-                players[(hakemIndex + i) % PLAYER_COUNT].AddCards(deck.Deal(4));
     }
 
     private IEnumerator IE_EndRound(int winningTeam)

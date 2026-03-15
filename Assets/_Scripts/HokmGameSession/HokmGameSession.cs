@@ -33,6 +33,11 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     public event System.Action<int, int, int> OnRoundScored;
     public event System.Action<int> OnMatchOver;
 
+    // ══ NEW: Deal Events ══
+    public event System.Action OnDealClearAll;
+    public event System.Action<int, List<Card>, bool> OnDealBatch;
+    public event System.Action OnDealAllDone;
+
     // ══ Properties ══
     public GamePhase CurrentPhase => currentPhase;
     public int HakemIndex => hakemIndex;

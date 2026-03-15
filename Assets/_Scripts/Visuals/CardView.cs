@@ -1,0 +1,37 @@
+﻿using UnityEngine;
+using UnityEngine.UI;
+using Hokm;
+
+public class CardView : MonoBehaviour
+{
+    [SerializeField] private Image cardImage;
+    [SerializeField] private Image disabledOverlay; // مشکی با آلفای پایین
+
+    private Card _card;
+    private CardSpriteData _spriteData;
+    private bool _faceUp;
+
+    public Card Card => _card;
+
+    public void Init(Card card, CardSpriteData spriteData, bool faceUp = true)
+    {
+        _card = card;
+        _spriteData = spriteData;
+        _faceUp = faceUp;
+
+        cardImage.sprite = _faceUp ? _spriteData.Get(card) : _spriteData.Back;
+        SetPlayable(true);
+    }
+
+    public void SetFaceUp(bool faceUp)
+    {
+        _faceUp = faceUp;
+        cardImage.sprite = _faceUp ? _spriteData.Get(_card) : _spriteData.Back;
+    }
+
+    public void SetPlayable(bool playable)
+    {
+        if (disabledOverlay != null)
+            disabledOverlay.gameObject.SetActive(!playable);
+    }
+}

@@ -4,21 +4,21 @@ using UnityEngine.UI;
 using TMPro;
 using Hokm;
 
-/// <summary>
-/// Online Hokm game UI controller.
-/// Only the local player (MyPlayerIndex) can interact; other players' hands are display-only.
-/// All actions are routed through Request → NetCall pipeline.
-/// </summary>
 public class HokmUIManager : MonoBehaviour
 {
     [Header("Session Object")]
     [SerializeField] private HokmGameSession session;
 
+    [Header("Card System")]
+    [SerializeField] private CardSpriteData cardSpriteData;
+    [SerializeField] private CardView cardPrefab;
+    [SerializeField] private CardDealAnimator dealAnimator;
+
     [Header("Player Hand Panels (4 panels)")]
     [SerializeField] private Transform[] playerHandContainers;
 
     [Header("Center Table")]
-    [SerializeField] private TextMeshProUGUI[] tableCardTexts;
+    [SerializeField] private Image[] tableCardImages;
 
     [Header("Player Info")]
     [SerializeField] private TextMeshProUGUI[] playerNameTexts;
@@ -46,13 +46,7 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private GameObject matchOverPanel;
     [SerializeField] private TextMeshProUGUI matchOverText;
 
-    [Header("Card Button Prefab")]
-    [SerializeField] private GameObject cardButtonPrefab;
-
     [Header("Colors")]
-    [SerializeField] private Color normalColor = Color.white;
-    [SerializeField] private Color playableColor = new Color(0.7f, 1f, 0.7f);
-    [SerializeField] private Color notPlayableColor = new Color(0.5f, 0.5f, 0.5f);
     [SerializeField] private Color turnHighlight = Color.yellow;
     [SerializeField] private Color noTurnColor = new Color(0.3f, 0.3f, 0.3f, 0.5f);
 
@@ -63,6 +57,10 @@ public class HokmUIManager : MonoBehaviour
             Debug.LogError("[HokmUI] HokmGameSession reference is missing!");
             return;
         }
+
+        // ← اینو اضافه کن
+        if (dealAnimator != null)
+            dealAnimator.Initialize(session.MyPlayerIndex);
 
         SubscribeToEvents();
         SetupButtons();
@@ -88,6 +86,12 @@ public class HokmUIManager : MonoBehaviour
         session.OnTrumpChosen += HandleTrumpChosen;
         session.OnRoundScored += HandleRoundScored;
         session.OnMatchOver += HandleMatchOver;
+
+        // Deal animation events
+        session.OnDealClearAll += HandleDealClearAll;
+        session.OnDealBatch += HandleDealBatch;
+        Debug.Log($"[UI] Subscribed to OnDealBatch. session null? {session == null}");
+        session.OnDealAllDone += HandleDealAllDone;
     }
 
     private void UnsubscribeFromEvents()
@@ -103,6 +107,10 @@ public class HokmUIManager : MonoBehaviour
         session.OnTrumpChosen -= HandleTrumpChosen;
         session.OnRoundScored -= HandleRoundScored;
         session.OnMatchOver -= HandleMatchOver;
+
+        session.OnDealClearAll -= HandleDealClearAll;
+        session.OnDealBatch -= HandleDealBatch;
+        session.OnDealAllDone -= HandleDealAllDone;
     }
 
     private void SetupButtons()
@@ -116,6 +124,39 @@ public class HokmUIManager : MonoBehaviour
             nextRoundButton.onClick.AddListener(OnNextRoundClicked);
     }
 
+    // ════════════ Deal Animation Handlers ════════════
+
+    private void HandleDealClearAll()
+    {
+        if (dealAnimator != null)
+            dealAnimator.ClearAll();
+
+        ClearTable();
+    }
+
+    private void HandleDealBatch(int playerIndex, List<Card> cards, bool faceUp)
+    {
+        Debug.Log($"[UI] HandleDealBatch called: player={playerIndex}, cards={cards?.Count}, faceUp={faceUp}");
+
+        if (dealAnimator == null)
+        {
+            Debug.LogError("[UI] dealAnimator is NULL!");
+            return;
+        }
+
+        StartCoroutine(dealAnimator.DealCardsToPlayer(playerIndex, cards, faceUp));
+    }
+
+
+    private void HandleDealAllDone()
+    {
+        // پخش تمام شد — دکمه‌های کارت بازیکن محلی رو فعال کن
+        if (dealAnimator != null)
+            dealAnimator.SetupCardButtons(session.MyPlayerIndex, OnCardClicked);
+
+        UpdateScore();
+    }
+
     // ════════════ Event Handlers ════════════
 
     private void HandlePhaseChanged(GamePhase phase)
@@ -125,8 +166,8 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleHakemMustChooseTrump(int hakemIdx, List<Card> firstFive)
     {
-        RefreshPlayerHand(hakemIdx);
-
+        // کارت‌های حکم قبلاً از طریق OnDealBatch انیمیت شدن
+        // فقط پنل انتخاب خال رو نشون بده
         bool iAmHakem = (session.MyPlayerIndex == hakemIdx);
         if (trumpSelectionPanel != null)
             trumpSelectionPanel.SetActive(iAmHakem);
@@ -151,8 +192,9 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleCardsDealt()
     {
-        for (int i = 0; i < 4; i++) RefreshPlayerHand(i);
-        ClearTable();
+        // دیگه اینجا RefreshPlayerHand نمی‌زنیم
+        // چون کارت‌ها از طریق OnDealBatch انیمیت شدن
+        // فقط اسکور رو آپدیت می‌کنیم
         UpdateScore();
     }
 
@@ -170,12 +212,18 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleCardPlayed(int playerIndex, Card card)
     {
-        if (tableCardTexts != null && playerIndex < tableCardTexts.Length && tableCardTexts[playerIndex] != null)
+        if (tableCardImages != null && playerIndex < tableCardImages.Length && tableCardImages[playerIndex] != null)
         {
-            tableCardTexts[playerIndex].text = card.ToEmojiString();
-            tableCardTexts[playerIndex].color = GetSuitColor(card.Suit);
+            tableCardImages[playerIndex].sprite = cardSpriteData.Get(card);
+            tableCardImages[playerIndex].gameObject.SetActive(true);
         }
-        RefreshPlayerHand(playerIndex);
+
+        if (dealAnimator != null)
+        {
+            dealAnimator.RemoveCard(playerIndex, card);
+            StartCoroutine(dealAnimator.RepositionHand(playerIndex));
+
+        }
     }
 
     private void HandleTrickWon(int winnerIndex, int t0, int t1)
@@ -199,7 +247,6 @@ public class HokmUIManager : MonoBehaviour
     private void HandleRoundScored(int winTeam, int points, int totalScore)
     {
         UpdateScore();
-        // Round over panel already shows match score via HandleRoundOver
     }
 
     private void HandleMatchOver(int winningTeam)
@@ -210,7 +257,7 @@ public class HokmUIManager : MonoBehaviour
         {
             matchOverPanel.SetActive(true);
             if (matchOverText != null)
-                matchOverText.text = $"🏆 Team {winningTeam} Wins the Match!\n" +
+                matchOverText.text = $"Team {winningTeam} Wins the Match!\n" +
                     $"Final: {session.Team0MatchScore} - {session.Team1MatchScore}";
         }
     }
@@ -230,112 +277,31 @@ public class HokmUIManager : MonoBehaviour
         session.RequestPlayCard(card.Id);
     }
 
-    // ════════════ Hand Rendering ════════════
-
-    private void RefreshPlayerHand(int playerIndex)
-    {
-        if (session?.Players == null) return;
-        if (playerHandContainers == null || playerIndex >= playerHandContainers.Length) return;
-
-        Transform container = playerHandContainers[playerIndex];
-        if (container == null) return;
-
-        for (int i = container.childCount - 1; i >= 0; i--)
-            Destroy(container.GetChild(i).gameObject);
-
-        Player player = session.Players[playerIndex];
-        List<Card> hand = player.Hand;
-
-        for (int c = 0; c < hand.Count; c++)
-        {
-            Card card = hand[c];
-            GameObject btnObj = (cardButtonPrefab != null)
-                ? Instantiate(cardButtonPrefab, container)
-                : CreateFallbackCardButton(container, card);
-
-            TextMeshProUGUI cardText = btnObj.GetComponentInChildren<TextMeshProUGUI>();
-            if (cardText != null)
-            {
-                cardText.text = card.ToEmojiString();
-                cardText.color = GetSuitColor(card.Suit);
-            }
-
-            Button btn = btnObj.GetComponent<Button>();
-            if (btn != null)
-            {
-                int pIdx = playerIndex;
-                Card captured = card;
-                btn.onClick.AddListener(() => OnCardClicked(pIdx, captured));
-                btn.interactable = (playerIndex == session.MyPlayerIndex);
-            }
-        }
-    }
+    // ════════════ Playable Highlights ════════════
 
     private void RefreshPlayableHighlights()
     {
         if (session == null || session.CurrentPhase != GamePhase.Playing) return;
 
         int myIdx = session.MyPlayerIndex;
-        if (playerHandContainers == null || myIdx >= playerHandContainers.Length) return;
+        if (dealAnimator == null) return;
 
-        Transform container = playerHandContainers[myIdx];
-        if (container == null) return;
-
-        Player player = session.Players[myIdx];
         List<Card> playable = (myIdx == session.CurrentTurnIndex)
-            ? session.GetPlayableCardsForPlayer(myIdx) : new List<Card>();
+            ? session.GetPlayableCardsForPlayer(myIdx)
+            : new List<Card>();
 
-        for (int c = 0; c < container.childCount && c < player.Hand.Count; c++)
-        {
-            Button btn = container.GetChild(c).GetComponent<Button>();
-            Image img = container.GetChild(c).GetComponent<Image>();
-            if (btn == null || img == null) continue;
-
-            if (myIdx == session.CurrentTurnIndex)
-            {
-                bool isPlayable = playable.Contains(player.Hand[c]);
-                btn.interactable = isPlayable;
-                img.color = isPlayable ? playableColor : notPlayableColor;
-            }
-            else
-            {
-                btn.interactable = false;
-                img.color = normalColor;
-            }
-        }
-    }
-
-    private GameObject CreateFallbackCardButton(Transform parent, Card card)
-    {
-        GameObject btnObj = new GameObject($"Card_{card.ToShortString()}");
-        btnObj.transform.SetParent(parent, false);
-
-        RectTransform rect = btnObj.AddComponent<RectTransform>();
-        rect.sizeDelta = new Vector2(70, 100);
-        btnObj.AddComponent<Image>().color = Color.white;
-        btnObj.AddComponent<Button>();
-
-        GameObject textObj = new GameObject("Text");
-        textObj.transform.SetParent(btnObj.transform, false);
-        RectTransform textRect = textObj.AddComponent<RectTransform>();
-        textRect.anchorMin = Vector2.zero;
-        textRect.anchorMax = Vector2.one;
-        textRect.sizeDelta = Vector2.zero;
-
-        TextMeshProUGUI tmp = textObj.AddComponent<TextMeshProUGUI>();
-        tmp.alignment = TextAlignmentOptions.Center;
-        tmp.fontSize = 16;
-        tmp.color = Color.black;
-        return btnObj;
+        bool isMyTurn = (myIdx == session.CurrentTurnIndex);
+        dealAnimator.UpdatePlayableState(myIdx, playable, isMyTurn);
     }
 
     // ════════════ Table & Score ════════════
 
     private void ClearTable()
     {
-        if (tableCardTexts == null) return;
-        for (int i = 0; i < tableCardTexts.Length; i++)
-            if (tableCardTexts[i] != null) { tableCardTexts[i].text = "—"; tableCardTexts[i].color = Color.gray; }
+        if (tableCardImages == null) return;
+        for (int i = 0; i < tableCardImages.Length; i++)
+            if (tableCardImages[i] != null)
+                tableCardImages[i].gameObject.SetActive(false);
     }
 
     private void UpdateScore()
@@ -346,15 +312,6 @@ public class HokmUIManager : MonoBehaviour
     }
 
     // ════════════ Helpers ════════════
-
-    private Color GetSuitColor(Suit suit) => suit switch
-    {
-        Suit.Hearts => Color.red,
-        Suit.Diamonds => new Color(1f, 0.5f, 0f),
-        Suit.Clubs => new Color(0.1f, 0.5f, 0.1f),
-        Suit.Spades => new Color(0.1f, 0.1f, 0.3f),
-        _ => Color.black
-    };
 
     private string GetSuitEmoji(Suit suit) => suit switch
     {
