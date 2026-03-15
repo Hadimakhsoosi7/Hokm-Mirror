@@ -3,14 +3,14 @@ using System.Collections.Generic;
 
 public class TableArea : MonoBehaviour
 {
-    [Header("جایگاه ۴ کارت روی میز")]
+    [Header("Card Slots (4 players)")]
     public RectTransform[] slots = new RectTransform[4];
-    // slots[0] = بازیکن پایین (خودمون)
-    // slots[1] = بازیکن راست
-    // slots[2] = بازیکن بالا (روبرو)
-    // slots[3] = بازیکن چپ
+    // slots[0] = Bottom (local player)
+    // slots[1] = Right
+    // slots[2] = Top (opponent across)
+    // slots[3] = Left
 
-    [Header("تنظیمات")]
+    [Header("Settings")]
     public float playAnimDuration = 0.35f;
     public float collectDelay = 0.8f;
     public CardSpriteDatabase spriteDatabase;
@@ -20,36 +20,32 @@ public class TableArea : MonoBehaviour
     private int cardsOnTable = 0;
 
     /// <summary>
-    /// کارت بازیکن رو با انیمیشن بذار روی میز
+    /// Animate a card from hand to its table slot.
     /// </summary>
     public void PlayCard(int playerIndex, CardView card)
     {
         if (playerIndex < 0 || playerIndex > 3) return;
 
-        // کارت رو از parent قبلی جدا کن و بیار زیر TableArea
         card.transform.SetParent(this.transform, true);
 
         RectTransform target = slots[playerIndex];
         Vector2 targetPos = target.anchoredPosition;
 
-        // انیمیشن حرکت به سمت slot
         RectTransform rt = card.GetComponent<RectTransform>();
         LeanTween.cancel(card.gameObject);
         LeanTween.move(rt, targetPos, playAnimDuration).setEaseOutQuad();
         LeanTween.rotateZ(card.gameObject, 0f, playAnimDuration).setEaseOutQuad();
 
-        // رو کارت رو نشون بده
         card.ShowFront();
 
         playedCards[playerIndex] = card;
         cardsOnTable++;
 
-        // ترتیب نمایش — آخرین کارت بازی شده روی بقیه
         card.transform.SetAsLastSibling();
     }
 
     /// <summary>
-    /// کارت حریف رو بساز و بذار روی میز (چون کارت حریف تو دست ما نیست)
+    /// Instantiate and play an opponent's card onto the table.
     /// </summary>
     public void PlayOpponentCard(int playerIndex, string suit, string rank)
     {
@@ -62,7 +58,6 @@ public class TableArea : MonoBehaviour
         card.Init(suit, rank, front, spriteDatabase.cardBack);
         card.SetPlayable(false);
 
-        // شروع از موقعیت بازیکن مربوطه (لبه صفحه)
         RectTransform rt = card.GetComponent<RectTransform>();
         rt.anchoredPosition = GetEdgePosition(playerIndex);
 
@@ -70,22 +65,22 @@ public class TableArea : MonoBehaviour
     }
 
     /// <summary>
-    /// موقعیت لبه صفحه برای هر بازیکن (مبدأ انیمیشن حریف)
+    /// Screen edge position per player (animation origin for opponents).
     /// </summary>
     private Vector2 GetEdgePosition(int playerIndex)
     {
         switch (playerIndex)
         {
-            case 0: return new Vector2(0, -400);    // پایین
-            case 1: return new Vector2(400, 0);     // راست
-            case 2: return new Vector2(0, 400);     // بالا
-            case 3: return new Vector2(-400, 0);    // چپ
+            case 0: return new Vector2(0, -400);
+            case 1: return new Vector2(400, 0);
+            case 2: return new Vector2(0, 400);
+            case 3: return new Vector2(-400, 0);
             default: return Vector2.zero;
         }
     }
 
     /// <summary>
-    /// همه کارت‌های روی میز رو جمع کن به سمت برنده
+    /// Collect all played cards toward the winner's edge, then destroy them.
     /// </summary>
     public void CollectTrick(int winnerIndex, System.Action onComplete = null)
     {
@@ -116,24 +111,13 @@ public class TableArea : MonoBehaviour
                 });
         }
 
-        // ریست
         playedCards = new CardView[4];
         cardsOnTable = 0;
     }
 
-    /// <summary>
-    /// میز خالیه؟
-    /// </summary>
     public bool IsEmpty => cardsOnTable == 0;
-
-    /// <summary>
-    /// چند کارت روی میزه؟
-    /// </summary>
     public int CardsOnTable => cardsOnTable;
 
-    /// <summary>
-    /// کارت بازی شده توسط یه بازیکن خاص
-    /// </summary>
     public CardView GetPlayedCard(int playerIndex)
     {
         if (playerIndex < 0 || playerIndex > 3) return null;
@@ -141,7 +125,7 @@ public class TableArea : MonoBehaviour
     }
 
     /// <summary>
-    /// پاک کردن فوری بدون انیمیشن
+    /// Instantly clear the table without animation.
     /// </summary>
     public void ClearTable()
     {
