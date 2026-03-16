@@ -27,10 +27,15 @@ public class CardDealAnimator : MonoBehaviour
     [SerializeField] private RectTransform tableDropZone;
     [SerializeField] private Canvas canvas;
 
+    [Header("Table Slots (South, East, North, West)")]
+    [SerializeField] private Transform[] tableSlots = new Transform[4];
+
     private List<CardView>[] _handCards = new List<CardView>[4];
     private int _localPlayerIndex;
 
-    // Event: وقتی بازیکن محلی کارتی رو بازی میکنه
+    // کارت‌هایی که الان روی میز هستن (برای پاک کردن بعد هر trick)
+    private List<GameObject> _tableCards = new List<GameObject>();
+
     public event Action<Card> OnLocalCardPlayed;
 
     public void Initialize(int localPlayerIndex)
@@ -55,6 +60,20 @@ public class CardDealAnimator : MonoBehaviour
 
         worldPos = container.transform.TransformPoint(new Vector3(pos.x, pos.y, pos.z));
         worldTangent = container.transform.TransformDirection(new Vector3(tan.x, tan.y, tan.z)).normalized;
+    }
+
+    /// <summary>
+    /// اسلات میز مربوط به یه بازیکن رو برمیگردونه (بر اساس seat index)
+    /// </summary>
+    private Transform GetTableSlot(int playerIndex)
+    {
+        int seat = ToSeatIndex(playerIndex);
+        if (tableSlots == null || seat < 0 || seat >= tableSlots.Length || tableSlots[seat] == null)
+        {
+            Debug.LogError($"[TABLE] tableSlots[{seat}] is null! playerIndex={playerIndex}. Check Inspector.");
+            return null;
+        }
+        return tableSlots[seat];
     }
 
     public IEnumerator DealCardsToPlayer(int playerIndex, List<Card> cards, bool faceUp)
@@ -108,7 +127,6 @@ public class CardDealAnimator : MonoBehaviour
             cv.Init(card, cardSpriteData, faceUp);
             _handCards[playerIndex].Add(cv);
 
-            // فقط برای بازیکن محلی CardInteraction اضافه کن
             if (isLocalPlayer)
             {
                 var interaction = cv.gameObject.AddComponent<CardInteraction>();
@@ -132,7 +150,6 @@ public class CardDealAnimator : MonoBehaviour
 
         yield return RepositionHand(playerIndex);
 
-        // بعد از reposition، موقعیت استراحت کارت‌ها رو به interaction بده
         if (isLocalPlayer)
             SyncInteractionRestPositions(playerIndex);
 
@@ -162,14 +179,10 @@ public class CardDealAnimator : MonoBehaviour
 
         yield return new WaitForSeconds(0.25f);
 
-        // بعد از reposition، موقعیت‌ها رو sync کن
         if (playerIndex == _localPlayerIndex)
             SyncInteractionRestPositions(playerIndex);
     }
 
-    /// <summary>
-    /// موقعیت استراحت هر کارت رو به CardInteraction اطلاع بده
-    /// </summary>
     private void SyncInteractionRestPositions(int playerIndex)
     {
         int seat = ToSeatIndex(playerIndex);
@@ -192,25 +205,115 @@ public class CardDealAnimator : MonoBehaviour
         }
     }
 
+    // ─────────────────────────────────────────────
+    //  بازیکن محلی کارت بازی کرد
+    // ─────────────────────────────────────────────
     private void HandleCardPlayed(CardInteraction interaction)
     {
+        if (interaction?.CardView?.Card == null)
+        {
+            Debug.LogError("[PLAY] CardView or Card is null!");
+            return;
+        }
+
         Card card = interaction.CardView.Card;
 
-        // کارت رو از دست حذف کن
         RemoveCard(_localPlayerIndex, card);
 
-        // انیمیشن رفتن به میز
-        Vector3 tableWorldPos = tableDropZone.position;
-        interaction.AnimateToTable(tableWorldPos, 0.3f, () =>
+        Transform slot = GetTableSlot(_localPlayerIndex);
+        if (slot == null) return;
+
+        _tableCards.Add(interaction.gameObject);
+
+        interaction.AnimateToTable(slot.position, 0.3f, () =>
         {
-            // بعد از انیمیشن، reposition بقیه کارت‌ها
             StartCoroutine(RepositionHand(_localPlayerIndex));
         });
 
-        // به بیرون اطلاع بده
         OnLocalCardPlayed?.Invoke(card);
     }
 
+    // ─────────────────────────────────────────────
+    //  بازیکن ریموت کارت بازی کرد
+    // ─────────────────────────────────────────────
+    public void PlayRemoteCard(int playerIndex, Card card, bool flipToFaceUp = true)
+    {
+        Transform slot = GetTableSlot(playerIndex);
+        if (slot == null) return;
+
+        var hand = _handCards[playerIndex];
+        CardView target = null;
+        int targetIdx = -1;
+
+        for (int i = hand.Count - 1; i >= 0; i--)
+        {
+            if (hand[i].Card.Id == card.Id)
+            {
+                target = hand[i];
+                targetIdx = i;
+                break;
+            }
+        }
+
+        // اگه کارت دقیق پیدا نشد (مثلاً کارت‌های حریف رو نشده)، آخرین کارت رو بردار
+        if (target == null && hand.Count > 0)
+        {
+            targetIdx = hand.Count - 1;
+            target = hand[targetIdx];
+        }
+
+        if (target == null)
+        {
+            Debug.LogError($"[PLAY] No card found for player {playerIndex}");
+            return;
+        }
+
+        hand.RemoveAt(targetIdx);
+
+        // اگه باید رو بشه
+        if (flipToFaceUp)
+            target.SetFaceUp(true);
+
+        _tableCards.Add(target.gameObject);
+
+        GameObject cardObj = target.gameObject;
+        LeanTween.cancel(cardObj);
+        LeanTween.move(cardObj, slot.position, 0.3f).setEaseOutQuad();
+        LeanTween.rotateZ(cardObj, 0f, 0.2f).setEaseOutQuad();
+        LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
+
+        StartCoroutine(RepositionHand(playerIndex));
+    }
+
+    // ─────────────────────────────────────────────
+    //  پاک کردن کارت‌های روی میز (بعد هر trick)
+    // ─────────────────────────────────────────────
+    public void ClearTableCards(float delay = 0.5f)
+    {
+        StartCoroutine(ClearTableCardsRoutine(delay));
+    }
+
+    private IEnumerator ClearTableCardsRoutine(float delay)
+    {
+        yield return new WaitForSeconds(delay);
+
+        foreach (var obj in _tableCards)
+        {
+            if (obj == null) continue;
+
+            LeanTween.cancel(obj);
+            LeanTween.scale(obj, Vector3.zero, 0.2f).setEaseInQuad().setOnComplete(() =>
+            {
+                Destroy(obj);
+            });
+        }
+
+        _tableCards.Clear();
+    }
+
+    // ─────────────────────────────────────────────
+    //  Utility
+    // ─────────────────────────────────────────────
     private float GetSplineT(int playerIndex, int cardIndex)
     {
         int count = _handCards[playerIndex].Count;
@@ -263,6 +366,10 @@ public class CardDealAnimator : MonoBehaviour
                 if (cv != null) Destroy(cv.gameObject);
             _handCards[i].Clear();
         }
+
+        foreach (var obj in _tableCards)
+            if (obj != null) Destroy(obj);
+        _tableCards.Clear();
     }
 
     public List<CardView> GetHand(int playerIndex) => _handCards[playerIndex];
@@ -280,7 +387,6 @@ public class CardDealAnimator : MonoBehaviour
         {
             bool canPlay = isMyTurn && playableIds.Contains(cv.Card.Id);
 
-            // از CardInteraction استفاده کن اگه وجود داره
             var interaction = cv.GetComponent<CardInteraction>();
             if (interaction != null)
             {
@@ -288,7 +394,6 @@ public class CardDealAnimator : MonoBehaviour
             }
             else
             {
-                // برای بازیکنای دیگه که interaction ندارن
                 var img = cv.GetComponent<UnityEngine.UI.Image>();
                 if (img != null)
                     img.color = canPlay ? Color.white : new Color(0.6f, 0.6f, 0.6f, 1f);
