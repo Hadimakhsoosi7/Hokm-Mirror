@@ -58,7 +58,6 @@ public class HokmUIManager : MonoBehaviour
             return;
         }
 
-        // ← اینو اضافه کن
         if (dealAnimator != null)
             dealAnimator.Initialize(session.MyPlayerIndex);
 
@@ -78,7 +77,6 @@ public class HokmUIManager : MonoBehaviour
         UnsubscribeFromEvents();
     }
 
-
     // ════════════ Event Subscription ════════════
 
     private void SubscribeToEvents()
@@ -94,10 +92,8 @@ public class HokmUIManager : MonoBehaviour
         session.OnRoundScored += HandleRoundScored;
         session.OnMatchOver += HandleMatchOver;
 
-        // Deal animation events
         session.OnDealClearAll += HandleDealClearAll;
         session.OnDealBatch += HandleDealBatch;
-        Debug.Log($"[UI] Subscribed to OnDealBatch. session null? {session == null}");
         session.OnDealAllDone += HandleDealAllDone;
     }
 
@@ -144,10 +140,9 @@ public class HokmUIManager : MonoBehaviour
         ClearTable();
     }
 
-
     private void HandleDealBatch(int playerIndex, List<Card> cards, bool faceUp)
     {
-        Debug.Log($"[UI] HandleDealBatch called: player={playerIndex}, cards={cards?.Count}, faceUp={faceUp}");
+        Debug.Log($"[UI] HandleDealBatch: player={playerIndex}, cards={cards?.Count}, faceUp={faceUp}");
 
         if (dealAnimator == null)
         {
@@ -155,24 +150,24 @@ public class HokmUIManager : MonoBehaviour
             return;
         }
 
-        StartCoroutine(dealAnimator.DealCardsToPlayer(playerIndex, cards, faceUp));
+        // بازیکن محلی = face-up، بقیه = face-down
+        // faceUp پارامتر از سرور میاد ولی ما خودمون تصمیم میگیریم
+        bool showFaceUp = (playerIndex == session.MyPlayerIndex) && faceUp;
+        StartCoroutine(dealAnimator.DealCardsToPlayer(playerIndex, cards, showFaceUp));
     }
-
 
     private void HandleDealAllDone()
     {
-        // پخش تمام شد — با سیستم جدید CardInteraction نیازی به SetupCardButtons نیست
-        // فقط event رو وصل کن تا وقتی کارت بازی شد خبردار بشیم
         if (dealAnimator != null)
             dealAnimator.OnLocalCardPlayed += OnLocalCardPlayed;
 
         UpdateScore();
     }
+
     private void OnLocalCardPlayed(Card card)
     {
         session.RequestPlayCard(card.Id);
     }
-
 
     // ════════════ Event Handlers ════════════
 
@@ -183,8 +178,6 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleHakemMustChooseTrump(int hakemIdx, List<Card> firstFive)
     {
-        // کارت‌های حکم قبلاً از طریق OnDealBatch انیمیت شدن
-        // فقط پنل انتخاب خال رو نشون بده
         bool iAmHakem = (session.MyPlayerIndex == hakemIdx);
         if (trumpSelectionPanel != null)
             trumpSelectionPanel.SetActive(iAmHakem);
@@ -209,14 +202,12 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleCardsDealt()
     {
-        // دیگه اینجا RefreshPlayerHand نمی‌زنیم
-        // چون کارت‌ها از طریق OnDealBatch انیمیت شدن
-        // فقط اسکور رو آپدیت می‌کنیم
         UpdateScore();
     }
 
     private void HandleTurnChanged(int playerIndex)
     {
+        // ─── Turn indicator با seat index ───
         for (int i = 0; i < 4; i++)
         {
             if (turnIndicators != null && i < turnIndicators.Length && turnIndicators[i] != null)
@@ -227,25 +218,68 @@ public class HokmUIManager : MonoBehaviour
             trickInfoText.text = $"Trick {session.TrickNumber + 1}/13 | Turn: P{playerIndex}";
     }
 
+    /// <summary>
+    /// ★ اصلی‌ترین تغییر: وقتی کارت بازی میشه
+    /// بازیکن محلی → CardDealAnimator خودش هندل کرده (از HandleCardPlayed اینجا فقط حریف‌ها)
+    /// حریف → PlayRemoteCard صدا بزن تا کارت رو کنه و بره روی میز
+    /// </summary>
     private void HandleCardPlayed(int playerIndex, Card card)
     {
-        if (tableCardImages != null && playerIndex < tableCardImages.Length && tableCardImages[playerIndex] != null)
-        {
-            tableCardImages[playerIndex].sprite = cardSpriteData.Get(card);
-            tableCardImages[playerIndex].gameObject.SetActive(true);
-        }
+        Debug.Log($"[UI] HandleCardPlayed: player={playerIndex}, card={card}, isLocal={playerIndex == session.MyPlayerIndex}");
 
-        if (dealAnimator != null)
-        {
-            dealAnimator.RemoveCard(playerIndex, card);
-            StartCoroutine(dealAnimator.RepositionHand(playerIndex));
+        if (dealAnimator == null) return;
 
+        if (playerIndex == session.MyPlayerIndex)
+        {
+            // ─── بازیکن محلی ───
+            // کارت قبلاً توسط CardInteraction → HandleCardPlayed در CardDealAnimator
+            // از دست حذف شده و به سمت میز انیمیت شده.
+            // اینجا فقط tableCardImages رو آپدیت کن (اگه لازمه)
+            UpdateTableCardImage(playerIndex, card);
         }
+        else
+        {
+            // ─── حریف ───
+            // کارت رو از دست حریف بردار، رو کن، ببر روی میز
+            dealAnimator.PlayRemoteCard(playerIndex, card, true);
+            UpdateTableCardImage(playerIndex, card);
+        }
+    }
+
+    /// <summary>
+    /// آپدیت تصویر کارت روی میز (Image های ثابت وسط صفحه)
+    /// از seat index استفاده میکنه نه playerIndex خام
+    /// </summary>
+    private void UpdateTableCardImage(int playerIndex, Card card)
+    {
+        if (tableCardImages == null || cardSpriteData == null) return;
+
+        // ★ مهم: tableCardImages بر اساس seat مرتب شدن (0=south, 1=east, 2=north, 3=west)
+        int seat = ToSeatIndex(playerIndex);
+
+        if (seat >= 0 && seat < tableCardImages.Length && tableCardImages[seat] != null)
+        {
+            tableCardImages[seat].sprite = cardSpriteData.Get(card);
+            tableCardImages[seat].gameObject.SetActive(true);
+        }
+    }
+
+    /// <summary>
+    /// همون تبدیل seat که CardDealAnimator داره — اینجا هم لازمه
+    /// </summary>
+    private int ToSeatIndex(int playerIndex)
+    {
+        return (playerIndex - session.MyPlayerIndex + 4) % 4;
     }
 
     private void HandleTrickWon(int winnerIndex, int t0, int t1)
     {
         UpdateScore();
+
+        // کارت‌های روی میز رو با تأخیر پاک کن
+        if (dealAnimator != null)
+            dealAnimator.ClearTableCards(1.2f);
+
         Invoke(nameof(ClearTable), 1.5f);
     }
 
@@ -286,12 +320,6 @@ public class HokmUIManager : MonoBehaviour
     private void OnNextRoundClicked()
     {
         if (roundOverPanel != null) roundOverPanel.SetActive(false);
-    }
-
-    private void OnCardClicked(int playerIndex, Card card)
-    {
-        if (playerIndex != session.MyPlayerIndex) return;
-        session.RequestPlayCard(card.Id);
     }
 
     // ════════════ Playable Highlights ════════════
