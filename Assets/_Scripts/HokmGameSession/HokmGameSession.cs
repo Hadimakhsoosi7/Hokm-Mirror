@@ -56,11 +56,18 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         get
         {
             if (_myPlayerIndex >= 0) return _myPlayerIndex;
-            if (OwnerPlayer == null) return 0;
+            if (OwnerPlayer == null) return -1;          // ← بجای 0
+            if (Members == null || Members.Count == 0) return -1;  // ← بجای 0
+
             for (int i = 0; i < Members.Count; i++)
+            {
                 if (Members[i].PlayerId == OwnerPlayer.PlayerId)
-                    return _myPlayerIndex = i;
-            return 0;
+                {
+                    _myPlayerIndex = i;
+                    return _myPlayerIndex;
+                }
+            }
+            return -1;  // ← بجای 0
         }
     }
 

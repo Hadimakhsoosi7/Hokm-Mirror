@@ -7,6 +7,9 @@ using Hokm;
 
 public class CardDealAnimator : MonoBehaviour
 {
+    [Header("=== DEBUG ===")]
+    [SerializeField] private bool debugShowAllFaceUp = false;
+
     [Header("References")]
     [SerializeField] private CardSpriteData cardSpriteData;
     [SerializeField] private CardView cardPrefab;
@@ -78,7 +81,7 @@ public class CardDealAnimator : MonoBehaviour
 
     public IEnumerator DealCardsToPlayer(int playerIndex, List<Card> cards, bool faceUp)
     {
-        Debug.Log($"[DEAL] DealCardsToPlayer START: player={playerIndex}, cards={cards?.Count}, faceUp={faceUp}");
+        //Debug.Log($"[DEAL] DealCardsToPlayer START: player={playerIndex}, cards={cards?.Count}, faceUp={faceUp}");
 
         if (cards == null || cards.Count == 0)
         {
@@ -124,7 +127,7 @@ public class CardDealAnimator : MonoBehaviour
             rt.position = deckSpawnPoint.position;
             rt.localScale = Vector3.one * 0.5f;
 
-            cv.Init(card, cardSpriteData, faceUp);
+            cv.Init(card, cardSpriteData, faceUp || debugShowAllFaceUp);
             _handCards[playerIndex].Add(cv);
 
             if (isLocalPlayer)
@@ -271,7 +274,7 @@ public class CardDealAnimator : MonoBehaviour
         hand.RemoveAt(targetIdx);
 
         // اگه باید رو بشه
-        if (flipToFaceUp)
+        if (flipToFaceUp || debugShowAllFaceUp)
             target.SetFaceUp(true);
 
         _tableCards.Add(target.gameObject);

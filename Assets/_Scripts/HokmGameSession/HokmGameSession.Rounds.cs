@@ -30,16 +30,20 @@ public partial class HokmGameSession
 
         deck = new Deck(roundSeed);
 
-        // پاک کردن کارت‌های قبلی
+        Debug.Log($"[DEAL-DEBUG] MyPlayerIndex={MyPlayerIndex}, hakemIndex={hakemIndex}, roundSeed={roundSeed}");
+
         OnDealClearAll?.Invoke();
         yield return IEWait(0.3f);
 
         SetPhase(GamePhase.DealingFirstFive);
 
-        // حکم ۵ کارت اول رو میگیره
         var firstFive = deck.Deal(5);
         players[hakemIndex].AddCards(firstFive);
         players[hakemIndex].SortHand();
+
+        string cardStr = "";
+        foreach (var c in firstFive) cardStr += c.ToEmojiString() + " ";
+        Debug.Log($"[DEAL-DEBUG] Hakem(P{hakemIndex}) first 5: {cardStr}");
 
         bool hakemIsLocal = (hakemIndex == MyPlayerIndex);
         OnDealBatch?.Invoke(hakemIndex, new List<Card>(firstFive), hakemIsLocal);
@@ -50,23 +54,26 @@ public partial class HokmGameSession
         TurnTimerManager.I.StartTimer(TimerType.ChoosingTrump, TurnTimerConfig.I.chooseTrumpDuration, this);
     }
 
+
     private IEnumerator IE_DealAndStartPlay()
     {
         SetPhase(GamePhase.DealingRemaining);
 
-        // مرحله ۱: ۵ کارت به هر ۳ بازیکن دیگه
         for (int i = 1; i < PLAYER_COUNT; i++)
         {
             int pIdx = (hakemIndex + i) % PLAYER_COUNT;
             var cards = deck.Deal(5);
             players[pIdx].AddCards(cards);
 
+            string cardStr = "";
+            foreach (var c in cards) cardStr += c.ToEmojiString() + " ";
+            Debug.Log($"[DEAL-DEBUG] P{pIdx} batch-5: {cardStr}");
+
             bool isLocal = (pIdx == MyPlayerIndex);
             OnDealBatch?.Invoke(pIdx, new List<Card>(cards), isLocal);
             yield return IEWait(cards.Count * 0.15f + 0.2f);
         }
 
-        // مرحله ۲ و ۳: ۴ کارت به هر ۴ بازیکن (دو دور)
         for (int round = 0; round < 2; round++)
         {
             for (int i = 0; i < PLAYER_COUNT; i++)
@@ -75,10 +82,22 @@ public partial class HokmGameSession
                 var cards = deck.Deal(4);
                 players[pIdx].AddCards(cards);
 
+                string cardStr = "";
+                foreach (var c in cards) cardStr += c.ToEmojiString() + " ";
+                Debug.Log($"[DEAL-DEBUG] P{pIdx} batch-4 round{round}: {cardStr}");
+
                 bool isLocal = (pIdx == MyPlayerIndex);
                 OnDealBatch?.Invoke(pIdx, new List<Card>(cards), isLocal);
                 yield return IEWait(cards.Count * 0.15f + 0.2f);
             }
+        }
+
+        // لاگ نهایی دست هر بازیکن
+        for (int i = 0; i < PLAYER_COUNT; i++)
+        {
+            string handStr = "";
+            foreach (var c in players[i].Hand) handStr += c.ToEmojiString() + " ";
+            Debug.Log($"[DEAL-DEBUG] Final hand P{i}: {handStr}");
         }
 
         for (int i = 0; i < PLAYER_COUNT; i++)
@@ -93,6 +112,7 @@ public partial class HokmGameSession
         OnTurnChanged?.Invoke(currentTurnIndex);
         TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
     }
+
 
     private IEnumerator IE_EndRound(int winningTeam)
     {

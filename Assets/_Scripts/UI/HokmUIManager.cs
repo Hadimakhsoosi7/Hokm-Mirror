@@ -50,6 +50,11 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private Color turnHighlight = Color.yellow;
     [SerializeField] private Color noTurnColor = new Color(0.3f, 0.3f, 0.3f, 0.5f);
 
+    private int ToSeatIndex(int playerIndex)
+    {
+        return (playerIndex - session.MyPlayerIndex + 4) % 4;
+    }
+
     private void Start()
     {
         if (session == null)
@@ -58,16 +63,29 @@ public class HokmUIManager : MonoBehaviour
             return;
         }
 
-        // ← اینو اضافه کن
-        if (dealAnimator != null)
-            dealAnimator.Initialize(session.MyPlayerIndex);
-
         SubscribeToEvents();
         SetupButtons();
 
         if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(false);
         if (roundOverPanel != null) roundOverPanel.SetActive(false);
         if (matchOverPanel != null) matchOverPanel.SetActive(false);
+
+        // Initialize dealAnimator بعداً وقتی MyPlayerIndex آماده شد
+        StartCoroutine(WaitAndInitialize());
+    }
+
+    private System.Collections.IEnumerator WaitAndInitialize()
+    {
+        // صبر کن تا MyPlayerIndex آماده بشه
+        while (session.MyPlayerIndex < 0)
+        {
+            yield return null;
+        }
+
+        Debug.Log($"[HokmUI] ✅ MyPlayerIndex = {session.MyPlayerIndex}");
+
+        if (dealAnimator != null)
+            dealAnimator.Initialize(session.MyPlayerIndex);
     }
 
     private void OnDestroy()
@@ -77,9 +95,6 @@ public class HokmUIManager : MonoBehaviour
 
         UnsubscribeFromEvents();
     }
-
-
-    // ════════════ Event Subscription ════════════
 
     private void SubscribeToEvents()
     {
@@ -93,11 +108,8 @@ public class HokmUIManager : MonoBehaviour
         session.OnTrumpChosen += HandleTrumpChosen;
         session.OnRoundScored += HandleRoundScored;
         session.OnMatchOver += HandleMatchOver;
-
-        // Deal animation events
         session.OnDealClearAll += HandleDealClearAll;
         session.OnDealBatch += HandleDealBatch;
-        Debug.Log($"[UI] Subscribed to OnDealBatch. session null? {session == null}");
         session.OnDealAllDone += HandleDealAllDone;
     }
 
@@ -114,7 +126,6 @@ public class HokmUIManager : MonoBehaviour
         session.OnTrumpChosen -= HandleTrumpChosen;
         session.OnRoundScored -= HandleRoundScored;
         session.OnMatchOver -= HandleMatchOver;
-
         session.OnDealClearAll -= HandleDealClearAll;
         session.OnDealBatch -= HandleDealBatch;
         session.OnDealAllDone -= HandleDealAllDone;
@@ -131,8 +142,6 @@ public class HokmUIManager : MonoBehaviour
             nextRoundButton.onClick.AddListener(OnNextRoundClicked);
     }
 
-    // ════════════ Deal Animation Handlers ════════════
-
     private void HandleDealClearAll()
     {
         if (dealAnimator != null)
@@ -140,41 +149,26 @@ public class HokmUIManager : MonoBehaviour
             dealAnimator.OnLocalCardPlayed -= OnLocalCardPlayed;
             dealAnimator.ClearAll();
         }
-
         ClearTable();
     }
 
-
     private void HandleDealBatch(int playerIndex, List<Card> cards, bool faceUp)
     {
-        Debug.Log($"[UI] HandleDealBatch called: player={playerIndex}, cards={cards?.Count}, faceUp={faceUp}");
-
-        if (dealAnimator == null)
-        {
-            Debug.LogError("[UI] dealAnimator is NULL!");
-            return;
-        }
-
-        StartCoroutine(dealAnimator.DealCardsToPlayer(playerIndex, cards, faceUp));
+        if (dealAnimator != null)
+            StartCoroutine(dealAnimator.DealCardsToPlayer(playerIndex, cards, faceUp));
     }
-
 
     private void HandleDealAllDone()
     {
-        // پخش تمام شد — با سیستم جدید CardInteraction نیازی به SetupCardButtons نیست
-        // فقط event رو وصل کن تا وقتی کارت بازی شد خبردار بشیم
         if (dealAnimator != null)
             dealAnimator.OnLocalCardPlayed += OnLocalCardPlayed;
-
         UpdateScore();
     }
+
     private void OnLocalCardPlayed(Card card)
     {
         session.RequestPlayCard(card.Id);
     }
-
-
-    // ════════════ Event Handlers ════════════
 
     private void HandlePhaseChanged(GamePhase phase)
     {
@@ -183,21 +177,22 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleHakemMustChooseTrump(int hakemIdx, List<Card> firstFive)
     {
-        // کارت‌های حکم قبلاً از طریق OnDealBatch انیمیت شدن
-        // فقط پنل انتخاب خال رو نشون بده
         bool iAmHakem = (session.MyPlayerIndex == hakemIdx);
         if (trumpSelectionPanel != null)
             trumpSelectionPanel.SetActive(iAmHakem);
 
-        for (int i = 0; i < 4; i++)
+        for (int playerIdx = 0; playerIdx < 4; playerIdx++)
         {
-            if (playerNameTexts == null || i >= playerNameTexts.Length || playerNameTexts[i] == null)
+            int seat = ToSeatIndex(playerIdx);
+            if (playerNameTexts == null || seat >= playerNameTexts.Length || playerNameTexts[seat] == null)
                 continue;
-            string hakemBadge = (i == hakemIdx) ? " HAKEM" : "";
-            int team = i % 2;
-            string name = (session.Players != null && i < session.Players.Length)
-                ? session.Players[i].DisplayName : $"P{i}";
-            playerNameTexts[i].text = $"{name} (T{team}){hakemBadge}";
+
+            string hakemBadge = (playerIdx == hakemIdx) ? " 👑HAKEM" : "";
+            int team = playerIdx % 2;
+            string name = (session.Players != null && playerIdx < session.Players.Length)
+                ? session.Players[playerIdx].DisplayName : $"P{playerIdx}";
+
+            playerNameTexts[seat].text = $"{name} (T{team}){hakemBadge}";
         }
     }
 
@@ -209,43 +204,48 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleCardsDealt()
     {
-        // دیگه اینجا RefreshPlayerHand نمی‌زنیم
-        // چون کارت‌ها از طریق OnDealBatch انیمیت شدن
-        // فقط اسکور رو آپدیت می‌کنیم
         UpdateScore();
     }
 
     private void HandleTurnChanged(int playerIndex)
     {
+        int seat = ToSeatIndex(playerIndex);
         for (int i = 0; i < 4; i++)
         {
             if (turnIndicators != null && i < turnIndicators.Length && turnIndicators[i] != null)
-                turnIndicators[i].color = (i == playerIndex) ? turnHighlight : noTurnColor;
+                turnIndicators[i].color = (i == seat) ? turnHighlight : noTurnColor;
         }
         RefreshPlayableHighlights();
+
         if (trickInfoText != null)
-            trickInfoText.text = $"Trick {session.TrickNumber + 1}/13 | Turn: P{playerIndex}";
+        {
+            string[] seatNames = { "South (You)", "East", "North", "West" };
+            trickInfoText.text = $"Trick {session.TrickNumber + 1}/13 | Turn: {seatNames[seat]}";
+        }
     }
 
     private void HandleCardPlayed(int playerIndex, Card card)
     {
-        if (tableCardImages != null && playerIndex < tableCardImages.Length && tableCardImages[playerIndex] != null)
+        int seat = ToSeatIndex(playerIndex);
+
+        if (tableCardImages != null && seat < tableCardImages.Length && tableCardImages[seat] != null)
         {
-            tableCardImages[playerIndex].sprite = cardSpriteData.Get(card);
-            tableCardImages[playerIndex].gameObject.SetActive(true);
+            tableCardImages[seat].sprite = cardSpriteData.Get(card);
+            tableCardImages[seat].gameObject.SetActive(true);
         }
 
         if (dealAnimator != null)
         {
             dealAnimator.RemoveCard(playerIndex, card);
             StartCoroutine(dealAnimator.RepositionHand(playerIndex));
-
         }
     }
 
     private void HandleTrickWon(int winnerIndex, int t0, int t1)
     {
         UpdateScore();
+        if (dealAnimator != null)
+            dealAnimator.ClearTableCards(1.0f);
         Invoke(nameof(ClearTable), 1.5f);
     }
 
@@ -279,22 +279,12 @@ public class HokmUIManager : MonoBehaviour
         }
     }
 
-    // ════════════ UI Actions ════════════
-
     private void OnTrumpClicked(Suit suit) => session.RequestChooseTrump((int)suit);
 
     private void OnNextRoundClicked()
     {
         if (roundOverPanel != null) roundOverPanel.SetActive(false);
     }
-
-    private void OnCardClicked(int playerIndex, Card card)
-    {
-        if (playerIndex != session.MyPlayerIndex) return;
-        session.RequestPlayCard(card.Id);
-    }
-
-    // ════════════ Playable Highlights ════════════
 
     private void RefreshPlayableHighlights()
     {
@@ -311,8 +301,6 @@ public class HokmUIManager : MonoBehaviour
         dealAnimator.UpdatePlayableState(myIdx, playable, isMyTurn);
     }
 
-    // ════════════ Table & Score ════════════
-
     private void ClearTable()
     {
         if (tableCardImages == null) return;
@@ -327,8 +315,6 @@ public class HokmUIManager : MonoBehaviour
             scoreText.text = $"T0: {session.Team0Tricks} | T1: {session.Team1Tricks}  " +
                 $"[Match: {session.Team0MatchScore}-{session.Team1MatchScore}]";
     }
-
-    // ════════════ Helpers ════════════
 
     private string GetSuitEmoji(Suit suit) => suit switch
     {
