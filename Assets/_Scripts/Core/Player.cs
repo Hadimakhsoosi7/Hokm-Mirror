@@ -49,7 +49,24 @@ namespace Hokm
             return new List<Card>(Hand);
         }
 
-        public void SortHand() => Hand.Sort();
+        private static readonly Dictionary<Suit, int> SuitOrder = new Dictionary<Suit, int>
+        {
+            { Suit.Spades,   0 },
+            { Suit.Hearts,   1 },
+            { Suit.Clubs,    2 },
+            { Suit.Diamonds, 3 }
+        };
+
+        public void SortHand()
+        {
+            Hand.Sort((a, b) =>
+            {
+                int suitCmp = SuitOrder[a.Suit].CompareTo(SuitOrder[b.Suit]);
+                if (suitCmp != 0) return suitCmp;
+                return b.Rank.CompareTo(a.Rank);
+            });
+        }
+
         public void ClearHand() => Hand.Clear();
 
         public string DebugHand()

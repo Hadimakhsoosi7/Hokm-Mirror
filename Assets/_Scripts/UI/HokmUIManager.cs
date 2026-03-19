@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using Hokm;
+using System.Collections;
 
 public class HokmUIManager : MonoBehaviour
 {
@@ -163,6 +164,23 @@ public class HokmUIManager : MonoBehaviour
         if (dealAnimator != null)
             dealAnimator.OnLocalCardPlayed += OnLocalCardPlayed;
         UpdateScore();
+
+        StartCoroutine(ReorderAfterDelay());
+    }
+
+    private IEnumerator ReorderAfterDelay()
+    {
+        yield return new WaitForSeconds(0.6f);
+
+        if (dealAnimator != null && session.Players != null)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                dealAnimator.ReorderHand(i, new List<Card>(session.Players[i].Hand));
+            }
+        }
+
+        RefreshPlayableHighlights();
     }
 
     private void OnLocalCardPlayed(Card card)
@@ -229,7 +247,6 @@ public class HokmUIManager : MonoBehaviour
         int seat = ToSeatIndex(playerIndex);
         bool isLocal = (playerIndex == session.MyPlayerIndex);
 
-        // کارت رو روی table image هم نشون بده (به عنوان backup/overlay)
         if (tableCardImages != null && seat < tableCardImages.Length && tableCardImages[seat] != null)
         {
             tableCardImages[seat].sprite = cardSpriteData.Get(card);
@@ -240,16 +257,11 @@ public class HokmUIManager : MonoBehaviour
         {
             if (!isLocal)
             {
-                // ✅ بازیکن ریموت: انیمیشن حرکت کارت از دست به میز
                 dealAnimator.PlayRemoteCard(playerIndex, card, true);
             }
-            else
-            {
-                // بازیکن محلی: کارت قبلاً توی HandleCardPlayed انیمیتور حرکت کرده
-                // فقط reposition کن
-                // RemoveCard اینجا لازم نیست چون HandleCardPlayed داخل انیمیتور قبلاً حذفش کرده
-            }
         }
+
+        RefreshPlayableHighlights();
     }
 
 

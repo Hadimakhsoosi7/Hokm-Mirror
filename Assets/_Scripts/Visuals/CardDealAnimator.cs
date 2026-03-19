@@ -167,6 +167,10 @@ public class CardDealAnimator : MonoBehaviour
 
         for (int i = 0; i < hand.Count; i++)
         {
+            LeanTween.cancel(hand[i].gameObject);
+            hand[i].transform.localScale = Vector3.one;
+            hand[i].transform.SetSiblingIndex(i); // ترتیب رندر درست
+
             float t = GetSplineT(playerIndex, i);
             Vector3 worldTarget, worldTangent;
             EvaluateSplineWorld(spline, t, out worldTarget, out worldTangent);
@@ -403,4 +407,43 @@ public class CardDealAnimator : MonoBehaviour
             }
         }
     }
+
+    public void ReorderHand(int playerIndex, List<Card> sortedCards)
+    {
+        var hand = _handCards[playerIndex];
+        var sorted = new List<CardView>(hand.Count);
+
+        foreach (var card in sortedCards)
+        {
+            for (int i = 0; i < hand.Count; i++)
+            {
+                if (hand[i].Card.Id == card.Id)
+                {
+                    sorted.Add(hand[i]);
+                    hand.RemoveAt(i);
+                    break;
+                }
+            }
+        }
+
+        sorted.AddRange(hand);
+        _handCards[playerIndex] = sorted;
+
+        // Cancel all tweens AND reset scale
+        foreach (var cv in sorted)
+        {
+            LeanTween.cancel(cv.gameObject);
+            cv.transform.localScale = Vector3.one;
+        }
+
+        // Fix sibling order in Canvas hierarchy
+        for (int i = 0; i < sorted.Count; i++)
+        {
+            sorted[i].transform.SetSiblingIndex(i);
+        }
+
+        StartCoroutine(RepositionHand(playerIndex));
+    }
+
+
 }
