@@ -227,7 +227,9 @@ public class HokmUIManager : MonoBehaviour
     private void HandleCardPlayed(int playerIndex, Card card)
     {
         int seat = ToSeatIndex(playerIndex);
+        bool isLocal = (playerIndex == session.MyPlayerIndex);
 
+        // کارت رو روی table image هم نشون بده (به عنوان backup/overlay)
         if (tableCardImages != null && seat < tableCardImages.Length && tableCardImages[seat] != null)
         {
             tableCardImages[seat].sprite = cardSpriteData.Get(card);
@@ -236,10 +238,20 @@ public class HokmUIManager : MonoBehaviour
 
         if (dealAnimator != null)
         {
-            dealAnimator.RemoveCard(playerIndex, card);
-            StartCoroutine(dealAnimator.RepositionHand(playerIndex));
+            if (!isLocal)
+            {
+                // ✅ بازیکن ریموت: انیمیشن حرکت کارت از دست به میز
+                dealAnimator.PlayRemoteCard(playerIndex, card, true);
+            }
+            else
+            {
+                // بازیکن محلی: کارت قبلاً توی HandleCardPlayed انیمیتور حرکت کرده
+                // فقط reposition کن
+                // RemoveCard اینجا لازم نیست چون HandleCardPlayed داخل انیمیتور قبلاً حذفش کرده
+            }
         }
     }
+
 
     private void HandleTrickWon(int winnerIndex, int t0, int t1)
     {
