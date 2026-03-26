@@ -11,8 +11,11 @@ public class ChatMessageUI : MonoBehaviour
     [SerializeField] private TextMeshProUGUI messageText;
     [SerializeField] private TextMeshProUGUI timeText;
     [SerializeField] private Button reportButton;
-    [SerializeField] private Button profileButton;
-    [SerializeField] private RectTransform bubbleRect; // همون Background
+    [SerializeField] private Image avatarImage;
+    [SerializeField] private RectTransform bubbleRect;
+
+    [Header("Avatar")]
+    [SerializeField] private AvatarDatabase avatarDatabase;
 
     [Header("Size Settings")]
     [SerializeField] private float padding = 20f;
@@ -20,7 +23,7 @@ public class ChatMessageUI : MonoBehaviour
     [SerializeField] private float headerFooterHeight = 45f;
 
     [Header("Bubble Settings")]
-    [SerializeField] private float bubbleWidthPercent = 0.75f; // 75% عرض والد
+    [SerializeField] private float bubbleWidthPercent = 0.75f;
     [SerializeField] private float sideMargin = 20f;
 
     [Header("Colors")]
@@ -55,14 +58,22 @@ public class ChatMessageUI : MonoBehaviour
         messageText.alignment = isMyMessage ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
         timeText.alignment = isMyMessage ? TextAlignmentOptions.Left : TextAlignmentOptions.Right;
 
-        // دکمه‌ها
+        // آواتار
+        if (avatarImage != null)
+        {
+            avatarImage.gameObject.SetActive(!isMyMessage);
+
+            if (!isMyMessage && avatarDatabase != null && !string.IsNullOrEmpty(msg.User.Avatar))
+            {
+                Sprite sprite = avatarDatabase.GetSprite(msg.User.Avatar);
+                if (sprite != null)
+                    avatarImage.sprite = sprite;
+            }
+        }
+
+        // دکمه ریپورت
         reportButton.onClick.RemoveAllListeners();
         reportButton.onClick.AddListener(OnReportClicked);
-
-        profileButton.onClick.RemoveAllListeners();
-        profileButton.onClick.AddListener(OnProfileClicked);
-
-        // فقط پیام بقیه قابل ریپورت باشه
         reportButton.gameObject.SetActive(!isMyMessage);
 
         // سایز
@@ -74,7 +85,6 @@ public class ChatMessageUI : MonoBehaviour
         float parentWidth = rectTransform.rect.width;
         if (parentWidth <= 0)
         {
-            // fallback
             parentWidth = ((RectTransform)rectTransform.parent).rect.width;
         }
 
@@ -82,21 +92,19 @@ public class ChatMessageUI : MonoBehaviour
 
         if (isMyMessage)
         {
-            // حباب سمت راست
             bubbleRect.anchorMin = new Vector2(1, 0);
             bubbleRect.anchorMax = new Vector2(1, 1);
             bubbleRect.pivot = new Vector2(1, 0.5f);
-            bubbleRect.offsetMin = new Vector2(-bubbleWidth, 0);  // left
-            bubbleRect.offsetMax = new Vector2(-sideMargin, 0);   // right
+            bubbleRect.offsetMin = new Vector2(-bubbleWidth, 0);
+            bubbleRect.offsetMax = new Vector2(-sideMargin, 0);
         }
         else
         {
-            // حباب سمت چپ
             bubbleRect.anchorMin = new Vector2(0, 0);
             bubbleRect.anchorMax = new Vector2(0, 1);
             bubbleRect.pivot = new Vector2(0, 0.5f);
-            bubbleRect.offsetMin = new Vector2(sideMargin, 0);    // left
-            bubbleRect.offsetMax = new Vector2(bubbleWidth, 0);   // right
+            bubbleRect.offsetMin = new Vector2(sideMargin, 0);
+            bubbleRect.offsetMax = new Vector2(bubbleWidth, 0);
         }
     }
 
@@ -152,10 +160,5 @@ public class ChatMessageUI : MonoBehaviour
         {
             Debug.Log("Message reported");
         });
-    }
-
-    private void OnProfileClicked()
-    {
-        Debug.Log($"Open profile: {message.User.Nickname}");
     }
 }

@@ -12,6 +12,7 @@ public class ChatRoomManager : MonoBehaviour
     [SerializeField] private string roomId = "global_chat";
     [SerializeField] private int maxMessages = 50;
     [SerializeField] private float sendCooldown = 2f;
+    [SerializeField] private int maxMessageLength = 200;
 
     public TetraServer.ChatRoom CurrentRoom { get; private set; }
     public List<TetraServer.ChatRoom.Message> Messages { get; private set; } = new List<TetraServer.ChatRoom.Message>();
@@ -102,7 +103,7 @@ public class ChatRoomManager : MonoBehaviour
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(message) || message.Length > 200)
+        if (string.IsNullOrWhiteSpace(message) || message.Length > maxMessageLength) // ← تغییر
         {
             onComplete?.Invoke(false);
             return;
