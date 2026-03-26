@@ -188,12 +188,12 @@ public partial class HokmGameSession
 
         if (myTeam == winnerTeam)
         {
-            //LeaderboardManager.Instance?.AddTrophy(10, "Match Win");
+            LeaderboardManager.Instance?.AddTrophy(10, "Match Win");
             HokmAudioManager.Instance?.PlayWin();
         }
         else
         {
-            //LeaderboardManager.Instance?.RemoveTrophy(5, "Match Loss");
+            LeaderboardManager.Instance?.RemoveTrophy(5, "Match Loss");
             HokmAudioManager.Instance?.PlayLose();
         }
 

@@ -7,12 +7,13 @@ if (access == ClanUserAccess.Owner)
 {
     metaData["ownerNickname"] = user.Nickname;
 }
-CustomLeaderboardManager.IncValue("clanwar", user.Clan.Id, score, metaData.ToString());
+CustomLeaderboardManager.IncValue("clanwar", user.Clan.Id, score, metaData.ToString());*/
 
 
 
 
-CustomLeaderboardManager.Get("clanwar", (CustomLeaderboard leaderboard) =>
+
+/*CustomLeaderboardManager.Get("clanwar", (CustomLeaderboard leaderboard) =>
 {
 leaderboard.TopList(50, (rowsResult) =>
 {
