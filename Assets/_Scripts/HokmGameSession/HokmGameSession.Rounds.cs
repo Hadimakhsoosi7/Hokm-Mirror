@@ -22,7 +22,7 @@ public partial class HokmGameSession
         currentHandInRound = 0;
 
         TurnTimerManager.I.Initialize(this);
-
+        // to do
         roundSeed = RandomRange(0, 999999);
         hakemIndex = RandomRange(0, PLAYER_COUNT) % PLAYER_COUNT;
         IECall(IE_StartRound());
