@@ -2,30 +2,22 @@
 using UnityEngine.UI;
 using TMPro;
 using Tetra;
+using Tetra.Data;
 using System;
+using Newtonsoft.Json.Linq;
 
 public class ChatMessageUI : MonoBehaviour
 {
     [Header("UI References")]
+    [SerializeField] private Image avatarImage;
     [SerializeField] private TextMeshProUGUI usernameText;
     [SerializeField] private TextMeshProUGUI messageText;
     [SerializeField] private TextMeshProUGUI timeText;
-    [SerializeField] private Button reportButton;
-    [SerializeField] private Button profileButton;
-    [SerializeField] private RectTransform bubbleRect; // همون Background
+    [SerializeField] private Button messageButton;
+    [SerializeField] private RectTransform bubbleRect;
 
-    [Header("Size Settings")]
-    [SerializeField] private float padding = 20f;
-    [SerializeField] private float minHeight = 80f;
-    [SerializeField] private float headerFooterHeight = 45f;
-
-    [Header("Bubble Settings")]
-    [SerializeField] private float bubbleWidthPercent = 0.75f; // 75% عرض والد
-    [SerializeField] private float sideMargin = 20f;
-
-    [Header("Colors")]
-    [SerializeField] private Color normalColor = new Color(1f, 1f, 1f, 0.05f);
-    [SerializeField] private Color myMessageColor = new Color(0.2f, 0.6f, 1f, 0.15f);
+    [Header("Avatar")]
+    [SerializeField] private AvatarDatabase avatarDatabase;
 
     private TetraServer.ChatRoom.Message message;
     private RectTransform rectTransform;
@@ -35,7 +27,7 @@ public class ChatMessageUI : MonoBehaviour
         rectTransform = GetComponent<RectTransform>();
     }
 
-    public void Setup(TetraServer.ChatRoom.Message msg, bool isMyMessage)
+    public void Setup(TetraServer.ChatRoom.Message msg, bool isMine)
     {
         message = msg;
 
@@ -43,72 +35,90 @@ public class ChatMessageUI : MonoBehaviour
         messageText.text = msg.Body;
         timeText.text = GetRelativeTime(msg.TimeSpan);
 
-        // رنگ
-        if (bubbleRect.TryGetComponent<Image>(out var bgImage))
-            bgImage.color = isMyMessage ? myMessageColor : normalColor;
+        // راست چپ کردن
+        AlignMessage(isMine);
 
-        // راست / چپ
-        AlignBubble(isMyMessage);
-
-        // تنظیم alignment متن
-        usernameText.alignment = isMyMessage ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
-        messageText.alignment = isMyMessage ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
-        timeText.alignment = isMyMessage ? TextAlignmentOptions.Left : TextAlignmentOptions.Right;
-
-        // دکمه‌ها
-        reportButton.onClick.RemoveAllListeners();
-        reportButton.onClick.AddListener(OnReportClicked);
-
-        profileButton.onClick.RemoveAllListeners();
-        profileButton.onClick.AddListener(OnProfileClicked);
-
-        // فقط پیام بقیه قابل ریپورت باشه
-        reportButton.gameObject.SetActive(!isMyMessage);
-
-        // سایز
-        StartCoroutine(ResizeNextFrame());
-    }
-
-    private void AlignBubble(bool isMyMessage)
-    {
-        float parentWidth = rectTransform.rect.width;
-        if (parentWidth <= 0)
+        if (avatarImage != null)
         {
-            // fallback
-            parentWidth = ((RectTransform)rectTransform.parent).rect.width;
+            if (isMine)
+            {
+                avatarImage.gameObject.SetActive(false);
+            }
+            else
+            {
+                avatarImage.gameObject.SetActive(true);
+                LoadAvatar(msg.User.Avatar);
+            }
         }
 
-        float bubbleWidth = parentWidth * bubbleWidthPercent;
-
-        if (isMyMessage)
+        if (messageButton != null)
         {
-            // حباب سمت راست
-            bubbleRect.anchorMin = new Vector2(1, 0);
-            bubbleRect.anchorMax = new Vector2(1, 1);
+            messageButton.onClick.RemoveAllListeners();
+            messageButton.onClick.AddListener(OnMessageClicked);
+        }
+    }
+
+    private void AlignMessage(bool isMine)
+    {
+        if (bubbleRect == null) return;
+
+        if (isMine)
+        {
+            // راست
+            bubbleRect.anchorMin = new Vector2(1, 0.5f);
+            bubbleRect.anchorMax = new Vector2(1, 0.5f);
             bubbleRect.pivot = new Vector2(1, 0.5f);
-            bubbleRect.offsetMin = new Vector2(-bubbleWidth, 0);  // left
-            bubbleRect.offsetMax = new Vector2(-sideMargin, 0);   // right
+
+            usernameText.alignment = TextAlignmentOptions.Right;
+            messageText.alignment = TextAlignmentOptions.Right;
+            timeText.alignment = TextAlignmentOptions.Right;
         }
         else
         {
-            // حباب سمت چپ
-            bubbleRect.anchorMin = new Vector2(0, 0);
-            bubbleRect.anchorMax = new Vector2(0, 1);
+            // چپ
+            bubbleRect.anchorMin = new Vector2(0, 0.5f);
+            bubbleRect.anchorMax = new Vector2(0, 0.5f);
             bubbleRect.pivot = new Vector2(0, 0.5f);
-            bubbleRect.offsetMin = new Vector2(sideMargin, 0);    // left
-            bubbleRect.offsetMax = new Vector2(bubbleWidth, 0);   // right
+
+            usernameText.alignment = TextAlignmentOptions.Left;
+            messageText.alignment = TextAlignmentOptions.Left;
+            timeText.alignment = TextAlignmentOptions.Left;
         }
     }
 
-    private System.Collections.IEnumerator ResizeNextFrame()
+    private void OnMessageClicked()
     {
-        yield return null;
+        ChatRoomManager.Instance?.ShowMessageMenu(
+            () => OnReportClicked(),
+            () => OnProfileClicked()
+        );
+    }
 
-        messageText.ForceMeshUpdate();
-        float textHeight = messageText.preferredHeight;
+    private void LoadAvatar(FlexData avatarData)
+    {
+        if (avatarData == null || avatarImage == null || avatarDatabase == null) return;
 
-        float totalHeight = Mathf.Max(minHeight, textHeight + headerFooterHeight + padding);
-        rectTransform.sizeDelta = new Vector2(rectTransform.sizeDelta.x, totalHeight);
+        string avatarKey = GetAvatarKey(avatarData);
+        if (string.IsNullOrEmpty(avatarKey)) return;
+
+        Sprite sprite = avatarDatabase.GetSprite(avatarKey);
+        if (sprite != null)
+        {
+            avatarImage.sprite = sprite;
+        }
+    }
+
+    private string GetAvatarKey(FlexData avatarData)
+    {
+        var json = avatarData.ToJObject();
+        foreach (var prop in json.Properties())
+        {
+            if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
+            {
+                return prop.Name;
+            }
+        }
+        return null;
     }
 
     private string GetRelativeTime(TimeSpan timeSpan)
@@ -117,38 +127,26 @@ public class ChatMessageUI : MonoBehaviour
         double totalHours = timeSpan.TotalHours;
         double totalDays = timeSpan.TotalDays;
 
-        if (totalMinutes < 1)
-            return "همین الان";
-        else if (totalMinutes < 2)
-            return "۱ دقیقه پیش";
-        else if (totalMinutes < 60)
-            return $"{ToPersianNumber((int)totalMinutes)} دقیقه پیش";
-        else if (totalHours < 2)
-            return "۱ ساعت پیش";
-        else if (totalHours < 24)
-            return $"{ToPersianNumber((int)totalHours)} ساعت پیش";
-        else if (totalDays < 2)
-            return "۱ روز پیش";
-        else if (totalDays < 7)
-            return $"{ToPersianNumber((int)totalDays)} روز پیش";
-        else
-            return "خیلی وقت پیش";
+        if (totalMinutes < 1) return "همین الان";
+        if (totalMinutes < 2) return "۱ دقیقه پیش";
+        if (totalMinutes < 60) return $"{ToPersianNumber((int)totalMinutes)} دقیقه پیش";
+        if (totalHours < 2) return "۱ ساعت پیش";
+        if (totalHours < 24) return $"{ToPersianNumber((int)totalHours)} ساعت پیش";
+        if (totalDays < 2) return "۱ روز پیش";
+        if (totalDays < 7) return $"{ToPersianNumber((int)totalDays)} روز پیش";
+        return "خیلی وقت پیش";
     }
 
     private string ToPersianNumber(int number)
     {
         string result = "";
-        string numStr = number.ToString();
-        foreach (char c in numStr)
-        {
-            result += (char)('۰' + (c - '0'));
-        }
+        foreach (char c in number.ToString()) result += (char)('۰' + (c - '0'));
         return result;
     }
 
     private void OnReportClicked()
     {
-        ChatRoomManager.Instance.ReportMessage(message, () =>
+        ChatRoomManager.Instance?.ReportMessage(message, () =>
         {
             Debug.Log("Message reported");
         });
@@ -156,6 +154,6 @@ public class ChatMessageUI : MonoBehaviour
 
     private void OnProfileClicked()
     {
-        Debug.Log($"Open profile: {message.User.Nickname}");
+        Debug.Log($"Profile opened: {message.User.Nickname}");
     }
 }

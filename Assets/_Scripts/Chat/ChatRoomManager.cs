@@ -13,6 +13,9 @@ public class ChatRoomManager : MonoBehaviour
     [SerializeField] private int maxMessages = 50;
     [SerializeField] private float sendCooldown = 2f;
 
+    [Header("Popup")]
+    [SerializeField] private MessageMenuPopup messageMenuPopup;
+
     public TetraServer.ChatRoom CurrentRoom { get; private set; }
     public List<TetraServer.ChatRoom.Message> Messages { get; private set; } = new List<TetraServer.ChatRoom.Message>();
     public int OnlineCount { get; private set; }
@@ -114,6 +117,14 @@ public class ChatRoomManager : MonoBehaviour
         {
             onComplete?.Invoke(result.Success);
         });
+    }
+
+    public void ShowMessageMenu(Action onReport, Action onProfile)
+    {
+        if (messageMenuPopup != null)
+        {
+            messageMenuPopup.Show(onReport, onProfile);
+        }
     }
 
     public void ReportMessage(TetraServer.ChatRoom.Message message, Action onComplete = null)

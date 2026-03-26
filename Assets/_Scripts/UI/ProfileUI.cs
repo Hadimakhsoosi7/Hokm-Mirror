@@ -27,14 +27,12 @@ public class ProfileUI : MonoBehaviour
 
         nicknameConfirmButton.onClick.AddListener(OnNicknameConfirm);
 
-        // ✅ اگه سرور آماده‌ست → Initialize کن
         if (TetraServer.IsOnline)
         {
             InitializeProfile();
         }
         else
         {
-            // ✅ منتظر لاگین بمون
             TetraServer.OnLoginToServer += OnServerReady;
         }
     }
