@@ -24,8 +24,21 @@ public class HokmAudioManager : MonoBehaviour
             return;
         }
         Instance = this;
-        audioSource = gameObject.AddComponent<AudioSource>();
+
+        audioSource = GetComponent<AudioSource>();
+        if (audioSource == null)
+        {
+            Debug.LogWarning("[Audio] No AudioSource found, adding one...");
+            audioSource = gameObject.AddComponent<AudioSource>();
+        }
+
+        audioSource.playOnAwake = false;
+        audioSource.volume = 1f;
+        audioSource.spatialBlend = 0f;
+
+        Debug.Log($"[Audio] Initialized. AudioSource: {audioSource != null}");
     }
+
 
     public void PlayCardDeal() => PlaySound(cardDealSound);
     public void PlayCardPlay() => PlaySound(cardPlaySound);
@@ -38,7 +51,11 @@ public class HokmAudioManager : MonoBehaviour
 
     private void PlaySound(AudioClip clip)
     {
-        if (clip != null)
-            audioSource.PlayOneShot(clip);
+        if (clip != null && audioSource != null)
+        {
+            Debug.Log($"[Audio] Playing: {clip.name} | Volume: {audioSource.volume} | Enabled: {audioSource.enabled}");
+            audioSource.PlayOneShot(clip, 1f);
+        }
     }
+
 }
