@@ -10,19 +10,13 @@ public class CurrencyUI : MonoBehaviour
     {
         CurrencyManager.OnCoinChanged += UpdateCoinUI;
         CurrencyManager.OnCashChanged += UpdateCashUI;
-        Refresh();
+        CurrencyManager.Refresh();
     }
 
     private void OnDisable()
     {
         CurrencyManager.OnCoinChanged -= UpdateCoinUI;
         CurrencyManager.OnCashChanged -= UpdateCashUI;
-    }
-
-    private void Refresh()
-    {
-        UpdateCoinUI(CurrencyManager.Coin);
-        UpdateCashUI(CurrencyManager.Cash);
     }
 
     private void UpdateCoinUI(int amount)

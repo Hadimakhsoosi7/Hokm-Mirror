@@ -2,11 +2,12 @@
 using UnityEngine.UI;
 using TMPro;
 using Tetra;
+using RTLTMPro;
 
 public class ProfileUI : MonoBehaviour
 {
     [Header("Nickname")]
-    [SerializeField] private TextMeshProUGUI nicknameText;
+    [SerializeField] private RTLTextMeshPro nicknameText;
     [SerializeField] private TMP_InputField nicknameInput;
     [SerializeField] private Button nicknameConfirmButton;
 

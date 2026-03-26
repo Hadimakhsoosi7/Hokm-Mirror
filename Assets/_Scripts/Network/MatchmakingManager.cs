@@ -4,6 +4,7 @@ using UnityEngine.SceneManagement;
 using Tetra;
 using Tetra.Data;
 using System.Collections;
+using TMPro;
 
 public class MatchmakingManager : MonoBehaviour
 {
@@ -13,8 +14,13 @@ public class MatchmakingManager : MonoBehaviour
     public Sprite questionMarkSprite;
     public Sprite checkmarkSprite;
 
+    [Header("Timer Display")]
+    [SerializeField] private TMP_Text timerText;
+
     private TetraServer.Lobby currentLobby;
     private bool isMatching = false;
+    private float matchTimer = 0f;
+    private bool timerStarted = false;
 
     void Start()
     {
@@ -22,48 +28,56 @@ public class MatchmakingManager : MonoBehaviour
             matchmakingPanel.SetActive(false);
     }
 
+    void Update()
+    {
+        if (!timerStarted) return;
+
+        matchTimer += Time.deltaTime;
+
+        if (timerText != null)
+            timerText.text = Mathf.FloorToInt(matchTimer).ToString();
+    }
+
     public void StartMatchmaking()
     {
-        Debug.Log("<color=yellow>StartMatchmaking() was called by the button!</color>");
-
         if (!TetraServer.IsConnected)
         {
-            Debug.LogError("Error: TetraServer is NOT connected yet!");
+            Debug.LogError("[Matchmaking] TetraServer is NOT connected!");
             return;
         }
 
-        if (isMatching)
-        {
-            Debug.LogWarning("Warning: isMatching is already true. Blocked double-click.");
-            return;
-        }
+        if (isMatching) return;
 
         isMatching = true;
         matchmakingPanel.SetActive(true);
         UpdateUI(0);
 
-        Debug.Log("<color=cyan>Sending Match.Make request to server...</color>");
+        matchTimer = 0f;
+        timerStarted = true;
+
+        Debug.Log("<color=cyan>[Matchmaking] Sending Match.Make request...</color>");
 
         FlexData inputFlexData = new FlexData();
 
         TetraServer.Match.Make("main", inputFlexData,
-            (matchResult) => {
-                Debug.Log($"Match callback received! Status: {matchResult.Status}");
+            (matchResult) =>
+            {
+                Debug.Log($"[Matchmaking] Callback! Status: {matchResult.Status}");
 
                 if (matchResult.Status == Status.Success)
                 {
-                    Debug.Log("Match Success! Waiting for Server Session...");
+                    Debug.Log("<color=green>[Matchmaking] Match Success!</color>");
+                    timerStarted = false;
                     StartCoroutine(WaitForGameSession());
                 }
                 else
                 {
-                    Debug.LogError("Matchmaking Failed!");
-                    isMatching = false;
-                    matchmakingPanel.SetActive(false);
+                    Debug.LogError("[Matchmaking] Failed!");
+                    ResetMatchmaking();
                 }
             },
-            (lobby) => {
-                Debug.Log($"Lobby callback received! Players inside: {lobby.Members.Count}");
+            (lobby) =>
+            {
                 HandleActiveLobby(lobby);
             });
     }
@@ -80,59 +94,75 @@ public class MatchmakingManager : MonoBehaviour
         currentLobby.OnEnterMember += OnPlayerJoined;
         currentLobby.OnExitMember += OnPlayerLeft;
 
+        Debug.Log($"[Matchmaking] Lobby active — Players: {currentLobby.Members.Count}");
         UpdateUI(currentLobby.Members.Count);
     }
 
     private void OnPlayerJoined(TetraServer.Lobby.Member member)
     {
-        Debug.Log($"Player joined! Total: {currentLobby.Members.Count}");
-        UpdateUI(currentLobby.Members.Count);
+        int count = currentLobby.Members.Count;
+        Debug.Log($"[Matchmaking] Player joined! Total: {count}");
+        UpdateUI(count);
     }
 
     private void OnPlayerLeft(TetraServer.Lobby.Member member)
     {
-        Debug.Log($"Player left! Total: {currentLobby.Members.Count}");
-        UpdateUI(currentLobby.Members.Count);
+        int count = currentLobby.Members.Count;
+        Debug.Log($"[Matchmaking] Player left! Total: {count}");
+        UpdateUI(count);
     }
 
     private void UpdateUI(int playerCount)
     {
-        int displayCount = Mathf.Min(playerCount, 4);
-
         for (int i = 0; i < 4; i++)
         {
             if (playerSlots != null && i < playerSlots.Length)
-            {
-                if (i < displayCount)
-                    playerSlots[i].sprite = checkmarkSprite;
-                else
-                    playerSlots[i].sprite = questionMarkSprite;
-            }
+                playerSlots[i].sprite = i < playerCount ? checkmarkSprite : questionMarkSprite;
         }
     }
 
     private IEnumerator WaitForGameSession()
     {
+        Debug.Log("[Matchmaking] Waiting for GameSession...");
+
         yield return new WaitUntil(() => TetraServer.HasGameSession);
 
-        Debug.Log("<color=green>Server created GameSession! Going to GameScene...</color>");
+        Debug.Log("<color=green>[Matchmaking] GameSession ready! Loading GameScene...</color>");
 
-        if (currentLobby != null)
-        {
-            currentLobby.OnEnterMember -= OnPlayerJoined;
-            currentLobby.OnExitMember -= OnPlayerLeft;
-        }
-
+        CleanupLobby();
         isMatching = false;
         SceneManager.LoadScene("GameScene");
     }
 
-    private void OnDestroy()
+    public void CancelMatchmaking()
+    {
+        Debug.Log("[Matchmaking] Cancelled by user.");
+        ResetMatchmaking();
+    }
+
+    private void ResetMatchmaking()
+    {
+        isMatching = false;
+        timerStarted = false;
+        matchTimer = 0f;
+
+        if (matchmakingPanel != null)
+            matchmakingPanel.SetActive(false);
+
+        CleanupLobby();
+    }
+
+    private void CleanupLobby()
     {
         if (currentLobby != null)
         {
             currentLobby.OnEnterMember -= OnPlayerJoined;
             currentLobby.OnExitMember -= OnPlayerLeft;
         }
+    }
+
+    private void OnDestroy()
+    {
+        CleanupLobby();
     }
 }
