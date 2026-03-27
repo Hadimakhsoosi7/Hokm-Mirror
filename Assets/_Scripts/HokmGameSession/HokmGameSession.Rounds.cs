@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Hokm;
+using Tetra;
 
 public partial class HokmGameSession
 {
@@ -19,8 +20,6 @@ public partial class HokmGameSession
         team0MatchScore = 0;
         team1MatchScore = 0;
         currentHandInRound = 0;
-
-        InitBots();
 
         TurnTimerManager.I.Initialize(this);
 
@@ -163,6 +162,13 @@ public partial class HokmGameSession
 
         roundSeed = RandomRange(0, 999999);
         IECall(IE_StartRound());
+    }
+
+    public override void OnEnterMember(SessionMember sp)
+    {
+        base.OnEnterMember(sp);
+        InitBots();
+        Debug.Log($"<color=cyan>[Join] Member joined, re-initializing bots. Members.Count={Members.Count}</color>");
     }
 
     private void EndMatch(int winnerTeam)
