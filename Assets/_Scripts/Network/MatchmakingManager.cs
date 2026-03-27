@@ -8,6 +8,9 @@ using TMPro;
 
 public class MatchmakingManager : MonoBehaviour
 {
+    [Header("Available Game Modes")]
+    [SerializeField] private GameModeConfig[] gameModes;
+
     [Header("Matchmaking UI Panel")]
     public GameObject matchmakingPanel;
     public Image[] playerSlots;
@@ -21,6 +24,7 @@ public class MatchmakingManager : MonoBehaviour
     private bool isMatching = false;
     private float matchTimer = 0f;
     private bool timerStarted = false;
+    private GameModeConfig selectedMode;
 
     void Start()
     {
@@ -38,16 +42,46 @@ public class MatchmakingManager : MonoBehaviour
             timerText.text = Mathf.FloorToInt(matchTimer).ToString();
     }
 
-    public void StartMatchmaking()
+    public void StartMatchmaking(int gameModeIndex)
     {
+        if (gameModes == null || gameModeIndex >= gameModes.Length)
+        {
+            Debug.LogError("[Matchmaking] Invalid game mode index!");
+            return;
+        }
+
+        selectedMode = gameModes[gameModeIndex];
+
         if (!TetraServer.IsConnected)
         {
-            Debug.LogError("[Matchmaking] TetraServer is NOT connected!");
+            Debug.LogError("[Matchmaking] Not connected!");
             return;
         }
 
         if (isMatching) return;
 
+        bool hasEnough = selectedMode.entryType == CurrencyType.Coin
+            ? CurrencyManager.HasEnoughCoin(selectedMode.entryCost)
+            : CurrencyManager.HasEnoughCash(selectedMode.entryCost);
+
+        if (!hasEnough)
+        {
+            Debug.LogWarning($"[Matchmaking] Not enough {selectedMode.entryType}!");
+            return;
+        }
+
+        if (selectedMode.entryType == CurrencyType.Coin)
+        {
+            CurrencyManager.SpendCoinAsync(selectedMode.entryCost, StartActualMatch);
+        }
+        else
+        {
+            CurrencyManager.SpendCashAsync(selectedMode.entryCost, StartActualMatch);
+        }
+    }
+
+    private void StartActualMatch()
+    {
         isMatching = true;
         matchmakingPanel.SetActive(true);
         UpdateUI(0);
@@ -55,18 +89,13 @@ public class MatchmakingManager : MonoBehaviour
         matchTimer = 0f;
         timerStarted = true;
 
-        Debug.Log("<color=cyan>[Matchmaking] Sending Match.Make request...</color>");
-
         FlexData inputFlexData = new FlexData();
 
         TetraServer.Match.Make("main", inputFlexData,
             (matchResult) =>
             {
-                Debug.Log($"[Matchmaking] Callback! Status: {matchResult.Status}");
-
                 if (matchResult.Status == Status.Success)
                 {
-                    Debug.Log("<color=green>[Matchmaking] Match Success!</color>");
                     timerStarted = false;
                     StartCoroutine(WaitForGameSession());
                 }
@@ -94,22 +123,17 @@ public class MatchmakingManager : MonoBehaviour
         currentLobby.OnEnterMember += OnPlayerJoined;
         currentLobby.OnExitMember += OnPlayerLeft;
 
-        Debug.Log($"[Matchmaking] Lobby active — Players: {currentLobby.Members.Count}");
         UpdateUI(currentLobby.Members.Count);
     }
 
     private void OnPlayerJoined(TetraServer.Lobby.Member member)
     {
-        int count = currentLobby.Members.Count;
-        Debug.Log($"[Matchmaking] Player joined! Total: {count}");
-        UpdateUI(count);
+        UpdateUI(currentLobby.Members.Count);
     }
 
     private void OnPlayerLeft(TetraServer.Lobby.Member member)
     {
-        int count = currentLobby.Members.Count;
-        Debug.Log($"[Matchmaking] Player left! Total: {count}");
-        UpdateUI(count);
+        UpdateUI(currentLobby.Members.Count);
     }
 
     private void UpdateUI(int playerCount)
@@ -123,11 +147,7 @@ public class MatchmakingManager : MonoBehaviour
 
     private IEnumerator WaitForGameSession()
     {
-        Debug.Log("[Matchmaking] Waiting for GameSession...");
-
         yield return new WaitUntil(() => TetraServer.HasGameSession);
-
-        Debug.Log("<color=green>[Matchmaking] GameSession ready! Loading GameScene...</color>");
 
         CleanupLobby();
         isMatching = false;
@@ -136,7 +156,6 @@ public class MatchmakingManager : MonoBehaviour
 
     public void CancelMatchmaking()
     {
-        Debug.Log("[Matchmaking] Cancelled by user.");
         ResetMatchmaking();
     }
 
