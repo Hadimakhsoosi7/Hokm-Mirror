@@ -387,7 +387,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 4277968}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1013617988}
+        m_TargetAssemblyTypeName: MatchmakingManager, Assembly-CSharp
+        m_MethodName: StartMatchmaking
+        m_Mode: 3
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 3
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!1 &8736588
 GameObject:
   m_ObjectHideFlags: 0
@@ -401,7 +413,7 @@ GameObject:
   - component: {fileID: 8736590}
   - component: {fileID: 8736592}
   m_Layer: 5
-  m_Name: GlobalChat_BTN
+  m_Name: GlobalChatBTN
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2592,7 +2604,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 75639377}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1013617988}
+        m_TargetAssemblyTypeName: MatchmakingManager, Assembly-CSharp
+        m_MethodName: StartMatchmaking
+        m_Mode: 3
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 1
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!1 &75987203
 GameObject:
   m_ObjectHideFlags: 0
@@ -5915,7 +5939,7 @@ GameObject:
   - component: {fileID: 221439645}
   - component: {fileID: 221439647}
   m_Layer: 5
-  m_Name: Newsletter_BTN
+  m_Name: NewsletterBTN
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -9461,8 +9485,6 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1013617987}
-  - {fileID: 730800077}
-  - {fileID: 876440349}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &347991815
@@ -10946,6 +10968,8 @@ RectTransform:
   - {fileID: 1187142607}
   - {fileID: 293656290}
   - {fileID: 1201259662}
+  - {fileID: 730800077}
+  - {fileID: 824312285}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -12634,7 +12658,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 431320461}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1013617988}
+        m_TargetAssemblyTypeName: MatchmakingManager, Assembly-CSharp
+        m_MethodName: StartMatchmaking
+        m_Mode: 3
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!1 &433776075
 GameObject:
   m_ObjectHideFlags: 0
@@ -18044,7 +18080,7 @@ GameObject:
   - component: {fileID: 645799476}
   - component: {fileID: 645799479}
   m_Layer: 5
-  m_Name: Button (2)
+  m_Name: PlayBTN
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -18114,9 +18150,9 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1013617988}
-        m_TargetAssemblyTypeName: MenuManager, Assembly-CSharp
-        m_MethodName: StartMatchmaking
+      - m_Target: {fileID: 824312286}
+        m_TargetAssemblyTypeName: MainMenuButtons, Assembly-CSharp
+        m_MethodName: OnPlayClicked
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -18486,7 +18522,7 @@ GameObject:
   - component: {fileID: 681000730}
   - component: {fileID: 681000729}
   m_Layer: 5
-  m_Name: Button (4)
+  m_Name: PrivateTableBTN
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -18555,9 +18591,9 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 876440350}
-        m_TargetAssemblyTypeName: TestAnimator, Assembly-CSharp
-        m_MethodName: TestForward
+      - m_Target: {fileID: 824312286}
+        m_TargetAssemblyTypeName: MainMenuButtons, Assembly-CSharp
+        m_MethodName: OnPrivateTableClicked
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -20732,12 +20768,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 730800076}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 341329695}
+  m_Father: {fileID: 392424503}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &730800078
 MonoBehaviour:
@@ -20751,12 +20787,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5ea73ce60663d2d4892fd24aa7bc7748, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FooterMenu
-  homePanel: {fileID: 495924878}
-  shopPanel: {fileID: 189784786}
-  clanPanel: {fileID: 166917289}
+  homePanel: {fileID: 495924879}
+  shopPanel: {fileID: 189784787}
+  clanPanel: {fileID: 166917290}
   homeAnimator: {fileID: 2020343028}
   shopAnimator: {fileID: 1874347714}
   clanAnimator: {fileID: 627728915}
+  slideDuration: 0.3
+  mainMenuButtons: {fileID: 824312286}
 --- !u!1 &732981746
 GameObject:
   m_ObjectHideFlags: 0
@@ -20845,7 +20883,7 @@ GameObject:
   - component: {fileID: 740981250}
   - component: {fileID: 740981252}
   m_Layer: 5
-  m_Name: Image (6)
+  m_Name: SettingBTN
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -23049,6 +23087,55 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 805096730}
   m_CullTransparentMesh: 1
+--- !u!1 &824312284
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 824312285}
+  - component: {fileID: 824312286}
+  m_Layer: 0
+  m_Name: MainMenuButtons
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &824312285
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 824312284}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 392424503}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &824312286
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 824312284}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8920dc01846a8e44594146e45ef7c9af, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MainMenuButtons
+  mainMenuPanel: {fileID: 495924879}
+  gameTablesPanel: {fileID: 205389537}
+  dorhamiPanel: {fileID: 205389537}
+  privateTablePanel: {fileID: 205389537}
+  slideDuration: 0.3
 --- !u!1 &837500925
 GameObject:
   m_ObjectHideFlags: 0
@@ -24082,51 +24169,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 876059821}
   m_CullTransparentMesh: 1
---- !u!1 &876440348
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 876440349}
-  - component: {fileID: 876440350}
-  m_Layer: 0
-  m_Name: TestAnimator
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &876440349
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 876440348}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 341329695}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &876440350
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 876440348}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b61f696bffe46f24f8b279f2b449c736, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: '::'
-  anim: {fileID: 627728915}
 --- !u!1 &876607010
 GameObject:
   m_ObjectHideFlags: 0
@@ -24650,7 +24692,7 @@ GameObject:
   - component: {fileID: 890061040}
   - component: {fileID: 890061042}
   m_Layer: 5
-  m_Name: LeaderBord_BTN
+  m_Name: LeaderBordBTN
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -27492,7 +27534,7 @@ GameObject:
   - component: {fileID: 969066892}
   - component: {fileID: 969066894}
   m_Layer: 5
-  m_Name: DailyGift_BTN
+  m_Name: DailyGiftBTN
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -29513,7 +29555,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8aa1c61c0f96ec345abb324106372e8c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MenuManager
-  gameModes: []
+  gameModes:
+  - modeName: 0
+    entryCost: 0
+    rewardAmount: 250
+    entryType: 0
+    rewardType: 0
+    handsPerRound: 3
+  - modeName: 1
+    entryCost: 0
+    rewardAmount: 5000
+    entryType: 0
+    rewardType: 0
+    handsPerRound: 3
+  - modeName: 2
+    entryCost: 0
+    rewardAmount: 5000
+    entryType: 0
+    rewardType: 0
+    handsPerRound: 5
+  - modeName: 3
+    entryCost: 0
+    rewardAmount: 30000
+    entryType: 0
+    rewardType: 0
+    handsPerRound: 7
   matchmakingPanel: {fileID: 293656289}
   playerSlots:
   - {fileID: 2057543441}
@@ -31738,7 +31804,7 @@ GameObject:
   - component: {fileID: 1082424636}
   - component: {fileID: 1082424638}
   m_Layer: 5
-  m_Name: Image (1)
+  m_Name: FriendsBTN
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -35251,7 +35317,7 @@ GameObject:
   - component: {fileID: 1207971380}
   - component: {fileID: 1207971379}
   m_Layer: 5
-  m_Name: Button (3)
+  m_Name: DorhamiBTN
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -35320,9 +35386,9 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 876440350}
-        m_TargetAssemblyTypeName: TestAnimator, Assembly-CSharp
-        m_MethodName: TestReverse
+      - m_Target: {fileID: 824312286}
+        m_TargetAssemblyTypeName: MainMenuButtons, Assembly-CSharp
+        m_MethodName: OnDorhamiClicked
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -42256,7 +42322,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1449001745}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 824312286}
+        m_TargetAssemblyTypeName: MainMenuButtons, Assembly-CSharp
+        m_MethodName: OnBackClicked
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!1 &1452390331
 GameObject:
   m_ObjectHideFlags: 0
@@ -43823,7 +43901,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1493039406}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1013617988}
+        m_TargetAssemblyTypeName: MatchmakingManager, Assembly-CSharp
+        m_MethodName: StartMatchmaking
+        m_Mode: 3
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 2
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!1 &1497326350
 GameObject:
   m_ObjectHideFlags: 0
