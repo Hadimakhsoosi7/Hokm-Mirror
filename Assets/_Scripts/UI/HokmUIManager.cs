@@ -38,11 +38,6 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private Button btnHearts;
     [SerializeField] private Button btnSpades;
 
-    [Header("Round Over Panel")]
-    [SerializeField] private GameObject roundOverPanel;
-    [SerializeField] private TextMeshProUGUI roundOverText;
-    [SerializeField] private Button nextRoundButton;
-
     [Header("Match Over Panel")]
     [SerializeField] private GameObject matchOverPanel;
     [SerializeField] private TextMeshProUGUI matchOverText;
@@ -68,10 +63,8 @@ public class HokmUIManager : MonoBehaviour
         SetupButtons();
 
         if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(false);
-        if (roundOverPanel != null) roundOverPanel.SetActive(false);
         if (matchOverPanel != null) matchOverPanel.SetActive(false);
 
-        // Initialize dealAnimator بعداً وقتی MyPlayerIndex آماده شد
         StartCoroutine(WaitAndInitialize());
     }
 
@@ -138,9 +131,6 @@ public class HokmUIManager : MonoBehaviour
         if (btnDiamonds != null) btnDiamonds.onClick.AddListener(() => OnTrumpClicked(Suit.Diamonds));
         if (btnHearts != null) btnHearts.onClick.AddListener(() => OnTrumpClicked(Suit.Hearts));
         if (btnSpades != null) btnSpades.onClick.AddListener(() => OnTrumpClicked(Suit.Spades));
-
-        if (nextRoundButton != null)
-            nextRoundButton.onClick.AddListener(OnNextRoundClicked);
     }
 
     private void HandleDealClearAll()
@@ -275,14 +265,7 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleRoundOver(int winningTeam)
     {
-        if (roundOverPanel != null)
-        {
-            roundOverPanel.SetActive(true);
-            if (roundOverText != null)
-                roundOverText.text = $"Team {winningTeam} Wins Round!\n" +
-                    $"Tricks: {session.Team0Tricks} - {session.Team1Tricks}\n" +
-                    $"Match: {session.Team0MatchScore} - {session.Team1MatchScore}";
-        }
+        UpdateScore();
     }
 
     private void HandleRoundScored(int winTeam, int points, int totalScore)
@@ -292,8 +275,6 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleMatchOver(int winningTeam)
     {
-        if (roundOverPanel != null) roundOverPanel.SetActive(false);
-
         if (matchOverPanel != null)
         {
             matchOverPanel.SetActive(true);
@@ -304,11 +285,6 @@ public class HokmUIManager : MonoBehaviour
     }
 
     private void OnTrumpClicked(Suit suit) => session.RequestChooseTrump((int)suit);
-
-    private void OnNextRoundClicked()
-    {
-        if (roundOverPanel != null) roundOverPanel.SetActive(false);
-    }
 
     private void RefreshPlayableHighlights()
     {

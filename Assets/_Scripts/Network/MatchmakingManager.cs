@@ -5,6 +5,7 @@ using Tetra;
 using Tetra.Data;
 using System.Collections;
 using TMPro;
+using Hokm;
 
 public class MatchmakingManager : MonoBehaviour
 {
@@ -88,6 +89,8 @@ public class MatchmakingManager : MonoBehaviour
 
         matchTimer = 0f;
         timerStarted = true;
+
+        HokmMatchConfig.I.HandsPerRound = selectedMode.handsPerRound;
 
         FlexData inputFlexData = new FlexData();
 

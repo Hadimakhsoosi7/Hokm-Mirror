@@ -5,6 +5,8 @@ using Hokm;
 
 public partial class HokmGameSession
 {
+    private int currentHandInRound = 0;
+
     public override void NetStart()
     {
         players = new Player[PLAYER_COUNT];
@@ -16,6 +18,7 @@ public partial class HokmGameSession
 
         team0MatchScore = 0;
         team1MatchScore = 0;
+        currentHandInRound = 0; 
         TurnTimerManager.I.Initialize(this);
 
         roundSeed = RandomRange(0, 999999);
@@ -30,7 +33,7 @@ public partial class HokmGameSession
 
         deck = new Deck(roundSeed);
 
-        Debug.Log($"[DEAL-DEBUG] MyPlayerIndex={MyPlayerIndex}, hakemIndex={hakemIndex}, roundSeed={roundSeed}");
+        Debug.Log($"[DEAL-DEBUG] MyPlayerIndex={MyPlayerIndex}, hakemIndex={hakemIndex}, roundSeed={roundSeed}, hand={currentHandInRound + 1}/{HokmMatchConfig.I.HandsPerRound}");
 
         OnDealClearAll?.Invoke();
         yield return IEWait(0.3f);
@@ -92,7 +95,6 @@ public partial class HokmGameSession
             }
         }
 
-        // لاگ نهایی دست هر بازیکن
         for (int i = 0; i < PLAYER_COUNT; i++)
         {
             string handStr = "";
@@ -125,15 +127,29 @@ public partial class HokmGameSession
         else team1MatchScore += points;
         lastRoundWinnerTeam = winningTeam;
 
+        currentHandInRound++;
+        Debug.Log($"[ROUND] Hand {currentHandInRound}/{HokmMatchConfig.I.HandsPerRound} done. " +
+                  $"Score: T0={team0MatchScore} T1={team1MatchScore}");
+
         SetPhase(GamePhase.RoundOver);
         OnRoundOver?.Invoke(winningTeam);
         OnRoundScored?.Invoke(winningTeam, points, winningTeam == 0 ? team0MatchScore : team1MatchScore);
 
         yield return IEWait(HokmMatchConfig.I.RoundEndDelay);
 
-        int target = HokmMatchConfig.I.TargetScore;
-        if (team0MatchScore >= target) { EndMatch(0); yield break; }
-        if (team1MatchScore >= target) { EndMatch(1); yield break; }
+        if (currentHandInRound >= HokmMatchConfig.I.HandsPerRound)
+        {
+            int winner;
+            if (team0MatchScore > team1MatchScore)
+                winner = 0;
+            else if (team1MatchScore > team0MatchScore)
+                winner = 1;
+            else
+                winner = lastRoundWinnerTeam; 
+
+            EndMatch(winner);
+            yield break;
+        }
 
         if (lastRoundWinnerTeam != players[hakemIndex].TeamIndex)
             hakemIndex = (hakemIndex + 1) % PLAYER_COUNT;
@@ -144,6 +160,7 @@ public partial class HokmGameSession
 
     private void EndMatch(int winnerTeam)
     {
+        Debug.Log($"[MATCH] 🏆 Team {winnerTeam} wins! Final: T0={team0MatchScore} T1={team1MatchScore}");
         SetPhase(GamePhase.MatchOver);
         OnMatchOver?.Invoke(winnerTeam);
         FinishGame();
