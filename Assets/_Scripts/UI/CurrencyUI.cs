@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using TMPro;
 
 public class CurrencyUI : MonoBehaviour
@@ -6,19 +6,46 @@ public class CurrencyUI : MonoBehaviour
     [SerializeField] private TextMeshProUGUI coinText;
     [SerializeField] private TextMeshProUGUI cashText;
 
+    [Header("Daily Reward")]
+    [SerializeField] private DailyRewardUI dailyRewardUI;
+
     private void OnEnable()
     {
         CurrencyManager.OnCoinChanged += UpdateCoinUI;
         CurrencyManager.OnCashChanged += UpdateCashUI;
-        CurrencyManager.Refresh();
+
+        // ارزها لود بشه → بعدش DailyReward
+        CurrencyManager.Refresh(() =>
+        {
+            InitializeDailyReward();
+        });
     }
 
     private void OnDisable()
     {
         CurrencyManager.OnCoinChanged -= UpdateCoinUI;
         CurrencyManager.OnCashChanged -= UpdateCashUI;
+
+        if (DailyRewardManager.Instance != null)
+            DailyRewardManager.Instance.OnRewardAvailable -= OnDailyRewardAvailable;
     }
 
+    // ─── Daily Reward Setup ───
+    private void InitializeDailyReward()
+    {
+        if (DailyRewardManager.Instance == null) return;
+
+        DailyRewardManager.Instance.OnRewardAvailable += OnDailyRewardAvailable;
+        DailyRewardManager.Instance.Initialize();
+    }
+
+    private void OnDailyRewardAvailable()
+    {
+        if (dailyRewardUI != null)
+            dailyRewardUI.TryAutoOpen();
+    }
+
+    // ─── Currency UI ───
     private void UpdateCoinUI(int amount)
     {
         if (coinText != null)
