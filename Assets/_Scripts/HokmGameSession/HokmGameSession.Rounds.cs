@@ -18,7 +18,10 @@ public partial class HokmGameSession
 
         team0MatchScore = 0;
         team1MatchScore = 0;
-        currentHandInRound = 0; 
+        currentHandInRound = 0;
+
+        InitBots();
+
         TurnTimerManager.I.Initialize(this);
 
         roundSeed = RandomRange(0, 999999);
@@ -55,6 +58,7 @@ public partial class HokmGameSession
         SetPhase(GamePhase.ChoosingTrump);
         OnHakemMustChooseTrump?.Invoke(hakemIndex, new List<Card>(firstFive));
         TurnTimerManager.I.StartTimer(TimerType.ChoosingTrump, TurnTimerConfig.I.chooseTrumpDuration, this);
+        TryBotAction();
     }
 
 
@@ -113,6 +117,7 @@ public partial class HokmGameSession
         currentTrick = new TrickManager(trumpSuit);
         OnTurnChanged?.Invoke(currentTurnIndex);
         TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
+        TryBotAction();
     }
 
 
@@ -136,6 +141,8 @@ public partial class HokmGameSession
         OnRoundScored?.Invoke(winningTeam, points, winningTeam == 0 ? team0MatchScore : team1MatchScore);
 
         yield return IEWait(HokmMatchConfig.I.RoundEndDelay);
+
+        Debug.Log($"[CHECK] currentHandInRound={currentHandInRound}, HandsPerRound={HokmMatchConfig.I.HandsPerRound}, condition={currentHandInRound >= HokmMatchConfig.I.HandsPerRound}");
 
         if (currentHandInRound >= HokmMatchConfig.I.HandsPerRound)
         {

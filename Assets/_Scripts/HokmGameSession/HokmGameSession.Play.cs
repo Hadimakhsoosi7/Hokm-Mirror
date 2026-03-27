@@ -39,6 +39,7 @@ public partial class HokmGameSession
         trumpSuit = (Suit)suitIndex;
         OnTrumpChosen?.Invoke(trumpSuit);
         IECall(IE_DealAndStartPlay());
+        TryBotAction();
     }
 
     public void Net_PlayCard(int playerIndex, int cardId)
@@ -64,6 +65,7 @@ public partial class HokmGameSession
             currentTurnIndex = (currentTurnIndex + 1) % PLAYER_COUNT;
             OnTurnChanged?.Invoke(currentTurnIndex);
             TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
+            TryBotAction();
         }
     }
 
@@ -85,5 +87,6 @@ public partial class HokmGameSession
         currentTurnIndex = winner;
         OnTurnChanged?.Invoke(currentTurnIndex);
         TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
+        TryBotAction();
     }
 }
