@@ -183,13 +183,22 @@ public partial class HokmGameSession
     {
         Debug.Log($"[MATCH] 🏆 Team {winnerTeam} wins! Final: T0={team0MatchScore} T1={team1MatchScore}");
         SetPhase(GamePhase.MatchOver);
-        
+
         int myTeam = players[MyPlayerIndex].TeamIndex;
-        if (myTeam == winnerTeam) HokmAudioManager.Instance?.PlayWin();
+
+        if (myTeam == winnerTeam)
+        {
+            LeaderboardManager.Instance?.AddTrophy(10, "Match Win");
+            HokmAudioManager.Instance?.PlayWin();
+        }
         else
+        {
+            LeaderboardManager.Instance?.RemoveTrophy(5, "Match Loss");
             HokmAudioManager.Instance?.PlayLose();
+        }
 
         OnMatchOver?.Invoke(winnerTeam);
         FinishGame();
     }
+
 }

@@ -289,7 +289,6 @@ public class HokmUIManager : MonoBehaviour
 
     private void OnBackToMenu()
     {
-        session.Giveup();
         UnityEngine.SceneManagement.SceneManager.LoadScene(mainMenuSceneName);
     }
 

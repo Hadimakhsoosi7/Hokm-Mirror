@@ -5,7 +5,7 @@ using Hokm;
 public class CardView : MonoBehaviour
 {
     [SerializeField] private Image cardImage;
-    [SerializeField] private Image disabledOverlay; // مشکی با آلفای پایین
+    [SerializeField] private Image disabledOverlay;
 
     private Card _card;
     private CardSpriteData _spriteData;

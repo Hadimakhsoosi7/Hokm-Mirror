@@ -6,14 +6,13 @@ public class DailyRewardManager : MonoBehaviour
 {
     public static DailyRewardManager Instance { get; private set; }
 
-    // ─── ساختار جایزه هر روز (قابل تنظیم از Inspector) ───
     [Serializable]
     public class DayReward
     {
-        public int day;        // شماره روز (1-7)
+        public int day;        
         public int coinAmount;
         public int cashAmount;
-        [TextArea] public string description; // توضیح اختیاری برای UI
+        [TextArea] public string description; 
     }
 
     [Header("Rewards Config")]
@@ -21,19 +20,19 @@ public class DailyRewardManager : MonoBehaviour
 
     // ─── FlexData Keys ───
     private const string CATEGORY = "DailyReward";
-    private const string KEY_LAST_CLAIM = "LastClaimDate";   // "yyyy-MM-dd"
-    private const string KEY_CURRENT_DAY = "CurrentDay";     // 1 تا 7
-    private const string KEY_COMPLETED = "Completed";        // 0 یا 1
+    private const string KEY_LAST_CLAIM = "LastClaimDate";   
+    private const string KEY_CURRENT_DAY = "CurrentDay";     
+    private const string KEY_COMPLETED = "Completed";        
 
     // ─── Events ───
-    public event Action OnRewardAvailable;        // وقتی جایزه آماده‌ست
-    public event Action<DayReward> OnRewardClaimed; // وقتی جایزه گرفته شد
-    public event Action OnAllRewardsClaimed;       // وقتی همه ۷ روز تموم شد
+    public event Action OnRewardAvailable;        
+    public event Action<DayReward> OnRewardClaimed; 
+    public event Action OnAllRewardsClaimed;       
 
     // ─── State ───
     public bool IsRewardAvailable { get; private set; }
-    public int CurrentDay { get; private set; }    // روز فعلی (1-7)
-    public bool IsCompleted { get; private set; }  // آیا همه ۷ روز تموم شده
+    public int CurrentDay { get; private set; }
+    public bool IsCompleted { get; private set; }
 
     private bool isInitialized = false;
 
@@ -50,7 +49,6 @@ public class DailyRewardManager : MonoBehaviour
         }
     }
 
-    // ─── مقداردهی اولیه (بعد از لاگین و آماده شدن FlexData صدا بزن) ───
     public void Initialize()
     {
         TetraServer.CheckSyncClientFlexData(() =>
@@ -66,7 +64,6 @@ public class DailyRewardManager : MonoBehaviour
         });
     }
 
-    // ─── خواندن وضعیت از FlexData ───
     private void LoadState()
     {
         var data = TetraServer.ClientFlexData[CATEGORY];
@@ -75,7 +72,6 @@ public class DailyRewardManager : MonoBehaviour
         IsCompleted = data[KEY_COMPLETED].asIntDef(0) == 1;
     }
 
-    // ─── بررسی اینکه آیا جایزه امروز در دسترس هست ───
     private void CheckAvailability()
     {
         if (IsCompleted)
@@ -89,22 +85,18 @@ public class DailyRewardManager : MonoBehaviour
 
         if (string.IsNullOrEmpty(lastClaimStr))
         {
-            // هنوز هیچ جایزه‌ای نگرفته → روز ۱ آماده
             IsRewardAvailable = true;
             return;
         }
 
         if (lastClaimStr == todayStr)
         {
-            // امروز قبلاً گرفته
             IsRewardAvailable = false;
             return;
         }
 
-        // تاریخ متفاوته → جایزه آماده
         IsRewardAvailable = true;
 
-        // بررسی streak: آیا دیروز گرفته بود؟
         DateTime lastClaim = DateTime.ParseExact(lastClaimStr, "yyyy-MM-dd",
             System.Globalization.CultureInfo.InvariantCulture);
         DateTime today = DateTime.ParseExact(todayStr, "yyyy-MM-dd",
@@ -114,21 +106,18 @@ public class DailyRewardManager : MonoBehaviour
 
         if (daysDiff > 1)
         {
-            // بیش از ۱ روز گذشته → ریست به روز ۱
             CurrentDay = 1;
             TetraServer.ClientFlexData[CATEGORY][KEY_CURRENT_DAY].asInt = 1;
             Debug.Log("[DailyReward] Streak broken — reset to Day 1");
         }
     }
 
-    // ─── دریافت زمان سرور (UTC) ───
     private string GetServerTodayUTC()
     {
-        DateTime serverTime = TetraServer.ServerTime_utc;  // ← اسم صحیح
-        return serverTime.ToString("yyyy-MM-dd");           // ← خودش UTC هست
+        DateTime serverTime = TetraServer.ServerTime_utc; 
+        return serverTime.ToString("yyyy-MM-dd");           
     }
 
-    // ─── دریافت جایزه ───
     public void ClaimReward()
     {
         if (!IsRewardAvailable || IsCompleted)
@@ -144,14 +133,12 @@ public class DailyRewardManager : MonoBehaviour
             return;
         }
 
-        // اعطای جایزه
         if (reward.coinAmount > 0)
             CurrencyManager.AddCoin(reward.coinAmount);
 
         if (reward.cashAmount > 0)
             CurrencyManager.AddCash(reward.cashAmount);
 
-        // ذخیره وضعیت
         string todayStr = GetServerTodayUTC();
         var data = TetraServer.ClientFlexData[CATEGORY];
 
@@ -161,20 +148,17 @@ public class DailyRewardManager : MonoBehaviour
 
         if (wasLastDay)
         {
-            // همه ۷ روز تموم شد
             data[KEY_COMPLETED].asInt = 1;
             IsCompleted = true;
             IsRewardAvailable = false;
         }
         else
         {
-            // روز بعدی
             data[KEY_CURRENT_DAY].asInt = CurrentDay + 1;
             CurrentDay = CurrentDay + 1;
             IsRewardAvailable = false;
         }
 
-        // سینک با سرور
         TetraServer.CheckSyncClientFlexData(() =>
         {
             Debug.Log($"[DailyReward] Claimed Day {reward.day}: +{reward.coinAmount} Coin, +{reward.cashAmount} Cash");
@@ -186,7 +170,6 @@ public class DailyRewardManager : MonoBehaviour
         });
     }
 
-    // ─── گرفتن جایزه یک روز خاص ───
     public DayReward GetRewardForDay(int day)
     {
         foreach (var r in rewards)
@@ -196,13 +179,11 @@ public class DailyRewardManager : MonoBehaviour
         return null;
     }
 
-    // ─── گرفتن همه جوایز (برای UI) ───
     public DayReward[] GetAllRewards()
     {
         return rewards;
     }
 
-    // ─── وضعیت هر روز برای UI ───
     public enum DayStatus { Claimed, Current, Locked }
 
     public DayStatus GetDayStatus(int day)
@@ -213,10 +194,9 @@ public class DailyRewardManager : MonoBehaviour
         return DayStatus.Locked;
     }
 
-    // ─── زمان باقیمانده تا ریست ۰۰:۰۰ UTC ───
     public TimeSpan GetTimeUntilReset()
     {
-        DateTime serverNow = TetraServer.ServerTime_utc;  // ← خودش UTC
+        DateTime serverNow = TetraServer.ServerTime_utc;  
         DateTime nextMidnight = serverNow.Date.AddDays(1);
         return nextMidnight - serverNow;
     }

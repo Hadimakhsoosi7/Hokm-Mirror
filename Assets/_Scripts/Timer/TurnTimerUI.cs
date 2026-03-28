@@ -18,7 +18,6 @@ public class TurnTimerUI : MonoBehaviour
     private bool _isRunning;
     private bool _subscribed;
 
-    // ═══════════════════════════════════════════
     void OnEnable()
     {
         if (timerPanel) timerPanel.SetActive(true);
@@ -63,7 +62,6 @@ public class TurnTimerUI : MonoBehaviour
             }
         }
     }
-    // ═══════════════════════════════════════════
 
     private void TrySubscribe()
     {
