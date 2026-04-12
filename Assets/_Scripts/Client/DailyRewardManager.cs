@@ -83,33 +83,27 @@ public class DailyRewardManager : MonoBehaviour
         string lastClaimStr = TetraServer.ClientFlexData[CATEGORY][KEY_LAST_CLAIM].asStringDef("");
         string todayStr = GetServerTodayUTC();
 
+        // اگر تا به حال جایزه‌ای نگرفته (بار اول است)
         if (string.IsNullOrEmpty(lastClaimStr))
         {
             IsRewardAvailable = true;
             return;
         }
 
+        // اگر امروز قبلاً جایزه گرفته شده
         if (lastClaimStr == todayStr)
         {
             IsRewardAvailable = false;
             return;
         }
 
+        // در غیر این صورت، جایزه آماده است
         IsRewardAvailable = true;
 
-        DateTime lastClaim = DateTime.ParseExact(lastClaimStr, "yyyy-MM-dd",
-            System.Globalization.CultureInfo.InvariantCulture);
-        DateTime today = DateTime.ParseExact(todayStr, "yyyy-MM-dd",
-            System.Globalization.CultureInfo.InvariantCulture);
-
-        double daysDiff = (today - lastClaim).TotalDays;
-
-        if (daysDiff > 1)
-        {
-            CurrentDay = 1;
-            TetraServer.ClientFlexData[CATEGORY][KEY_CURRENT_DAY].asInt = 1;
-            Debug.Log("[DailyReward] Streak broken — reset to Day 1");
-        }
+        // --- بخش حذف شده ---
+        /* منطق محاسبه daysDiff > 1 که CurrentDay را به 1 ریست می‌کرد، 
+           کاملاً حذف می‌شود تا روزها ثابت بمانند.
+        */
     }
 
     private string GetServerTodayUTC()
