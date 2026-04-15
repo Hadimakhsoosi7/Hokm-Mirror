@@ -61,6 +61,7 @@ public class MatchmakingManager : MonoBehaviour
 
         if (isMatching) return;
 
+        // Check balance first
         bool hasEnough = selectedMode.entryType == CurrencyType.Coin
             ? CurrencyManager.HasEnoughCoin(selectedMode.entryCost)
             : CurrencyManager.HasEnoughCash(selectedMode.entryCost);
@@ -68,16 +69,39 @@ public class MatchmakingManager : MonoBehaviour
         if (!hasEnough)
         {
             Debug.LogWarning($"[Matchmaking] Not enough {selectedMode.entryType}!");
+            // Show UI message to user
             return;
         }
 
+        // Deduct entry fee with server validation
         if (selectedMode.entryType == CurrencyType.Coin)
         {
-            CurrencyManager.SpendCoinAsync(selectedMode.entryCost, StartActualMatch);
+            CurrencyManager.DeductCoin(selectedMode.entryCost, (success) =>
+            {
+                if (success)
+                {
+                    StartActualMatch();
+                }
+                else
+                {
+                    Debug.LogError("[Matchmaking] Failed to deduct coin!");
+                    // Refund not needed - server rejected the transaction
+                }
+            });
         }
         else
         {
-            CurrencyManager.SpendCashAsync(selectedMode.entryCost, StartActualMatch);
+            CurrencyManager.DeductCash(selectedMode.entryCost, (success) =>
+            {
+                if (success)
+                {
+                    StartActualMatch();
+                }
+                else
+                {
+                    Debug.LogError("[Matchmaking] Failed to deduct cash!");
+                }
+            });
         }
     }
 
@@ -104,7 +128,8 @@ public class MatchmakingManager : MonoBehaviour
                 }
                 else
                 {
-                    Debug.LogError("[Matchmaking] Failed!");
+                    Debug.LogError("[Matchmaking] Failed to create match!");
+                    RefundEntryFee();
                     ResetMatchmaking();
                 }
             },
@@ -112,6 +137,32 @@ public class MatchmakingManager : MonoBehaviour
             {
                 HandleActiveLobby(lobby);
             });
+    }
+
+    private void RefundEntryFee()
+    {
+        if (selectedMode == null) return;
+
+        if (selectedMode.entryType == CurrencyType.Coin)
+        {
+            CurrencyManager.AddCoin(selectedMode.entryCost, (success) =>
+            {
+                if (success)
+                    Debug.Log("[Matchmaking] Entry fee refunded.");
+                else
+                    Debug.LogError("[Matchmaking] Failed to refund entry fee!");
+            });
+        }
+        else
+        {
+            CurrencyManager.AddCash(selectedMode.entryCost, (success) =>
+            {
+                if (success)
+                    Debug.Log("[Matchmaking] Entry fee refunded.");
+                else
+                    Debug.LogError("[Matchmaking] Failed to refund entry fee!");
+            });
+        }
     }
 
     private void HandleActiveLobby(TetraServer.Lobby lobby)
@@ -159,6 +210,10 @@ public class MatchmakingManager : MonoBehaviour
 
     public void CancelMatchmaking()
     {
+        if (isMatching)
+        {
+            RefundEntryFee();
+        }
         ResetMatchmaking();
     }
 
