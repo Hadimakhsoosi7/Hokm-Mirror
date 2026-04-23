@@ -14,7 +14,10 @@ public class CurrencyUI : MonoBehaviour
         CurrencyManager.OnCoinChanged += UpdateCoinUI;
         CurrencyManager.OnCashChanged += UpdateCashUI;
 
-        // ارزها لود بشه → بعدش DailyReward
+        // Corrected property names to match CurrencyManager
+        UpdateCoinUI(CurrencyManager.Coin);
+        UpdateCashUI(CurrencyManager.Cash);
+
         CurrencyManager.Refresh(() =>
         {
             InitializeDailyReward();
@@ -27,15 +30,18 @@ public class CurrencyUI : MonoBehaviour
         CurrencyManager.OnCashChanged -= UpdateCashUI;
 
         if (DailyRewardManager.Instance != null)
+        {
             DailyRewardManager.Instance.OnRewardAvailable -= OnDailyRewardAvailable;
+        }
     }
 
-    // ─── Daily Reward Setup ───
     private void InitializeDailyReward()
     {
         if (DailyRewardManager.Instance == null) return;
 
+        DailyRewardManager.Instance.OnRewardAvailable -= OnDailyRewardAvailable;
         DailyRewardManager.Instance.OnRewardAvailable += OnDailyRewardAvailable;
+        
         DailyRewardManager.Instance.Initialize();
     }
 
@@ -45,7 +51,6 @@ public class CurrencyUI : MonoBehaviour
             dailyRewardUI.TryAutoOpen();
     }
 
-    // ─── Currency UI ───
     private void UpdateCoinUI(int amount)
     {
         if (coinText != null)

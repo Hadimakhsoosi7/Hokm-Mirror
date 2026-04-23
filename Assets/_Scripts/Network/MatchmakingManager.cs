@@ -27,6 +27,9 @@ public class MatchmakingManager : MonoBehaviour
     private bool timerStarted = false;
     private GameModeConfig selectedMode;
 
+    private const string ENTITY_GROUP = "Manager";
+    private const string ENTITY_NAME = "Matchmaker";
+
     void Start()
     {
         if (matchmakingPanel != null)
@@ -44,151 +47,91 @@ public class MatchmakingManager : MonoBehaviour
     }
 
     public void StartMatchmaking(int gameModeIndex)
+{
+    if (gameModes == null || gameModeIndex >= gameModes.Length) return;
+    if (!TetraServer.IsConnected || isMatching) return;
+
+    selectedMode = gameModes[gameModeIndex];
+
+    Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_GROUP, ENTITY_NAME);
+    if (entity == null) return;
+
+    // Use selectedMode.modeName instead of gameModeKey
+    entity.RPC("JoinMatchmaking", (RPCCallBack cb) =>
     {
-        if (gameModes == null || gameModeIndex >= gameModes.Length)
+        if (cb.Success && cb.Value == "Success")
         {
-            Debug.LogError("[Matchmaking] Invalid game mode index!");
-            return;
-        }
-
-        selectedMode = gameModes[gameModeIndex];
-
-        if (!TetraServer.IsConnected)
-        {
-            Debug.LogError("[Matchmaking] Not connected!");
-            return;
-        }
-
-        if (isMatching) return;
-
-        // Check balance first
-        bool hasEnough = selectedMode.entryType == CurrencyType.Coin
-            ? CurrencyManager.HasEnoughCoin(selectedMode.entryCost)
-            : CurrencyManager.HasEnoughCash(selectedMode.entryCost);
-
-        if (!hasEnough)
-        {
-            Debug.LogWarning($"[Matchmaking] Not enough {selectedMode.entryType}!");
-            // Show UI message to user
-            return;
-        }
-
-        // Deduct entry fee with server validation
-        if (selectedMode.entryType == CurrencyType.Coin)
-        {
-            CurrencyManager.DeductCoin(selectedMode.entryCost, (success) =>
-            {
-                if (success)
-                {
-                    StartActualMatch();
-                }
-                else
-                {
-                    Debug.LogError("[Matchmaking] Failed to deduct coin!");
-                    // Refund not needed - server rejected the transaction
-                }
-            });
+            StartActualMatch();
         }
         else
         {
-            CurrencyManager.DeductCash(selectedMode.entryCost, (success) =>
-            {
-                if (success)
-                {
-                    StartActualMatch();
-                }
-                else
-                {
-                    Debug.LogError("[Matchmaking] Failed to deduct cash!");
-                }
-            });
+            Debug.LogError($"[Matchmaking] Join failed: {cb.Value}");
         }
-    }
+    }, selectedMode.modeName); 
+}
 
     private void StartActualMatch()
-    {
-        isMatching = true;
-        matchmakingPanel.SetActive(true);
-        UpdateUI(0);
+{
+    isMatching = true;
+    matchmakingPanel.SetActive(true);
+    UpdateUI(0);
 
-        matchTimer = 0f;
-        timerStarted = true;
+    matchTimer = 0f;
+    timerStarted = true;
 
-        HokmMatchConfig.I.HandsPerRound = selectedMode.handsPerRound;
+    HokmMatchConfig.I.HandsPerRound = selectedMode.handsPerRound;
 
-        FlexData inputFlexData = new FlexData();
+    FlexData inputFlexData = new FlexData();
+    inputFlexData["Mode"] = selectedMode.modeName; // Updated here as well
 
-        TetraServer.Match.Make("main", inputFlexData,
-            (matchResult) =>
-            {
-                if (matchResult.Status == Status.Success)
-                {
-                    timerStarted = false;
-                    StartCoroutine(WaitForGameSession());
-                }
-                else
-                {
-                    Debug.LogError("[Matchmaking] Failed to create match!");
-                    RefundEntryFee();
-                    ResetMatchmaking();
-                }
-            },
-            (lobby) =>
-            {
-                HandleActiveLobby(lobby);
-            });
-    }
-
-    private void RefundEntryFee()
-    {
-        if (selectedMode == null) return;
-
-        if (selectedMode.entryType == CurrencyType.Coin)
+    TetraServer.Match.Make("main", inputFlexData,
+        (matchResult) =>
         {
-            CurrencyManager.AddCoin(selectedMode.entryCost, (success) =>
+            if (matchResult.Status == Status.Success)
             {
-                if (success)
-                    Debug.Log("[Matchmaking] Entry fee refunded.");
-                else
-                    Debug.LogError("[Matchmaking] Failed to refund entry fee!");
+                timerStarted = false;
+                StartCoroutine(WaitForGameSession());
+            }
+            else
+            {
+                CancelMatchmaking();
+            }
+        },
+        (lobby) =>
+        {
+            HandleActiveLobby(lobby);
+        });
+}
+
+    public void CancelMatchmaking()
+    {
+        if (!isMatching) return;
+
+        Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_GROUP, ENTITY_NAME);
+        if (entity != null)
+        {
+            entity.RPC("CancelMatchmaking", (RPCCallBack cb) =>
+            {
+                ResetMatchmaking();
             });
         }
         else
         {
-            CurrencyManager.AddCash(selectedMode.entryCost, (success) =>
-            {
-                if (success)
-                    Debug.Log("[Matchmaking] Entry fee refunded.");
-                else
-                    Debug.LogError("[Matchmaking] Failed to refund entry fee!");
-            });
+            ResetMatchmaking();
         }
     }
 
     private void HandleActiveLobby(TetraServer.Lobby lobby)
     {
-        if (currentLobby != null)
-        {
-            currentLobby.OnEnterMember -= OnPlayerJoined;
-            currentLobby.OnExitMember -= OnPlayerLeft;
-        }
-
+        CleanupLobby();
         currentLobby = lobby;
         currentLobby.OnEnterMember += OnPlayerJoined;
         currentLobby.OnExitMember += OnPlayerLeft;
-
         UpdateUI(currentLobby.Members.Count);
     }
 
-    private void OnPlayerJoined(TetraServer.Lobby.Member member)
-    {
-        UpdateUI(currentLobby.Members.Count);
-    }
-
-    private void OnPlayerLeft(TetraServer.Lobby.Member member)
-    {
-        UpdateUI(currentLobby.Members.Count);
-    }
+    private void OnPlayerJoined(TetraServer.Lobby.Member member) => UpdateUI(currentLobby.Members.Count);
+    private void OnPlayerLeft(TetraServer.Lobby.Member member) => UpdateUI(currentLobby.Members.Count);
 
     private void UpdateUI(int playerCount)
     {
@@ -202,19 +145,9 @@ public class MatchmakingManager : MonoBehaviour
     private IEnumerator WaitForGameSession()
     {
         yield return new WaitUntil(() => TetraServer.HasGameSession);
-
         CleanupLobby();
         isMatching = false;
         SceneManager.LoadScene("GameScene");
-    }
-
-    public void CancelMatchmaking()
-    {
-        if (isMatching)
-        {
-            RefundEntryFee();
-        }
-        ResetMatchmaking();
     }
 
     private void ResetMatchmaking()
@@ -222,10 +155,7 @@ public class MatchmakingManager : MonoBehaviour
         isMatching = false;
         timerStarted = false;
         matchTimer = 0f;
-
-        if (matchmakingPanel != null)
-            matchmakingPanel.SetActive(false);
-
+        if (matchmakingPanel != null) matchmakingPanel.SetActive(false);
         CleanupLobby();
     }
 
@@ -238,8 +168,5 @@ public class MatchmakingManager : MonoBehaviour
         }
     }
 
-    private void OnDestroy()
-    {
-        CleanupLobby();
-    }
+    private void OnDestroy() => CleanupLobby();
 }
