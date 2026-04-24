@@ -1,6 +1,7 @@
 ﻿using System;
 using UnityEngine;
 using Tetra;
+using Tetra.Data;
 
 public class DailyRewardManager : MonoBehaviour
 {
@@ -9,32 +10,26 @@ public class DailyRewardManager : MonoBehaviour
     [Serializable]
     public class DayReward
     {
-        public int day;        
+        public int day;
         public int coinAmount;
         public int cashAmount;
-        [TextArea] public string description; 
+        [TextArea] public string description;
     }
 
     [Header("Rewards Config")]
     [SerializeField] private DayReward[] rewards = new DayReward[7];
 
-    // ─── FlexData Keys ───
+    private const string ENTITY_GROUP = "Manager";
+    private const string ENTITY_NAME = "DailyReward";
     private const string CATEGORY = "DailyReward";
-    private const string KEY_LAST_CLAIM = "LastClaimDate";   
-    private const string KEY_CURRENT_DAY = "CurrentDay";     
-    private const string KEY_COMPLETED = "Completed";        
 
-    // ─── Events ───
-    public event Action OnRewardAvailable;        
-    public event Action<DayReward> OnRewardClaimed; 
-    public event Action OnAllRewardsClaimed;       
+    public event Action OnRewardAvailable;
+    public event Action<DayReward> OnRewardClaimed;
+    public event Action OnAllRewardsClaimed;
 
-    // ─── State ───
     public bool IsRewardAvailable { get; private set; }
-    public int CurrentDay { get; private set; }
-    public bool IsCompleted { get; private set; }
-
-    private bool isInitialized = false;
+    public int CurrentDay => TetraServer.ClientFlexData[CATEGORY]["CurrentDay"].asIntDef(1);
+    public bool IsCompleted => TetraServer.ClientFlexData[CATEGORY]["Completed"].asInt == 1;
 
     private void Awake()
     {
@@ -53,26 +48,14 @@ public class DailyRewardManager : MonoBehaviour
     {
         TetraServer.CheckSyncClientFlexData(() =>
         {
-            LoadState();
-            CheckAvailability();
-            isInitialized = true;
-
-            Debug.Log($"[DailyReward] Initialized — Day: {CurrentDay}, Available: {IsRewardAvailable}, Completed: {IsCompleted}");
-
+            UpdateAvailability();
+            
             if (IsRewardAvailable)
                 OnRewardAvailable?.Invoke();
         });
     }
 
-    private void LoadState()
-    {
-        var data = TetraServer.ClientFlexData[CATEGORY];
-
-        CurrentDay = data[KEY_CURRENT_DAY].asIntDef(1);
-        IsCompleted = data[KEY_COMPLETED].asIntDef(0) == 1;
-    }
-
-    private void CheckAvailability()
+    private void UpdateAvailability()
     {
         if (IsCompleted)
         {
@@ -80,87 +63,46 @@ public class DailyRewardManager : MonoBehaviour
             return;
         }
 
-        string lastClaimStr = TetraServer.ClientFlexData[CATEGORY][KEY_LAST_CLAIM].asStringDef("");
-        string todayStr = GetServerTodayUTC();
+        string lastClaimStr = TetraServer.ClientFlexData[CATEGORY]["LastClaimDate"].asStringDef("");
+        string todayStr = TetraServer.ServerTime_utc.ToString("yyyy-MM-dd");
 
-        // اگر تا به حال جایزه‌ای نگرفته (بار اول است)
-        if (string.IsNullOrEmpty(lastClaimStr))
-        {
-            IsRewardAvailable = true;
-            return;
-        }
-
-        // اگر امروز قبلاً جایزه گرفته شده
-        if (lastClaimStr == todayStr)
-        {
-            IsRewardAvailable = false;
-            return;
-        }
-
-        // در غیر این صورت، جایزه آماده است
-        IsRewardAvailable = true;
-
-        // --- بخش حذف شده ---
-        /* منطق محاسبه daysDiff > 1 که CurrentDay را به 1 ریست می‌کرد، 
-           کاملاً حذف می‌شود تا روزها ثابت بمانند.
-        */
-    }
-
-    private string GetServerTodayUTC()
-    {
-        DateTime serverTime = TetraServer.ServerTime_utc; 
-        return serverTime.ToString("yyyy-MM-dd");           
+        IsRewardAvailable = (lastClaimStr != todayStr);
     }
 
     public void ClaimReward()
     {
+        UpdateAvailability();
+
         if (!IsRewardAvailable || IsCompleted)
         {
-            Debug.LogWarning("[DailyReward] Cannot claim — not available or completed");
             return;
         }
 
-        DayReward reward = GetRewardForDay(CurrentDay);
-        if (reward == null)
+        Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_GROUP, ENTITY_NAME);
+        if (entity == null)
         {
-            Debug.LogError($"[DailyReward] No reward configured for day {CurrentDay}");
+            Debug.LogError("[DailyReward] Entity not found");
             return;
         }
 
-        if (reward.coinAmount > 0)
-            CurrencyManager.AddCoin(reward.coinAmount);
+        int dayAtRequest = CurrentDay;
 
-        if (reward.cashAmount > 0)
-            CurrencyManager.AddCash(reward.cashAmount);
-
-        string todayStr = GetServerTodayUTC();
-        var data = TetraServer.ClientFlexData[CATEGORY];
-
-        data[KEY_LAST_CLAIM].asString = todayStr;
-
-        bool wasLastDay = (CurrentDay >= 7);
-
-        if (wasLastDay)
+        entity.RPC("ClaimDailyReward", (RPCCallBack cb) =>
         {
-            data[KEY_COMPLETED].asInt = 1;
-            IsCompleted = true;
-            IsRewardAvailable = false;
-        }
-        else
-        {
-            data[KEY_CURRENT_DAY].asInt = CurrentDay + 1;
-            CurrentDay = CurrentDay + 1;
-            IsRewardAvailable = false;
-        }
+            if (cb.Success && cb.Value == "Success")
+            {
+                IsRewardAvailable = false;
+                DayReward reward = GetRewardForDay(dayAtRequest);
+                
+                OnRewardClaimed?.Invoke(reward);
 
-        TetraServer.CheckSyncClientFlexData(() =>
-        {
-            Debug.Log($"[DailyReward] Claimed Day {reward.day}: +{reward.coinAmount} Coin, +{reward.cashAmount} Cash");
-
-            OnRewardClaimed?.Invoke(reward);
-
-            if (wasLastDay)
-                OnAllRewardsClaimed?.Invoke();
+                if (dayAtRequest >= 7)
+                    OnAllRewardsClaimed?.Invoke();
+            }
+            else
+            {
+                Debug.LogError($"[DailyReward] Claim failed: {cb.Value}");
+            }
         });
     }
 
@@ -173,24 +115,20 @@ public class DailyRewardManager : MonoBehaviour
         return null;
     }
 
-    public DayReward[] GetAllRewards()
-    {
-        return rewards;
-    }
+    public DayReward[] GetAllRewards() => rewards;
 
     public enum DayStatus { Claimed, Current, Locked }
 
     public DayStatus GetDayStatus(int day)
     {
-        if (IsCompleted) return DayStatus.Claimed;
-        if (day < CurrentDay) return DayStatus.Claimed;
+        if (day < CurrentDay || IsCompleted && day == CurrentDay) return DayStatus.Claimed;
         if (day == CurrentDay) return DayStatus.Current;
         return DayStatus.Locked;
     }
 
     public TimeSpan GetTimeUntilReset()
     {
-        DateTime serverNow = TetraServer.ServerTime_utc;  
+        DateTime serverNow = TetraServer.ServerTime_utc;
         DateTime nextMidnight = serverNow.Date.AddDays(1);
         return nextMidnight - serverNow;
     }
