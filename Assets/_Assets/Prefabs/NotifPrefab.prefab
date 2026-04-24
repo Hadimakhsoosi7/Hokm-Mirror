@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 3686296814069492748}
   - component: {fileID: 4668850811113617250}
   - component: {fileID: 628894525914624362}
+  - component: {fileID: 964732997454247984}
   m_Layer: 5
   m_Name: NotifPrefab
   m_TagString: Untagged
@@ -35,10 +36,10 @@ RectTransform:
   - {fileID: 7801221126339273606}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 399.5, y: -210}
-  m_SizeDelta: {x: 799, y: 220}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 799, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &4668850811113617250
 CanvasRenderer:
@@ -77,7 +78,21 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1.75
+  m_PixelsPerUnitMultiplier: 3
+--- !u!114 &964732997454247984
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1618950013988024970}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86710e43de46f6f4bac7c8e50813a599, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
+  m_AspectMode: 1
+  m_AspectRatio: 3.6318183
 --- !u!1 &4476788746594550114
 GameObject:
   m_ObjectHideFlags: 0
@@ -110,10 +125,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 3686296814069492748}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0.5681818}
-  m_AnchorMax: {x: 0.30750313, y: 1}
-  m_AnchoredPosition: {x: 15, y: -6.2200003}
-  m_SizeDelta: {x: -31.400024, y: -16.44}
+  m_AnchorMin: {x: 0.03875469, y: 0.5772727}
+  m_AnchorMax: {x: 0.30750313, y: 0.93700004}
+  m_AnchoredPosition: {x: -0.5, y: -0.22000122}
+  m_SizeDelta: {x: -0.4000244, y: -0.44000053}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2122734623245816377
 CanvasRenderer:
@@ -170,12 +185,12 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 26.5
+  m_fontSize: 35.8
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
-  m_fontSizeMin: 18
-  m_fontSizeMax: 26.5
+  m_fontSizeMin: 7.9
+  m_fontSizeMax: 40.8
   m_fontStyle: 1
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 512
@@ -252,10 +267,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 3686296814069492748}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.6422453, y: 0.5681818}
-  m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -16, y: -7.5}
-  m_SizeDelta: {x: -36, y: -28}
+  m_AnchorMin: {x: 0.6434969, y: 0.591}
+  m_AnchorMax: {x: 0.9574969, y: 0.90500003}
+  m_AnchoredPosition: {x: 0.5, y: 0.5}
+  m_SizeDelta: {x: -1, y: -2}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8911419173861583959
 CanvasRenderer:
@@ -312,11 +327,11 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 42.75
+  m_fontSize: 42.8
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
-  m_fontSizeMin: 18
+  m_fontSizeMin: 9.9
   m_fontSizeMax: 72
   m_fontStyle: 1
   m_HorizontalAlignment: 4
@@ -394,10 +409,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 3686296814069492748}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 0.5}
-  m_AnchoredPosition: {x: 20, y: 25}
-  m_SizeDelta: {x: -105.70001, y: -43}
+  m_AnchorMin: {x: 0.09125157, y: 0.104}
+  m_AnchorMax: {x: 0.96000004, y: 0.5181818}
+  m_AnchoredPosition: {x: -0.5, y: -0.44999695}
+  m_SizeDelta: {x: -0.7000122, y: -0.099998474}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &4487329566716012963
 CanvasRenderer:
@@ -459,7 +474,7 @@ MonoBehaviour:
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
-  m_fontSizeMin: 18
+  m_fontSizeMin: 9
   m_fontSizeMax: 32
   m_fontStyle: 0
   m_HorizontalAlignment: 4
@@ -494,7 +509,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 0, w: -26.325562}
+  m_margin: {x: 0, y: 0, z: 0, w: -0.7244873}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0
