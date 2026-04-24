@@ -4,16 +4,23 @@ using UnityEngine.UI;
 
 public class ShopUIManager : MonoBehaviour
 {
-    [Header("UI References")]
-    [SerializeField] private Transform productsContainer;
-    [SerializeField] private ProductItemUI productItemPrefab;
-    [SerializeField] private Text statusText;
+    [Header("Shop Configuration")]
+    [Tooltip("اسکریپتیبل آبجکت حاوی اطلاعات ظاهری محصولات")]
+    [SerializeField] private ShopConfigSO shopConfig;
 
-    private List<ProductItemUI> productItems = new List<ProductItemUI>();
+    [Header("UI References")]
+    [Tooltip("لیست تمام جایگاه‌های (اسلات‌های) از پیش چیده شده در صفحه")]
+    [SerializeField] private List<ProductSlotUI> productSlots;
+    [SerializeField] private Text statusText;
 
     void Start()
     {
         ShopManager.OnProductsLoaded += OnProductsLoaded;
+
+        // مرحله اول: مقداردهی اولیه ظاهر اسلات‌ها از روی Scriptable Object
+        InitializeSlots();
+
+        // مرحله دوم: دریافت اطلاعات اقتصادی و وضعیت خرید از سرور
         RefreshShop();
     }
 
@@ -24,14 +31,30 @@ public class ShopUIManager : MonoBehaviour
 
     void OnEnable()
     {
+        // در صورت فعال شدن مجدد صفحه فروشگاه، فقط دیتا را از سرور بروز می‌کنیم
         RefreshShop();
+    }
+
+    private void InitializeSlots()
+    {
+        if (shopConfig == null)
+        {
+            Debug.LogError("ShopConfigSO is not assigned!");
+            return;
+        }
+
+        foreach (var slot in productSlots)
+        {
+            // مقداردهی ظاهر و اتصال دکمه خرید به متد OnBuyClicked در همین کلاس
+            slot.Initialize(shopConfig, OnBuyClicked);
+        }
     }
 
     private void RefreshShop()
     {
-        SetStatus("Loading products...");
+        SetStatus("Loading products from server...");
 
-        ShopManager.LoadProducts((success, error) =>  // تغییر اینجا - اضافه شدن error
+        ShopManager.LoadProducts((success, error) =>
         {
             if (!success)
             {
@@ -40,35 +63,41 @@ public class ShopUIManager : MonoBehaviour
         });
     }
 
+    // این متد وقتی سرور اطلاعات را برگرداند صدا زده می‌شود
     private void OnProductsLoaded(List<ShopManager.ShopProduct> products)
     {
-        foreach (var item in productItems)
-        {
-            Destroy(item.gameObject);
-        }
-        productItems.Clear();
-
         foreach (var product in products)
         {
-            ProductItemUI item = Instantiate(productItemPrefab, productsContainer);
-            item.Setup(product, OnBuyClicked);
-            productItems.Add(item);
+            // پیدا کردن اسلات مربوط به این محصول
+            var matchingSlot = productSlots.Find(slot => slot.TargetProductId == product.productId);
+
+            if (matchingSlot != null)
+            {
+                // مرحله سوم: بروزرسانی اسلات با قیمت واقعی، جایزه و وضعیت خرید
+                matchingSlot.UpdateServerData(product);
+            }
+            else
+            {
+                Debug.LogWarning($"Product {product.productId} received from server, but no UI Slot found for it!");
+            }
         }
 
-        SetStatus("");
+        SetStatus(""); // پاک کردن پیام لودینگ
     }
 
-    private void OnBuyClicked(ShopManager.ShopProduct product)
+    private void OnBuyClicked(string productId)
     {
-        SetStatus($"Buying {product.productId}...");
+        SetStatus($"Buying {productId}...");
 
-        ShopManager.PurchaseProduct(product.productId, "", (result) =>
+        ShopManager.PurchaseProduct(productId, "", (result) =>
         {
             if (result.success)
             {
                 SetStatus($"Purchase successful!");
-                var item = productItems.Find(p => p.ProductId == result.productId);
-                item?.UpdatePurchasedState(true);
+
+                // پیدا کردن اسلاتی که خریدش موفق بوده و آپدیت کردن آن (مثلا غیرفعال کردن دکمه)
+                var slot = productSlots.Find(p => p.TargetProductId == result.productId);
+                slot?.SetPurchasedState(true);
             }
             else
             {
