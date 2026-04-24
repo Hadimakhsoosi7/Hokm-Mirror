@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using UnityEngine;
 using Tetra;
 using Tetra.Data;
@@ -28,8 +29,10 @@ public class DailyRewardManager : MonoBehaviour
     public event Action OnAllRewardsClaimed;
 
     public bool IsRewardAvailable { get; private set; }
+    private bool _isProcessing;
+
     public int CurrentDay => TetraServer.ClientFlexData[CATEGORY]["CurrentDay"].asIntDef(1);
-    public bool IsCompleted => TetraServer.ClientFlexData[CATEGORY]["Completed"].asInt == 1;
+    public bool IsCompleted => TetraServer.ClientFlexData[CATEGORY]["Completed"].asBool;
 
     private void Awake()
     {
@@ -49,9 +52,7 @@ public class DailyRewardManager : MonoBehaviour
         TetraServer.CheckSyncClientFlexData(() =>
         {
             UpdateAvailability();
-            
-            if (IsRewardAvailable)
-                OnRewardAvailable?.Invoke();
+            if (IsRewardAvailable) OnRewardAvailable?.Invoke();
         });
     }
 
@@ -71,57 +72,58 @@ public class DailyRewardManager : MonoBehaviour
 
     public void ClaimReward()
     {
+        if (_isProcessing) return;
+
         UpdateAvailability();
 
-        if (!IsRewardAvailable || IsCompleted)
-        {
-            return;
-        }
+        if (!IsRewardAvailable || IsCompleted) return;
 
-        Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_GROUP, ENTITY_NAME);
+        Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
+
         if (entity == null)
         {
-            Debug.LogError("[DailyReward] Entity not found");
+            Debug.LogError($"[DailyReward] Entity '{ENTITY_NAME}' not found in group '{ENTITY_GROUP}'");
             return;
         }
 
+        ExecuteClaimRPC(entity);
+    }
+
+    private void ExecuteClaimRPC(Entity entity)
+    {
+        _isProcessing = true;
         int dayAtRequest = CurrentDay;
 
         entity.RPC("ClaimDailyReward", (RPCCallBack cb) =>
         {
+            _isProcessing = false;
+
             if (cb.Success && cb.Value == "Success")
             {
                 IsRewardAvailable = false;
+
                 DayReward reward = GetRewardForDay(dayAtRequest);
-                
                 OnRewardClaimed?.Invoke(reward);
 
-                if (dayAtRequest >= 7)
-                    OnAllRewardsClaimed?.Invoke();
+                if (dayAtRequest >= 7) OnAllRewardsClaimed?.Invoke();
+
+                CurrencyManager.Refresh();
             }
             else
             {
-                Debug.LogError($"[DailyReward] Claim failed: {cb.Value}");
+                Debug.LogError($"[DailyReward] RPC Failed: {cb.Value}");
             }
         });
     }
 
     public DayReward GetRewardForDay(int day)
     {
-        foreach (var r in rewards)
-        {
-            if (r.day == day) return r;
-        }
-        return null;
+        return Array.Find(rewards, r => r.day == day);
     }
-
-    public DayReward[] GetAllRewards() => rewards;
-
-    public enum DayStatus { Claimed, Current, Locked }
 
     public DayStatus GetDayStatus(int day)
     {
-        if (day < CurrentDay || IsCompleted && day == CurrentDay) return DayStatus.Claimed;
+        if (day < CurrentDay || (IsCompleted && day == CurrentDay)) return DayStatus.Claimed;
         if (day == CurrentDay) return DayStatus.Current;
         return DayStatus.Locked;
     }
@@ -129,7 +131,9 @@ public class DailyRewardManager : MonoBehaviour
     public TimeSpan GetTimeUntilReset()
     {
         DateTime serverNow = TetraServer.ServerTime_utc;
-        DateTime nextMidnight = serverNow.Date.AddDays(1);
-        return nextMidnight - serverNow;
+        return serverNow.Date.AddDays(1) - serverNow;
     }
+
+    public enum DayStatus { Claimed, Current, Locked }
+    public DayReward[] GetAllRewards() => rewards;
 }

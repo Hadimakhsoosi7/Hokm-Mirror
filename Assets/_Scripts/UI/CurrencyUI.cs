@@ -1,5 +1,6 @@
 ﻿using UnityEngine;
 using TMPro;
+using Tetra;
 
 public class CurrencyUI : MonoBehaviour
 {
@@ -14,12 +15,13 @@ public class CurrencyUI : MonoBehaviour
         CurrencyManager.OnCoinChanged += UpdateCoinUI;
         CurrencyManager.OnCashChanged += UpdateCashUI;
 
-        // Corrected property names to match CurrencyManager
-        UpdateCoinUI(CurrencyManager.Coin);
-        UpdateCashUI(CurrencyManager.Cash);
-
-        CurrencyManager.Refresh(() =>
+        TetraServer.CheckSyncClientFlexData(() =>
         {
+            CurrencyManager.Init();
+
+            UpdateCoinUI(CurrencyManager.Coin);
+            UpdateCashUI(CurrencyManager.Cash);
+
             InitializeDailyReward();
         });
     }
@@ -41,11 +43,17 @@ public class CurrencyUI : MonoBehaviour
 
         DailyRewardManager.Instance.OnRewardAvailable -= OnDailyRewardAvailable;
         DailyRewardManager.Instance.OnRewardAvailable += OnDailyRewardAvailable;
-        
+
         DailyRewardManager.Instance.Initialize();
     }
 
     private void OnDailyRewardAvailable()
+    {
+        if (dailyRewardUI != null)
+            dailyRewardUI.TryAutoOpen();
+    }
+
+    public void OpenDailyRewardManual()
     {
         if (dailyRewardUI != null)
             dailyRewardUI.TryAutoOpen();
@@ -67,6 +75,6 @@ public class CurrencyUI : MonoBehaviour
     {
         if (num >= 1_000_000) return (num / 1_000_000f).ToString("0.#") + "M";
         if (num >= 1_000) return (num / 1_000f).ToString("0.#") + "K";
-        return num.ToString("N0");
+        return num.ToString("N0"); 
     }
 }
