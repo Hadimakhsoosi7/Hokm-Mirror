@@ -366,4 +366,9 @@ public static class ShopManager
             return "Cannot read log file";
         }
     }
+
+    public static void Example()
+    {
+        //TetraServer.Market.ShopProducts
+    }
 }

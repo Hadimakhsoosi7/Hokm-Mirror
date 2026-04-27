@@ -14,16 +14,12 @@ public class ChatRoomUI : MonoBehaviour
     [Header("Messages")]
     [SerializeField] private ScrollRect scrollRect;
     [SerializeField] private RectTransform content;
-    [SerializeField] private GameObject messagePrefab; // ChatMessageUI prefab
+    [SerializeField] private GameObject messagePrefab;
     [SerializeField] private int maxVisibleMessages = 50;
 
     [Header("Input")]
     [SerializeField] private TMP_InputField messageInput;
     [SerializeField] private Button sendButton;
-
-    [Header("Info")]
-    [SerializeField] private TextMeshProUGUI onlineCountText;
-    [SerializeField] private TextMeshProUGUI connectionStatusText;
 
     [Header("Settings")]
     [SerializeField] private float autoScrollThreshold = 50f;
@@ -43,7 +39,6 @@ public class ChatRoomUI : MonoBehaviour
 
         // اشتراک در event ها
         ChatRoomManager.Instance.OnMessageReceived += OnNewMessage;
-        ChatRoomManager.Instance.OnOnlineCountChanged += OnOnlineChanged;
         ChatRoomManager.Instance.OnJoined += OnRoomJoined;
         ChatRoomManager.Instance.OnLeft += OnRoomLeft;
 
@@ -55,7 +50,6 @@ public class ChatRoomUI : MonoBehaviour
         }
 
         chatPanel.SetActive(false);
-        UpdateConnectionStatus();
     }
 
     void OnDestroy()
@@ -63,7 +57,6 @@ public class ChatRoomUI : MonoBehaviour
         if (ChatRoomManager.Instance != null)
         {
             ChatRoomManager.Instance.OnMessageReceived -= OnNewMessage;
-            ChatRoomManager.Instance.OnOnlineCountChanged -= OnOnlineChanged;
             ChatRoomManager.Instance.OnJoined -= OnRoomJoined;
             ChatRoomManager.Instance.OnLeft -= OnRoomLeft;
         }
@@ -88,20 +81,12 @@ public class ChatRoomUI : MonoBehaviour
 
     private void OnRoomJoined()
     {
-        UpdateConnectionStatus();
         LoadExistingMessages();
     }
 
     private void OnRoomLeft()
     {
-        UpdateConnectionStatus();
         ClearAllMessages();
-    }
-
-    private void OnOnlineChanged(int count)
-    {
-        if (onlineCountText != null)
-            onlineCountText.text = $"{count} آنلاین";
     }
 
     // ============== Messages ==============
@@ -189,21 +174,5 @@ public class ChatRoomUI : MonoBehaviour
         scrollRect.verticalNormalizedPosition = 0f;
     }
 
-    // ============== Status ==============
-
-    private void UpdateConnectionStatus()
-    {
-        if (connectionStatusText == null) return;
-
-        if (ChatRoomManager.Instance.IsConnected)
-        {
-            connectionStatusText.text = "متصل";
-            connectionStatusText.color = Color.green;
-        }
-        else
-        {
-            connectionStatusText.text = "قطع";
-            connectionStatusText.color = Color.red;
-        }
-    }
+    
 }
