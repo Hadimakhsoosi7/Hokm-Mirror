@@ -12085,50 +12085,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 223183216}
   m_CullTransparentMesh: 1
---- !u!1 &223239251
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 223239252}
-  - component: {fileID: 223239253}
-  m_Layer: 0
-  m_Name: PrivateChat
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &223239252
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 223239251}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 341329695}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &223239253
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 223239251}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 03da692bd97153c4090dda1375e777f9, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PrivateChatManager
 --- !u!1 &226642297
 GameObject:
   m_ObjectHideFlags: 0
@@ -17537,7 +17493,6 @@ Transform:
   - {fileID: 147319029}
   - {fileID: 855233131}
   - {fileID: 61671190}
-  - {fileID: 223239252}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &345197473
@@ -55827,6 +55782,7 @@ GameObject:
   - component: {fileID: 1048627716}
   - component: {fileID: 1048627715}
   - component: {fileID: 1048627717}
+  - component: {fileID: 1048627718}
   m_Layer: 5
   m_Name: CloseBTN
   m_TagString: Untagged
@@ -55905,6 +55861,50 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 2
   m_AspectRatio: 0.9892469
+--- !u!114 &1048627718
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1048627713}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+  m_Navigation:
+    m_Mode: 3
+    m_WrapAround: 0
+    m_SelectOnUp: {fileID: 0}
+    m_SelectOnDown: {fileID: 0}
+    m_SelectOnLeft: {fileID: 0}
+    m_SelectOnRight: {fileID: 0}
+  m_Transition: 1
+  m_Colors:
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
+    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 1}
+    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_ColorMultiplier: 1
+    m_FadeDuration: 0.1
+  m_SpriteState:
+    m_HighlightedSprite: {fileID: 0}
+    m_PressedSprite: {fileID: 0}
+    m_SelectedSprite: {fileID: 0}
+    m_DisabledSprite: {fileID: 0}
+  m_AnimationTriggers:
+    m_NormalTrigger: Normal
+    m_HighlightedTrigger: Highlighted
+    m_PressedTrigger: Pressed
+    m_SelectedTrigger: Selected
+    m_DisabledTrigger: Disabled
+  m_Interactable: 1
+  m_TargetGraphic: {fileID: 1048627715}
+  m_OnClick:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!1 &1052782383
 GameObject:
   m_ObjectHideFlags: 0
@@ -57786,7 +57786,7 @@ GameObject:
   - component: {fileID: 1082049490}
   - component: {fileID: 1082049489}
   m_Layer: 5
-  m_Name: ChatHistoryContainer
+  m_Name: Content
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -71490,7 +71490,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1327133967}
   m_Layer: 5
-  m_Name: FriendChatPanel
+  m_Name: PrivateChatPanel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -79673,7 +79673,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1480385749
 RectTransform:
   m_ObjectHideFlags: 0
@@ -89379,8 +89379,9 @@ GameObject:
   - component: {fileID: 1694857967}
   - component: {fileID: 1694857966}
   - component: {fileID: 1694857965}
+  - component: {fileID: 1694857968}
   m_Layer: 5
-  m_Name: GlobalChatScrollView
+  m_Name: PrivateChatScrollView
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -89444,7 +89445,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1694857963}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
@@ -89475,6 +89476,22 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1694857963}
   m_CullTransparentMesh: 1
+--- !u!114 &1694857968
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1694857963}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f65871cdcb603eb4698afac169a8664f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ChatVirtualizedList
+  scrollRect: {fileID: 1694857965}
+  content: {fileID: 1082049488}
+  messagePrefab: {fileID: 4812767236609692443, guid: b5ae851d9e934314a83656f59f493889, type: 3}
+  buffer: 5
 --- !u!1 &1695395255
 GameObject:
   m_ObjectHideFlags: 0
@@ -96495,7 +96512,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 2004677498}
   m_HandleRect: {fileID: 2004677497}
   m_Direction: 2
-  m_Value: 0
+  m_Value: 1
   m_Size: 1
   m_NumberOfSteps: 0
   m_OnValueChanged:
@@ -109923,11 +109940,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 50e329ab00bf7f0478b5c69eb669819d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ChatRoomUI
-  chatPanel: {fileID: 1457387330}
-  openChatButton: {fileID: 1823501723}
-  closeChatButton: {fileID: 969191306}
-  scrollRect: {fileID: 255596888}
-  virtualList: {fileID: 255596891}
+  globalChatPanel: {fileID: 1457387330}
+  globalVirtualList: {fileID: 255596891}
+  globalScrollRect: {fileID: 255596888}
+  openGlobalBtn: {fileID: 1823501723}
+  closeGlobalBtn: {fileID: 1048627718}
+  privateChatPanel: {fileID: 1327133966}
+  privateVirtualList: {fileID: 1694857968}
+  privateScrollRect: {fileID: 1694857965}
+  privateHeaderTitle: {fileID: 0}
+  closePrivateBtn: {fileID: 1070267810}
   messageInput: {fileID: 644948938}
   sendButton: {fileID: 2096553315}
 --- !u!114 &2058257384
@@ -109942,7 +109964,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0ba78e2921005ce4fa7c24632ddf6a7f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ChatRoomManager
-  roomId: global_chat
+  globalRoomId: global_chat
   maxMessages: 50
   sendCooldown: 2
   maxMessageLength: 200

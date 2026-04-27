@@ -14,6 +14,7 @@ namespace Hokm.UI
         [SerializeField] private RTLTextMeshPro nameText;
         [SerializeField] private GameObject onlineIndicator;
         [SerializeField] private Button removeButton;
+        [SerializeField] private Button chatButton; // دکمه چت
         [SerializeField] private ProfileButton profileButton;
         [SerializeField] private AvatarDatabase avatarDatabase;
 
@@ -23,30 +24,48 @@ namespace Hokm.UI
 
         private void Awake()
         {
-            removeButton.onClick.AddListener(OnRemoveClicked);
+            if (removeButton != null)
+                removeButton.onClick.AddListener(OnRemoveClicked);
+            
+            if (chatButton != null)
+                chatButton.onClick.AddListener(OnChatClicked);
+        }
+
+        private void OnChatClicked()
+        {
+            if (friend == null) return;
+
+            // 1. تغییر روم به پی‌وی
+            ChatRoomManager.Instance.JoinPrivateChat(friend.Info.AccountId);
+            
+            // 2. باز کردن پنل چت
+            if (ChatRoomUI.Instance != null)
+            {
+                ChatRoomUI.Instance.OpenChat();
+            }
+            else
+            {
+                Debug.LogError("ChatRoomUI Instance not found in the scene!");
+            }
         }
 
         public void Setup(TetraServer.Friends.Friend friendData)
         {
             friend = friendData;
-
             nameText.text = friend.Info.Nickname;
             onlineIndicator.SetActive(friend.Info.IsOnline);
-
-            // لود آواتار
             SetAvatarFromAccountInfo(friend.Info);
 
-            // ProfileButton
             if (profileButton != null)
                 profileButton.SetFriend(friend);
         }
 
+        // ... بقیه متدهای Avatar و Remove (بدون تغییر) ...
+        
         public void UpdateOnlineStatus(bool isOnline)
         {
             onlineIndicator.SetActive(isOnline);
         }
-
-        // ======================== Avatar ========================
 
         private void SetAvatarFromAccountInfo(TetraServer.AccountInfo info)
         {
@@ -57,12 +76,10 @@ namespace Hokm.UI
         private void SetAvatarFromFlexData(FlexData avatarData)
         {
             if (avatarData == null) return;
-
             try
             {
                 var jObj = avatarData.ToJObject();
                 if (jObj == null) return;
-
                 foreach (var prop in jObj.Properties())
                 {
                     if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
@@ -72,38 +89,25 @@ namespace Hokm.UI
                     }
                 }
             }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"[FriendItemUI] Avatar parse error: {e.Message}");
-            }
+            catch (Exception e) { Debug.LogWarning(e.Message); }
         }
 
         private void SetAvatar(string avatarKey)
         {
-            if (avatarImage == null || avatarDatabase == null) return;
-            if (string.IsNullOrEmpty(avatarKey)) return;
-
+            if (avatarImage == null || avatarDatabase == null || string.IsNullOrEmpty(avatarKey)) return;
             Sprite sprite = avatarDatabase.GetSprite(avatarKey);
-            if (sprite != null)
-                avatarImage.sprite = sprite;
+            if (sprite != null) avatarImage.sprite = sprite;
         }
-
-        // ======================== Remove Friend ========================
 
         private void OnRemoveClicked()
         {
             removeButton.interactable = false;
-
             TetraServer.Friends.RemoveFriend(friend.Info.AccountId, (result) =>
             {
                 if (result.status == TetraServer.Friends.Result.Status.Successful)
-                {
                     Destroy(gameObject);
-                }
                 else
-                {
                     removeButton.interactable = true;
-                }
             });
         }
     }
