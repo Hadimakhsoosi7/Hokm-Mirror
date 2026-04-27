@@ -26,7 +26,7 @@ namespace Hokm.UI
         {
             if (removeButton != null)
                 removeButton.onClick.AddListener(OnRemoveClicked);
-            
+
             if (chatButton != null)
                 chatButton.onClick.AddListener(OnChatClicked);
         }
@@ -35,18 +35,17 @@ namespace Hokm.UI
         {
             if (friend == null) return;
 
-            // 1. تغییر روم به پی‌وی
-            ChatRoomManager.Instance.JoinPrivateChat(friend.Info.AccountId);
-            
-            // 2. باز کردن پنل چت
+            // 1. آماده‌سازی UI اصلی (بدون آرگومان)
             if (ChatRoomUI.Instance != null)
             {
                 ChatRoomUI.Instance.OpenChat();
+                // تنظیم نام دوست در بالای پنل چت خصوصی
+                ChatRoomUI.Instance.SetHeaderTitle(friend.Info.Nickname);
             }
-            else
-            {
-                Debug.LogError("ChatRoomUI Instance not found in the scene!");
-            }
+
+            // 2. درخواست اتصال به روم خصوصی سرور (Async)
+            // پنل به صورت خودکار توسط رویداد OnRoomJoined باز خواهد شد
+            ChatRoomManager.Instance.JoinPrivateChat(friend.Info.AccountId);
         }
 
         public void Setup(TetraServer.Friends.Friend friendData)
@@ -60,8 +59,6 @@ namespace Hokm.UI
                 profileButton.SetFriend(friend);
         }
 
-        // ... بقیه متدهای Avatar و Remove (بدون تغییر) ...
-        
         public void UpdateOnlineStatus(bool isOnline)
         {
             onlineIndicator.SetActive(isOnline);

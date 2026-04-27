@@ -43,7 +43,7 @@ public class ChatRoomManager : MonoBehaviour
     void Start()
     {
         // شروع خودکار با چت گلوبال
-        JoinRoom(globalRoomId);
+        //JoinRoom(globalRoomId);
     }
 
     void OnDestroy()
