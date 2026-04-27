@@ -6,7 +6,6 @@ using System;
 
 public class ChatMessageUI : MonoBehaviour
 {
-    [Header("UI References")]
     [SerializeField] private TextMeshProUGUI usernameText;
     [SerializeField] private TextMeshProUGUI messageText;
     [SerializeField] private TextMeshProUGUI timeText;
@@ -14,19 +13,11 @@ public class ChatMessageUI : MonoBehaviour
     [SerializeField] private Image avatarImage;
     [SerializeField] private RectTransform bubbleRect;
 
-    [Header("Avatar")]
     [SerializeField] private AvatarDatabase avatarDatabase;
 
-    [Header("Size Settings")]
-    [SerializeField] private float padding = 20f;
-    [SerializeField] private float minHeight = 80f;
-    [SerializeField] private float headerFooterHeight = 45f;
-
-    [Header("Bubble Settings")]
     [SerializeField] private float bubbleWidthPercent = 0.75f;
     [SerializeField] private float sideMargin = 20f;
 
-    [Header("Colors")]
     [SerializeField] private Color normalColor = new Color(1f, 1f, 1f, 0.05f);
     [SerializeField] private Color myMessageColor = new Color(0.2f, 0.6f, 1f, 0.15f);
 
@@ -46,48 +37,38 @@ public class ChatMessageUI : MonoBehaviour
         messageText.text = msg.Body;
         timeText.text = GetRelativeTime(msg.TimeSpan);
 
-        // رنگ
         if (bubbleRect.TryGetComponent<Image>(out var bgImage))
             bgImage.color = isMyMessage ? myMessageColor : normalColor;
 
-        // راست / چپ
         AlignBubble(isMyMessage);
 
-        // تنظیم alignment متن
         usernameText.alignment = isMyMessage ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
         messageText.alignment = isMyMessage ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
         timeText.alignment = isMyMessage ? TextAlignmentOptions.Left : TextAlignmentOptions.Right;
 
-        // آواتار
         if (avatarImage != null)
         {
             avatarImage.gameObject.SetActive(!isMyMessage);
 
             if (!isMyMessage && avatarDatabase != null && !string.IsNullOrEmpty(msg.User.Avatar))
             {
-                Sprite sprite = avatarDatabase.GetSprite(msg.User.Avatar);
+                var sprite = avatarDatabase.GetSprite(msg.User.Avatar);
                 if (sprite != null)
                     avatarImage.sprite = sprite;
             }
         }
 
-        // دکمه ریپورت
         reportButton.onClick.RemoveAllListeners();
         reportButton.onClick.AddListener(OnReportClicked);
         reportButton.gameObject.SetActive(!isMyMessage);
 
-        // سایز
-        StartCoroutine(ResizeNextFrame());
+        LayoutRebuilder.ForceRebuildLayoutImmediate(bubbleRect);
+        LayoutRebuilder.ForceRebuildLayoutImmediate(rectTransform);
     }
 
     private void AlignBubble(bool isMyMessage)
     {
-        float parentWidth = rectTransform.rect.width;
-        if (parentWidth <= 0)
-        {
-            parentWidth = ((RectTransform)rectTransform.parent).rect.width;
-        }
-
+        float parentWidth = ((RectTransform)rectTransform.parent).rect.width;
         float bubbleWidth = parentWidth * bubbleWidthPercent;
 
         if (isMyMessage)
@@ -108,39 +89,20 @@ public class ChatMessageUI : MonoBehaviour
         }
     }
 
-    private System.Collections.IEnumerator ResizeNextFrame()
-    {
-        yield return null;
-
-        messageText.ForceMeshUpdate();
-        float textHeight = messageText.preferredHeight;
-
-        float totalHeight = Mathf.Max(minHeight, textHeight + headerFooterHeight + padding);
-        rectTransform.sizeDelta = new Vector2(rectTransform.sizeDelta.x, totalHeight);
-    }
-
     private string GetRelativeTime(TimeSpan timeSpan)
     {
         double totalMinutes = timeSpan.TotalMinutes;
         double totalHours = timeSpan.TotalHours;
         double totalDays = timeSpan.TotalDays;
 
-        if (totalMinutes < 1)
-            return "همین الان";
-        else if (totalMinutes < 2)
-            return "۱ دقیقه پیش";
-        else if (totalMinutes < 60)
-            return $"{ToPersianNumber((int)totalMinutes)} دقیقه پیش";
-        else if (totalHours < 2)
-            return "۱ ساعت پیش";
-        else if (totalHours < 24)
-            return $"{ToPersianNumber((int)totalHours)} ساعت پیش";
-        else if (totalDays < 2)
-            return "۱ روز پیش";
-        else if (totalDays < 7)
-            return $"{ToPersianNumber((int)totalDays)} روز پیش";
-        else
-            return "خیلی وقت پیش";
+        if (totalMinutes < 1) return "همین الان";
+        if (totalMinutes < 2) return "۱ دقیقه پیش";
+        if (totalMinutes < 60) return $"{ToPersianNumber((int)totalMinutes)} دقیقه پیش";
+        if (totalHours < 2) return "۱ ساعت پیش";
+        if (totalHours < 24) return $"{ToPersianNumber((int)totalHours)} ساعت پیش";
+        if (totalDays < 2) return "۱ روز پیش";
+        if (totalDays < 7) return $"{ToPersianNumber((int)totalDays)} روز پیش";
+        return "خیلی وقت پیش";
     }
 
     private string ToPersianNumber(int number)
@@ -148,17 +110,12 @@ public class ChatMessageUI : MonoBehaviour
         string result = "";
         string numStr = number.ToString();
         foreach (char c in numStr)
-        {
             result += (char)('۰' + (c - '0'));
-        }
         return result;
     }
 
     private void OnReportClicked()
     {
-        ChatRoomManager.Instance.ReportMessage(message, () =>
-        {
-            Debug.Log("Message reported");
-        });
+        ChatRoomManager.Instance.ReportMessage(message);
     }
 }
