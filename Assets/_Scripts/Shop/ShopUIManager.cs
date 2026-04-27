@@ -94,10 +94,8 @@ public class ShopUIManager : MonoBehaviour
             if (result.success)
             {
                 SetStatus($"Purchase successful!");
-
-                // پیدا کردن اسلاتی که خریدش موفق بوده و آپدیت کردن آن (مثلا غیرفعال کردن دکمه)
-                var slot = productSlots.Find(p => p.TargetProductId == result.productId);
-                slot?.SetPurchasedState(true);
+                
+                RefreshShop(); 
             }
             else
             {
@@ -105,6 +103,7 @@ public class ShopUIManager : MonoBehaviour
             }
         });
     }
+
 
     private void SetStatus(string message)
     {

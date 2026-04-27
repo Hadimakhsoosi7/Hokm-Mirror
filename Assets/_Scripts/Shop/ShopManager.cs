@@ -3,20 +3,16 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using Tetra;
-using Newtonsoft.Json.Linq;
+using Tetra.Data; // اضافه شده برای FlexData
 
 public static class ShopManager
 {
-    private const string ENTITY_GROUP = "Manager";
-    private const string ENTITY_NAME = "Shop";
-
     public static event Action<List<ShopProduct>> OnProductsLoaded;
     public static event Action<PurchaseResult> OnPurchaseCompleted;
 
     public static bool IsInitialized { get; private set; }
     public static List<ShopProduct> Products { get; private set; } = new List<ShopProduct>();
 
-    private static Entity shopEntity;
     private static string logPath;
 
     static ShopManager()
@@ -35,7 +31,9 @@ public static class ShopManager
     public class ShopProduct
     {
         public string productId;
-        public int coinAmount;
+        // در صورت نیاز مقادیر سکه و کش را باید از طریق KeyEntitys دیتای محصول استخراج کنید
+        // فعلا برای سادگی نگه داشته شده است
+        public int coinAmount; 
         public int cashAmount;
         public bool isPurchased;
         public string localizedPrice;
@@ -46,33 +44,6 @@ public static class ShopManager
         public bool success;
         public string productId;
         public string errorMessage;
-        public int newCoinBalance;
-        public int newCashBalance;
-    }
-
-    private static Entity GetShopEntity()
-    {
-        LogToFile($"GetShopEntity - TetraServer.IsOnline: {TetraServer.IsOnline}");
-
-        if (!TetraServer.IsOnline)
-        {
-            LogToFile("ERROR: Not connected to Tetra server");
-            return null;
-        }
-
-        if (shopEntity == null)
-        {
-            // ترتیب درست: اول name، دوم group
-            shopEntity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
-            LogToFile($"Entity lookup: {(shopEntity != null ? "Found" : "NULL")}");
-        }
-
-        if (shopEntity == null)
-        {
-            LogToFile($"ERROR: Shop Entity not found (Name: {ENTITY_NAME}, Group: {ENTITY_GROUP})");
-        }
-
-        return shopEntity;
     }
 
     private static MyketStoreBridge GetMyketBridge()
@@ -89,62 +60,37 @@ public static class ShopManager
     {
         LogToFile("=== LoadProducts Started ===");
 
-        Entity entity = GetShopEntity();
-        if (entity == null)
+        if (!TetraServer.IsOnline)
         {
-            LogToFile("FAILED: GetShopEntity returned null");
-            onComplete?.Invoke(false, "Shop entity not found");
+            LogToFile("ERROR: Not connected to Tetra server");
+            onComplete?.Invoke(false, "Not connected to Tetra server");
             return;
         }
 
-        LogToFile("Calling RPC: GetProducts");
-
-        entity.RPC("GetProducts", (RPCCallBack cb) =>
+        // بررسی می‌کنیم که آیا محصولات توسط خود TetraServer دریافت شده‌اند یا خیر
+        if (TetraServer.Market.ShopProducts != null)
         {
-            LogToFile($"RPC Callback - Success: {cb.Success}");
-            LogToFile($"RPC Error: {(cb.Error ?? "null")}");
-
-            if (cb.Success)
-            {
-                LogToFile($"RPC Value length: {(cb.Value != null ? cb.Value.Length : 0)}");
-                ParseProducts(cb.Value);
-                IsInitialized = true;
-                OnProductsLoaded?.Invoke(Products);
-                LogToFile($"SUCCESS: Loaded {Products.Count} products");
-                onComplete?.Invoke(true, null);
-            }
-            else
-            {
-                LogToFile($"FAILED: {cb.Error}");
-                onComplete?.Invoke(false, cb.Error ?? "Unknown RPC error");
-            }
-        });
-    }
-
-    private static void ParseProducts(string json)
-    {
-        try
-        {
-            JObject data = JObject.Parse(json);
             Products.Clear();
-
-            foreach (var item in data)
+            foreach (var tetraProduct in TetraServer.Market.ShopProducts)
             {
-                string productId = item.Key;
-                JObject productData = item.Value as JObject;
-
                 Products.Add(new ShopProduct
                 {
-                    productId = productId,
-                    coinAmount = productData["coin"]?.Value<int>() ?? 0,
-                    cashAmount = productData["cash"]?.Value<int>() ?? 0,
-                    isPurchased = productData["isPurchased"]?.Value<bool>() ?? false
+                    productId = tetraProduct.ProductId,
+                    // اگر قیمت تومانی یا دلاری مهم است، می‌توانید اینجا ست کنید:
+                    // localizedPrice = tetraProduct.IRR_Price.ToString(), 
+                    isPurchased = false // وضعیت خرید باید از موجودی کاربر چک شود
                 });
             }
+
+            IsInitialized = true;
+            OnProductsLoaded?.Invoke(Products);
+            LogToFile($"SUCCESS: Loaded {Products.Count} products from TetraServer.Market");
+            onComplete?.Invoke(true, null);
         }
-        catch (Exception e)
+        else
         {
-            LogToFile($"Parse error: {e.Message}");
+            LogToFile("ERROR: TetraServer.Market.ProductsShop is null. Make sure user is logged in properly.");
+            onComplete?.Invoke(false, "Products not found on server.");
         }
     }
 
@@ -152,16 +98,12 @@ public static class ShopManager
     {
         LogToFile($"=== PurchaseProduct: {productId} ===");
 
-        ShopProduct product = Products.Find(p => p.productId == productId);
-        if (product == null)
+        // 1. پیدا کردن محصول در لیست محصولات فریم‌ورک
+        var tetraProduct = TetraServer.Market.ShopProducts?.Find(p => p.ProductId == productId);
+        if (tetraProduct == null)
         {
-            LogToFile($"ERROR: Product {productId} not found");
-            onComplete?.Invoke(new PurchaseResult
-            {
-                success = false,
-                productId = productId,
-                errorMessage = "Product not found"
-            });
+            LogToFile($"ERROR: Product {productId} not found in TetraServer.Market");
+            onComplete?.Invoke(new PurchaseResult { success = false, productId = productId, errorMessage = "Product not found" });
             return;
         }
 
@@ -169,173 +111,89 @@ public static class ShopManager
         if (bridge == null)
         {
             LogToFile("ERROR: MyketStoreBridge not found");
-            onComplete?.Invoke(new PurchaseResult
-            {
-                success = false,
-                productId = productId,
-                errorMessage = "Store bridge not available"
-            });
+            onComplete?.Invoke(new PurchaseResult { success = false, productId = productId, errorMessage = "Store bridge not available" });
             return;
         }
 
-        LogToFile("Calling bridge.PurchaseProduct...");
+        LogToFile("1. Calling TetraServer PreOrder...");
 
-        bridge.PurchaseProduct(productId, payload, (transaction) =>
-        {
-            LogToFile($"Purchase callback - Status: {transaction.status}");
+        // 2. ایجاد پیش‌فاکتور (PreOrder) در سرور
+        FlexData emptyFlexData = new FlexData(); // دیتای اضافه (در صورت نیاز)
+        
+        TetraServer.Market.PreOrder(tetraProduct, emptyFlexData, 
+            (TetraServer.Market.Purchase preOrderPurchase) =>
+            {
+                LogToFile($"PreOrder Success. OrderId: {preOrderPurchase.OrderId}. Opening Myket...");
 
-            if (transaction.status == PurchaseStatus.Purchased)
-            {
-                LogToFile("Purchase successful, validating with server...");
-                ValidateOnServer(productId, transaction.receipt, payload, onComplete);
-            }
-            else if (transaction.status == PurchaseStatus.Cancelled)
-            {
-                LogToFile("Purchase cancelled by user");
-                onComplete?.Invoke(new PurchaseResult
+                // 3. باز کردن درگاه پرداخت مایکت
+                bridge.PurchaseProduct(productId, payload, (transaction) =>
                 {
-                    success = false,
-                    productId = productId,
-                    errorMessage = "Purchase cancelled by user"
+                    LogToFile($"Myket callback - Status: {transaction.status}");
+
+                    if (transaction.status == PurchaseStatus.Purchased)
+                    {
+                        LogToFile("Myket Purchase successful. Validating with server...");
+                        
+                        // 4. اعتبارسنجی رسید با سرور (ValidPurchase)
+                        ValidateOnServer(preOrderPurchase.OrderId, transaction.receipt, productId, onComplete);
+                    }
+                    else
+                    {
+                        LogToFile($"Purchase failed or cancelled: {transaction.errorMessage}");
+                        onComplete?.Invoke(new PurchaseResult
+                        {
+                            success = false,
+                            productId = productId,
+                            errorMessage = transaction.errorMessage ?? "Purchase failed or cancelled"
+                        });
+                    }
                 });
-            }
-            else
+            },
+            (string preOrderError) =>
             {
-                LogToFile($"Purchase failed: {transaction.errorMessage}");
-                onComplete?.Invoke(new PurchaseResult
-                {
-                    success = false,
-                    productId = productId,
-                    errorMessage = transaction.errorMessage ?? "Purchase failed"
-                });
-            }
-        });
+                LogToFile($"PreOrder Failed: {preOrderError}");
+                onComplete?.Invoke(new PurchaseResult { success = false, productId = productId, errorMessage = preOrderError });
+            });
     }
 
-    private static void ValidateOnServer(string productId, string receipt, string payload, Action<PurchaseResult> onComplete)
+    private static void ValidateOnServer(string orderId, string receiptToken, string productId, Action<PurchaseResult> onComplete)
     {
-        LogToFile($"=== ValidateOnServer: {productId} ===");
+        LogToFile($"=== ValidateOnServer: OrderId {orderId} ===");
 
-        Entity entity = GetShopEntity();
-        if (entity == null)
-        {
-            LogToFile("ERROR: Cannot validate - server connection lost");
-            onComplete?.Invoke(new PurchaseResult
+        // فراخوانی متد داخلی فریم‌ورک برای اعتبارسنجی
+        TetraServer.Market.ValidPurchase(orderId, receiptToken,
+            (TetraServer.Market.Purchase validPurchase) =>
             {
-                success = false,
-                productId = productId,
-                errorMessage = "Server connection lost"
-            });
-            return;
-        }
+                LogToFile("SUCCESS: Purchase Validated on Server. Executing Consume...");
 
-        LogToFile("Calling RPC: ValidatePurchase");
-
-        entity.RPC("ValidatePurchase", (RPCCallBack cb) =>
-        {
-            LogToFile($"Validate RPC - Success: {cb.Success}, Error: {cb.Error}");
-
-            if (cb.Success)
-            {
-                try
+                // اگر محصول مصرفی است (سکه، جم)، در سرور متد Consume آن را صدا می‌زنیم
+                TetraServer.Market.TransActConsume(orderId, () =>
                 {
-                    JObject result = JObject.Parse(cb.Value);
+                    LogToFile("SUCCESS: Transaction Consumed on Server.");
 
                     var purchaseResult = new PurchaseResult
                     {
                         success = true,
-                        productId = productId,
-                        newCoinBalance = result["Coin"]?.Value<int>() ?? 0,
-                        newCashBalance = result["Cash"]?.Value<int>() ?? 0
+                        productId = productId
                     };
 
                     ShopProduct product = Products.Find(p => p.productId == productId);
-                    if (product != null)
-                    {
-                        product.isPurchased = true;
-                    }
+                    if (product != null) product.isPurchased = true;
 
                     OnPurchaseCompleted?.Invoke(purchaseResult);
                     onComplete?.Invoke(purchaseResult);
-
-                    LogToFile($"SUCCESS: Purchase validated. New balance - Coin: {purchaseResult.newCoinBalance}, Cash: {purchaseResult.newCashBalance}");
-                }
-                catch (Exception e)
-                {
-                    LogToFile($"Parse error in validation: {e.Message}");
-                    onComplete?.Invoke(new PurchaseResult
-                    {
-                        success = false,
-                        productId = productId,
-                        errorMessage = "Failed to parse server response"
-                    });
-                }
-            }
-            else
+                });
+            },
+            (string validationError) =>
             {
-                LogToFile($"Validation failed: {cb.Error}");
+                LogToFile($"Validation Failed: {validationError}");
                 onComplete?.Invoke(new PurchaseResult
                 {
                     success = false,
                     productId = productId,
-                    errorMessage = cb.Error ?? "Server validation failed"
+                    errorMessage = validationError
                 });
-            }
-        }, productId, receipt, payload);
-    }
-
-    public static void RestorePurchases(Action<bool, string> onComplete = null)
-    {
-        LogToFile("=== RestorePurchases Started ===");
-
-        Entity entity = GetShopEntity();
-        if (entity == null)
-        {
-            LogToFile("ERROR: Server connection lost");
-            onComplete?.Invoke(false, "Server connection lost");
-            return;
-        }
-
-        entity.RPC("RestorePurchases", (RPCCallBack cb) =>
-        {
-            LogToFile($"Restore RPC - Success: {cb.Success}");
-
-            if (cb.Success)
-            {
-                try
-                {
-                    JObject result = JObject.Parse(cb.Value);
-                    string purchasedList = result["purchasedProducts"]?.Value<string>() ?? "";
-
-                    if (!string.IsNullOrEmpty(purchasedList))
-                    {
-                        string[] ids = purchasedList.Split(',');
-                        foreach (string id in ids)
-                        {
-                            ShopProduct product = Products.Find(p => p.productId == id);
-                            if (product != null)
-                            {
-                                product.isPurchased = true;
-                            }
-                        }
-                        LogToFile($"Restored {ids.Length} purchases: {purchasedList}");
-                    }
-
-                    OnProductsLoaded?.Invoke(Products);
-                    onComplete?.Invoke(true, null);
-                }
-                catch (Exception e)
-                {
-                    LogToFile($"Parse error in restore: {e.Message}");
-                    onComplete?.Invoke(false, e.Message);
-                }
-            }
-            else
-            {
-                LogToFile($"Restore failed: {cb.Error}");
-                onComplete?.Invoke(false, cb.Error ?? "Restore failed");
-            }
-        });
+            });
     }
 
     public static string GetLocalizedPrice(string productId)
@@ -348,27 +206,5 @@ public static class ShopManager
     {
         ShopProduct product = Products.Find(p => p.productId == productId);
         return product?.isPurchased ?? false;
-    }
-
-    public static string GetLogPath()
-    {
-        return logPath;
-    }
-
-    public static string ReadLogFile()
-    {
-        try
-        {
-            return File.ReadAllText(logPath);
-        }
-        catch
-        {
-            return "Cannot read log file";
-        }
-    }
-
-    public static void Example()
-    {
-        //TetraServer.Market.ShopProducts
     }
 }
