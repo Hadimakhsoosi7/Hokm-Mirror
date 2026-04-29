@@ -2,7 +2,6 @@
 using UnityEngine.UI;
 using TMPro;
 using Tetra;
-using System.Collections.Generic;
 using System.Collections;
 
 public class ChatRoomUI : MonoBehaviour
@@ -11,23 +10,23 @@ public class ChatRoomUI : MonoBehaviour
 
     [Header("Global Chat Panel")]
     [SerializeField] private GameObject globalChatPanel;
-    [SerializeField] private ChatVirtualizedList globalVirtualList;
-    [SerializeField] private ScrollRect globalScrollRect;
+    [SerializeField] private ChatRecyclerViewAdapter globalAdapter;
     [SerializeField] private Button openGlobalBtn;
     [SerializeField] private Button closeGlobalBtn;
-    [SerializeField] private TMP_InputField globalMessageInput; // اضافه شد
-    [SerializeField] private Button globalSendButton; // اضافه شد
+    [SerializeField] private TMP_InputField globalMessageInput;
+    [SerializeField] private Button globalSendButton;
 
     [Header("Private Chat Panel (PV)")]
     [SerializeField] private GameObject privateChatPanel;
-    [SerializeField] private ChatVirtualizedList privateVirtualList;
-    [SerializeField] private ScrollRect privateScrollRect;
+    [SerializeField] private ChatRecyclerViewAdapter privateAdapter;
     [SerializeField] private TextMeshProUGUI privateHeaderTitle;
     [SerializeField] private Button closePrivateBtn;
-    [SerializeField] private TMP_InputField privateMessageInput; // اضافه شد
-    [SerializeField] private Button privateSendButton; // اضافه شد
+    [SerializeField] private TMP_InputField privateMessageInput;
+    [SerializeField] private Button privateSendButton;
 
-    private bool isAtBottom = true;
+    [Header("Private Chat Header Info")]
+    [SerializeField] private Image privateHeaderAvatar;
+    [SerializeField] private TextMeshProUGUI privateHeaderUsername;
     private Coroutine sendTimeoutCoroutine;
 
     void Awake()
@@ -51,11 +50,9 @@ public class ChatRoomUI : MonoBehaviour
         if (closeGlobalBtn != null) closeGlobalBtn.onClick.AddListener(CloseChatUI);
         if (closePrivateBtn != null) closePrivateBtn.onClick.AddListener(CloseChatUI);
 
-        // بایند کردن دکمه‌های ارسال گلوبال
         if (globalSendButton != null) globalSendButton.onClick.AddListener(() => OnSendClicked(false));
         if (globalMessageInput != null) globalMessageInput.onSubmit.AddListener((_) => OnSendClicked(false));
 
-        // بایند کردن دکمه‌های ارسال خصوصی
         if (privateSendButton != null) privateSendButton.onClick.AddListener(() => OnSendClicked(true));
         if (privateMessageInput != null) privateMessageInput.onSubmit.AddListener((_) => OnSendClicked(true));
 
@@ -71,8 +68,8 @@ public class ChatRoomUI : MonoBehaviour
             }
         }
 
-        globalChatPanel.SetActive(false);
-        privateChatPanel.SetActive(false);
+        globalChatPanel?.SetActive(false);
+        privateChatPanel?.SetActive(false);
     }
 
     void OnDestroy()
@@ -96,6 +93,8 @@ public class ChatRoomUI : MonoBehaviour
         privateChatPanel.SetActive(false);
 
         if (openGlobalBtn != null) openGlobalBtn.gameObject.SetActive(true);
+
+        ChatRoomManager.Instance.LeaveRoom();
     }
 
     public void LeaveCurrentRoom()
@@ -112,8 +111,8 @@ public class ChatRoomUI : MonoBehaviour
 
     private void OnRoomLeft()
     {
-        if (globalVirtualList != null) globalVirtualList.ClearAndReset();
-        if (privateVirtualList != null) privateVirtualList.ClearAndReset();
+        if (globalAdapter != null) globalAdapter.SetMessages(null);
+        if (privateAdapter != null) privateAdapter.SetMessages(null);
 
         globalChatPanel.SetActive(false);
         privateChatPanel.SetActive(false);
@@ -129,26 +128,23 @@ public class ChatRoomUI : MonoBehaviour
         privateChatPanel.SetActive(isPV);
 
         UpdateCurrentList(ChatRoomManager.Instance.Messages);
-        StartCoroutine(ScrollToBottomRoutine());
     }
 
     private void OnNewMessage(TetraServer.ChatRoom.Message msg)
     {
-        CheckIfAtBottom();
         UpdateCurrentList(ChatRoomManager.Instance.Messages);
-
-        if (isAtBottom)
-            StartCoroutine(ScrollToBottomRoutine());
     }
 
-    private void UpdateCurrentList(List<TetraServer.ChatRoom.Message> messages)
+    private void UpdateCurrentList(System.Collections.Generic.List<TetraServer.ChatRoom.Message> messages)
     {
         if (ChatRoomManager.Instance == null) return;
 
+        var messagesCopy = new System.Collections.Generic.List<TetraServer.ChatRoom.Message>(messages);
+
         if (ChatRoomManager.Instance.IsPrivateChat)
-            privateVirtualList.SetData(messages);
+            privateAdapter?.SetMessages(messagesCopy);
         else
-            globalVirtualList.SetData(messages);
+            globalAdapter?.SetMessages(messagesCopy);
     }
 
     private void OnSendClicked(bool isPrivate)
@@ -170,7 +166,6 @@ public class ChatRoomUI : MonoBehaviour
         {
             if (sendTimeoutCoroutine != null) StopCoroutine(sendTimeoutCoroutine);
 
-            // جلوگیری از خطای Null اگر کامپوننت پاک شده باشد
             if (activeSendBtn != null) activeSendBtn.interactable = true;
 
             if (success && activeInput != null)
@@ -187,23 +182,16 @@ public class ChatRoomUI : MonoBehaviour
         if (sendBtn != null) sendBtn.interactable = true;
     }
 
-    private void CheckIfAtBottom()
+    public void OpenPrivateChat(string targetAccountId, string targetUsername, Sprite targetAvatar = null)
     {
-        if (ChatRoomManager.Instance == null) return;
+        if (openGlobalBtn != null) openGlobalBtn.gameObject.SetActive(false);
 
-        ScrollRect activeScroll = ChatRoomManager.Instance.IsPrivateChat ? privateScrollRect : globalScrollRect;
-        if (activeScroll == null) return;
-        isAtBottom = activeScroll.verticalNormalizedPosition <= 0.001f;
-    }
+        if (privateHeaderUsername != null)
+            privateHeaderUsername.text = targetUsername;
 
-    private IEnumerator ScrollToBottomRoutine()
-    {
-        yield return new WaitForEndOfFrame();
+        if (privateHeaderAvatar != null && targetAvatar != null)
+            privateHeaderAvatar.sprite = targetAvatar;
 
-        if (ChatRoomManager.Instance == null) yield break;
-
-        Canvas.ForceUpdateCanvases();
-        ScrollRect activeScroll = ChatRoomManager.Instance.IsPrivateChat ? privateScrollRect : globalScrollRect;
-        if (activeScroll != null) activeScroll.verticalNormalizedPosition = 0f;
+        ChatRoomManager.Instance.JoinPrivateChat(targetAccountId);
     }
 }

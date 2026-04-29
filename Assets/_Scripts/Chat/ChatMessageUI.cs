@@ -3,6 +3,7 @@ using UnityEngine.UI;
 using TMPro;
 using Tetra;
 using System;
+using System.Collections;
 
 public class ChatMessageUI : MonoBehaviour
 {
@@ -13,10 +14,15 @@ public class ChatMessageUI : MonoBehaviour
     [SerializeField] private Image avatarImage;
     [SerializeField] private RectTransform bubbleRect;
 
+    [Header("Alignment")]
+    [SerializeField] private RectTransform avatarContainer;
+    [SerializeField] private RectTransform bubbleContainer;
+
     [SerializeField] private AvatarDatabase avatarDatabase;
 
     [SerializeField] private float bubbleWidthPercent = 0.75f;
     [SerializeField] private float sideMargin = 20f;
+    [SerializeField] private float bubbleSpacing = 8f;
 
     [SerializeField] private Color normalColor = new Color(1f, 1f, 1f, 0.05f);
     [SerializeField] private Color myMessageColor = new Color(0.2f, 0.6f, 1f, 0.15f);
@@ -29,22 +35,49 @@ public class ChatMessageUI : MonoBehaviour
         rectTransform = GetComponent<RectTransform>();
     }
 
+    void OnEnable()
+    {
+        if (gameObject.activeInHierarchy)
+        {
+            StartCoroutine(RebuildLayoutNextFrame());
+        }
+    }
+
     public void Setup(TetraServer.ChatRoom.Message msg, bool isMyMessage)
     {
+        if (msg == null || msg.User == null)
+        {
+            Debug.LogWarning("ChatMessageUI.Setup: Message or User is null");
+            return;
+        }
+
         message = msg;
 
-        usernameText.text = msg.User.Nickname;
-        messageText.text = msg.Body;
-        timeText.text = GetRelativeTime(msg.TimeSpan);
+        if (usernameText != null)
+        {
+            usernameText.text = msg.User.Nickname ?? "Unknown";
+            usernameText.alignment = isMyMessage ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
+        }
 
-        if (bubbleRect.TryGetComponent<Image>(out var bgImage))
-            bgImage.color = isMyMessage ? myMessageColor : normalColor;
+        if (messageText != null)
+        {
+            messageText.text = msg.Body ?? "";
+            messageText.alignment = isMyMessage ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
+        }
 
-        AlignBubble(isMyMessage);
+        if (timeText != null)
+        {
+            timeText.text = GetRelativeTime(msg.TimeSpan);
+            timeText.alignment = isMyMessage ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
+        }
 
-        usernameText.alignment = isMyMessage ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
-        messageText.alignment = isMyMessage ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
-        timeText.alignment = isMyMessage ? TextAlignmentOptions.Left : TextAlignmentOptions.Right;
+        if (bubbleRect != null)
+        {
+            if (bubbleRect.TryGetComponent<Image>(out var bgImage))
+                bgImage.color = isMyMessage ? myMessageColor : normalColor;
+        }
+
+        //AlignBubble(isMyMessage);
 
         if (avatarImage != null)
         {
@@ -58,35 +91,73 @@ public class ChatMessageUI : MonoBehaviour
             }
         }
 
-        reportButton.onClick.RemoveAllListeners();
-        reportButton.onClick.AddListener(OnReportClicked);
-        reportButton.gameObject.SetActive(!isMyMessage);
+        if (reportButton != null)
+        {
+            reportButton.onClick.RemoveAllListeners();
+            reportButton.onClick.AddListener(OnReportClicked);
+            reportButton.gameObject.SetActive(!isMyMessage);
+        }
 
-        LayoutRebuilder.ForceRebuildLayoutImmediate(bubbleRect);
-        LayoutRebuilder.ForceRebuildLayoutImmediate(rectTransform);
+        if (gameObject.activeInHierarchy)
+        {
+            StartCoroutine(RebuildLayoutNextFrame());
+        }
     }
 
-    private void AlignBubble(bool isMyMessage)
+    /*private void AlignBubble(bool isMyMessage)
     {
-        float parentWidth = ((RectTransform)rectTransform.parent).rect.width;
+        if (bubbleRect == null || rectTransform == null) return;
+        if (rectTransform.parent == null) return;
+
+        RectTransform parentRect = rectTransform.parent as RectTransform;
+        if (parentRect == null) return;
+
+        float parentWidth = parentRect.rect.width;
         float bubbleWidth = parentWidth * bubbleWidthPercent;
 
-        if (isMyMessage)
+        Vector2 currentSize = bubbleRect.sizeDelta;
+
+        if (bubbleContainer != null)
         {
-            bubbleRect.anchorMin = new Vector2(1, 0);
-            bubbleRect.anchorMax = new Vector2(1, 1);
-            bubbleRect.pivot = new Vector2(1, 0.5f);
-            bubbleRect.offsetMin = new Vector2(-bubbleWidth, 0);
-            bubbleRect.offsetMax = new Vector2(-sideMargin, 0);
+            bubbleContainer.anchorMin = new Vector2(0, 0);
+            bubbleContainer.anchorMax = new Vector2(1, 1);
+            bubbleContainer.pivot = new Vector2(0.5f, 0.5f);
+            bubbleContainer.offsetMin = new Vector2(0, 0);
+            bubbleContainer.offsetMax = new Vector2(0, 0);
+
+            if (isMyMessage)
+            {
+                bubbleRect.anchorMin = new Vector2(1, 0.5f);
+                bubbleRect.anchorMax = new Vector2(1, 0.5f);
+                bubbleRect.pivot = new Vector2(1, 0.5f);
+                bubbleRect.sizeDelta = new Vector2(bubbleWidth, currentSize.y);
+                bubbleRect.anchoredPosition = new Vector2(-sideMargin, 0);
+            }
+            else
+            {
+                bubbleRect.anchorMin = new Vector2(0, 0.5f);
+                bubbleRect.anchorMax = new Vector2(0, 0.5f);
+                bubbleRect.pivot = new Vector2(0, 0.5f);
+                bubbleRect.sizeDelta = new Vector2(bubbleWidth, currentSize.y);
+                bubbleRect.anchoredPosition = new Vector2(sideMargin, 0);
+            }
         }
         else
         {
-            bubbleRect.anchorMin = new Vector2(0, 0);
-            bubbleRect.anchorMax = new Vector2(0, 1);
-            bubbleRect.pivot = new Vector2(0, 0.5f);
-            bubbleRect.offsetMin = new Vector2(sideMargin, 0);
-            bubbleRect.offsetMax = new Vector2(bubbleWidth, 0);
+            bubbleRect.sizeDelta = new Vector2(bubbleWidth, currentSize.y);
         }
+    }*/
+
+    private IEnumerator RebuildLayoutNextFrame()
+    {
+        yield return new WaitForEndOfFrame();
+
+        if (this == null || !gameObject.activeInHierarchy) yield break;
+
+        if (bubbleRect != null)
+            LayoutRebuilder.ForceRebuildLayoutImmediate(bubbleRect);
+        if (rectTransform != null)
+            LayoutRebuilder.ForceRebuildLayoutImmediate(rectTransform);
     }
 
     private string GetRelativeTime(TimeSpan timeSpan)
@@ -116,6 +187,17 @@ public class ChatMessageUI : MonoBehaviour
 
     private void OnReportClicked()
     {
-        ChatRoomManager.Instance.ReportMessage(message);
+        if (ChatRoomManager.Instance != null && message != null)
+            ChatRoomManager.Instance.ReportMessage(message);
+    }
+
+    public void ResetToDefault()
+    {
+        if (usernameText != null) usernameText.text = "";
+        if (messageText != null) messageText.text = "";
+        if (timeText != null) timeText.text = "";
+
+        if (avatarImage != null) avatarImage.gameObject.SetActive(false);
+        if (reportButton != null) reportButton.gameObject.SetActive(false);
     }
 }

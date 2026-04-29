@@ -35,17 +35,15 @@ namespace Hokm.UI
         {
             if (friend == null) return;
 
-            // 1. آماده‌سازی UI اصلی (بدون آرگومان)
-            if (ChatRoomUI.Instance != null)
-            {
-                ChatRoomUI.Instance.OpenChat();
-                // تنظیم نام دوست در بالای پنل چت خصوصی
-                ChatRoomUI.Instance.SetHeaderTitle(friend.Info.Nickname);
-            }
+            Sprite avatarSprite = null;
+            if (avatarImage != null)
+                avatarSprite = avatarImage.sprite;
 
-            // 2. درخواست اتصال به روم خصوصی سرور (Async)
-            // پنل به صورت خودکار توسط رویداد OnRoomJoined باز خواهد شد
-            ChatRoomManager.Instance.JoinPrivateChat(friend.Info.AccountId);
+            ChatRoomUI.Instance.OpenPrivateChat(
+                friend.Info.AccountId,
+                friend.Info.Nickname,
+                avatarSprite
+            );
         }
 
         public void Setup(TetraServer.Friends.Friend friendData)
