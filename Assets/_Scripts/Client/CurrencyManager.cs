@@ -5,9 +5,8 @@ using Tetra.Data;
 
 public static class CurrencyManager
 {
-    // توجه: نام و گروه انتیتی که اسکریپت LoginOrRegister روی آن در پنل ادمین قرار دارد را اینجا وارد کنید
-    private const string ENTITY_GROUP = "Manager"; // جایگزین کنید
-    private const string ENTITY_NAME = "Economy"; // جایگزین کنید
+    private const string ENTITY_GROUP = "Manager";
+    private const string ENTITY_NAME = "Economy"; 
 
     public static event Action<int> OnCoinChanged;
     public static event Action<int> OnCashChanged;
@@ -45,7 +44,7 @@ public static class CurrencyManager
             if (cb.Success)
             {
                 Debug.Log("[CurrencyManager] LoginOrRegister RPC successful.");
-                Refresh(); // همگام‌سازی اطلاعات پس از دریافت احتمالی هدیه
+                Refresh(); 
             }
             else
             {
