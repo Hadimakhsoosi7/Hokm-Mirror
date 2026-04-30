@@ -10,7 +10,6 @@ using SearchResult = Tetra.TetraServer.Friends.SearchResult;
 
 public class ProfileButton : MonoBehaviour
 {
-    [Header("اگه دکمه ثابت تو Scene هست، تیک بزن")]
     [SerializeField] private bool openSelfOnClick = false;
 
     private AccountInfo  cachedInfo;
@@ -18,7 +17,6 @@ public class ProfileButton : MonoBehaviour
     private bool         isSelf;
     private bool         isReady;
 
-    // فیلدهای جایگزین برای وقتی AccountInfo نداریم (مثل لیدربورد)
     private bool         useRawData;
     private string       rawAccountId;
     private string       rawNickname;
