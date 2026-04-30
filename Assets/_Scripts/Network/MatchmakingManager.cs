@@ -138,7 +138,7 @@ public class MatchmakingManager : MonoBehaviour
 
         CleanupLobby();
         isMatching = false;
-        SceneManager.LoadScene("GameScene");
+        SceneManager.LoadScene("GameScene - Copy");
     }
 
     public void CancelMatchmaking()

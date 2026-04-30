@@ -1,9 +1,10 @@
-﻿using System;
+﻿using Hokm;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Splines;
-using Hokm;
+using static UnityEngine.GraphicsBuffer;
 
 public class CardDealAnimator : MonoBehaviour
 {
@@ -33,6 +34,11 @@ public class CardDealAnimator : MonoBehaviour
     [Header("Table Slots (South, East, North, West)")]
     [SerializeField] private Transform[] tableSlots = new Transform[4];
 
+    [Header("Anchor Reference")]
+    [SerializeField] private RectTransform anchorReference;
+
+
+
     private List<CardView>[] _handCards = new List<CardView>[4];
     private int _localPlayerIndex;
 
@@ -41,6 +47,25 @@ public class CardDealAnimator : MonoBehaviour
 
     public event Action<Card> OnLocalCardPlayed;
 
+    private void ApplyAnchorPreset(RectTransform target)
+    {
+        if (anchorReference == null) return;
+
+        target.anchorMin = anchorReference.anchorMin;
+        target.anchorMax = anchorReference.anchorMax;
+        target.pivot = anchorReference.pivot;
+    }
+    private void ResetAnchorsForAnimation(RectTransform target)
+    {
+        if (anchorReference == null) return;
+
+        target.anchorMin = anchorReference.anchorMin;
+        target.anchorMax = anchorReference.anchorMax;
+        target.pivot = anchorReference.pivot;
+
+        target.offsetMin = new Vector2(target.offsetMin.x, 0);
+        target.offsetMax = new Vector2(target.offsetMax.x, 0);
+    }
     public void Initialize(int localPlayerIndex)
     {
         _localPlayerIndex = localPlayerIndex;
@@ -124,6 +149,7 @@ public class CardDealAnimator : MonoBehaviour
             }
 
             RectTransform rt = cv.GetComponent<RectTransform>();
+            ResetAnchorsForAnimation(rt);
             rt.position = deckSpawnPoint.position;
             rt.localScale = Vector3.one * 0.5f;
 
@@ -169,7 +195,10 @@ public class CardDealAnimator : MonoBehaviour
         {
             LeanTween.cancel(hand[i].gameObject);
             hand[i].transform.localScale = Vector3.one;
-            hand[i].transform.SetSiblingIndex(i); // ترتیب رندر درست
+            hand[i].transform.SetSiblingIndex(i);
+
+            RectTransform rt = hand[i].GetComponent<RectTransform>();
+            ResetAnchorsForAnimation(rt);
 
             float t = GetSplineT(playerIndex, i);
             Vector3 worldTarget, worldTangent;
@@ -180,7 +209,7 @@ public class CardDealAnimator : MonoBehaviour
             Transform cardParentTransform = hand[i].transform.parent;
             Vector3 localTarget = cardParentTransform.InverseTransformPoint(worldTarget);
 
-            LeanTween.moveLocal(hand[i].gameObject, localTarget, 0.2f).setEase(LeanTweenType.easeOutQuad);
+            LeanTween.move(hand[i].gameObject, worldTarget, 0.2f).setEase(LeanTweenType.easeOutQuad);
             LeanTween.rotateZ(hand[i].gameObject, targetRot, 0.2f).setEase(LeanTweenType.easeOutQuad);
         }
 
@@ -290,6 +319,7 @@ public class CardDealAnimator : MonoBehaviour
         LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
 
         StartCoroutine(RepositionHand(playerIndex));
+        
     }
 
     // ─────────────────────────────────────────────
@@ -324,15 +354,30 @@ public class CardDealAnimator : MonoBehaviour
     private float GetSplineT(int playerIndex, int cardIndex)
     {
         int count = _handCards[playerIndex].Count;
-        if (count <= 1) return 0.5f;
+        if (count <= 1) return 0.5f; // اگر یک کارت بود دقیقا وسط قرار بگیرد
 
-        float padding = 0.05f;
-        float start = padding;
-        float end = 1f - padding;
-        float step = (end - start) / (count - 1);
+        // فاصله‌ی ثابت بین کارت‌ها (اگر حس کردید خیلی کیپ هم هستند، این عدد را مثلا 0.08 یا 0.09 کنید)
+        float step = 0.075f;
 
-        return start + step * cardIndex;
+        // حداکثر فضایی از اسپلاین که کارت‌ها مجازند پر کنند (0.9 یعنی 5 درصد پدینگ از چپ و راست)
+        float maxSpan = 0.9f;
+
+        // محاسبه کل فضایی که این تعداد کارت با فاصله ثابت اشغال می‌کنند
+        float totalSpan = (count - 1) * step;
+
+        // اگر تعداد کارت‌ها خیلی زیاد بود (مثلا 13 کارت اول بازی) و از اسپلاین بیرون می‌زد، فشرده‌شان می‌کنیم
+        if (totalSpan > maxSpan)
+        {
+            totalSpan = maxSpan;
+            step = totalSpan / (count - 1);
+        }
+
+        // نقطه شروع را طوری محاسبه می‌کنیم که کل دسته کارت دقیقا در مرکز اسپلاین (نقطه 0.5) قرار بگیرد
+        float start = 0.5f - (totalSpan / 2f);
+
+        return start + (step * cardIndex);
     }
+
 
     private float GetCardRotation(Vector3 tangent, int seat)
     {
