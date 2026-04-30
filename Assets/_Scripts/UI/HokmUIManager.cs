@@ -15,21 +15,29 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private CardView cardPrefab;
     [SerializeField] private CardDealAnimator dealAnimator;
 
-    [Header("Player Hand Panels (4 panels)")]
-    [SerializeField] private Transform[] playerHandContainers;
+    // [Header("Player Hand Panels (4 panels)")]
+    // [SerializeField] private Transform[] playerHandContainers;
 
-    [Header("Center Table")]
-    [SerializeField] private Image[] tableCardImages;
+    //[Header("Center Table")]
+    //[SerializeField] private Image[] tableCardImages;
 
     [Header("Player Info")]
     [SerializeField] private TextMeshProUGUI[] playerNameTexts;
     [SerializeField] private Image[] turnIndicators;
 
     [Header("Game Info")]
-    [SerializeField] private TextMeshProUGUI trumpText;
+    [SerializeField] private Image trumpImage;
     [SerializeField] private TextMeshProUGUI scoreText;
     [SerializeField] private TextMeshProUGUI phaseText;
     [SerializeField] private TextMeshProUGUI trickInfoText;
+
+    [Header("Hand Scores")]
+    [SerializeField] private TextMeshProUGUI team0HandScoreText;
+    [SerializeField] private TextMeshProUGUI team1HandScoreText;
+
+    [Header("Trick Indicators")]
+    [SerializeField] private GameObject[] team0TrickDots;
+    [SerializeField] private GameObject[] team1TrickDots;
 
     [Header("Trump Selection Panel")]
     [SerializeField] private GameObject trumpSelectionPanel;
@@ -72,7 +80,6 @@ public class HokmUIManager : MonoBehaviour
 
     private System.Collections.IEnumerator WaitAndInitialize()
     {
-        // صبر کن تا MyPlayerIndex آماده بشه
         while (session.MyPlayerIndex < 0)
         {
             yield return null;
@@ -210,7 +217,23 @@ public class HokmUIManager : MonoBehaviour
     private void HandleTrumpChosen(Suit suit)
     {
         if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(false);
-        if (trumpText != null) trumpText.text = $"Trump: {GetSuitEmoji(suit)}";
+        if (trumpImage != null && cardSpriteData != null)
+        {
+            trumpImage.sprite = GetTrumpSprite(suit);
+            trumpImage.enabled = true;
+        }
+    }
+
+    private Sprite GetTrumpSprite(Suit suit)
+    {
+        return suit switch
+        {
+            Suit.Clubs => cardSpriteData.clubsTrumpSprite,
+            Suit.Diamonds => cardSpriteData.diamondsTrumpSprite,
+            Suit.Hearts => cardSpriteData.heartsTrumpSprite,
+            Suit.Spades => cardSpriteData.spadesTrumpSprite,
+            _ => null
+        };
     }
 
     private void HandleCardsDealt()
@@ -240,11 +263,11 @@ public class HokmUIManager : MonoBehaviour
         int seat = ToSeatIndex(playerIndex);
         bool isLocal = (playerIndex == session.MyPlayerIndex);
 
-        if (tableCardImages != null && seat < tableCardImages.Length && tableCardImages[seat] != null)
+        /*if (tableCardImages != null && seat < tableCardImages.Length && tableCardImages[seat] != null)
         {
             tableCardImages[seat].sprite = cardSpriteData.Get(card);
             tableCardImages[seat].gameObject.SetActive(true);
-        }
+        }*/
 
         if (dealAnimator != null)
         {
@@ -257,10 +280,10 @@ public class HokmUIManager : MonoBehaviour
         RefreshPlayableHighlights();
     }
 
-
     private void HandleTrickWon(int winnerIndex, int t0, int t1)
     {
         UpdateScore();
+        UpdateTrickDots();
         if (dealAnimator != null)
             dealAnimator.ClearTableCards(1.0f);
         Invoke(nameof(ClearTable), 1.5f);
@@ -274,6 +297,7 @@ public class HokmUIManager : MonoBehaviour
     private void HandleRoundScored(int winTeam, int points, int totalScore)
     {
         UpdateScore();
+        UpdateHandScores();
     }
 
     private void HandleMatchOver(int winningTeam)
@@ -311,10 +335,10 @@ public class HokmUIManager : MonoBehaviour
 
     private void ClearTable()
     {
-        if (tableCardImages == null) return;
+        /*if (tableCardImages == null) return;
         for (int i = 0; i < tableCardImages.Length; i++)
             if (tableCardImages[i] != null)
-                tableCardImages[i].gameObject.SetActive(false);
+                tableCardImages[i].gameObject.SetActive(false);*/
     }
 
     private void UpdateScore()
@@ -322,14 +346,30 @@ public class HokmUIManager : MonoBehaviour
         if (scoreText != null && session != null)
             scoreText.text = $"T0: {session.Team0Tricks} | T1: {session.Team1Tricks}  " +
                 $"[Match: {session.Team0MatchScore}-{session.Team1MatchScore}]";
+        
+        UpdateTrickDots();
     }
 
-    private string GetSuitEmoji(Suit suit) => suit switch
+    private void UpdateHandScores()
     {
-        Suit.Clubs => "♣",
-        Suit.Diamonds => "♦",
-        Suit.Hearts => "♥",
-        Suit.Spades => "♠",
-        _ => "?"
-    };
+        if (team0HandScoreText != null)
+            team0HandScoreText.text = session.Team0MatchScore.ToString();
+        if (team1HandScoreText != null)
+            team1HandScoreText.text = session.Team1MatchScore.ToString();
+    }
+
+    private void UpdateTrickDots()
+    {
+        if (session == null) return;
+
+        for (int i = 0; i < 7; i++)
+        {
+            if (team0TrickDots != null && i < team0TrickDots.Length && team0TrickDots[i] != null)
+                team0TrickDots[i].SetActive(i < session.Team0Tricks);
+            
+            if (team1TrickDots != null && i < team1TrickDots.Length && team1TrickDots[i] != null)
+                team1TrickDots[i].SetActive(i < session.Team1Tricks);
+        }
+    }
+
 }

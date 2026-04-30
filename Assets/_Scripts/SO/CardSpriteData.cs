@@ -8,6 +8,11 @@ public class CardSpriteData : ScriptableObject
     [SerializeField] private string basePath = "CardsSprites";
     [SerializeField] private string currentSkin = "Skin_01";
 
+    public Sprite clubsTrumpSprite;
+    public Sprite diamondsTrumpSprite;
+    public Sprite heartsTrumpSprite;
+    public Sprite spadesTrumpSprite;
+    
     private Dictionary<int, Sprite> _map;
     private Sprite _back;
     private string _loadedSkin;
