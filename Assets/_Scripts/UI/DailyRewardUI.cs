@@ -45,7 +45,7 @@ public class DailyRewardUI : MonoBehaviour
         if (isTimerRunning && manager != null)
         {
             var remaining = manager.GetTimeUntilReset();
-            claimButtonText.text = $"جایزه بعدی: {remaining.Hours:D2}:{remaining.Minutes:D2}:{remaining.Seconds:D2}";
+            claimButtonText.text = $"جایزه بعدی: {remaining.Seconds:D2}:{remaining.Minutes:D2}:{remaining.Hours:D2}";
         }
     }
 
