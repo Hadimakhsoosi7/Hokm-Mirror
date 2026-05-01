@@ -1,27 +1,20 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
-using TMPro;
 
 public class TurnTimerUI : MonoBehaviour
 {
-    [SerializeField] private GameObject timerPanel;
-    [SerializeField] private TMP_Text timerText;
-    [SerializeField] private Image fillImage;
-
-    [SerializeField] private Color normalColor = Color.green;
-    [SerializeField] private Color warningColor = Color.yellow;
-    [SerializeField] private Color dangerColor = Color.red;
+    [SerializeField] private Image[] playerFillImages;
 
     private TurnTimerManager _mgr;
     private float _totalDuration;
     private float _startRealtime;
     private bool _isRunning;
     private bool _subscribed;
+    private int _currentPlayerIndex = -1;
 
     void OnEnable()
     {
-        if (timerPanel) timerPanel.SetActive(true);
-        ShowIdle();
+        HideAll();
         TrySubscribe();
     }
 
@@ -34,18 +27,14 @@ public class TurnTimerUI : MonoBehaviour
             _mgr = null;
             _subscribed = false;
             TrySubscribe();
+            return;
         }
 
-        if (!_isRunning && _mgr != null && _mgr.IsRunning)
+        if (!_isRunning && _mgr.IsRunning)
         {
-            float rem = _mgr.Remaining;
-            float tot = _mgr.TotalDuration;
-            if (rem > 0f)
-            {
-                _totalDuration = tot;
-                _startRealtime = Time.realtimeSinceStartup - (tot - rem);
-                _isRunning = true;
-            }
+            _totalDuration = _mgr.TotalDuration;
+            _startRealtime = Time.realtimeSinceStartup - (_totalDuration - _mgr.Remaining);
+            _isRunning = true;
         }
 
         if (_isRunning)
@@ -53,13 +42,34 @@ public class TurnTimerUI : MonoBehaviour
             float elapsed = Time.realtimeSinceStartup - _startRealtime;
             float remaining = Mathf.Max(0f, _totalDuration - elapsed);
 
-            UpdateDisplay(remaining);
+            if (_currentPlayerIndex >= 0 && _currentPlayerIndex < 4)
+                UpdateDisplay(_currentPlayerIndex, remaining);
 
             if (remaining <= 0f)
             {
                 _isRunning = false;
-                ShowIdle();
+                HideAll();
             }
+        }
+    }
+
+    public void SetCurrentPlayer(int playerIndex)
+    {
+        HideAll();
+
+        _currentPlayerIndex = playerIndex;
+
+        if (playerFillImages != null && playerIndex >= 0 && playerIndex < playerFillImages.Length && playerFillImages[playerIndex] != null)
+        {
+            playerFillImages[playerIndex].gameObject.SetActive(true);
+            playerFillImages[playerIndex].fillAmount = 1f;
+        }
+
+        if (_mgr != null && _mgr.IsRunning)
+        {
+            _totalDuration = _mgr.TotalDuration;
+            _startRealtime = Time.realtimeSinceStartup - (_totalDuration - _mgr.Remaining);
+            _isRunning = true;
         }
     }
 
@@ -88,41 +98,34 @@ public class TurnTimerUI : MonoBehaviour
         _totalDuration = duration;
         _startRealtime = Time.realtimeSinceStartup;
         _isRunning = true;
-        UpdateDisplay(duration);
+
+        if (_currentPlayerIndex >= 0 && _currentPlayerIndex < 4)
+            UpdateDisplay(_currentPlayerIndex, duration);
     }
 
     private void OnStopped()
     {
         _isRunning = false;
-        ShowIdle();
+        HideAll();
     }
 
-    private void ShowIdle()
+    private void HideAll()
     {
-        if (timerText) timerText.text = "--";
-        if (fillImage)
+        if (playerFillImages == null) return;
+        for (int i = 0; i < playerFillImages.Length; i++)
         {
-            fillImage.fillAmount = 1f;
-            fillImage.color = normalColor;
+            if (playerFillImages[i] != null)
+                playerFillImages[i].gameObject.SetActive(false);
         }
     }
 
-    private void UpdateDisplay(float remaining)
+    private void UpdateDisplay(int playerIndex, float remaining)
     {
-        int seconds = Mathf.CeilToInt(remaining);   
-        if (timerText) timerText.text = seconds.ToString();
+        if (playerFillImages == null || playerIndex >= playerFillImages.Length) return;
+        if (playerFillImages[playerIndex] == null) return;
+        if (_totalDuration <= 0f) return;
 
-        if (fillImage && _totalDuration > 0f)
-        {
-            float ratio = remaining / _totalDuration;
-            fillImage.fillAmount = ratio;
-
-            fillImage.color = remaining > 5f ? normalColor
-                            : remaining > 3f ? warningColor
-                            : dangerColor;
-        }
+        float ratio = remaining / _totalDuration;
+        playerFillImages[playerIndex].fillAmount = ratio;
     }
-
-    [ContextMenu("Test Timer 15s")]
-    public void TestTimer() => OnStarted(TimerType.PlayingCard, 15f);
 }

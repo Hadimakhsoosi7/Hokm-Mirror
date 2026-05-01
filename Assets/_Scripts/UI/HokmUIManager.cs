@@ -4,6 +4,9 @@ using UnityEngine.UI;
 using TMPro;
 using Hokm;
 using System.Collections;
+using Tetra.Data;
+using Newtonsoft.Json.Linq;
+using System;
 
 public class HokmUIManager : MonoBehaviour
 {
@@ -15,15 +18,10 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private CardView cardPrefab;
     [SerializeField] private CardDealAnimator dealAnimator;
 
-    // [Header("Player Hand Panels (4 panels)")]
-    // [SerializeField] private Transform[] playerHandContainers;
-
-    //[Header("Center Table")]
-    //[SerializeField] private Image[] tableCardImages;
-
     [Header("Player Info")]
     [SerializeField] private TextMeshProUGUI[] playerNameTexts;
-    [SerializeField] private Image[] turnIndicators;
+    [SerializeField] private Image[] playerAvatarImages;
+    [SerializeField] private AvatarDatabase avatarDatabase;
 
     [Header("Game Info")]
     [SerializeField] private Image trumpImage;
@@ -52,9 +50,11 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private Button backToMenuButton;
     [SerializeField] private string mainMenuSceneName = "MainMenu";
 
-    [Header("Colors")]
-    [SerializeField] private Color turnHighlight = Color.yellow;
-    [SerializeField] private Color noTurnColor = new Color(0.3f, 0.3f, 0.3f, 0.5f);
+    [Header("Hakem Indicators")]
+    [SerializeField] private GameObject[] hakemIndicators;
+
+    [Header("Timer")]
+    [SerializeField] private TurnTimerUI turnTimerUI;
 
     private int ToSeatIndex(int playerIndex)
     {
@@ -78,14 +78,14 @@ public class HokmUIManager : MonoBehaviour
         StartCoroutine(WaitAndInitialize());
     }
 
-    private System.Collections.IEnumerator WaitAndInitialize()
+    private IEnumerator WaitAndInitialize()
     {
         while (session.MyPlayerIndex < 0)
         {
             yield return null;
         }
 
-        Debug.Log($"[HokmUI] ✅ MyPlayerIndex = {session.MyPlayerIndex}");
+        Debug.Log($"[HokmUI] MyPlayerIndex = {session.MyPlayerIndex}");
 
         if (dealAnimator != null)
             dealAnimator.Initialize(session.MyPlayerIndex);
@@ -202,15 +202,20 @@ public class HokmUIManager : MonoBehaviour
         for (int playerIdx = 0; playerIdx < 4; playerIdx++)
         {
             int seat = ToSeatIndex(playerIdx);
-            if (playerNameTexts == null || seat >= playerNameTexts.Length || playerNameTexts[seat] == null)
-                continue;
+            string name = GetPlayerNickname(playerIdx);
 
-            string hakemBadge = (playerIdx == hakemIdx) ? " 👑HAKEM" : "";
-            int team = playerIdx % 2;
-            string name = (session.Players != null && playerIdx < session.Players.Length)
-                ? session.Players[playerIdx].DisplayName : $"P{playerIdx}";
+            if (playerNameTexts != null && seat < playerNameTexts.Length && playerNameTexts[seat] != null)
+                playerNameTexts[seat].text = name;
 
-            playerNameTexts[seat].text = $"{name} (T{team}){hakemBadge}";
+            if (hakemIndicators != null && seat < hakemIndicators.Length && hakemIndicators[seat] != null)
+                hakemIndicators[seat].SetActive(playerIdx == hakemIdx);
+
+            if (playerAvatarImages != null && seat < playerAvatarImages.Length && playerAvatarImages[seat] != null
+                && session.Members != null && playerIdx < session.Members.Count)
+            {
+                playerAvatarImages[seat].sprite = GetAvatarSprite(session.Members[playerIdx].Avatar);
+                playerAvatarImages[seat].gameObject.SetActive(true);
+            }
         }
     }
 
@@ -244,12 +249,10 @@ public class HokmUIManager : MonoBehaviour
     private void HandleTurnChanged(int playerIndex)
     {
         int seat = ToSeatIndex(playerIndex);
-        for (int i = 0; i < 4; i++)
-        {
-            if (turnIndicators != null && i < turnIndicators.Length && turnIndicators[i] != null)
-                turnIndicators[i].color = (i == seat) ? turnHighlight : noTurnColor;
-        }
         RefreshPlayableHighlights();
+
+        if (turnTimerUI != null)
+            turnTimerUI.SetCurrentPlayer(seat);
 
         if (trickInfoText != null)
         {
@@ -260,14 +263,7 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleCardPlayed(int playerIndex, Card card)
     {
-        int seat = ToSeatIndex(playerIndex);
         bool isLocal = (playerIndex == session.MyPlayerIndex);
-
-        /*if (tableCardImages != null && seat < tableCardImages.Length && tableCardImages[seat] != null)
-        {
-            tableCardImages[seat].sprite = cardSpriteData.Get(card);
-            tableCardImages[seat].gameObject.SetActive(true);
-        }*/
 
         if (dealAnimator != null)
         {
@@ -335,10 +331,6 @@ public class HokmUIManager : MonoBehaviour
 
     private void ClearTable()
     {
-        /*if (tableCardImages == null) return;
-        for (int i = 0; i < tableCardImages.Length; i++)
-            if (tableCardImages[i] != null)
-                tableCardImages[i].gameObject.SetActive(false);*/
     }
 
     private void UpdateScore()
@@ -346,7 +338,7 @@ public class HokmUIManager : MonoBehaviour
         if (scoreText != null && session != null)
             scoreText.text = $"T0: {session.Team0Tricks} | T1: {session.Team1Tricks}  " +
                 $"[Match: {session.Team0MatchScore}-{session.Team1MatchScore}]";
-        
+
         UpdateTrickDots();
     }
 
@@ -366,10 +358,44 @@ public class HokmUIManager : MonoBehaviour
         {
             if (team0TrickDots != null && i < team0TrickDots.Length && team0TrickDots[i] != null)
                 team0TrickDots[i].SetActive(i < session.Team0Tricks);
-            
+
             if (team1TrickDots != null && i < team1TrickDots.Length && team1TrickDots[i] != null)
                 team1TrickDots[i].SetActive(i < session.Team1Tricks);
         }
     }
 
+    private string GetPlayerNickname(int playerIndex)
+    {
+        if (session.Members != null && playerIndex < session.Members.Count)
+        {
+            return session.Members[playerIndex].Nickname ?? $"P{playerIndex}";
+        }
+        return (session.Players != null && playerIndex < session.Players.Length)
+            ? session.Players[playerIndex].DisplayName : $"P{playerIndex}";
+    }
+
+    private Sprite GetAvatarSprite(FlexData avatarData)
+    {
+        if (avatarData == null || avatarDatabase == null) return null;
+
+        try
+        {
+            var jObj = avatarData.ToJObject();
+            if (jObj == null) return null;
+
+            foreach (var prop in jObj.Properties())
+            {
+                if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
+                {
+                    return avatarDatabase.GetSprite(prop.Name);
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[HokmUI] Avatar parse error: {e.Message}");
+        }
+
+        return null;
+    }
 }

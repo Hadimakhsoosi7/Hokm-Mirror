@@ -4,8 +4,11 @@ using UnityEngine.SceneManagement;
 using Tetra;
 using Tetra.Data;
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using Hokm;
+using Newtonsoft.Json.Linq;
+using System;
 
 public class MatchmakingManager : MonoBehaviour
 {
@@ -14,12 +17,19 @@ public class MatchmakingManager : MonoBehaviour
 
     [Header("Matchmaking UI Panel")]
     public GameObject matchmakingPanel;
-    public Image[] playerSlots;
-    public Sprite questionMarkSprite;
-    public Sprite checkmarkSprite;
+
 
     [Header("Timer Display")]
     [SerializeField] private TMP_Text timerText;
+
+    [Header("Player Info in Slots")]
+    [SerializeField] private Image[] playerAvatarImages;
+    [SerializeField] private TMP_Text[] playerNameTexts;
+    [SerializeField] private AvatarDatabase avatarDatabase;
+    [SerializeField] private Sprite defaultAvatarSprite;
+
+    [Header("Cancel Button")]
+    [SerializeField] private Button cancelButton;
 
     private TetraServer.Lobby currentLobby;
     private bool isMatching = false;
@@ -31,6 +41,9 @@ public class MatchmakingManager : MonoBehaviour
     {
         if (matchmakingPanel != null)
             matchmakingPanel.SetActive(false);
+
+        if (cancelButton != null)
+            cancelButton.onClick.AddListener(CancelMatchmaking);
     }
 
     void Update()
@@ -64,12 +77,11 @@ public class MatchmakingManager : MonoBehaviour
         StartActualMatch();
     }
 
-
     private void StartActualMatch()
     {
         isMatching = true;
         matchmakingPanel.SetActive(true);
-        UpdateUI(0);
+        UpdateUISlots(0);
 
         matchTimer = 0f;
         timerStarted = true;
@@ -110,26 +122,84 @@ public class MatchmakingManager : MonoBehaviour
         currentLobby.OnEnterMember += OnPlayerJoined;
         currentLobby.OnExitMember += OnPlayerLeft;
 
-        UpdateUI(currentLobby.Members.Count);
+        UpdateUISlots(currentLobby.Members.Count);
     }
 
     private void OnPlayerJoined(TetraServer.Lobby.Member member)
     {
-        UpdateUI(currentLobby.Members.Count);
+        UpdateUISlots(currentLobby.Members.Count);
     }
 
     private void OnPlayerLeft(TetraServer.Lobby.Member member)
     {
-        UpdateUI(currentLobby.Members.Count);
+        UpdateUISlots(currentLobby.Members.Count);
     }
 
-    private void UpdateUI(int playerCount)
+    private void UpdateUISlots(int playerCount)
     {
+        List<TetraServer.Lobby.Member> members = currentLobby?.Members;
+
         for (int i = 0; i < 4; i++)
         {
-            if (playerSlots != null && i < playerSlots.Length)
-                playerSlots[i].sprite = i < playerCount ? checkmarkSprite : questionMarkSprite;
+            bool slotFilled = i < playerCount;
+
+            if (slotFilled && members != null && i < members.Count)
+            {
+                var member = members[i];
+                var info = member.AccountInfo;
+
+                if (playerNameTexts != null && i < playerNameTexts.Length && playerNameTexts[i] != null)
+                {
+                    playerNameTexts[i].text = info?.Nickname ?? "???";
+                    playerNameTexts[i].gameObject.SetActive(true);
+                }
+
+                if (playerAvatarImages != null && i < playerAvatarImages.Length && playerAvatarImages[i] != null)
+                {
+                    playerAvatarImages[i].sprite = GetAvatarSprite(info?.Avatar);
+                    playerAvatarImages[i].gameObject.SetActive(true);
+                }
+            }
+            else
+            {
+                if (playerNameTexts != null && i < playerNameTexts.Length && playerNameTexts[i] != null)
+                {
+                    playerNameTexts[i].text = "";
+                    playerNameTexts[i].gameObject.SetActive(true);
+                }
+
+                if (playerAvatarImages != null && i < playerAvatarImages.Length && playerAvatarImages[i] != null)
+                {
+                    playerAvatarImages[i].sprite = defaultAvatarSprite;
+                    playerAvatarImages[i].gameObject.SetActive(true);
+                }
+            }
         }
+    }
+
+    private Sprite GetAvatarSprite(FlexData avatarData)
+    {
+        if (avatarData == null || avatarDatabase == null) return null;
+
+        try
+        {
+            var jObj = avatarData.ToJObject();
+            if (jObj == null) return null;
+
+            foreach (var prop in jObj.Properties())
+            {
+                if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
+                {
+                    return avatarDatabase.GetSprite(prop.Name);
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[Matchmaking] Avatar parse error: {e.Message}");
+        }
+
+        return null;
     }
 
     private IEnumerator WaitForGameSession()
@@ -143,6 +213,14 @@ public class MatchmakingManager : MonoBehaviour
 
     public void CancelMatchmaking()
     {
+        if (currentLobby != null)
+        {
+            TetraServer.Match.Cancel((result) =>
+            {
+                Debug.Log("[Matchmaking] Match cancelled");
+            });
+        }
+
         ResetMatchmaking();
     }
 
@@ -164,6 +242,7 @@ public class MatchmakingManager : MonoBehaviour
         {
             currentLobby.OnEnterMember -= OnPlayerJoined;
             currentLobby.OnExitMember -= OnPlayerLeft;
+            currentLobby = null;
         }
     }
 
