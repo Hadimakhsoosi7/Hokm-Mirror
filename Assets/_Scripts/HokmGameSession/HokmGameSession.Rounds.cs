@@ -138,9 +138,7 @@ public partial class HokmGameSession
         else team1MatchScore += points;
         lastRoundWinnerTeam = winningTeam;
 
-        currentHandInRound++;
-        Debug.Log($"[ROUND] Hand {currentHandInRound}/{HokmMatchConfig.I.HandsPerRound} done. " +
-                  $"Score: T0={team0MatchScore} T1={team1MatchScore}");
+        Debug.Log($"[ROUND] Score: T0={team0MatchScore} T1={team1MatchScore}, Need={HokmMatchConfig.I.WinsNeeded} wins");
 
         SetPhase(GamePhase.RoundOver);
         HokmAudioManager.Instance?.PlayRoundEnd();
@@ -149,18 +147,9 @@ public partial class HokmGameSession
 
         yield return IEWait(HokmMatchConfig.I.RoundEndDelay);
 
-        Debug.Log($"[CHECK] currentHandInRound={currentHandInRound}, HandsPerRound={HokmMatchConfig.I.HandsPerRound}, condition={currentHandInRound >= HokmMatchConfig.I.HandsPerRound}");
-
-        if (currentHandInRound >= HokmMatchConfig.I.HandsPerRound)
+        if (team0MatchScore >= HokmMatchConfig.I.WinsNeeded || team1MatchScore >= HokmMatchConfig.I.WinsNeeded)
         {
-            int winner;
-            if (team0MatchScore > team1MatchScore)
-                winner = 0;
-            else if (team1MatchScore > team0MatchScore)
-                winner = 1;
-            else
-                winner = lastRoundWinnerTeam; 
-
+            int winner = team0MatchScore >= HokmMatchConfig.I.WinsNeeded ? 0 : 1;
             EndMatch(winner);
             yield break;
         }

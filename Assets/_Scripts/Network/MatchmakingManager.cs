@@ -86,7 +86,7 @@ public class MatchmakingManager : MonoBehaviour
         matchTimer = 0f;
         timerStarted = true;
 
-        HokmMatchConfig.I.HandsPerRound = selectedMode.handsPerRound;
+        HokmMatchConfig.I.WinsNeeded = selectedMode.handsPerRound;
 
         FlexData inputFlexData = new FlexData();
 

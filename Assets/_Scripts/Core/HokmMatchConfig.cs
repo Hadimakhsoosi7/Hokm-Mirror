@@ -10,6 +10,7 @@ namespace Hokm
         public int KoutBonusPoints { get; set; } = 2;
         public float RoundEndDelay { get; set; } = 2.5f;
 
+        public int WinsNeeded { get; set; } = 3;
         public int HandsPerRound { get; set; } = 3;
     }
 }
