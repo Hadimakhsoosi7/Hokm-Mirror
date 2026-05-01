@@ -51,13 +51,30 @@ public class DailyRewardUI : MonoBehaviour
 
     public void TryAutoOpen()
     {
-        if (manager == null) return;
-
-        if (manager.IsRewardAvailable)
+        if (manager == null)
         {
-            Open();
+            Debug.Log("[DailyRewardUI] TryAutoOpen - manager is null");
+            return;
         }
+
+        Debug.Log($"[DailyRewardUI] TryAutoOpen - IsCompleted: {manager.IsCompleted}, IsRewardAvailable: {manager.IsRewardAvailable}, CurrentDay: {manager.CurrentDay}");
+
+        if (manager.IsCompleted)
+        {
+            Debug.Log("[DailyRewardUI] TryAutoOpen - BLOCKED by IsCompleted");
+            return;
+        }
+
+        if (!manager.IsRewardAvailable)
+        {
+            Debug.Log("[DailyRewardUI] TryAutoOpen - BLOCKED by !IsRewardAvailable");
+            return;
+        }
+
+        Debug.Log("[DailyRewardUI] TryAutoOpen - Opening panel");
+        Open();
     }
+
 
     public void Open()
     {
@@ -73,13 +90,27 @@ public class DailyRewardUI : MonoBehaviour
 
     private void RefreshUI()
     {
+        if (manager.IsCompleted)
+        {
+            for (int i = 0; i < daySlots.Length; i++)
+            {
+                daySlots[i].Setup(DailyRewardManager.DayStatus.Claimed);
+            }
+
+            claimButton.gameObject.SetActive(true);
+            claimButton.interactable = false;
+            claimButtonText.text = "همه جوایز دریافت شد";
+            isTimerRunning = false;
+            return;
+        }
+
         for (int i = 0; i < daySlots.Length; i++)
         {
             var status = manager.GetDayStatus(i + 1);
             daySlots[i].Setup(status);
         }
 
-        if (manager.IsRewardAvailable && !manager.IsCompleted)
+        if (manager.IsRewardAvailable)
         {
             claimButton.gameObject.SetActive(true);
             claimButton.interactable = true;
@@ -88,18 +119,9 @@ public class DailyRewardUI : MonoBehaviour
         }
         else
         {
+            claimButton.gameObject.SetActive(true);
             claimButton.interactable = false;
-
-            if (manager.IsCompleted)
-            {
-                claimButton.gameObject.SetActive(false);
-                isTimerRunning = false;
-                claimButtonText.text = "همه هدایا دریافت شد";
-            }
-            else
-            {
-                isTimerRunning = true;
-            }
+            isTimerRunning = true;
         }
     }
 
@@ -112,7 +134,11 @@ public class DailyRewardUI : MonoBehaviour
 
     private void OnRewardBecameAvailable()
     {
-        TryAutoOpen();
+        if (manager == null) return;
+        if (manager.IsCompleted) return;
+        if (!manager.IsRewardAvailable) return;
+
+        Open();
     }
 
     private void OnRewardWasClaimed(DailyRewardManager.DayReward reward)

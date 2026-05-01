@@ -32,7 +32,7 @@ public class DailyRewardManager : MonoBehaviour
     private bool _isProcessing;
 
     public int CurrentDay => TetraServer.ClientFlexData[CATEGORY]["CurrentDay"].asIntDef(1);
-    public bool IsCompleted => TetraServer.ClientFlexData[CATEGORY]["Completed"].asBool;
+    public bool IsCompleted => TetraServer.ClientFlexData[CATEGORY]["Completed"].asInt == 1;
 
     private void Awake()
     {
@@ -51,8 +51,21 @@ public class DailyRewardManager : MonoBehaviour
     {
         TetraServer.CheckSyncClientFlexData(() =>
         {
+            Debug.Log($"[DailyReward] Initialize - IsCompleted: {IsCompleted}, Completed raw: {TetraServer.ClientFlexData[CATEGORY]["Completed"].asInt}");
+
             UpdateAvailability();
-            if (IsRewardAvailable) OnRewardAvailable?.Invoke();
+
+            Debug.Log($"[DailyReward] After UpdateAvailability - IsRewardAvailable: {IsRewardAvailable}, IsCompleted: {IsCompleted}");
+
+            if (IsRewardAvailable && !IsCompleted)
+            {
+                Debug.Log("[DailyReward] Invoking OnRewardAvailable");
+                OnRewardAvailable?.Invoke();
+            }
+            else
+            {
+                Debug.Log($"[DailyReward] NOT invoking OnRewardAvailable. IsRewardAvailable={IsRewardAvailable}, IsCompleted={IsCompleted}");
+            }
         });
     }
 
@@ -60,6 +73,7 @@ public class DailyRewardManager : MonoBehaviour
     {
         if (IsCompleted)
         {
+            Debug.Log("[DailyReward] UpdateAvailability - IsCompleted is TRUE, setting IsRewardAvailable = false");
             IsRewardAvailable = false;
             return;
         }
@@ -67,12 +81,17 @@ public class DailyRewardManager : MonoBehaviour
         string lastClaimStr = TetraServer.ClientFlexData[CATEGORY]["LastClaimDate"].asStringDef("");
         string todayStr = TetraServer.ServerTime_utc.ToString("yyyy-MM-dd");
 
+        Debug.Log($"[DailyReward] UpdateAvailability - LastClaimDate: '{lastClaimStr}', Today: '{todayStr}', CurrentDay: {CurrentDay}, Completed raw: {TetraServer.ClientFlexData[CATEGORY]["Completed"].asInt}");
+
         IsRewardAvailable = (lastClaimStr != todayStr);
+
+        Debug.Log($"[DailyReward] UpdateAvailability - IsRewardAvailable set to: {IsRewardAvailable}");
     }
 
     public void ClaimReward()
     {
         if (_isProcessing) return;
+        if (IsCompleted) return;
 
         UpdateAvailability();
 
