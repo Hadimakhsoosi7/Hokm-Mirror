@@ -30,12 +30,12 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private TextMeshProUGUI trickInfoText;
 
     [Header("Hand Scores")]
-    [SerializeField] private TextMeshProUGUI team0HandScoreText;
-    [SerializeField] private TextMeshProUGUI team1HandScoreText;
+    [SerializeField] private TextMeshProUGUI myTeamHandScoreText;
+    [SerializeField] private TextMeshProUGUI opponentTeamHandScoreText;
 
     [Header("Trick Indicators")]
-    [SerializeField] private GameObject[] team0TrickDots;
-    [SerializeField] private GameObject[] team1TrickDots;
+    [SerializeField] private GameObject[] myTeamTrickDots;
+    [SerializeField] private GameObject[] opponentTeamTrickDots;
 
     [Header("Trump Selection Panel")]
     [SerializeField] private GameObject trumpSelectionPanel;
@@ -445,23 +445,38 @@ public class HokmUIManager : MonoBehaviour
 
     private void UpdateHandScores()
     {
-        if (team0HandScoreText != null)
-            team0HandScoreText.text = session.Team0MatchScore.ToString();
-        if (team1HandScoreText != null)
-            team1HandScoreText.text = session.Team1MatchScore.ToString();
+        if (session == null) return;
+
+        int myTeam = session.MyPlayerIndex % 2;
+
+        if (myTeam == 0)
+        {
+            if (myTeamHandScoreText != null) myTeamHandScoreText.text = session.Team0MatchScore.ToString();
+            if (opponentTeamHandScoreText != null) opponentTeamHandScoreText.text = session.Team1MatchScore.ToString();
+        }
+        else
+        {
+            if (myTeamHandScoreText != null) myTeamHandScoreText.text = session.Team1MatchScore.ToString();
+            if (opponentTeamHandScoreText != null) opponentTeamHandScoreText.text = session.Team0MatchScore.ToString();
+        }
     }
+
 
     private void UpdateTrickDots()
     {
         if (session == null) return;
 
+        int myTeam = session.MyPlayerIndex % 2;
+        int myTeamTricks = (myTeam == 0) ? session.Team0Tricks : session.Team1Tricks;
+        int opponentTeamTricks = (myTeam == 0) ? session.Team1Tricks : session.Team0Tricks;
+
         for (int i = 0; i < 7; i++)
         {
-            if (team0TrickDots != null && i < team0TrickDots.Length && team0TrickDots[i] != null)
-                team0TrickDots[i].SetActive(i < session.Team0Tricks);
+            if (myTeamTrickDots != null && i < myTeamTrickDots.Length && myTeamTrickDots[i] != null)
+                myTeamTrickDots[i].SetActive(i < myTeamTricks);
 
-            if (team1TrickDots != null && i < team1TrickDots.Length && team1TrickDots[i] != null)
-                team1TrickDots[i].SetActive(i < session.Team1Tricks);
+            if (opponentTeamTrickDots != null && i < opponentTeamTrickDots.Length && opponentTeamTrickDots[i] != null)
+                opponentTeamTrickDots[i].SetActive(i < opponentTeamTricks);
         }
     }
 
