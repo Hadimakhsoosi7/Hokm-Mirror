@@ -44,11 +44,29 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private Button btnHearts;
     [SerializeField] private Button btnSpades;
 
-    [Header("Match Over Panel")]
-    [SerializeField] private GameObject matchOverPanel;
-    [SerializeField] private TextMeshProUGUI matchOverText;
-    [SerializeField] private Button backToMenuButton;
+    [Header("Match Over Panels")]
+    [SerializeField] private GameObject winPanel;
+    [SerializeField] private GameObject losePanel;
+    [SerializeField] private Button[] backToMenuButtons;
     [SerializeField] private string mainMenuSceneName = "MainMenu";
+
+    [Header("Win Panel Avatars")]
+    [SerializeField] private Image[] winPanelWinnerAvatars;
+    [SerializeField] private Image[] winPanelLoserAvatars;
+
+    [Header("Win Panel Names")]
+    [SerializeField] private TextMeshProUGUI[] winPanelWinnerNames; // 2 تکست برای نام برنده ها
+    [SerializeField] private TextMeshProUGUI[] winPanelLoserNames;  // 2 تکست برای نام بازنده ها
+
+    [Header("Lose Panel Avatars")]
+    [SerializeField] private Image[] losePanelWinnerAvatars;
+    [SerializeField] private Image[] losePanelLoserAvatars;
+
+    [Header("Lose Panel Names")]
+    [SerializeField] private TextMeshProUGUI[] losePanelWinnerNames; // 2 تکست برای نام برنده ها در پنل باخت
+    [SerializeField] private TextMeshProUGUI[] losePanelLoserNames;  // 2 تکست برای نام بازنده ها در پنل باخت
+
+
 
     [Header("Hakem Indicators")]
     [SerializeField] private GameObject[] hakemIndicators;
@@ -73,10 +91,14 @@ public class HokmUIManager : MonoBehaviour
         SetupButtons();
 
         if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(false);
-        if (matchOverPanel != null) matchOverPanel.SetActive(false);
+
+        // مخفی کردن هر دو پنل در شروع بازی
+        if (winPanel != null) winPanel.SetActive(false);
+        if (losePanel != null) losePanel.SetActive(false);
 
         StartCoroutine(WaitAndInitialize());
     }
+
 
     private IEnumerator WaitAndInitialize()
     {
@@ -140,7 +162,14 @@ public class HokmUIManager : MonoBehaviour
         if (btnDiamonds != null) btnDiamonds.onClick.AddListener(() => OnTrumpClicked(Suit.Diamonds));
         if (btnHearts != null) btnHearts.onClick.AddListener(() => OnTrumpClicked(Suit.Hearts));
         if (btnSpades != null) btnSpades.onClick.AddListener(() => OnTrumpClicked(Suit.Spades));
-        if (backToMenuButton != null) backToMenuButton.onClick.AddListener(OnBackToMenu);
+
+        if (backToMenuButtons != null)
+        {
+            foreach (var btn in backToMenuButtons)
+            {
+                if (btn != null) btn.onClick.AddListener(OnBackToMenu);
+            }
+        }
     }
 
     private void HandleDealClearAll()
@@ -298,14 +327,86 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleMatchOver(int winningTeam)
     {
-        if (matchOverPanel != null)
+        if (session == null) return;
+
+        int myTeam = session.MyPlayerIndex % 2;
+        bool didIWin = (myTeam == winningTeam);
+
+        if (winPanel != null) winPanel.SetActive(didIWin);
+        if (losePanel != null) losePanel.SetActive(!didIWin);
+
+        int winner1 = winningTeam;
+        int winner2 = winningTeam + 2;
+        int loser1 = (1 - winningTeam);
+        int loser2 = (1 - winningTeam) + 2;
+
+        // گرفتن عکس آواتارها
+        Sprite w1Sprite = GetPlayerAvatarSprite(winner1);
+        Sprite w2Sprite = GetPlayerAvatarSprite(winner2);
+        Sprite l1Sprite = GetPlayerAvatarSprite(loser1);
+        Sprite l2Sprite = GetPlayerAvatarSprite(loser2);
+
+        // گرفتن نام بازیکنان
+        string w1Name = GetPlayerNickname(winner1);
+        string w2Name = GetPlayerNickname(winner2);
+        string l1Name = GetPlayerNickname(loser1);
+        string l2Name = GetPlayerNickname(loser2);
+
+        if (didIWin)
         {
-            matchOverPanel.SetActive(true);
-            if (matchOverText != null)
-                matchOverText.text = $"Team {winningTeam} Wins the Match!\n" +
-                    $"Final: {session.Team0MatchScore} - {session.Team1MatchScore}";
+            // تنظیم آواتارهای پنل برد
+            if (winPanelWinnerAvatars != null && winPanelWinnerAvatars.Length >= 2)
+            {
+                winPanelWinnerAvatars[0].sprite = w1Sprite;
+                winPanelWinnerAvatars[1].sprite = w2Sprite;
+            }
+            if (winPanelLoserAvatars != null && winPanelLoserAvatars.Length >= 2)
+            {
+                winPanelLoserAvatars[0].sprite = l1Sprite;
+                winPanelLoserAvatars[1].sprite = l2Sprite;
+            }
+
+            // تنظیم نام های پنل برد
+            if (winPanelWinnerNames != null && winPanelWinnerNames.Length >= 2)
+            {
+                winPanelWinnerNames[0].text = w1Name;
+                winPanelWinnerNames[1].text = w2Name;
+            }
+            if (winPanelLoserNames != null && winPanelLoserNames.Length >= 2)
+            {
+                winPanelLoserNames[0].text = l1Name;
+                winPanelLoserNames[1].text = l2Name;
+            }
+        }
+        else
+        {
+            // تنظیم آواتارهای پنل باخت
+            if (losePanelWinnerAvatars != null && losePanelWinnerAvatars.Length >= 2)
+            {
+                losePanelWinnerAvatars[0].sprite = w1Sprite;
+                losePanelWinnerAvatars[1].sprite = w2Sprite;
+            }
+            if (losePanelLoserAvatars != null && losePanelLoserAvatars.Length >= 2)
+            {
+                losePanelLoserAvatars[0].sprite = l1Sprite;
+                losePanelLoserAvatars[1].sprite = l2Sprite;
+            }
+
+            // تنظیم نام های پنل باخت
+            if (losePanelWinnerNames != null && losePanelWinnerNames.Length >= 2)
+            {
+                losePanelWinnerNames[0].text = w1Name;
+                losePanelWinnerNames[1].text = w2Name;
+            }
+            if (losePanelLoserNames != null && losePanelLoserNames.Length >= 2)
+            {
+                losePanelLoserNames[0].text = l1Name;
+                losePanelLoserNames[1].text = l2Name;
+            }
         }
     }
+
+
 
     private void OnBackToMenu()
     {
@@ -398,4 +499,14 @@ public class HokmUIManager : MonoBehaviour
 
         return null;
     }
+
+    private Sprite GetPlayerAvatarSprite(int playerIndex)
+    {
+        if (session.Members != null && playerIndex < session.Members.Count)
+        {
+            return GetAvatarSprite(session.Members[playerIndex].Avatar);
+        }
+        return null;
+    }
+
 }
