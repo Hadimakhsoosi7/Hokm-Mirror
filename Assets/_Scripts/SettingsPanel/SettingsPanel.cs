@@ -55,7 +55,7 @@ public class SettingsPopup : MonoBehaviour
         isFirstTimeFree = !TetraServer.ClientFlexData["Meta"]["HasChangedName"].asBoolDef(false);
         
         if (confirmButtonText != null)
-            confirmButtonText.text = isFirstTimeFree ? "تایید (رایگان 🎁)" : "تایید (۱۰۰۰ سکه 💰)";
+            confirmButtonText.text = isFirstTimeFree ? "تایید (رایگان)" : "تایید (۱۰۰۰ سکه)";
         
         UpdateConfirmButton(nameInput.text.Trim());
     }
@@ -76,7 +76,6 @@ public class SettingsPopup : MonoBehaviour
             return;
         }
         
-        // اگه رایگان نیست و سکه کافی نداره
         if (!isFirstTimeFree && CurrencyManager.Coin < 1000)
         {
             confirmButton.interactable = false;

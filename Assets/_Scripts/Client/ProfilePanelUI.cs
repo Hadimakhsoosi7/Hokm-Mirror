@@ -12,7 +12,6 @@ using FriendEntry  = Tetra.TetraServer.Friends.Friend;
 using SearchResult = Tetra.TetraServer.Friends.SearchResult;
 using FriendResult = Tetra.TetraServer.Friends.Result;
 
-
 public class ProfilePanelUI : MonoBehaviour
 {
     [Header("Panel")]
@@ -29,6 +28,7 @@ public class ProfilePanelUI : MonoBehaviour
     [SerializeField] private GameObject btnRemoveFriend;
     [SerializeField] private GameObject btnSendRequest;
     [SerializeField] private GameObject btnRequestSent;
+    [SerializeField] private Button avatarChangeButton; 
 
     [Header("Sub Panels")]
     [SerializeField] private GameObject avatarSelectionPanel;
@@ -47,6 +47,18 @@ public class ProfilePanelUI : MonoBehaviour
         Instance = this;
     }
 
+    private void Start()
+    {
+        if (avatarChangeButton != null)
+            avatarChangeButton.onClick.AddListener(OpenAvatarSelection);
+    }
+
+    // 🆕 متد باز کردن پنل انتخاب آواتار
+    public void OpenAvatarSelection()
+    {
+        if (avatarSelectionPanel != null)
+            avatarSelectionPanel.SetActive(true);
+    }
 
     // ========================  Show Profile  ========================
 
@@ -116,6 +128,10 @@ public class ProfilePanelUI : MonoBehaviour
         btnSendRequest.SetActive(false);
         btnRequestSent.SetActive(false);
 
+        // 🆕 دکمه تغییر آواتار فقط برای پروفایل خودمون
+        if (avatarChangeButton != null)
+            avatarChangeButton.gameObject.SetActive(selfMode);
+
         if (selfMode)
         {
             btnEdit.SetActive(true);
@@ -144,8 +160,8 @@ public class ProfilePanelUI : MonoBehaviour
     public void OnClick_Edit()
     {
         if (!isSelfProfile) return;
-        if (avatarSelectionPanel != null)
-            avatarSelectionPanel.SetActive(true);
+        // میتونی اینجا پنل تنظیمات رو باز کنی
+        OpenAvatarSelection();
     }
 
     public void OnClick_SendFriendRequest()
@@ -256,7 +272,6 @@ public class ProfilePanelUI : MonoBehaviour
 
         profilePanel.SetActive(true);
     }
-
 
     // ========================  Static Helper  ========================
 

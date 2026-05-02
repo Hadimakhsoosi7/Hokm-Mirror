@@ -14,7 +14,6 @@ public class AvatarDatabase : ScriptableObject
 
     public List<AvatarEntry> Avatars = new List<AvatarEntry>();
 
-    // ✅ مورد ۳: کش Dictionary
     private Dictionary<string, Sprite> _cache;
 
     private void BuildCache()
