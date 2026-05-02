@@ -15,13 +15,10 @@ public class CurrencyUI : MonoBehaviour
         CurrencyManager.OnCoinChanged += UpdateCoinUI;
         CurrencyManager.OnCashChanged += UpdateCashUI;
 
-        TetraServer.CheckSyncClientFlexData(() =>
+        CurrencyManager.Init();
+
+        CurrencyManager.Refresh(() =>
         {
-            CurrencyManager.Init();
-
-            UpdateCoinUI(CurrencyManager.Coin);
-            UpdateCashUI(CurrencyManager.Cash);
-
             InitializeDailyReward();
         });
     }

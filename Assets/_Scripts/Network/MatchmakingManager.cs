@@ -18,7 +18,6 @@ public class MatchmakingManager : MonoBehaviour
     [Header("Matchmaking UI Panel")]
     public GameObject matchmakingPanel;
 
-
     [Header("Timer Display")]
     [SerializeField] private TMP_Text timerText;
 
@@ -89,7 +88,8 @@ public class MatchmakingManager : MonoBehaviour
         HokmMatchConfig.I.WinsNeeded = selectedMode.handsPerRound;
 
         FlexData inputFlexData = new FlexData();
-
+        inputFlexData["ModeName"].asString = selectedMode.modeName;
+        
         TetraServer.Match.Make("main", inputFlexData,
             (matchResult) =>
             {
@@ -100,9 +100,10 @@ public class MatchmakingManager : MonoBehaviour
                 }
                 else
                 {
-                    Debug.LogError("[Matchmaking] Failed!");
+                    Debug.LogError($"[Matchmaking] Failed! Status: {matchResult.Status}");
                     ResetMatchmaking();
                 }
+                CurrencyManager.Refresh();
             },
             (lobby) =>
             {
@@ -218,6 +219,7 @@ public class MatchmakingManager : MonoBehaviour
             TetraServer.Match.Cancel((result) =>
             {
                 Debug.Log("[Matchmaking] Match cancelled");
+                CurrencyManager.Refresh();
             });
         }
 
@@ -234,6 +236,8 @@ public class MatchmakingManager : MonoBehaviour
             matchmakingPanel.SetActive(false);
 
         CleanupLobby();
+
+        CurrencyManager.Refresh();
     }
 
     private void CleanupLobby()

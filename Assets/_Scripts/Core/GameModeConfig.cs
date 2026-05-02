@@ -4,9 +4,9 @@ using UnityEngine;
 [Serializable]
 public class GameModeConfig
 {
-    public string modeName = "Classic";
+    public string modeName = "Table_1";
     public int entryCost = 100;
-    public int rewardAmount = 180;
+    public int rewardAmount = 250;
     public CurrencyType entryType = CurrencyType.Coin;
     public CurrencyType rewardType = CurrencyType.Coin;
     public int handsPerRound = 3;
