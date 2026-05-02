@@ -2,6 +2,9 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using System.Collections;
+using Tetra;
+using Tetra.Data;
+using Newtonsoft.Json.Linq;
 
 public class SettingsPopup : MonoBehaviour
 {
@@ -16,36 +19,31 @@ public class SettingsPopup : MonoBehaviour
     [SerializeField] private Button closeChangeNameButton;
     [SerializeField] private TMP_InputField nameInput;
     [SerializeField] private Button confirmButton;
+    [SerializeField] private TMP_Text confirmButtonText;
 
     [Header("Success Message")]
     [SerializeField] private TMP_Text successMessageText;
 
     const int MIN_CHAR = 3;
     const int MAX_CHAR = 12;
+    const string ENTITY_GROUP = "Manager";
+    const string ENTITY_NAME = "Economy";
+
+    private bool isFirstTimeFree;
 
     void Start()
     {
         panel.SetActive(false);
         changeNamePanel.SetActive(false);
 
-        // محدودیت کاراکتر اینپوت فیلد
         nameInput.characterLimit = MAX_CHAR;
-        
-        // غیرفعال کردن دکمه تأیید در ابتدا
         confirmButton.interactable = false;
 
-        // دکمه‌های باز و بسته شدن پنل اصلی
         openButton.onClick.AddListener(() => panel.SetActive(true));
         closeButton.onClick.AddListener(() => panel.SetActive(false));
-
-        // دکمه‌های باز و بسته شدن پنل تغییر نام
         openChangeNameButton.onClick.AddListener(OpenChangeNamePanel);
         closeChangeNameButton.onClick.AddListener(() => changeNamePanel.SetActive(false));
-
-        // دکمه تأیید تغییر نام
         confirmButton.onClick.AddListener(ChangeName);
-        
-        // چک کردن طول نام هنگام تایپ
         nameInput.onValueChanged.AddListener(OnNameInputChanged);
     }
 
@@ -54,7 +52,11 @@ public class SettingsPopup : MonoBehaviour
         changeNamePanel.SetActive(true);
         nameInput.text = ProfileManager.Nickname;
         
-        // آپدیت وضعیت دکمه بر اساس نام فعلی
+        isFirstTimeFree = !TetraServer.ClientFlexData["Meta"]["HasChangedName"].asBoolDef(false);
+        
+        if (confirmButtonText != null)
+            confirmButtonText.text = isFirstTimeFree ? "تایید (رایگان 🎁)" : "تایید (۱۰۰۰ سکه 💰)";
+        
         UpdateConfirmButton(nameInput.text.Trim());
     }
 
@@ -65,8 +67,23 @@ public class SettingsPopup : MonoBehaviour
 
     void UpdateConfirmButton(string name)
     {
-        // دکمه فقط وقتی فعال بشه که نام حداقل ۳ کاراکتر باشه
-        confirmButton.interactable = name.Length >= MIN_CHAR;
+        bool validLength = name.Length >= MIN_CHAR;
+        bool notSameName = name != ProfileManager.Nickname;
+        
+        if (!validLength || !notSameName)
+        {
+            confirmButton.interactable = false;
+            return;
+        }
+        
+        // اگه رایگان نیست و سکه کافی نداره
+        if (!isFirstTimeFree && CurrencyManager.Coin < 1000)
+        {
+            confirmButton.interactable = false;
+            return;
+        }
+        
+        confirmButton.interactable = true;
     }
 
     void ChangeName()
@@ -74,18 +91,23 @@ public class SettingsPopup : MonoBehaviour
         string newName = nameInput.text.Trim();
         
         if (newName.Length < MIN_CHAR || newName.Length > MAX_CHAR)
-        {
-            //Debug.LogWarning($"نام باید بین {MIN_CHAR} تا {MAX_CHAR} کاراکتر باشد!");
             return;
-        }
 
-        ProfileManager.SetNickname(newName);
+        Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
         
-        // بستن پنل تغییر نام
-        changeNamePanel.SetActive(false);
-        nameInput.text = "";
-        
-        StartCoroutine(ShowSuccessMessage());
+        entity.RPC("ChangeName", (RPCCallBack cb) =>
+        {
+            if (cb.Success)
+            {
+                ProfileManager.SetNickname(newName);
+                CurrencyManager.Refresh();
+                
+                changeNamePanel.SetActive(false);
+                nameInput.text = "";
+                
+                StartCoroutine(ShowSuccessMessage());
+            }
+        });
     }
 
     IEnumerator ShowSuccessMessage()
@@ -95,7 +117,6 @@ public class SettingsPopup : MonoBehaviour
         
         yield return new WaitForSeconds(1.5f);
         
-        // محو شدن تدریجی
         float fadeTime = 0.5f;
         float elapsed = 0f;
         Color color = successMessageText.color;
