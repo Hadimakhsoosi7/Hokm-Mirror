@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using Tetra;
 using Tetra.Data;
@@ -10,8 +12,10 @@ public static class ProfileManager
 
     private const string AVATAR_CATEGORY = "Avatar";
     private const string SELECTED_AVATAR_KEY = "SelectedAvatar";
+    
+    private const string INVENTORY_CATEGORY = "Inventory";
+    private const string OWNED_KEY = "Owned";
 
-    // ✅ مورد ۴: محدودیت Nickname
     private const int NICKNAME_MIN_LENGTH = 2;
     private const int NICKNAME_MAX_LENGTH = 20;
 
@@ -21,9 +25,7 @@ public static class ProfileManager
     {
         get
         {
-            if (TetraServer.ClientFlexData.Exist($"{AVATAR_CATEGORY}.{SELECTED_AVATAR_KEY}"))
-                return TetraServer.ClientFlexData[AVATAR_CATEGORY][SELECTED_AVATAR_KEY].asString;
-            return string.Empty;
+            return TetraServer.ClientFlexData[AVATAR_CATEGORY][SELECTED_AVATAR_KEY].asStringDef("Avatar01");
         }
     }
 
@@ -31,73 +33,74 @@ public static class ProfileManager
     {
         TetraServer.CheckSyncClientFlexData(() =>
         {
+            string savedAvatar = TetraServer.ClientFlexData[AVATAR_CATEGORY][SELECTED_AVATAR_KEY].asString;
+
+            if (string.IsNullOrEmpty(savedAvatar))
+            {
+                Debug.Log("[ProfileManager] No saved avatar found, setting default.");
+                TetraServer.ClientFlexData[AVATAR_CATEGORY][SELECTED_AVATAR_KEY].asString = defaultAvatarKey;
+            }
+
             if (string.IsNullOrEmpty(TetraServer.Nickname))
                 TetraServer.Nickname = defaultNickname;
 
-            if (!TetraServer.ClientFlexData.Exist($"{AVATAR_CATEGORY}.{SELECTED_AVATAR_KEY}"))
-                SetAvatar(defaultAvatarKey);
-
             OnNicknameChanged?.Invoke(Nickname);
             OnAvatarChanged?.Invoke(CurrentAvatarKey);
-            Debug.Log($"[ProfileManager] Initialized → Name: {Nickname}, Avatar: {CurrentAvatarKey}");
+
+            Debug.Log($"[ProfileManager] Initialized successfully. Current Avatar: {CurrentAvatarKey}");
         });
     }
 
-    // ✅ مورد ۴: ولیدیشن Nickname
     public static void SetNickname(string newName)
     {
-        if (string.IsNullOrWhiteSpace(newName))
-        {
-            Debug.LogWarning("[ProfileManager] Nickname cannot be empty!");
-            return;
-        }
-
+        if (string.IsNullOrWhiteSpace(newName)) return;
         newName = newName.Trim();
 
-        if (newName.Length < NICKNAME_MIN_LENGTH || newName.Length > NICKNAME_MAX_LENGTH)
-        {
-            Debug.LogWarning($"[ProfileManager] Nickname must be {NICKNAME_MIN_LENGTH}-{NICKNAME_MAX_LENGTH} characters! Got: {newName.Length}");
-            return;
-        }
+        if (newName.Length < NICKNAME_MIN_LENGTH || newName.Length > NICKNAME_MAX_LENGTH) return;
 
         TetraServer.Nickname = newName;
         OnNicknameChanged?.Invoke(newName);
-        Debug.Log($"[ProfileManager] Nickname → {newName}");
     }
 
-    // ✅ مورد ۲: رفع دوبار Sync
     public static void SetAvatar(string avatarKey)
     {
-        if (string.IsNullOrEmpty(avatarKey))
+        if (string.IsNullOrEmpty(avatarKey)) return;
+
+        if (!HasAvatar(avatarKey))
         {
-            Debug.LogWarning("[ProfileManager] Avatar key cannot be empty!");
+            Debug.LogWarning($"[ProfileManager] User does not own {avatarKey}");
             return;
         }
 
-        // مرحله ۱: بروزرسانی لوکال
-        string previousKey = CurrentAvatarKey;
-        if (!string.IsNullOrEmpty(previousKey) && previousKey != avatarKey)
-            TetraServer.ClientFlexData[AVATAR_CATEGORY][previousKey].asBool = false;
-
-        TetraServer.ClientFlexData[AVATAR_CATEGORY][avatarKey].asBool = true;
         TetraServer.ClientFlexData[AVATAR_CATEGORY][SELECTED_AVATAR_KEY].asString = avatarKey;
 
-        // مرحله ۲: ارسال به سرور
-        FlexData serverAvatar = new FlexData();
-        serverAvatar[avatarKey].asBool = true;
-        TetraServer.SetAvatar(serverAvatar);
-
-        // مرحله ۳: Sync لوکال FlexData (فقط یکبار)
-        SyncClientData();
+        try 
+        {
+            FlexData serverAvatar = new FlexData();
+            serverAvatar["Selected"].asString = avatarKey;
+            TetraServer.SetAvatar(serverAvatar);
+        } 
+        catch(Exception e) { Debug.Log("Tetra SetAvatar internal call failed, ignoring..."); }
 
         OnAvatarChanged?.Invoke(avatarKey);
-        Debug.Log($"[ProfileManager] Avatar → {avatarKey}");
+        
+        TetraServer.CheckSyncClientFlexData(() =>
+        {
+            Debug.Log($"[ProfileManager] Avatar Synced and Saved: {avatarKey}");
+        });
     }
 
     public static bool HasAvatar(string avatarKey)
     {
-        if (TetraServer.ClientFlexData.Exist($"{AVATAR_CATEGORY}.{avatarKey}"))
-            return TetraServer.ClientFlexData[AVATAR_CATEGORY][avatarKey].asBool;
+        if (avatarKey == "Avatar01" || avatarKey == "avatar_01") return true;
+
+        string ownedAvatars = TetraServer.ClientFlexData[INVENTORY_CATEGORY][OWNED_KEY].asStringDef("");
+        
+        var ownedList = ownedAvatars.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+        if (ownedList.Any(x => x.Equals(avatarKey, StringComparison.OrdinalIgnoreCase))) return true;
+
+        if (TetraServer.ClientFlexData[AVATAR_CATEGORY][avatarKey].asBool) return true;
+
         return false;
     }
 
@@ -106,19 +109,6 @@ public static class ProfileManager
         TetraServer.ClientFlexData[AVATAR_CATEGORY][avatarKey].asBool = true;
         SyncClientData();
         Debug.Log($"[ProfileManager] Unlocked → {avatarKey}");
-    }
-
-    public static void LockAvatar(string avatarKey)
-    {
-        if (CurrentAvatarKey == avatarKey)
-        {
-            Debug.LogWarning($"[ProfileManager] Can't lock currently selected avatar: {avatarKey}");
-            return;
-        }
-
-        TetraServer.ClientFlexData[AVATAR_CATEGORY][avatarKey].asBool = false;
-        SyncClientData();
-        Debug.Log($"[ProfileManager] Locked → {avatarKey}");
     }
 
     private static void SyncClientData()

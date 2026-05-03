@@ -2,14 +2,11 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using System;
-using Tetra;
-using Tetra.Data;
 
 public class AvatarItem : MonoBehaviour
 {
     [Header("UI Elements")]
     [SerializeField] private Image AvatarImage;
-    [SerializeField] private Image ProfileIMG2ndBG;
     [SerializeField] private Button BuyButton;
     [SerializeField] private TMP_Text TextInAppPrice;
     [SerializeField] private Image CoinICON;
@@ -18,76 +15,57 @@ public class AvatarItem : MonoBehaviour
 
     public string AvatarKey { get; private set; }
     private int price;
-    private string currencyType;
-    private bool isOwned;
     private Action<AvatarItem> onSelectCallback;
 
-    public void Setup(string key, Sprite sprite, int avatarPrice, string currency, Action<AvatarItem> onSelect)
+    public void Setup(string key, Sprite sprite, int avatarPrice, Action<AvatarItem> onSelect)
     {
         AvatarKey = key;
         price = avatarPrice;
-        currencyType = currency;
         onSelectCallback = onSelect;
         AvatarImage.sprite = sprite;
 
-        CheckOwnership();
-        
         BuyButton.onClick.RemoveAllListeners();
-        BuyButton.onClick.AddListener(OnBuyOrSelect);
+        BuyButton.onClick.AddListener(OnButtonClick);
+        
+        Button chooseBtn = ChooseImage.GetComponent<Button>();
+        if (chooseBtn != null)
+        {
+            chooseBtn.onClick.RemoveAllListeners();
+            chooseBtn.onClick.AddListener(OnButtonClick);
+        }
         
         RefreshUI();
     }
 
-    void CheckOwnership()
+    void OnButtonClick()
     {
-        isOwned = TetraServer.ClientFlexData["Avatars"][AvatarKey].asBoolDef(false);
-    }
-
-    void OnBuyOrSelect()
-    {
-        if (isOwned)
+        if (AvatarManager.Instance.IsOwned(AvatarKey))
         {
             onSelectCallback?.Invoke(this);
+            RefreshUI(); 
         }
         else
         {
-            TryBuyAvatar();
-        }
-    }
-
-    void TryBuyAvatar()
-    {
-        bool hasEnough = currencyType == "Coin" ? 
-            CurrencyManager.Coin >= price : 
-            CurrencyManager.Cash >= price;
-
-        if (hasEnough)
-        {
-            // اینجا باید RPC به سرور بزنی
-            isOwned = true;
-            TetraServer.ClientFlexData["Avatars"][AvatarKey].asBool = true;
-            RefreshUI();
-            onSelectCallback?.Invoke(this);
-        }
-        else
-        {
-            Debug.LogWarning($"Not enough {currencyType}!");
+            BuyButton.interactable = false;
+            AvatarManager.Instance.BuyAvatar(AvatarKey);
         }
     }
 
     public void RefreshUI()
     {
-        bool isCurrent = AvatarKey == ProfileManager.CurrentAvatarKey;
+        bool isOwned = AvatarManager.Instance.IsOwned(AvatarKey);
+        bool isCurrent = (AvatarKey == ProfileManager.CurrentAvatarKey);
 
-        ChooseImage.SetActive(false);
-        AlreadyChosen.SetActive(false);
         BuyButton.gameObject.SetActive(false);
         TextInAppPrice.gameObject.SetActive(false);
         CoinICON.gameObject.SetActive(false);
+        ChooseImage.SetActive(false);
+        AlreadyChosen.SetActive(false);
 
         if (!isOwned)
         {
             BuyButton.gameObject.SetActive(true);
+            BuyButton.interactable = true;
             TextInAppPrice.gameObject.SetActive(true);
             TextInAppPrice.text = price.ToString();
             CoinICON.gameObject.SetActive(true);
@@ -102,11 +80,8 @@ public class AvatarItem : MonoBehaviour
         }
     }
 
-    public void SetSelected(bool isSelected)
+    void OnEnable()
     {
-        if (!isOwned) return;
-        
-        ChooseImage.SetActive(!isSelected);
-        AlreadyChosen.SetActive(isSelected);
+        RefreshUI();
     }
 }

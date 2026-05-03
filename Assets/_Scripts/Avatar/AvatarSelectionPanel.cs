@@ -1,60 +1,105 @@
 using UnityEngine;
 using UnityEngine.UI;
 using System.Collections.Generic;
+using Tetra;
+using Newtonsoft.Json;
 
 public class AvatarSelectionPanel : MonoBehaviour
 {
-    [Header("Panel")]
     [SerializeField] private GameObject panel;
     [SerializeField] private Button closeButton;
-
-    [Header("Avatar Grid")]
     [SerializeField] private Transform avatarsContainer;
     [SerializeField] private AvatarItem avatarItemPrefab;
-
-    [Header("Database")]
     [SerializeField] private AvatarDatabase avatarDatabase;
 
     private List<AvatarItem> avatarItems = new List<AvatarItem>();
 
     void Start()
     {
-        panel.SetActive(false);
         closeButton.onClick.AddListener(() => panel.SetActive(false));
-        
-        CreateAvatarButtons();
+
+        if (AvatarManager.Instance != null)
+            AvatarManager.Instance.OnAvatarPurchased += HandleAvatarPurchased;
     }
 
-    void CreateAvatarButtons()
+    void OnDestroy()
     {
-        foreach (Transform child in avatarsContainer)
+        if (AvatarManager.Instance != null)
+            AvatarManager.Instance.OnAvatarPurchased -= HandleAvatarPurchased;
+    }
+
+    void OnEnable()
+    {
+        LoadPricesAndPrepare();
+    }
+
+    private void LoadPricesAndPrepare()
+    {
+        Entity avatarEntity = TetraServer.EntityManager.GetEntity("Avatar", "Manager");
+
+        if (avatarEntity == null)
         {
-            Destroy(child.gameObject);
+            CreateAvatarButtons(new Dictionary<string, int>());
+            return;
         }
+
+        avatarEntity.Update(() =>
+        {
+            string jsonPrices = avatarEntity["Prices"].AsString;
+            Dictionary<string, int> pricesDict = new Dictionary<string, int>();
+
+            if (!string.IsNullOrEmpty(jsonPrices))
+            {
+                try
+                {
+                    pricesDict = JsonConvert.DeserializeObject<Dictionary<string, int>>(jsonPrices);
+                }
+                catch
+                {
+                    pricesDict = new Dictionary<string, int>();
+                }
+            }
+
+            CreateAvatarButtons(pricesDict);
+        });
+    }
+
+    private void HandleAvatarPurchased(string key)
+    {
+        RefreshAllItems();
+    }
+
+    void CreateAvatarButtons(Dictionary<string, int> prices)
+    {
+        foreach (Transform child in avatarsContainer) Destroy(child.gameObject);
         avatarItems.Clear();
 
         foreach (var avatar in avatarDatabase.Avatars)
         {
             AvatarItem item = Instantiate(avatarItemPrefab, avatarsContainer);
-            item.Setup(avatar.key, avatar.sprite, 500, "Coin", OnAvatarClicked);
+
+            int price = 1000;
+            if (prices != null && prices.ContainsKey(avatar.key))
+            {
+                price = prices[avatar.key];
+            }
+
+            item.Setup(avatar.key, avatar.sprite, price, OnAvatarSelected);
             avatarItems.Add(item);
         }
-    }
 
-    void OnEnable()
-    {
         RefreshAllItems();
     }
 
-    void RefreshAllItems()
+    public void RefreshAllItems()
     {
         foreach (var item in avatarItems)
         {
-            item.RefreshUI();
+            if (item != null) item.RefreshUI();
         }
     }
 
-    void OnAvatarClicked(AvatarItem clickedItem)
+    void OnAvatarSelected(AvatarItem clickedItem)
     {
         ProfileManager.SetAvatar(clickedItem.AvatarKey);
         RefreshAllItems();

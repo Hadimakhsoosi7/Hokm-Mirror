@@ -14,7 +14,7 @@ namespace Hokm.UI
         [SerializeField] private RTLTextMeshPro nameText;
         [SerializeField] private GameObject onlineIndicator;
         [SerializeField] private Button removeButton;
-        [SerializeField] private Button chatButton; // دکمه چت
+        [SerializeField] private Button chatButton;
         [SerializeField] private ProfileButton profileButton;
         [SerializeField] private AvatarDatabase avatarDatabase;
 

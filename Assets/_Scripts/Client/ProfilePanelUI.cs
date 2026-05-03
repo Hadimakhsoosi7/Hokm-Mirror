@@ -53,7 +53,6 @@ public class ProfilePanelUI : MonoBehaviour
             avatarChangeButton.onClick.AddListener(OpenAvatarSelection);
     }
 
-    // 🆕 متد باز کردن پنل انتخاب آواتار
     public void OpenAvatarSelection()
     {
         if (avatarSelectionPanel != null)
@@ -64,14 +63,14 @@ public class ProfilePanelUI : MonoBehaviour
 
     public void ShowSelfProfile()
     {
-        isSelfProfile   = true;
+        isSelfProfile = true;
         targetAccountId = TetraServer.AccountId;
 
         SetNickname(TetraServer.Nickname);
-        SetAvatar(ProfileManager.CurrentAvatarKey);
-        SetAvatarFromFlexData(TetraServer.Avatar);
-        RefreshButtons(FriendState.NotRelate, true);
 
+        SetAvatar(ProfileManager.CurrentAvatarKey);
+
+        RefreshButtons(FriendState.NotRelate, true);
         profilePanel.SetActive(true);
     }
 
@@ -128,7 +127,6 @@ public class ProfilePanelUI : MonoBehaviour
         btnSendRequest.SetActive(false);
         btnRequestSent.SetActive(false);
 
-        // 🆕 دکمه تغییر آواتار فقط برای پروفایل خودمون
         if (avatarChangeButton != null)
             avatarChangeButton.gameObject.SetActive(selfMode);
 
@@ -160,7 +158,6 @@ public class ProfilePanelUI : MonoBehaviour
     public void OnClick_Edit()
     {
         if (!isSelfProfile) return;
-        // میتونی اینجا پنل تنظیمات رو باز کنی
         OpenAvatarSelection();
     }
 

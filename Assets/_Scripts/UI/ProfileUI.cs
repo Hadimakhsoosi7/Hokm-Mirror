@@ -32,7 +32,7 @@ public class ProfileUI : MonoBehaviour
             if (!initialized)
                 InitializeProfile();
             else
-                RefreshAll(); // ✅ مورد ۱: فقط UI رفرش بشه
+                RefreshAll();
         }
         else
         {
