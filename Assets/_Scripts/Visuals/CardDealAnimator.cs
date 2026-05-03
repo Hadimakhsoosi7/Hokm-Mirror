@@ -354,25 +354,20 @@ public class CardDealAnimator : MonoBehaviour
     private float GetSplineT(int playerIndex, int cardIndex)
     {
         int count = _handCards[playerIndex].Count;
-        if (count <= 1) return 0.5f; // اگر یک کارت بود دقیقا وسط قرار بگیرد
+        if (count <= 1) return 0.5f;
 
-        // فاصله‌ی ثابت بین کارت‌ها (اگر حس کردید خیلی کیپ هم هستند، این عدد را مثلا 0.08 یا 0.09 کنید)
         float step = 0.075f;
 
-        // حداکثر فضایی از اسپلاین که کارت‌ها مجازند پر کنند (0.9 یعنی 5 درصد پدینگ از چپ و راست)
         float maxSpan = 0.9f;
 
-        // محاسبه کل فضایی که این تعداد کارت با فاصله ثابت اشغال می‌کنند
         float totalSpan = (count - 1) * step;
 
-        // اگر تعداد کارت‌ها خیلی زیاد بود (مثلا 13 کارت اول بازی) و از اسپلاین بیرون می‌زد، فشرده‌شان می‌کنیم
         if (totalSpan > maxSpan)
         {
             totalSpan = maxSpan;
             step = totalSpan / (count - 1);
         }
 
-        // نقطه شروع را طوری محاسبه می‌کنیم که کل دسته کارت دقیقا در مرکز اسپلاین (نقطه 0.5) قرار بگیرد
         float start = 0.5f - (totalSpan / 2f);
 
         return start + (step * cardIndex);
@@ -492,5 +487,42 @@ public class CardDealAnimator : MonoBehaviour
         StartCoroutine(RepositionHand(playerIndex));
     }
 
+    public void ForcePlayLocalCardVisual(Card card)
+    {
+        var hand = _handCards[_localPlayerIndex];
+        Debug.Log($"[Animator] Trying to force play: {card.Id}. Cards in hand: {hand.Count}");
+        CardView target = null;
+        int targetIdx = -1;
+
+        for (int i = hand.Count - 1; i >= 0; i--)
+        {
+            if (hand[i].Card.Id == card.Id)
+            {
+                target = hand[i];
+                targetIdx = i;
+                break;
+            }
+        }
+
+        if (target == null) return;
+
+        var interaction = target.GetComponent<CardInteraction>();
+        if (interaction != null) Destroy(interaction);
+
+        hand.RemoveAt(targetIdx);
+        _tableCards.Add(target.gameObject);
+
+        Transform slot = GetTableSlot(_localPlayerIndex);
+        if (slot != null)
+        {
+            GameObject cardObj = target.gameObject;
+            LeanTween.cancel(cardObj);
+            LeanTween.move(cardObj, slot.position, 0.3f).setEaseOutQuad();
+            LeanTween.rotateZ(cardObj, 0f, 0.2f).setEaseOutQuad();
+            LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
+        }
+
+        StartCoroutine(RepositionHand(_localPlayerIndex));
+    }
 
 }

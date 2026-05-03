@@ -292,13 +292,23 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleCardPlayed(int playerIndex, Card card)
     {
+        // پیدا کردن اینکه آیا این کارت مال منه یا بقیه
         bool isLocal = (playerIndex == session.MyPlayerIndex);
+
+        Debug.Log($"[HokmUI] Card Played Event: Player {playerIndex}, Card {card.Id}, IsLocal: {isLocal}");
 
         if (dealAnimator != null)
         {
             if (!isLocal)
             {
+                // انیمیشن برای بقیه بازیکن‌ها
                 dealAnimator.PlayRemoteCard(playerIndex, card, true);
+            }
+            else
+            {
+                // انیمیشن برای خودت (وقتی تایمر میندازه یا سرور تایید میکنه)
+                // این متد رو در مرحله قبلی به CardDealAnimator اضافه کردیم
+                dealAnimator.ForcePlayLocalCardVisual(card);
             }
         }
 

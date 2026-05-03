@@ -35,7 +35,12 @@ public partial class HokmGameSession
 
         var card = playable[UnityEngine.Random.Range(0, playable.Count)];
         Debug.Log($"[Timer] Play timeout → auto: {card.ToEmojiString()}");
+
+        // ۱. ارسال برای بقیه
         NetCall("Net_PlayCard", MyPlayerIndex, card.Id);
+
+        // ۲. اجرای محلی برای خودمون (چون Tetra خودکار برای خودت نمیفرسته)
+        Net_PlayCard(MyPlayerIndex, card.Id);
     }
 
     // ══ Helpers ══

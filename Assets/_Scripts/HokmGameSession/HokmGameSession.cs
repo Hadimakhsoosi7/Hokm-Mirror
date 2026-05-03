@@ -56,8 +56,8 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         get
         {
             if (_myPlayerIndex >= 0) return _myPlayerIndex;
-            if (OwnerPlayer == null) return -1;          // ← بجای 0
-            if (Members == null || Members.Count == 0) return -1;  // ← بجای 0
+            if (OwnerPlayer == null) return -1;
+            if (Members == null || Members.Count == 0) return -1;
 
             for (int i = 0; i < Members.Count; i++)
             {
@@ -67,7 +67,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
                     return _myPlayerIndex;
                 }
             }
-            return -1;  // ← بجای 0
+            return -1;
         }
     }
 

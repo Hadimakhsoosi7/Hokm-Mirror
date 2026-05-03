@@ -186,10 +186,8 @@ public partial class HokmGameSession
 
     OnMatchOver?.Invoke(winnerTeam);
     
-    // ساخت FinishInfo و ارسال امتیازها
     FinishInfo finishInfo = new FinishInfo();
     
-    // تنظیم امتیاز برای هر تیم
     foreach (var team in Teams)
     {
         int teamScore;
