@@ -169,25 +169,38 @@ public partial class HokmGameSession
     }
 
     private void EndMatch(int winnerTeam)
+{
+    Debug.Log($"[MATCH] 🏆 Team {winnerTeam} wins! Final: T0={team0MatchScore} T1={team1MatchScore}");
+    SetPhase(GamePhase.MatchOver);
+
+    int myTeam = players[MyPlayerIndex].TeamIndex;
+
+    if (myTeam == winnerTeam)
     {
-        Debug.Log($"[MATCH] 🏆 Team {winnerTeam} wins! Final: T0={team0MatchScore} T1={team1MatchScore}");
-        SetPhase(GamePhase.MatchOver);
-
-        int myTeam = players[MyPlayerIndex].TeamIndex;
-
-        if (myTeam == winnerTeam)
-        {
-            //add score
-            HokmAudioManager.Instance?.PlayWin();
-        }
-        else
-        {
-            //loose score
-            HokmAudioManager.Instance?.PlayLose();
-        }
-
-        OnMatchOver?.Invoke(winnerTeam);
-        FinishGame();
+        HokmAudioManager.Instance?.PlayWin();
+    }
+    else
+    {
+        HokmAudioManager.Instance?.PlayLose();
     }
 
+    OnMatchOver?.Invoke(winnerTeam);
+    
+    // ساخت FinishInfo و ارسال امتیازها
+    FinishInfo finishInfo = new FinishInfo();
+    
+    // تنظیم امتیاز برای هر تیم
+    foreach (var team in Teams)
+    {
+        int teamScore;
+        if (team.TeamId == 0)
+            teamScore = team0MatchScore;
+        else
+            teamScore = team1MatchScore;
+            
+        finishInfo.SetTeamScore(team.TeamId, teamScore);
+    }
+    
+    FinishGame(finishInfo);
+}
 }
