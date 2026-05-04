@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Hokm;
+using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -104,7 +105,8 @@ public class CardInteraction : MonoBehaviour,
 
     public void OnPointerDown(PointerEventData eventData)
     {
-        if (!_isInteractable) return;
+        if (!CanInteract()) return; // لایه حفاظتی نوبت
+
         _dragStartScreenPos = eventData.position;
         _dragConfirmed = false;
     }
@@ -112,9 +114,8 @@ public class CardInteraction : MonoBehaviour,
 
     public void OnPointerUp(PointerEventData eventData)
     {
-        if (!_isInteractable) return;
+        if (!CanInteract()) return; // لایه حفاظتی نوبت
 
-        // اگه درگ واقعی تأیید شده بود، OnEndDrag هندل میکنه
         if (_dragConfirmed) return;
 
         // این یه کلیک/تاچ ساده‌ست
@@ -169,13 +170,12 @@ public class CardInteraction : MonoBehaviour,
 
     public void OnBeginDrag(PointerEventData eventData)
     {
-        if (!_isInteractable) return;
-        // هنوز درگ تأیید نشده — فقط آماده باش
+        if (!CanInteract()) return;
     }
 
     public void OnDrag(PointerEventData eventData)
     {
-        if (!_isInteractable) return;
+        if (!CanInteract()) return;
 
         float dist = Vector2.Distance(_dragStartScreenPos, eventData.position);
 
@@ -299,5 +299,18 @@ public class CardInteraction : MonoBehaviour,
     {
         if (_currentSelected != null)
             _currentSelected.Deselect();
+    }
+
+    private bool CanInteract()
+    {
+        // استفاده از کستینگ برای دسترسی به متغیرهای حکم (اگر پروپرتی Instance را اصلاح نکرده‌ای)
+        var session = HokmGameSession.Instance as HokmGameSession;
+
+        if (session == null) return false;
+
+        // فقط اگر فاز بازی "Playing" باشد و نوبت من باشد، اجازه تعامل بده
+        return session.MyPlayerIndex == session.CurrentTurnIndex &&
+               session.CurrentPhase == GamePhase.Playing &&
+               _isInteractable;
     }
 }

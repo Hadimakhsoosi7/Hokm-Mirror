@@ -22,7 +22,18 @@ public partial class HokmGameSession
         currentHandInRound = 0;
 
         TurnTimerManager.I.Initialize(this);
-        
+
+        OnTurnChanged += (nextPlayerIndex) => {
+            bool isMyTurn = (MyPlayerIndex == nextPlayerIndex);
+            var playableCards = GetPlayableCardsForPlayer(MyPlayerIndex);
+
+            var animator = FindObjectOfType<CardDealAnimator>();
+            if (animator != null)
+            {
+                animator.UpdatePlayableState(MyPlayerIndex, playableCards, isMyTurn);
+            }
+        };
+
         roundSeed = RandomRange(0, 999999);
         hakemIndex = RandomRange(0, PLAYER_COUNT) % PLAYER_COUNT;
         IECall(IE_StartRound());
@@ -119,11 +130,8 @@ public partial class HokmGameSession
         SetPhase(GamePhase.Playing);
         HokmAudioManager.Instance?.PlayRoundStart();
 
-        currentTurnIndex = hakemIndex;
         currentTrick = new TrickManager(trumpSuit);
-        OnTurnChanged?.Invoke(currentTurnIndex);
-        TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
-        TryBotAction();
+        SetNextTurn(hakemIndex);
     }
 
 
@@ -169,36 +177,50 @@ public partial class HokmGameSession
     }
 
     private void EndMatch(int winnerTeam)
-{
-    Debug.Log($"[MATCH] 🏆 Team {winnerTeam} wins! Final: T0={team0MatchScore} T1={team1MatchScore}");
-    SetPhase(GamePhase.MatchOver);
-
-    int myTeam = players[MyPlayerIndex].TeamIndex;
-
-    if (myTeam == winnerTeam)
     {
-        HokmAudioManager.Instance?.PlayWin();
-    }
-    else
-    {
-        HokmAudioManager.Instance?.PlayLose();
-    }
+        Debug.Log($"[MATCH] 🏆 Team {winnerTeam} wins! Final: T0={team0MatchScore} T1={team1MatchScore}");
+        SetPhase(GamePhase.MatchOver);
 
-    OnMatchOver?.Invoke(winnerTeam);
-    
-    FinishInfo finishInfo = new FinishInfo();
-    
-    foreach (var team in Teams)
-    {
-        int teamScore;
-        if (team.TeamId == 0)
-            teamScore = team0MatchScore;
+        int myTeam = players[MyPlayerIndex].TeamIndex;
+
+        if (myTeam == winnerTeam)
+        {
+            HokmAudioManager.Instance?.PlayWin();
+        }
         else
-            teamScore = team1MatchScore;
-            
-        finishInfo.SetTeamScore(team.TeamId, teamScore);
-    }
+        {
+            HokmAudioManager.Instance?.PlayLose();
+        }
+
+        OnMatchOver?.Invoke(winnerTeam);
     
-    FinishGame(finishInfo);
-}
+        FinishInfo finishInfo = new FinishInfo();
+    
+        foreach (var team in Teams)
+        {
+            int teamScore;
+            if (team.TeamId == 0)
+                teamScore = team0MatchScore;
+            else
+                teamScore = team1MatchScore;
+            
+            finishInfo.SetTeamScore(team.TeamId, teamScore);
+        }
+    
+        FinishGame(finishInfo);
+    }
+
+    // مدیریت متمرکز نوبت
+    private void SetNextTurn(int nextPlayerIndex)
+    {
+        TurnTimerManager.I.Stop();
+
+        currentTurnIndex = nextPlayerIndex;
+
+        OnTurnChanged?.Invoke(currentTurnIndex);
+
+        TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
+
+        TryBotAction();
+    }
 }

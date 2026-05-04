@@ -46,6 +46,8 @@ public partial class HokmGameSession
     public void Net_PlayCard(int playerIndex, int cardId)
     {
         if (currentPhase != GamePhase.Playing) return;
+
+        // ۱. تاییدیه نوبت (بسیار عالی که این را گذاشتی)
         if (playerIndex != currentTurnIndex) return;
 
         var card = Card.FromId(cardId);
@@ -54,7 +56,10 @@ public partial class HokmGameSession
 
         player.PlayCard(card);
         currentTrick.AddCard(playerIndex, card);
+
+        // توقف تایمر نفر قبلی
         TurnTimerManager.I.Stop();
+
         HokmAudioManager.Instance?.PlayCardPlay();
         OnCardPlayed?.Invoke(playerIndex, card);
 
@@ -64,10 +69,8 @@ public partial class HokmGameSession
         }
         else
         {
-            currentTurnIndex = (currentTurnIndex + 1) % PLAYER_COUNT;
-            OnTurnChanged?.Invoke(currentTurnIndex);
-            TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
-            TryBotAction();
+            // ۲. فقط این را صدا بزن. بقیه خطوط (OnTurnChanged و غیره) داخل همین متد هستند.
+            SetNextTurn((currentTurnIndex + 1) % PLAYER_COUNT);
         }
     }
 
@@ -92,10 +95,9 @@ public partial class HokmGameSession
         if (team1Tricks >= TRICKS_TO_WIN) { IECall(IE_EndRound(1)); yield break; }
 
         currentTrick = new TrickManager(trumpSuit);
-        currentTurnIndex = winner;
-        OnTurnChanged?.Invoke(currentTurnIndex);
-        TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
-        TryBotAction();
+
+        // ۳. اینجا هم فقط SetNextTurn را صدا بزن.
+        SetNextTurn(winner);
     }
 
 }

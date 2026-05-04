@@ -423,6 +423,9 @@ public class CardDealAnimator : MonoBehaviour
 
     public void UpdatePlayableState(int playerIndex, List<Card> playableCards, bool isMyTurn)
     {
+        // ما فقط می‌خواهیم تعاملات بازیکن محلی (خودمان) را مدیریت کنیم
+        if (playerIndex != _localPlayerIndex) return;
+
         var hand = _handCards[playerIndex];
         if (hand == null) return;
 
@@ -432,7 +435,8 @@ public class CardDealAnimator : MonoBehaviour
 
         foreach (var cv in hand)
         {
-            bool canPlay = !isMyTurn || playableIds.Contains(cv.Card.Id);
+            // اصلاح منطق: کارت فقط زمانی قابل بازی است که "نوبت من باشد" و "در لیست مجاز باشد"
+            bool canPlay = isMyTurn && playableIds.Contains(cv.Card.Id);
 
             cv.SetPlayable(canPlay);
 
@@ -440,6 +444,12 @@ public class CardDealAnimator : MonoBehaviour
             if (interaction != null)
             {
                 interaction.SetPlayable(canPlay);
+
+                // یک حرکت حرفه‌ای: اگر نوبت تمام شد و کارت بالا مانده بود، آن را پایین بیاور
+                if (!isMyTurn && interaction.IsSelected)
+                {
+                    interaction.Deselect();
+                }
             }
             else
             {
