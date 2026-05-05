@@ -210,7 +210,6 @@ public partial class HokmGameSession
         FinishGame(finishInfo);
     }
 
-    // مدیریت متمرکز نوبت
     private void SetNextTurn(int nextPlayerIndex)
     {
         TurnTimerManager.I.Stop();

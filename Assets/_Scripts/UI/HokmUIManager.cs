@@ -55,16 +55,16 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private Image[] winPanelLoserAvatars;
 
     [Header("Win Panel Names")]
-    [SerializeField] private TextMeshProUGUI[] winPanelWinnerNames; // 2 تکست برای نام برنده ها
-    [SerializeField] private TextMeshProUGUI[] winPanelLoserNames;  // 2 تکست برای نام بازنده ها
+    [SerializeField] private TextMeshProUGUI[] winPanelWinnerNames;
+    [SerializeField] private TextMeshProUGUI[] winPanelLoserNames;
 
     [Header("Lose Panel Avatars")]
     [SerializeField] private Image[] losePanelWinnerAvatars;
     [SerializeField] private Image[] losePanelLoserAvatars;
 
     [Header("Lose Panel Names")]
-    [SerializeField] private TextMeshProUGUI[] losePanelWinnerNames; // 2 تکست برای نام برنده ها در پنل باخت
-    [SerializeField] private TextMeshProUGUI[] losePanelLoserNames;  // 2 تکست برای نام بازنده ها در پنل باخت
+    [SerializeField] private TextMeshProUGUI[] losePanelWinnerNames;
+    [SerializeField] private TextMeshProUGUI[] losePanelLoserNames;
 
 
 
@@ -92,7 +92,6 @@ public class HokmUIManager : MonoBehaviour
 
         if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(false);
 
-        // مخفی کردن هر دو پنل در شروع بازی
         if (winPanel != null) winPanel.SetActive(false);
         if (losePanel != null) losePanel.SetActive(false);
 
@@ -292,7 +291,6 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleCardPlayed(int playerIndex, Card card)
     {
-        // پیدا کردن اینکه آیا این کارت مال منه یا بقیه
         bool isLocal = (playerIndex == session.MyPlayerIndex);
 
         Debug.Log($"[HokmUI] Card Played Event: Player {playerIndex}, Card {card.Id}, IsLocal: {isLocal}");
@@ -301,13 +299,10 @@ public class HokmUIManager : MonoBehaviour
         {
             if (!isLocal)
             {
-                // انیمیشن برای بقیه بازیکن‌ها
                 dealAnimator.PlayRemoteCard(playerIndex, card, true);
             }
             else
             {
-                // انیمیشن برای خودت (وقتی تایمر میندازه یا سرور تایید میکنه)
-                // این متد رو در مرحله قبلی به CardDealAnimator اضافه کردیم
                 dealAnimator.ForcePlayLocalCardVisual(card);
             }
         }
@@ -350,13 +345,11 @@ public class HokmUIManager : MonoBehaviour
         int loser1 = (1 - winningTeam);
         int loser2 = (1 - winningTeam) + 2;
 
-        // گرفتن عکس آواتارها
         Sprite w1Sprite = GetPlayerAvatarSprite(winner1);
         Sprite w2Sprite = GetPlayerAvatarSprite(winner2);
         Sprite l1Sprite = GetPlayerAvatarSprite(loser1);
         Sprite l2Sprite = GetPlayerAvatarSprite(loser2);
 
-        // گرفتن نام بازیکنان
         string w1Name = GetPlayerNickname(winner1);
         string w2Name = GetPlayerNickname(winner2);
         string l1Name = GetPlayerNickname(loser1);
@@ -364,7 +357,6 @@ public class HokmUIManager : MonoBehaviour
 
         if (didIWin)
         {
-            // تنظیم آواتارهای پنل برد
             if (winPanelWinnerAvatars != null && winPanelWinnerAvatars.Length >= 2)
             {
                 winPanelWinnerAvatars[0].sprite = w1Sprite;
@@ -376,7 +368,6 @@ public class HokmUIManager : MonoBehaviour
                 winPanelLoserAvatars[1].sprite = l2Sprite;
             }
 
-            // تنظیم نام های پنل برد
             if (winPanelWinnerNames != null && winPanelWinnerNames.Length >= 2)
             {
                 winPanelWinnerNames[0].text = w1Name;
@@ -390,7 +381,6 @@ public class HokmUIManager : MonoBehaviour
         }
         else
         {
-            // تنظیم آواتارهای پنل باخت
             if (losePanelWinnerAvatars != null && losePanelWinnerAvatars.Length >= 2)
             {
                 losePanelWinnerAvatars[0].sprite = w1Sprite;
@@ -402,7 +392,6 @@ public class HokmUIManager : MonoBehaviour
                 losePanelLoserAvatars[1].sprite = l2Sprite;
             }
 
-            // تنظیم نام های پنل باخت
             if (losePanelWinnerNames != null && losePanelWinnerNames.Length >= 2)
             {
                 losePanelWinnerNames[0].text = w1Name;

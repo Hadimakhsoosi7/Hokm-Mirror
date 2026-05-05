@@ -94,10 +94,8 @@ public partial class HokmGameSession
         var card = playable[Random.Range(0, playable.Count)];
         Debug.Log($"<color=orange>[Bot] Bot {currentTurnIndex} plays: {card.ToEmojiString()}</color>");
 
-        // ۱. ارسال برای بقیه بازیکنان در شبکه
         NetCall("Net_PlayCard", currentTurnIndex, card.Id);
 
-        // ۲. اجرای محلی برای خود کلاینت Master (چون پکت خودش را دریافت نمی‌کند)
         if (!IsSandboxMode)
         {
             Net_PlayCard(currentTurnIndex, card.Id);

@@ -42,7 +42,6 @@ public class CardDealAnimator : MonoBehaviour
     private List<CardView>[] _handCards = new List<CardView>[4];
     private int _localPlayerIndex;
 
-    // کارت‌هایی که الان روی میز هستن (برای پاک کردن بعد هر trick)
     private List<GameObject> _tableCards = new List<GameObject>();
 
     public event Action<Card> OnLocalCardPlayed;
@@ -90,9 +89,6 @@ public class CardDealAnimator : MonoBehaviour
         worldTangent = container.transform.TransformDirection(new Vector3(tan.x, tan.y, tan.z)).normalized;
     }
 
-    /// <summary>
-    /// اسلات میز مربوط به یه بازیکن رو برمیگردونه (بر اساس seat index)
-    /// </summary>
     private Transform GetTableSlot(int playerIndex)
     {
         int seat = ToSeatIndex(playerIndex);
@@ -106,8 +102,6 @@ public class CardDealAnimator : MonoBehaviour
 
     public IEnumerator DealCardsToPlayer(int playerIndex, List<Card> cards, bool faceUp)
     {
-        //Debug.Log($"[DEAL] DealCardsToPlayer START: player={playerIndex}, cards={cards?.Count}, faceUp={faceUp}");
-
         if (cards == null || cards.Count == 0)
         {
             Debug.LogError("[DEAL] cards is null or empty!");
@@ -195,10 +189,8 @@ public class CardDealAnimator : MonoBehaviour
         {
             if (hand[i] == null) continue;
 
-            // کنسل کردن انیمیشن قبلی برای جلوگیری از تداخل
             LeanTween.cancel(hand[i].gameObject);
 
-            // ترتیب نمایش در لایه‌های UI
             hand[i].transform.SetSiblingIndex(i);
 
             float t = GetSplineT(playerIndex, i);
@@ -207,14 +199,12 @@ public class CardDealAnimator : MonoBehaviour
 
             float targetRot = GetCardRotation(worldTangent, seat);
 
-            // استفاده از LeanTween.move (World Space) برای جلوگیری از پرش ناشی از تغییر انکر
             LeanTween.move(hand[i].gameObject, worldTarget, 0.3f)
-        .setEase(LeanTweenType.easeOutQuint); // Quint نرم‌تر از Quad است
+        .setEase(LeanTweenType.easeOutQuint);
 
             LeanTween.rotateZ(hand[i].gameObject, targetRot, 0.3f)
         .setEase(LeanTweenType.easeOutQuint);
 
-            // مقیاس را هم در اینجا فیکس کنید که اگر کارتی بزرگ مانده بود اصلاح شود
             LeanTween.scale(hand[i].gameObject, Vector3.one, 0.3f);
         }
 
@@ -246,9 +236,6 @@ public class CardDealAnimator : MonoBehaviour
         }
     }
 
-    // ─────────────────────────────────────────────
-    //  بازیکن محلی کارت بازی کرد
-    // ─────────────────────────────────────────────
     private void HandleCardPlayed(CardInteraction interaction)
     {
         if (interaction?.CardView?.Card == null)
@@ -274,9 +261,6 @@ public class CardDealAnimator : MonoBehaviour
         OnLocalCardPlayed?.Invoke(card);
     }
 
-    // ─────────────────────────────────────────────
-    //  بازیکن ریموت کارت بازی کرد
-    // ─────────────────────────────────────────────
     public void PlayRemoteCard(int playerIndex, Card card, bool flipToFaceUp = true)
     {
         Transform slot = GetTableSlot(playerIndex);
@@ -296,7 +280,6 @@ public class CardDealAnimator : MonoBehaviour
             }
         }
 
-        // اگه کارت دقیق پیدا نشد (مثلاً کارت‌های حریف رو نشده)، آخرین کارت رو بردار
         if (target == null && hand.Count > 0)
         {
             targetIdx = hand.Count - 1;
@@ -311,7 +294,6 @@ public class CardDealAnimator : MonoBehaviour
 
         hand.RemoveAt(targetIdx);
 
-        // اگه باید رو بشه
         if (flipToFaceUp || debugShowAllFaceUp)
             target.SetFaceUp(true);
 
@@ -327,9 +309,6 @@ public class CardDealAnimator : MonoBehaviour
 
     }
 
-    // ─────────────────────────────────────────────
-    //  پاک کردن کارت‌های روی میز (بعد هر trick)
-    // ─────────────────────────────────────────────
     public void ClearTableCards(float delay = 0.5f)
     {
         StartCoroutine(ClearTableCardsRoutine(delay));
@@ -353,9 +332,6 @@ public class CardDealAnimator : MonoBehaviour
         _tableCards.Clear();
     }
 
-    // ─────────────────────────────────────────────
-    //  Utility
-    // ─────────────────────────────────────────────
     private float GetSplineT(int playerIndex, int cardIndex)
     {
         int count = _handCards[playerIndex].Count;
@@ -428,7 +404,6 @@ public class CardDealAnimator : MonoBehaviour
 
     public void UpdatePlayableState(int playerIndex, List<Card> playableCards, bool isMyTurn)
     {
-        // ما فقط می‌خواهیم تعاملات بازیکن محلی (خودمان) را مدیریت کنیم
         if (playerIndex != _localPlayerIndex) return;
 
         var hand = _handCards[playerIndex];
@@ -440,7 +415,6 @@ public class CardDealAnimator : MonoBehaviour
 
         foreach (var cv in hand)
         {
-            // اصلاح منطق: کارت فقط زمانی قابل بازی است که "نوبت من باشد" و "در لیست مجاز باشد"
             bool canPlay = isMyTurn && playableIds.Contains(cv.Card.Id);
 
             cv.SetPlayable(canPlay);
@@ -450,7 +424,6 @@ public class CardDealAnimator : MonoBehaviour
             {
                 interaction.SetPlayable(canPlay);
 
-                // یک حرکت حرفه‌ای: اگر نوبت تمام شد و کارت بالا مانده بود، آن را پایین بیاور
                 if (!isMyTurn && interaction.IsSelected)
                 {
                     interaction.Deselect();
@@ -470,7 +443,6 @@ public class CardDealAnimator : MonoBehaviour
         var hand = _handCards[playerIndex];
         var sorted = new List<CardView>(hand.Count);
 
-        // ۱. ابتدا تمام کارت‌ها را Deselect کنید تا اگر بالا هستند پایین بیایند
         if (playerIndex == _localPlayerIndex)
         {
             foreach (var cv in hand)
@@ -480,7 +452,6 @@ public class CardDealAnimator : MonoBehaviour
             }
         }
 
-        // ۲. مرتب‌سازی لیست
         foreach (var card in sortedCards)
         {
             for (int i = 0; i < hand.Count; i++)
@@ -496,7 +467,6 @@ public class CardDealAnimator : MonoBehaviour
         sorted.AddRange(hand);
         _handCards[playerIndex] = sorted;
 
-        // ۳. شروع انیمیشن جابه‌جایی نرم (بدون ریست کردن ناگهانی اسکیل در اینجا)
         StartCoroutine(RepositionHand(playerIndex));
     }
 
@@ -507,7 +477,6 @@ public class CardDealAnimator : MonoBehaviour
         CardView target = null;
         int targetIdx = -1;
 
-        // ۱. پیدا کردن کارت در دست
         for (int i = hand.Count - 1; i >= 0; i--)
         {
             if (hand[i].Card.Id == card.Id)
@@ -520,11 +489,9 @@ public class CardDealAnimator : MonoBehaviour
 
         if (target == null) return;
 
-        // ۲. خارج کردن از دست و اضافه کردن به کارت‌های روی میز
         hand.RemoveAt(targetIdx);
         _tableCards.Add(target.gameObject);
 
-        // ۳. آوردن کارت به بالاترین لایه UI تا حین حرکت زیر بقیه کارت‌ها نرود
         target.transform.SetAsLastSibling();
 
         Transform slot = GetTableSlot(_localPlayerIndex);
@@ -534,20 +501,16 @@ public class CardDealAnimator : MonoBehaviour
 
             if (interaction != null)
             {
-                // به جای نابود کردن کامپوننت، تعامل کاربر را مسدود می‌کنیم
                 interaction.SetPlayable(false);
-                interaction.Deselect(); // اگر کارت انتخاب شده و بالاست، ریست شود
+                interaction.Deselect();
 
-                // استفاده از همان انیمیشن استانداردی که برای حالت عادی کار می‌کند
                 interaction.AnimateToTable(slot.position, 0.3f, () =>
                 {
-                    // اگر واقعاً نیاز به پاک کردن کامپوننت دارید، بعد از پایان انیمیشن این کار را بکنید
                     Destroy(interaction);
                 });
             }
             else
             {
-                // حالت Fallback (در صورتی که کامپوننت interaction به هر دلیلی وجود نداشت)
                 GameObject cardObj = target.gameObject;
                 LeanTween.cancel(cardObj);
                 LeanTween.move(cardObj, slot.position, 0.3f).setEaseOutQuad();
@@ -556,7 +519,6 @@ public class CardDealAnimator : MonoBehaviour
             }
         }
 
-        // ۴. مرتب کردن بقیه کارت‌های دست
         StartCoroutine(RepositionHand(_localPlayerIndex));
     }
 

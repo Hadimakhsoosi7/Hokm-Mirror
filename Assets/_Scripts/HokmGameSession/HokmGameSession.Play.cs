@@ -47,7 +47,6 @@ public partial class HokmGameSession
     {
         if (currentPhase != GamePhase.Playing) return;
 
-        // ۱. تاییدیه نوبت (بسیار عالی که این را گذاشتی)
         if (playerIndex != currentTurnIndex) return;
 
         var card = Card.FromId(cardId);
@@ -57,7 +56,6 @@ public partial class HokmGameSession
         player.PlayCard(card);
         currentTrick.AddCard(playerIndex, card);
 
-        // توقف تایمر نفر قبلی
         TurnTimerManager.I.Stop();
 
         HokmAudioManager.Instance?.PlayCardPlay();
@@ -69,7 +67,6 @@ public partial class HokmGameSession
         }
         else
         {
-            // ۲. فقط این را صدا بزن. بقیه خطوط (OnTurnChanged و غیره) داخل همین متد هستند.
             SetNextTurn((currentTurnIndex + 1) % PLAYER_COUNT);
         }
     }
@@ -96,7 +93,6 @@ public partial class HokmGameSession
 
         currentTrick = new TrickManager(trumpSuit);
 
-        // ۳. اینجا هم فقط SetNextTurn را صدا بزن.
         SetNextTurn(winner);
     }
 
