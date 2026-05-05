@@ -16782,7 +16782,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 56.6
+  m_fontSize: 72
   m_fontSizeBase: 63.2
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -19353,6 +19353,7 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1668159388}
+  - {fileID: 730800077}
   - {fileID: 495924879}
   - {fileID: 607364313}
   - {fileID: 205389537}
@@ -19365,7 +19366,6 @@ RectTransform:
   - {fileID: 1457387331}
   - {fileID: 293656290}
   - {fileID: 1201259662}
-  - {fileID: 730800077}
   - {fileID: 824312285}
   - {fileID: 1667106192}
   - {fileID: 285605431}
@@ -26015,7 +26015,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.015330988}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -0.06338501, y: -41.55902}
+  m_AnchoredPosition: {x: -0.06335449, y: -41.55902}
   m_SizeDelta: {x: -20, y: 81.582}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &523857447
@@ -28260,7 +28260,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 44.85
+  m_fontSize: 59.7
   m_fontSizeBase: 54
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -34754,7 +34754,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 26.1
+  m_fontSize: 34.55
   m_fontSizeBase: 84.3
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -37501,6 +37501,7 @@ GameObject:
   m_Component:
   - component: {fileID: 730800077}
   - component: {fileID: 730800078}
+  - component: {fileID: 730800079}
   m_Layer: 0
   m_Name: FooterMenu
   m_TagString: Untagged
@@ -37508,14 +37509,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &730800077
-Transform:
+--- !u!224 &730800077
+RectTransform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 730800076}
-  serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -37523,6 +37523,11 @@ Transform:
   m_Children: []
   m_Father: {fileID: 392424503}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &730800078
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -37542,7 +37547,22 @@ MonoBehaviour:
   shopAnimator: {fileID: 1874347714}
   clanAnimator: {fileID: 627728915}
   slideDuration: 0.3
+  swipeThreshold: 100
   mainMenuButtons: {fileID: 824312286}
+--- !u!114 &730800079
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 730800076}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1fc6fddf58dfa354dacf08f8dfacfffe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GlobalSwipeDetector
+  swipeThreshold: 100
+  footerMenu: {fileID: 730800078}
 --- !u!1 &732981746
 GameObject:
   m_ObjectHideFlags: 0
@@ -45295,7 +45315,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 26.45
+  m_fontSize: 39.4
   m_fontSizeBase: 32
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -48288,7 +48308,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 26.15
+  m_fontSize: 34.65
   m_fontSizeBase: 84.3
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -69106,7 +69126,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 39.4
+  m_fontSize: 53.15
   m_fontSizeBase: 49.3
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -72334,7 +72354,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 26.2
+  m_fontSize: 34.6
   m_fontSizeBase: 84.3
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -81791,7 +81811,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 26.35
+  m_fontSize: 34.8
   m_fontSizeBase: 84.3
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -90833,7 +90853,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 35.3
+  m_fontSize: 46.85
   m_fontSizeBase: 32
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -96508,7 +96528,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 70.5
+  m_fontSize: 93.95
   m_fontSizeBase: 72
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -99718,7 +99738,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 44.7
+  m_fontSize: 59.55
   m_fontSizeBase: 54
   m_fontWeight: 400
   m_enableAutoSizing: 1

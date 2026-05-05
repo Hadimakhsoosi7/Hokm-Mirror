@@ -1,6 +1,7 @@
 ﻿using UnityEngine;
+using UnityEngine.EventSystems;
 
-public class FooterMenu : MonoBehaviour
+public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
     [Header("Panels")]
     public RectTransform homePanel;
@@ -14,10 +15,13 @@ public class FooterMenu : MonoBehaviour
 
     [Header("Settings")]
     public float slideDuration = 0.3f;
+    public float swipeThreshold = 100f; // حداقل فاصله برای تشخیص swipe
     public MainMenuButtons mainMenuButtons;
 
-    private int currentTab = 1;
+    private int currentTab = 1; // 0: Shop, 1: Home, 2: Clan
     private float screenWidth;
+    private Vector2 dragStartPosition;
+    private bool isDragging = false;
 
     void Start()
     {
@@ -38,10 +42,81 @@ public class FooterMenu : MonoBehaviour
         clanAnimator.enabled = false;
     }
 
+    // شروع درگ (کشیدن)
+    public void OnBeginDrag(PointerEventData eventData)
+    {
+        dragStartPosition = eventData.position;
+        isDragging = true;
+    }
+
+    // حین درگ
+    public void OnDrag(PointerEventData eventData)
+    {
+        // اختیاری: می‌تونید پنل‌ها رو همزمان با کشیدن حرکت بدید
+        // فعلاً خالی می‌ذاریم
+    }
+
+    // پایان درگ
+    public void OnEndDrag(PointerEventData eventData)
+    {
+        if (!isDragging) return;
+        isDragging = false;
+
+        Vector2 dragDelta = eventData.position - dragStartPosition;
+        float horizontalSwipe = dragDelta.x;
+
+        // تشخیص swipe به چپ یا راست
+        if (Mathf.Abs(horizontalSwipe) > swipeThreshold)
+        {
+            if (horizontalSwipe > 0)
+            {
+                // Swipe به راست -> تب قبلی
+                SwipeToPrevious();
+            }
+            else
+            {
+                // Swipe به چپ -> تب بعدی
+                SwipeToNext();
+            }
+        }
+    }
+
+    public void SwipeToNext()
+    {
+        switch (currentTab)
+        {
+            case 0: // Shop -> Home
+                OpenTab(1);
+                break;
+            case 1: // Home -> Clan
+                OpenTab(2);
+                break;
+            case 2: // Clan (آخرین تب، می‌تونید کاری نکنید یا به اول برگرده)
+                // OpenTab(0); // اگر می‌خواهید چرخشی باشه
+                break;
+        }
+    }
+
+    public void SwipeToPrevious()
+    {
+        switch (currentTab)
+        {
+            case 0: // Shop (اولین تب)
+                // OpenTab(2); // اگر می‌خواهید چرخشی باشه
+                break;
+            case 1: // Home -> Shop
+                OpenTab(0);
+                break;
+            case 2: // Clan -> Home
+                OpenTab(1);
+                break;
+        }
+    }
+
+    // متدهای کلیک (همان قبلی)
     public void OnShopClicked() => OpenTab(0);
     public void OnHomeClicked() => OpenTab(1);
     public void OnClanClicked() => OpenTab(2);
-
 
     void OpenTab(int tabIndex)
     {

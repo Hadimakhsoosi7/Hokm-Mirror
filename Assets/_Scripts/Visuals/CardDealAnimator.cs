@@ -507,6 +507,7 @@ public class CardDealAnimator : MonoBehaviour
         CardView target = null;
         int targetIdx = -1;
 
+        // ۱. پیدا کردن کارت در دست
         for (int i = hand.Count - 1; i >= 0; i--)
         {
             if (hand[i].Card.Id == card.Id)
@@ -519,22 +520,43 @@ public class CardDealAnimator : MonoBehaviour
 
         if (target == null) return;
 
-        var interaction = target.GetComponent<CardInteraction>();
-        if (interaction != null) Destroy(interaction);
-
+        // ۲. خارج کردن از دست و اضافه کردن به کارت‌های روی میز
         hand.RemoveAt(targetIdx);
         _tableCards.Add(target.gameObject);
+
+        // ۳. آوردن کارت به بالاترین لایه UI تا حین حرکت زیر بقیه کارت‌ها نرود
+        target.transform.SetAsLastSibling();
 
         Transform slot = GetTableSlot(_localPlayerIndex);
         if (slot != null)
         {
-            GameObject cardObj = target.gameObject;
-            LeanTween.cancel(cardObj);
-            LeanTween.move(cardObj, slot.position, 0.3f).setEaseOutQuad();
-            LeanTween.rotateZ(cardObj, 0f, 0.2f).setEaseOutQuad();
-            LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
+            var interaction = target.GetComponent<CardInteraction>();
+
+            if (interaction != null)
+            {
+                // به جای نابود کردن کامپوننت، تعامل کاربر را مسدود می‌کنیم
+                interaction.SetPlayable(false);
+                interaction.Deselect(); // اگر کارت انتخاب شده و بالاست، ریست شود
+
+                // استفاده از همان انیمیشن استانداردی که برای حالت عادی کار می‌کند
+                interaction.AnimateToTable(slot.position, 0.3f, () =>
+                {
+                    // اگر واقعاً نیاز به پاک کردن کامپوننت دارید، بعد از پایان انیمیشن این کار را بکنید
+                    Destroy(interaction);
+                });
+            }
+            else
+            {
+                // حالت Fallback (در صورتی که کامپوننت interaction به هر دلیلی وجود نداشت)
+                GameObject cardObj = target.gameObject;
+                LeanTween.cancel(cardObj);
+                LeanTween.move(cardObj, slot.position, 0.3f).setEaseOutQuad();
+                LeanTween.rotateZ(cardObj, 0f, 0.2f).setEaseOutQuad();
+                LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
+            }
         }
 
+        // ۴. مرتب کردن بقیه کارت‌های دست
         StartCoroutine(RepositionHand(_localPlayerIndex));
     }
 
