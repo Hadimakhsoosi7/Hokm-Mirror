@@ -10,6 +10,11 @@ public class GameModeConfig
     public CurrencyType entryType = CurrencyType.Coin;
     public CurrencyType rewardType = CurrencyType.Coin;
     public int handsPerRound = 3;
+
+    [Header("Progression Rewards")]
+    public int xpReward = 50;           
+    public int winTrophy = 30;          
+    public int loseTrophyPenalty = 10;  
 }
 
 public enum CurrencyType

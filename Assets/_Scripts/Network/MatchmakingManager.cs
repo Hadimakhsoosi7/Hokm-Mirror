@@ -12,6 +12,8 @@ using System;
 
 public class MatchmakingManager : MonoBehaviour
 {
+    public static GameModeConfig CurrentMode { get; private set; }
+
     [Header("Available Game Modes")]
     [SerializeField] private GameModeConfig[] gameModes;
 
@@ -85,11 +87,13 @@ public class MatchmakingManager : MonoBehaviour
         matchTimer = 0f;
         timerStarted = true;
 
+        CurrentMode = selectedMode;
+
         HokmMatchConfig.I.WinsNeeded = selectedMode.handsPerRound;
 
         FlexData inputFlexData = new FlexData();
         inputFlexData["ModeName"].asString = selectedMode.modeName;
-        
+
         TetraServer.Match.Make("main", inputFlexData,
             (matchResult) =>
             {

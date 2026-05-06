@@ -58,6 +58,11 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private TextMeshProUGUI[] winPanelWinnerNames;
     [SerializeField] private TextMeshProUGUI[] winPanelLoserNames;
 
+    [Header("Win Panel Rewards (NEW)")]
+    [SerializeField] private TextMeshProUGUI winCoinsText;
+    [SerializeField] private TextMeshProUGUI winXpText;
+    [SerializeField] private TextMeshProUGUI winTrophyText;
+
     [Header("Lose Panel Avatars")]
     [SerializeField] private Image[] losePanelWinnerAvatars;
     [SerializeField] private Image[] losePanelLoserAvatars;
@@ -66,7 +71,9 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private TextMeshProUGUI[] losePanelWinnerNames;
     [SerializeField] private TextMeshProUGUI[] losePanelLoserNames;
 
-
+    [Header("Lose Panel Rewards (NEW)")]
+    [SerializeField] private TextMeshProUGUI loseXpText;
+    [SerializeField] private TextMeshProUGUI loseTrophyText;
 
     [Header("Hakem Indicators")]
     [SerializeField] private GameObject[] hakemIndicators;
@@ -97,7 +104,6 @@ public class HokmUIManager : MonoBehaviour
 
         StartCoroutine(WaitAndInitialize());
     }
-
 
     private IEnumerator WaitAndInitialize()
     {
@@ -378,6 +384,19 @@ public class HokmUIManager : MonoBehaviour
                 winPanelLoserNames[0].text = l1Name;
                 winPanelLoserNames[1].text = l2Name;
             }
+
+            // ---------- ست کردن مقادیر پاداش در پنل پیروزی ----------
+            if (MatchmakingManager.CurrentMode != null)
+            {
+                if (winCoinsText != null)
+                    winCoinsText.text = $"+{MatchmakingManager.CurrentMode.rewardAmount}";
+
+                if (winXpText != null)
+                    winXpText.text = $"+{MatchmakingManager.CurrentMode.xpReward} XP";
+
+                if (winTrophyText != null)
+                    winTrophyText.text = $"+{MatchmakingManager.CurrentMode.winTrophy}";
+            }
         }
         else
         {
@@ -402,10 +421,18 @@ public class HokmUIManager : MonoBehaviour
                 losePanelLoserNames[0].text = l1Name;
                 losePanelLoserNames[1].text = l2Name;
             }
+
+            // ---------- ست کردن مقادیر در پنل باخت ----------
+            if (MatchmakingManager.CurrentMode != null)
+            {
+                if (loseXpText != null)
+                    loseXpText.text = $"+{MatchmakingManager.CurrentMode.xpReward} XP";
+
+                if (loseTrophyText != null)
+                    loseTrophyText.text = $"-{MatchmakingManager.CurrentMode.loseTrophyPenalty}";
+            }
         }
     }
-
-
 
     private void OnBackToMenu()
     {
@@ -459,7 +486,6 @@ public class HokmUIManager : MonoBehaviour
             if (opponentTeamHandScoreText != null) opponentTeamHandScoreText.text = session.Team0MatchScore.ToString();
         }
     }
-
 
     private void UpdateTrickDots()
     {
@@ -522,5 +548,4 @@ public class HokmUIManager : MonoBehaviour
         }
         return null;
     }
-
 }

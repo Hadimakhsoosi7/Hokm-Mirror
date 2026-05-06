@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Hokm;
 using Tetra;
+using Tetra.Data;
 
 public partial class HokmGameSession
 {
@@ -182,8 +183,9 @@ public partial class HokmGameSession
         SetPhase(GamePhase.MatchOver);
 
         int myTeam = players[MyPlayerIndex].TeamIndex;
+        bool isWinner = (myTeam == winnerTeam);
 
-        if (myTeam == winnerTeam)
+        if (isWinner)
         {
             HokmAudioManager.Instance?.PlayWin();
         }
@@ -192,10 +194,15 @@ public partial class HokmGameSession
             HokmAudioManager.Instance?.PlayLose();
         }
 
+        if (MatchmakingManager.CurrentMode != null)
+        {
+            RequestMatchReward(MatchmakingManager.CurrentMode, isWinner);
+        }
+
         OnMatchOver?.Invoke(winnerTeam);
-    
+
         FinishInfo finishInfo = new FinishInfo();
-    
+
         foreach (var team in Teams)
         {
             int teamScore;
@@ -203,11 +210,43 @@ public partial class HokmGameSession
                 teamScore = team0MatchScore;
             else
                 teamScore = team1MatchScore;
-            
+
             finishInfo.SetTeamScore(team.TeamId, teamScore);
         }
-    
+
         FinishGame(finishInfo);
+    }
+
+    private void RequestMatchReward(GameModeConfig modeConfig, bool isWinner)
+    {
+        Entity economyEntity = TetraServer.EntityManager.GetEntity("Economy", "Manager");
+
+        if (economyEntity != null)
+        {
+            FlexData requestData = new FlexData();
+            requestData["ModeName"].asString = modeConfig.modeName;
+            requestData["IsWinner"].asBool = isWinner;
+
+            requestData["RewardAmount"].asInt = modeConfig.rewardAmount;
+            requestData["RewardType"].asInt = (int)modeConfig.rewardType;
+
+            requestData["XpReward"].asInt = modeConfig.xpReward;
+            requestData["WinTrophy"].asInt = modeConfig.winTrophy;
+            requestData["LoseTrophyPenalty"].asInt = modeConfig.loseTrophyPenalty;
+
+            economyEntity.RPC("ClaimMatchReward", (RPCCallBack cb) =>
+            {
+                if (cb.Success)
+                {
+                    Debug.Log($"[Reward] Processed Match Result: {cb.Value}");
+                    CurrencyManager.Refresh();
+                }
+                else
+                {
+                    Debug.LogError($"[Reward] Failed to claim match reward: {cb.Value}");
+                }
+            }, requestData);
+        }
     }
 
     private void SetNextTurn(int nextPlayerIndex)
