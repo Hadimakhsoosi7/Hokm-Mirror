@@ -58,10 +58,14 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private TextMeshProUGUI[] winPanelWinnerNames;
     [SerializeField] private TextMeshProUGUI[] winPanelLoserNames;
 
-    [Header("Win Panel Rewards (NEW)")]
+    [Header("Win Panel Rewards")]
     [SerializeField] private TextMeshProUGUI winCoinsText;
     [SerializeField] private TextMeshProUGUI winXpText;
     [SerializeField] private TextMeshProUGUI winTrophyText;
+
+    [Header("Win Panel Scores (NEW)")]
+    [SerializeField] private TextMeshProUGUI winPanelWinnerScoreText;
+    [SerializeField] private TextMeshProUGUI winPanelLoserScoreText;
 
     [Header("Lose Panel Avatars")]
     [SerializeField] private Image[] losePanelWinnerAvatars;
@@ -71,9 +75,13 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private TextMeshProUGUI[] losePanelWinnerNames;
     [SerializeField] private TextMeshProUGUI[] losePanelLoserNames;
 
-    [Header("Lose Panel Rewards (NEW)")]
+    [Header("Lose Panel Rewards")]
     [SerializeField] private TextMeshProUGUI loseXpText;
     [SerializeField] private TextMeshProUGUI loseTrophyText;
+
+    [Header("Lose Panel Scores (NEW)")]
+    [SerializeField] private TextMeshProUGUI losePanelWinnerScoreText;
+    [SerializeField] private TextMeshProUGUI losePanelLoserScoreText;
 
     [Header("Hakem Indicators")]
     [SerializeField] private GameObject[] hakemIndicators;
@@ -351,6 +359,10 @@ public class HokmUIManager : MonoBehaviour
         int loser1 = (1 - winningTeam);
         int loser2 = (1 - winningTeam) + 2;
 
+        // ---------- محاسبه امتیاز نهایی تیم برنده و بازنده ----------
+        int winningScore = (winningTeam == 0) ? session.Team0MatchScore : session.Team1MatchScore;
+        int losingScore = (winningTeam == 0) ? session.Team1MatchScore : session.Team0MatchScore;
+
         Sprite w1Sprite = GetPlayerAvatarSprite(winner1);
         Sprite w2Sprite = GetPlayerAvatarSprite(winner2);
         Sprite l1Sprite = GetPlayerAvatarSprite(loser1);
@@ -385,7 +397,10 @@ public class HokmUIManager : MonoBehaviour
                 winPanelLoserNames[1].text = l2Name;
             }
 
-            // ---------- ست کردن مقادیر پاداش در پنل پیروزی ----------
+            // نمایش امتیازها در پنل برد
+            if (winPanelWinnerScoreText != null) winPanelWinnerScoreText.text = winningScore.ToString();
+            if (winPanelLoserScoreText != null) winPanelLoserScoreText.text = losingScore.ToString();
+
             if (MatchmakingManager.CurrentMode != null)
             {
                 if (winCoinsText != null)
@@ -422,7 +437,10 @@ public class HokmUIManager : MonoBehaviour
                 losePanelLoserNames[1].text = l2Name;
             }
 
-            // ---------- ست کردن مقادیر در پنل باخت ----------
+            // نمایش امتیازها در پنل باخت
+            if (losePanelWinnerScoreText != null) losePanelWinnerScoreText.text = winningScore.ToString();
+            if (losePanelLoserScoreText != null) losePanelLoserScoreText.text = losingScore.ToString();
+
             if (MatchmakingManager.CurrentMode != null)
             {
                 if (loseXpText != null)

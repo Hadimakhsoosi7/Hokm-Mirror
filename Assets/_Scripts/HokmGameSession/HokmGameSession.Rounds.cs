@@ -185,6 +185,9 @@ public partial class HokmGameSession
         int myTeam = players[MyPlayerIndex].TeamIndex;
         bool isWinner = (myTeam == winnerTeam);
 
+        // --- محاسبه تعداد دست‌هایی که تیم ما در این بازی گرفته است ---
+        int myPoints = (myTeam == 0) ? team0MatchScore : team1MatchScore;
+
         if (isWinner)
         {
             HokmAudioManager.Instance?.PlayWin();
@@ -196,7 +199,8 @@ public partial class HokmGameSession
 
         if (MatchmakingManager.CurrentMode != null)
         {
-            RequestMatchReward(MatchmakingManager.CurrentMode, isWinner);
+            // ارسال مقدار myPoints به سرور
+            RequestMatchReward(MatchmakingManager.CurrentMode, isWinner, myPoints);
         }
 
         OnMatchOver?.Invoke(winnerTeam);
@@ -217,7 +221,8 @@ public partial class HokmGameSession
         FinishGame(finishInfo);
     }
 
-    private void RequestMatchReward(GameModeConfig modeConfig, bool isWinner)
+    // اضافه شدن myPoints به ورودی‌ها
+    private void RequestMatchReward(GameModeConfig modeConfig, bool isWinner, int myPoints)
     {
         Entity economyEntity = TetraServer.EntityManager.GetEntity("Economy", "Manager");
 
@@ -226,6 +231,9 @@ public partial class HokmGameSession
             FlexData requestData = new FlexData();
             requestData["ModeName"].asString = modeConfig.modeName;
             requestData["IsWinner"].asBool = isWinner;
+
+            // --- دیتای جدید: تعداد امتیازهای گرفته شده ---
+            requestData["MyPoints"].asInt = myPoints;
 
             requestData["RewardAmount"].asInt = modeConfig.rewardAmount;
             requestData["RewardType"].asInt = (int)modeConfig.rewardType;
