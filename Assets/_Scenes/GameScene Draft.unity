@@ -551,7 +551,7 @@ RectTransform:
   m_AnchorMin: {x: 0.7020604, y: 0.04255003}
   m_AnchorMax: {x: 0.9460606, y: 0.96754587}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 0.00003194809, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &31410018
 MonoBehaviour:
@@ -1964,7 +1964,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0.3501724}
   m_AnchorMax: {x: 1, y: 0.97762626}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0.000022230728}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &94250046
 MonoBehaviour:
@@ -2432,7 +2432,7 @@ RectTransform:
   m_AnchorMin: {x: 0.1495327, y: 0.48092154}
   m_AnchorMax: {x: 0.85046726, y: 0.8048956}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 0.000026106834, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &126773023
 MonoBehaviour:
@@ -5493,14 +5493,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.86415094, g: 0.7418654, b: 0.7418654, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: ab952b5ea52102f41a431fe5b12ffdc4, type: 3}
+  m_Sprite: {fileID: 21300000, guid: d10c752ff659b5a48856718890e425f9, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -7158,7 +7158,7 @@ RectTransform:
   m_AnchorMin: {x: 0.088517435, y: 0.40571302}
   m_AnchorMax: {x: 0.9114826, y: 0.92208564}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0.00007340306}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &353916873
 MonoBehaviour:
@@ -14606,7 +14606,7 @@ RectTransform:
   m_AnchorMin: {x: 0.29859814, y: 0.66349894}
   m_AnchorMax: {x: 0.7014019, y: 0.8188625}
   m_AnchoredPosition: {x: 0, y: -0.000061035156}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: -0.0000013113022, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &695978380
 MonoBehaviour:
@@ -18335,33 +18335,27 @@ MonoBehaviour:
   scoreText: {fileID: 0}
   phaseText: {fileID: 0}
   trickInfoText: {fileID: 0}
-  team0HandScoreText: {fileID: 1707305253}
-  team1HandScoreText: {fileID: 1554634042}
-  team0TrickDots:
-  - {fileID: 651195745}
-  - {fileID: 1225511931}
-  - {fileID: 388587725}
-  - {fileID: 524322114}
-  - {fileID: 1179457181}
-  - {fileID: 1696735028}
-  - {fileID: 1485258918}
-  team1TrickDots:
-  - {fileID: 1967244385}
-  - {fileID: 1647806426}
-  - {fileID: 1471731966}
-  - {fileID: 1192935984}
-  - {fileID: 1386234934}
-  - {fileID: 454320705}
-  - {fileID: 2039600448}
+  myTeamHandScoreText: {fileID: 0}
+  opponentTeamHandScoreText: {fileID: 0}
+  myTeamTrickDots: []
+  opponentTeamTrickDots: []
   trumpSelectionPanel: {fileID: 145133842}
   btnClubs: {fileID: 442011654}
   btnDiamonds: {fileID: 2128374108}
   btnHearts: {fileID: 670166583}
   btnSpades: {fileID: 160110978}
-  matchOverPanel: {fileID: 1633387290}
-  matchOverText: {fileID: 959243068}
-  backToMenuButton: {fileID: 1109513674}
+  winPanel: {fileID: 0}
+  losePanel: {fileID: 0}
+  backToMenuButtons: []
   mainMenuSceneName: Menu
+  winPanelWinnerAvatars: []
+  winPanelLoserAvatars: []
+  winPanelWinnerNames: []
+  winPanelLoserNames: []
+  losePanelWinnerAvatars: []
+  losePanelLoserAvatars: []
+  losePanelWinnerNames: []
+  losePanelLoserNames: []
   hakemIndicators: []
   turnTimerUI: {fileID: 0}
 --- !u!1 &883227977
@@ -21693,7 +21687,7 @@ RectTransform:
   m_AnchorMin: {x: 0.7020604, y: 0.041801237}
   m_AnchorMax: {x: 0.9460606, y: 0.9532249}
   m_AnchoredPosition: {x: 0, y: -13}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 0.00003194809, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1057718788
 MonoBehaviour:
@@ -24005,7 +23999,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0.3501724}
   m_AnchorMax: {x: 1, y: 0.97762626}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0.000012349097}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1167705460
 MonoBehaviour:
@@ -25764,7 +25758,7 @@ RectTransform:
   m_AnchorMin: {x: 0.054421086, y: 0.0427009}
   m_AnchorMax: {x: 0.29793963, y: 0.9523252}
   m_AnchoredPosition: {x: 0, y: -13}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: -0.0000014081597, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1218857420
 MonoBehaviour:
@@ -26868,14 +26862,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.86415094, g: 0.7418654, b: 0.7418654, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: ab952b5ea52102f41a431fe5b12ffdc4, type: 3}
+  m_Sprite: {fileID: 21300000, guid: d10c752ff659b5a48856718890e425f9, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -30891,7 +30885,7 @@ RectTransform:
   m_AnchorMin: {x: 0.7053295, y: 0.0879323}
   m_AnchorMax: {x: 0.9245155, y: 0.19830757}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: -0.000009059906, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1414161284
 MonoBehaviour:
@@ -31760,7 +31754,7 @@ RectTransform:
   m_AnchorMin: {x: 0.4370155, y: 0.09529065}
   m_AnchorMax: {x: 0.56298447, y: 0.19094923}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 0.00003027916, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1425599059
 MonoBehaviour:
@@ -31852,7 +31846,7 @@ RectTransform:
   m_AnchorMin: {x: 0.054421086, y: 0.043463092}
   m_AnchorMax: {x: 0.29793963, y: 0.96663284}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: -0.0000014081597, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1436693647
 MonoBehaviour:
@@ -32019,7 +32013,7 @@ RectTransform:
   m_AnchorMin: {x: 0.08869253, y: 0.40582287}
   m_AnchorMax: {x: 0.91130745, y: 0.9219758}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0.000021974723}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1445805707
 MonoBehaviour:
@@ -33159,7 +33153,7 @@ RectTransform:
   m_AnchorMin: {x: 0.1495327, y: 0.48092154}
   m_AnchorMax: {x: 0.85046726, y: 0.8048956}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 0.000026106834, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1518508285
 MonoBehaviour:
@@ -38901,7 +38895,7 @@ RectTransform:
   m_AnchorMin: {x: 0.418867, y: 0.4647683}
   m_AnchorMax: {x: 0.581133, y: 0.73418725}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: -0.000010476171}
+  m_SizeDelta: {x: -0.00004529953, y: -0.000010476171}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1825405408
 MonoBehaviour:
@@ -39292,7 +39286,7 @@ RectTransform:
   m_AnchorMin: {x: 0.1124031, y: 0.0879323}
   m_AnchorMax: {x: 0.25775194, y: 0.19830757}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: -0.0000023245811, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1869043984
 MonoBehaviour:
@@ -42761,14 +42755,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.86415094, g: 0.7418654, b: 0.7418654, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: ab952b5ea52102f41a431fe5b12ffdc4, type: 3}
+  m_Sprite: {fileID: 21300000, guid: d10c752ff659b5a48856718890e425f9, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -44976,7 +44970,7 @@ RectTransform:
   m_AnchorMin: {x: 0.418867, y: 0.46424365}
   m_AnchorMax: {x: 0.581133, y: 0.7376746}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0.000015616497}
+  m_SizeDelta: {x: -0.000014781952, y: 0.000015616497}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &2082265881
 MonoBehaviour:
@@ -45803,14 +45797,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.86415094, g: 0.7418654, b: 0.7418654, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: ab952b5ea52102f41a431fe5b12ffdc4, type: 3}
+  m_Sprite: {fileID: 21300000, guid: d10c752ff659b5a48856718890e425f9, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -45879,7 +45873,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &2125958532
 RectTransform:
   m_ObjectHideFlags: 0
