@@ -28,7 +28,7 @@ namespace Tetra
             Instance = this;
             Debug.Log("[Leaderboard] Manager initialized");
         }
-
+        
         public void FetchLeaderboard()
         {
             Debug.Log("[Leaderboard] FetchLeaderboard called");

@@ -28,7 +28,10 @@ public class LeaderboardRowUI : MonoBehaviour
     public void Setup(LeaderboardRow row)
     {
         rankText.text = row.Rank.ToString();
-        nicknameText.text = string.IsNullOrEmpty(row.Nickname) ? "Unknown" : row.Nickname;
+
+        // تنظیم اسم با پشتیبانی از RTL
+        nicknameText.text = string.IsNullOrEmpty(row.Nickname) ? "کاربر ناشناس" : row.Nickname;
+
         scoreText.text = row.Score.ToString("N0");
 
         // ======================== Delta ========================
@@ -55,14 +58,13 @@ public class LeaderboardRowUI : MonoBehaviour
             backgroundImage.color = isSelf ? selfColor : normalColor;
         }
 
-        // ======================== لود آواتار ========================
+        // ======================== لود آواتار با سیستم هوشمند ========================
         SetAvatarFromFlexData(row.AvatarFlexData);
 
         // ======================== ProfileButton ========================
         if (profileButton != null)
         {
             profileButton.SetLeaderboardRow(row);
-            Debug.Log($"[LeaderboardRowUI] ✅ ProfileButton set for '{row.Nickname}'");
         }
         else
         {
@@ -70,18 +72,39 @@ public class LeaderboardRowUI : MonoBehaviour
         }
     }
 
-    // ======================== Avatar ========================
+    // ======================== سیستم هوشمند Avatar ========================
 
-    private void SetAvatarFromFlexData(string avatarJson)
+    private void SetAvatarFromFlexData(string avatarDataStr)
     {
-        if (string.IsNullOrEmpty(avatarJson)) return;
+        // اگر دیتا خالی بود یا فقط یک آبجکت خالی جیسون بود، کاری نکن
+        if (string.IsNullOrEmpty(avatarDataStr) || avatarDataStr == "{}" || avatarDataStr == "null")
+            return;
 
         try
         {
-            // تبدیل استرینگ خام به JObject
-            var jObj = JObject.Parse(avatarJson);
+            // ۱. تلاش اول: اگر دیتا متنی ساده است و جیسون نیست (مثلاً فقط نوشته "avatar_5")
+            if (!avatarDataStr.StartsWith("{"))
+            {
+                SetAvatar(avatarDataStr);
+                return;
+            }
+
+            // تبدیل استرینگ به آبجکت جیسون برای بررسی‌های بعدی
+            var jObj = JObject.Parse(avatarDataStr);
             if (jObj == null) return;
 
+            // ۲. تلاش دوم: فرمت جدید (دارای کلید Selected)
+            if (jObj["Selected"] != null)
+            {
+                string keyFromSelected = jObj["Selected"].ToString();
+                if (!string.IsNullOrEmpty(keyFromSelected))
+                {
+                    SetAvatar(keyFromSelected);
+                    return;
+                }
+            }
+
+            // ۳. تلاش سوم: فرمت قدیمی JSON (متغیرهای Boolean)
             foreach (var prop in jObj.Properties())
             {
                 if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
@@ -93,17 +116,23 @@ public class LeaderboardRowUI : MonoBehaviour
         }
         catch (Exception e)
         {
-            Debug.LogWarning($"[LeaderboardRowUI] Avatar parse error: {e.Message}");
+            Debug.LogWarning($"[LeaderboardRowUI] Avatar parse error for data '{avatarDataStr}': {e.Message}");
         }
     }
 
     private void SetAvatar(string avatarKey)
     {
-        if (avatarImage == null || avatarDatabase == null) return;
-        if (string.IsNullOrEmpty(avatarKey)) return;
+        if (avatarImage == null || avatarDatabase == null || string.IsNullOrEmpty(avatarKey))
+            return;
 
         Sprite sprite = avatarDatabase.GetSprite(avatarKey);
         if (sprite != null)
+        {
             avatarImage.sprite = sprite;
+        }
+        else
+        {
+            Debug.LogWarning($"[LeaderboardRowUI] Avatar key '{avatarKey}' not found in database.");
+        }
     }
 }
