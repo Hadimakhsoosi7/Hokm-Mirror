@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
+using Tetra.Data;
 
 namespace Tetra
 {
@@ -28,10 +29,10 @@ namespace Tetra
             Instance = this;
             Debug.Log("[Leaderboard] Manager initialized");
         }
-        
-        public void FetchLeaderboard()
+
+        public void FetchLeaderboard(string boardType = "global")
         {
-            Debug.Log("[Leaderboard] FetchLeaderboard called");
+            Debug.Log($"[Leaderboard] FetchLeaderboard called for type: {boardType}");
 
             Entity entity = TetraServer.EntityManager.GetEntity("Leaderboard", "Manager");
 
@@ -40,6 +41,9 @@ namespace Tetra
                 Debug.LogError("[Leaderboard] Entity not found! Check entity name='Leaderboard', group='Manager'");
                 return;
             }
+
+            FlexData requestData = new FlexData();
+            requestData["Type"].asString = boardType;
 
             entity.RPC("Global", (RPCCallBack cb) =>
             {
@@ -105,7 +109,7 @@ namespace Tetra
                 {
                     Debug.LogError($"[Leaderboard] Parse error: {e.Message}\n{e.StackTrace}");
                 }
-            });
+            }, requestData);
         }
     }
 }
