@@ -11,6 +11,9 @@ public class LeaderboardUI : MonoBehaviour
     [SerializeField] private Button openButton;
     [SerializeField] private Button closeButton;
 
+    private bool _needsRefresh = false;
+
+
     private void Awake()
     {
         if (openButton != null)
@@ -34,13 +37,13 @@ public class LeaderboardUI : MonoBehaviour
 
     private void OnEnable()
     {
-        LeaderboardManager.Instance.OnLeaderboardUpdated += RefreshList;
+        LeaderboardManager.Instance.OnLeaderboardUpdated += MarkForRefresh;
     }
 
     private void OnDisable()
     {
         if (LeaderboardManager.Instance != null)
-            LeaderboardManager.Instance.OnLeaderboardUpdated -= RefreshList;
+            LeaderboardManager.Instance.OnLeaderboardUpdated -= MarkForRefresh;
     }
 
     public void OpenPanel()
@@ -71,6 +74,22 @@ public class LeaderboardUI : MonoBehaviour
         {
             var obj = Instantiate(rowPrefab, content);
             obj.GetComponent<LeaderboardRowUI>().Setup(row);
+        }
+    }
+
+    private void MarkForRefresh()
+    {
+        // فقط فلگ را روشن می‌کنیم، چون این متد ممکن است روی ترد شبکه باشد
+        _needsRefresh = true;
+    }
+
+    private void Update()
+    {
+        // متد Update همیشه روی Main Thread یونیتی اجرا می‌شود
+        if (_needsRefresh)
+        {
+            _needsRefresh = false;
+            RefreshList();
         }
     }
 }

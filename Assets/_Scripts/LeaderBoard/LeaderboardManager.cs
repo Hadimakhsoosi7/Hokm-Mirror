@@ -89,12 +89,12 @@ namespace Tetra
 
                         Rows.Add(new LeaderboardRow
                         {
-                            Rank           = (int)row["Rank"],
-                            Delta          = (int)row["Delta"],
-                            Score          = (int)row["Score"],
-                            AccountId      = (string)info["AccountId"],
-                            Nickname       = (string)info["Nickname"],
-                            AvatarFlexData = (string)info["AvatarFlexData"]
+                            Rank = row["Rank"]?.Value<int>() ?? 0,
+                            Delta = row["Delta"]?.Value<int>() ?? 0,
+                            Score = row["Score"]?.Value<int>() ?? 0,
+                            AccountId = info["AccountId"]?.ToString() ?? "",
+                            Nickname = info["Nickname"]?.ToString() ?? "Unknown",
+                            AvatarFlexData = info["AvatarFlexData"]?.ToString() ?? "{}"
                         });
                     }
 

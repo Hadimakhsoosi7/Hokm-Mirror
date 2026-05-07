@@ -72,13 +72,14 @@ public class LeaderboardRowUI : MonoBehaviour
 
     // ======================== Avatar ========================
 
-    private void SetAvatarFromFlexData(FlexData avatarData)
+    private void SetAvatarFromFlexData(string avatarJson)
     {
-        if (avatarData == null) return;
+        if (string.IsNullOrEmpty(avatarJson)) return;
 
         try
         {
-            var jObj = avatarData.ToJObject();
+            // تبدیل استرینگ خام به JObject
+            var jObj = JObject.Parse(avatarJson);
             if (jObj == null) return;
 
             foreach (var prop in jObj.Properties())

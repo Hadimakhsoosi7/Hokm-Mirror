@@ -232,7 +232,6 @@ public partial class HokmGameSession
             requestData["ModeName"].asString = modeConfig.modeName;
             requestData["IsWinner"].asBool = isWinner;
 
-            // --- دیتای جدید: تعداد امتیازهای گرفته شده ---
             requestData["MyPoints"].asInt = myPoints;
 
             requestData["RewardAmount"].asInt = modeConfig.rewardAmount;
