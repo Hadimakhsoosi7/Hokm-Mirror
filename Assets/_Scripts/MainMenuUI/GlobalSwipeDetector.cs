@@ -1,4 +1,5 @@
 ﻿using UnityEngine;
+using System.Collections.Generic;
 
 public class GlobalSwipeDetector : MonoBehaviour
 {
@@ -8,11 +9,22 @@ public class GlobalSwipeDetector : MonoBehaviour
     [Header("References")]
     public FooterMenu footerMenu;
 
+    [Header("Blocking Panels")]
+    [Tooltip("وقتی هر کدام از این پنل‌ها فعال باشند، سوایپ کار نخواهد کرد")]
+    public List<GameObject> blockingPanels;
+
     private Vector2 touchStartPosition;
     private bool isSwiping = false;
 
     void Update()
     {
+        // چک می‌کنیم آیا هیچ‌کدام از پنل‌های مسدودکننده فعال هستند یا نه
+        if (IsAnyBlockingPanelActive())
+        {
+            isSwiping = false; // ریست کردن وضعیت در صورت باز شدن ناگهانی پنل
+            return; // خروج از آپدیت و نادیده گرفتن ورودی‌ها
+        }
+
         // برای اندروید و موس هر دو کار می‌کنه
         if (Input.GetMouseButtonDown(0))
         {
@@ -40,5 +52,19 @@ public class GlobalSwipeDetector : MonoBehaviour
                 }
             }
         }
+    }
+
+    // متد کمکی برای بررسی وضعیت پنل‌ها
+    private bool IsAnyBlockingPanelActive()
+    {
+        foreach (GameObject panel in blockingPanels)
+        {
+            // اگر پنل وجود داشت و فعال بود، مقدار true برمی‌گرداند
+            if (panel != null && panel.activeInHierarchy)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }
