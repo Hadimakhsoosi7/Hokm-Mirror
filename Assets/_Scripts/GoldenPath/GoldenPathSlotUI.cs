@@ -27,10 +27,8 @@ public class GoldenPathSlotUI : MonoBehaviour
     [SerializeField] private GameObject premiumLockIcon;
     [SerializeField] private Button premiumRewardButton;
 
-    // ----- این بخش اضافه شد -----
     private void Awake()
     {
-        // متصل کردن دکمه‌ها به توابع به صورت اتوماتیک
         if (freeRewardButton != null)
         {
             freeRewardButton.onClick.AddListener(OnClickFreeReward);
@@ -41,7 +39,6 @@ public class GoldenPathSlotUI : MonoBehaviour
             premiumRewardButton.onClick.AddListener(OnClickPremiumReward);
         }
     }
-    // ----------------------------
 
     public void Setup(int level, int currentLevel, bool hasGoldenPass, bool freeClaimed, bool premiumClaimed, GoldenPathRewardData visualData)
     {

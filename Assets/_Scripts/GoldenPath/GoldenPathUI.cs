@@ -163,30 +163,24 @@ public class GoldenPathUI : MonoBehaviour
 
     private System.Collections.IEnumerator ScrollToCurrentLevelCoroutine()
     {
-        // یک فریم صبر می‌کنیم تا یونیتی کانتنت را بسازد
         yield return new WaitForEndOfFrame();
         Canvas.ForceUpdateCanvases();
 
-        // ------------------ تغییر جدید اینجاست ------------------
-        // چک می‌کنیم آیا در حالت دیباگ هستیم یا می‌خواهیم لول واقعی سرور را بگیریم
         int targetLevel = 1;
 
         if (useDebugScroll)
         {
-            targetLevel = debugTargetLevel; // استفاده از عدد تستی شما
+            targetLevel = debugTargetLevel;
             Debug.Log($"[Debug Mode] Scrolling to test level: {targetLevel}");
         }
         else
         {
-            targetLevel = GoldenPathManager.Instance.CurrentLevel; // استفاده از دیتای واقعی بازی
+            targetLevel = GoldenPathManager.Instance.CurrentLevel;
         }
-        // --------------------------------------------------------
 
-        // جلوگیری از خطاهای احتمالی اعداد خارج از محدوده
         if (targetLevel < 1) targetLevel = 1;
         if (targetLevel > 30) targetLevel = 30;
 
-        // محاسبه درصد اسکرول
         float scrollFactor = (float)(targetLevel - 1) / 29f;
 
         if (isHorizontalScroll)

@@ -3,11 +3,10 @@
 public class DailyRewardDayUI : MonoBehaviour
 {
     [SerializeField] private GameObject lockIcon;
-    [SerializeField] private GameObject claimedIcon; // اضافه شدن آیکون دریافت شده
+    [SerializeField] private GameObject claimedIcon;
 
     public void Setup(DailyRewardManager.DayStatus status)
     {
-        // حالت پیش‌فرض: هر دو غیرفعال (برای روز جاری که هنوز دریافت نشده)
         bool isLocked = false;
         bool isClaimed = false;
 
@@ -20,7 +19,6 @@ public class DailyRewardDayUI : MonoBehaviour
             isClaimed = true;
         }
 
-        // اعمال تغییرات روی گیم‌ابجکت‌ها
         if (lockIcon != null) lockIcon.SetActive(isLocked);
         if (claimedIcon != null) claimedIcon.SetActive(isClaimed);
     }
