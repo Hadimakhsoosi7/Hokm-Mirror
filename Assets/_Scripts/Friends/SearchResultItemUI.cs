@@ -21,49 +21,50 @@ namespace Hokm.UI
 
         private void Awake()
         {
-            addButton.onClick.AddListener(OnAddClicked);
+            if (addButton != null)
+                addButton.onClick.AddListener(OnAddClicked);
         }
 
         public void Setup(TetraServer.Friends.SearchResult.Row row)
         {
             resultRow = row;
 
-            nameText.text = row.Info.Nickname;
-            statusText.text = row.Info.IsOnline ? "آنلاین" : "آفلاین";
-            statusText.color = row.Info.IsOnline ? Color.green : Color.gray;
+            if (nameText != null)
+                nameText.text = row.Info.Nickname;
 
-            // ✅ لود آواتار
+            if (statusText != null)
+            {
+                statusText.text = row.Info.IsOnline ? "آنلاین" : "آفلاین";
+                statusText.color = row.Info.IsOnline ? Color.green : Color.gray;
+            }
+
+            // لود آواتار با سیستم چندحالته
             SetAvatarFromAccountInfo(row.Info);
 
-            // Wire up ProfileButton
             if (profileButton != null)
-            {
                 profileButton.SetSearchResult(row);
-                Debug.Log($"[SearchResultItemUI] ✅ SetSearchResult called for '{row.Info.Nickname}'");
-            }
-            else
-            {
-                Debug.LogError("[SearchResultItemUI] ❌ profileButton is NULL!");
-            }
 
-            switch (row.State)
+            if (addButton != null)
             {
-                case TetraServer.FriendState.Accepted:
-                    addButton.GetComponentInChildren<Text>().text = "دوست است";
-                    addButton.interactable = false;
-                    break;
-                case TetraServer.FriendState.RequestPending:
-                    addButton.GetComponentInChildren<Text>().text = "درخواست ارسال شده";
-                    addButton.interactable = false;
-                    break;
-                case TetraServer.FriendState.Requested:
-                    addButton.GetComponentInChildren<Text>().text = "پذیرش درخواست";
-                    addButton.interactable = true;
-                    break;
-                default:
-                    addButton.GetComponentInChildren<Text>().text = "افزودن";
-                    addButton.interactable = true;
-                    break;
+                switch (row.State)
+                {
+                    case TetraServer.FriendState.Accepted:
+                        addButton.GetComponentInChildren<Text>().text = "دوست است";
+                        addButton.interactable = false;
+                        break;
+                    case TetraServer.FriendState.RequestPending:
+                        addButton.GetComponentInChildren<Text>().text = "درخواست ارسال شده";
+                        addButton.interactable = false;
+                        break;
+                    case TetraServer.FriendState.Requested:
+                        addButton.GetComponentInChildren<Text>().text = "پذیرش درخواست";
+                        addButton.interactable = true;
+                        break;
+                    default:
+                        addButton.GetComponentInChildren<Text>().text = "افزودن";
+                        addButton.interactable = true;
+                        break;
+                }
             }
         }
 
@@ -75,44 +76,62 @@ namespace Hokm.UI
             SetAvatarFromFlexData(info.Avatar);
         }
 
+        // سیستم هوشمند لود آواتار (پشتیبانی از فرمت‌های جدید و قدیمی سرور)
         private void SetAvatarFromFlexData(FlexData avatarData)
         {
             if (avatarData == null) return;
 
+            // ۱. تلاش اول: فرمت جدید (دارای کلید Selected)
+            string keyFromSelected = avatarData["Selected"].asString;
+            if (!string.IsNullOrEmpty(keyFromSelected))
+            {
+                SetAvatar(keyFromSelected);
+                return;
+            }
+
+            // ۲. تلاش دوم: فرمت متنی ساده
+            string asStringData = avatarData.asString;
+            if (!string.IsNullOrEmpty(asStringData) && !asStringData.StartsWith("{"))
+            {
+                SetAvatar(asStringData);
+                return;
+            }
+
+            // ۳. تلاش سوم: فرمت قدیمی JSON (دارای متغیر Boolean)
             try
             {
                 var jObj = avatarData.ToJObject();
-                if (jObj == null) return;
-
-                foreach (var prop in jObj.Properties())
+                if (jObj != null)
                 {
-                    if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
+                    foreach (var prop in jObj.Properties())
                     {
-                        SetAvatar(prop.Name);
-                        return;
+                        if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
+                        {
+                            SetAvatar(prop.Name);
+                            return;
+                        }
                     }
                 }
             }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"[SearchResultItemUI] Avatar parse error: {e.Message}");
-            }
+            catch { }
         }
 
         private void SetAvatar(string avatarKey)
         {
-            if (avatarImage == null || avatarDatabase == null) return;
-            if (string.IsNullOrEmpty(avatarKey)) return;
+            if (avatarDatabase == null || string.IsNullOrEmpty(avatarKey)) return;
 
             Sprite sprite = avatarDatabase.GetSprite(avatarKey);
-            if (sprite != null)
+            if (sprite != null && avatarImage != null)
+            {
                 avatarImage.sprite = sprite;
+            }
         }
 
         // ======================== Add Friend ========================
 
         private void OnAddClicked()
         {
+            if (addButton == null) return;
             addButton.interactable = false;
 
             if (resultRow.State == TetraServer.FriendState.Requested)
@@ -122,11 +141,9 @@ namespace Hokm.UI
                     if (result.status == TetraServer.Friends.Result.Status.Successful)
                     {
                         addButton.GetComponentInChildren<Text>().text = "دوست است";
-                        Debug.Log("درخواست دوستی پذیرفته شد");
                     }
                     else
                     {
-                        Debug.LogError($"خطا: {result.ErrorCode}");
                         addButton.interactable = true;
                     }
                 });
@@ -138,11 +155,9 @@ namespace Hokm.UI
                     if (result.status == TetraServer.Friends.Result.Status.Successful)
                     {
                         addButton.GetComponentInChildren<Text>().text = "درخواست ارسال شده";
-                        Debug.Log("درخواست دوستی ارسال شد");
                     }
                     else
                     {
-                        Debug.LogError($"خطا: {result.ErrorCode}");
                         addButton.interactable = true;
                     }
                 });

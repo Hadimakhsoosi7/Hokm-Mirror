@@ -49,8 +49,15 @@ namespace Hokm.UI
         public void Setup(TetraServer.Friends.Friend friendData)
         {
             friend = friendData;
-            nameText.text = friend.Info.Nickname;
-            onlineIndicator.SetActive(friend.Info.IsOnline);
+
+            // بررسی امن برای تکست
+            if (nameText != null)
+                nameText.text = friend.Info.Nickname;
+
+            if (onlineIndicator != null)
+                onlineIndicator.SetActive(friend.Info.IsOnline);
+
+            // لود آواتار با سیستم چندحالته
             SetAvatarFromAccountInfo(friend.Info);
 
             if (profileButton != null)
@@ -59,8 +66,11 @@ namespace Hokm.UI
 
         public void UpdateOnlineStatus(bool isOnline)
         {
-            onlineIndicator.SetActive(isOnline);
+            if (onlineIndicator != null)
+                onlineIndicator.SetActive(isOnline);
         }
+
+        // ======================== Avatar ========================
 
         private void SetAvatarFromAccountInfo(TetraServer.AccountInfo info)
         {
@@ -71,38 +81,68 @@ namespace Hokm.UI
         private void SetAvatarFromFlexData(FlexData avatarData)
         {
             if (avatarData == null) return;
+
+            // ۱. تلاش اول: فرمت جدید سرور (دارای کلید Selected)
+            string keyFromSelected = avatarData["Selected"].asString;
+            if (!string.IsNullOrEmpty(keyFromSelected))
+            {
+                SetAvatar(keyFromSelected);
+                return;
+            }
+
+            // ۲. تلاش دوم: فرمت متنی ساده
+            string asStringData = avatarData.asString;
+            if (!string.IsNullOrEmpty(asStringData) && !asStringData.StartsWith("{"))
+            {
+                SetAvatar(asStringData);
+                return;
+            }
+
+            // ۳. تلاش سوم: فرمت قدیمی JSON در سرور (متغیر Boolean)
             try
             {
                 var jObj = avatarData.ToJObject();
-                if (jObj == null) return;
-                foreach (var prop in jObj.Properties())
+                if (jObj != null)
                 {
-                    if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
+                    foreach (var prop in jObj.Properties())
                     {
-                        SetAvatar(prop.Name);
-                        return;
+                        if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
+                        {
+                            SetAvatar(prop.Name);
+                            return;
+                        }
                     }
                 }
             }
-            catch (Exception e) { Debug.LogWarning(e.Message); }
+            catch { }
         }
 
         private void SetAvatar(string avatarKey)
         {
             if (avatarImage == null || avatarDatabase == null || string.IsNullOrEmpty(avatarKey)) return;
+
             Sprite sprite = avatarDatabase.GetSprite(avatarKey);
-            if (sprite != null) avatarImage.sprite = sprite;
+            if (sprite != null)
+                avatarImage.sprite = sprite;
         }
+
+        // ======================== Remove Friend ========================
 
         private void OnRemoveClicked()
         {
+            if (removeButton == null) return;
             removeButton.interactable = false;
+
             TetraServer.Friends.RemoveFriend(friend.Info.AccountId, (result) =>
             {
                 if (result.status == TetraServer.Friends.Result.Status.Successful)
+                {
                     Destroy(gameObject);
+                }
                 else
+                {
                     removeButton.interactable = true;
+                }
             });
         }
     }

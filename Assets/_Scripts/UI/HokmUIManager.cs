@@ -359,7 +359,6 @@ public class HokmUIManager : MonoBehaviour
         int loser1 = (1 - winningTeam);
         int loser2 = (1 - winningTeam) + 2;
 
-        // ---------- محاسبه امتیاز نهایی تیم برنده و بازنده ----------
         int winningScore = (winningTeam == 0) ? session.Team0MatchScore : session.Team1MatchScore;
         int losingScore = (winningTeam == 0) ? session.Team1MatchScore : session.Team0MatchScore;
 
@@ -437,7 +436,6 @@ public class HokmUIManager : MonoBehaviour
                 losePanelLoserNames[1].text = l2Name;
             }
 
-            // نمایش امتیازها در پنل باخت
             if (losePanelWinnerScoreText != null) losePanelWinnerScoreText.text = winningScore.ToString();
             if (losePanelLoserScoreText != null) losePanelLoserScoreText.text = losingScore.ToString();
 
@@ -537,23 +535,33 @@ public class HokmUIManager : MonoBehaviour
     {
         if (avatarData == null || avatarDatabase == null) return null;
 
+        string keyFromSelected = avatarData["Selected"].asString;
+        if (!string.IsNullOrEmpty(keyFromSelected))
+        {
+            return avatarDatabase.GetSprite(keyFromSelected);
+        }
+
+        string asStringData = avatarData.asString;
+        if (!string.IsNullOrEmpty(asStringData) && !asStringData.StartsWith("{"))
+        {
+            return avatarDatabase.GetSprite(asStringData);
+        }
+
         try
         {
             var jObj = avatarData.ToJObject();
-            if (jObj == null) return null;
-
-            foreach (var prop in jObj.Properties())
+            if (jObj != null)
             {
-                if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
+                foreach (var prop in jObj.Properties())
                 {
-                    return avatarDatabase.GetSprite(prop.Name);
+                    if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
+                    {
+                        return avatarDatabase.GetSprite(prop.Name);
+                    }
                 }
             }
         }
-        catch (Exception e)
-        {
-            Debug.LogWarning($"[HokmUI] Avatar parse error: {e.Message}");
-        }
+        catch { }
 
         return null;
     }

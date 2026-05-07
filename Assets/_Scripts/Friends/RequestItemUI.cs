@@ -22,8 +22,8 @@ namespace Hokm.UI
 
         private void Awake()
         {
-            acceptButton.onClick.AddListener(OnAcceptClicked);
-            rejectButton.onClick.AddListener(OnRejectClicked);
+            if (acceptButton != null) acceptButton.onClick.AddListener(OnAcceptClicked);
+            if (rejectButton != null) rejectButton.onClick.AddListener(OnRejectClicked);
         }
 
         public void Setup(TetraServer.Friends.SearchResult.Row row, Action onHandledCallback)
@@ -31,9 +31,17 @@ namespace Hokm.UI
             requestRow = row;
             onHandled = onHandledCallback;
 
-            nameText.text = row.Info.Nickname;
+            // بررسی امن برای جلوگیری از کرش در صورت فراموش کردن متصل کردن در Inspector
+            if (nameText != null)
+            {
+                nameText.text = row.Info.Nickname;
+            }
+            else
+            {
+                Debug.LogError("🛑 [UI Error] 'nameText' is NOT assigned in the Inspector!");
+            }
 
-            // لود آواتار
+            // لود آواتار با سیستم چندحالته
             SetAvatarFromAccountInfo(row.Info);
 
             // ProfileButton
@@ -53,30 +61,44 @@ namespace Hokm.UI
         {
             if (avatarData == null) return;
 
+            // ۱. تلاش اول: فرمت جدید (دارای کلید Selected)
+            string keyFromSelected = avatarData["Selected"].asString;
+            if (!string.IsNullOrEmpty(keyFromSelected))
+            {
+                SetAvatar(keyFromSelected);
+                return;
+            }
+
+            // ۲. تلاش دوم: فرمت متنی ساده
+            string asStringData = avatarData.asString;
+            if (!string.IsNullOrEmpty(asStringData) && !asStringData.StartsWith("{"))
+            {
+                SetAvatar(asStringData);
+                return;
+            }
+
+            // ۳. تلاش سوم: فرمت قدیمی JSON (دارای متغیر Boolean)
             try
             {
                 var jObj = avatarData.ToJObject();
-                if (jObj == null) return;
-
-                foreach (var prop in jObj.Properties())
+                if (jObj != null)
                 {
-                    if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
+                    foreach (var prop in jObj.Properties())
                     {
-                        SetAvatar(prop.Name);
-                        return;
+                        if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
+                        {
+                            SetAvatar(prop.Name);
+                            return;
+                        }
                     }
                 }
             }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"[RequestItemUI] Avatar parse error: {e.Message}");
-            }
+            catch { }
         }
 
         private void SetAvatar(string avatarKey)
         {
-            if (avatarImage == null || avatarDatabase == null) return;
-            if (string.IsNullOrEmpty(avatarKey)) return;
+            if (avatarImage == null || avatarDatabase == null || string.IsNullOrEmpty(avatarKey)) return;
 
             Sprite sprite = avatarDatabase.GetSprite(avatarKey);
             if (sprite != null)
@@ -87,8 +109,8 @@ namespace Hokm.UI
 
         private void OnAcceptClicked()
         {
-            acceptButton.interactable = false;
-            rejectButton.interactable = false;
+            if (acceptButton != null) acceptButton.interactable = false;
+            if (rejectButton != null) rejectButton.interactable = false;
 
             TetraServer.Friends.AcceptFriendRequest(requestRow.Info.AccountId, (result) =>
             {
@@ -98,16 +120,16 @@ namespace Hokm.UI
                 }
                 else
                 {
-                    acceptButton.interactable = true;
-                    rejectButton.interactable = true;
+                    if (acceptButton != null) acceptButton.interactable = true;
+                    if (rejectButton != null) rejectButton.interactable = true;
                 }
             });
         }
 
         private void OnRejectClicked()
         {
-            acceptButton.interactable = false;
-            rejectButton.interactable = false;
+            if (acceptButton != null) acceptButton.interactable = false;
+            if (rejectButton != null) rejectButton.interactable = false;
 
             TetraServer.Friends.RejectFriendRequest(requestRow.Info.AccountId, (result) =>
             {
@@ -117,8 +139,8 @@ namespace Hokm.UI
                 }
                 else
                 {
-                    acceptButton.interactable = true;
-                    rejectButton.interactable = true;
+                    if (acceptButton != null) acceptButton.interactable = true;
+                    if (rejectButton != null) rejectButton.interactable = true;
                 }
             });
         }

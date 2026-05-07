@@ -184,27 +184,41 @@ public class MatchmakingManager : MonoBehaviour
 
     private Sprite GetAvatarSprite(FlexData avatarData)
     {
-        if (avatarData == null || avatarDatabase == null) return null;
+        if (avatarData == null || avatarDatabase == null)
+            return defaultAvatarSprite;
+
+        string keyFromSelected = avatarData["Selected"].asString;
+        if (!string.IsNullOrEmpty(keyFromSelected))
+        {
+            Sprite sprite = avatarDatabase.GetSprite(keyFromSelected);
+            if (sprite != null) return sprite;
+        }
+
+        string asStringData = avatarData.asString;
+        if (!string.IsNullOrEmpty(asStringData) && !asStringData.StartsWith("{"))
+        {
+            Sprite sprite = avatarDatabase.GetSprite(asStringData);
+            if (sprite != null) return sprite;
+        }
 
         try
         {
             var jObj = avatarData.ToJObject();
-            if (jObj == null) return null;
-
-            foreach (var prop in jObj.Properties())
+            if (jObj != null)
             {
-                if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
+                foreach (var prop in jObj.Properties())
                 {
-                    return avatarDatabase.GetSprite(prop.Name);
+                    if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
+                    {
+                        Sprite sprite = avatarDatabase.GetSprite(prop.Name);
+                        if (sprite != null) return sprite;
+                    }
                 }
             }
         }
-        catch (Exception e)
-        {
-            Debug.LogWarning($"[Matchmaking] Avatar parse error: {e.Message}");
-        }
+        catch { }
 
-        return null;
+        return defaultAvatarSprite;
     }
 
     private IEnumerator WaitForGameSession()

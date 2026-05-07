@@ -42,6 +42,7 @@ public class GoldenPathUI : MonoBehaviour
     [SerializeField] private int debugTargetLevel = 1;
 
     [Header("Top Info")]
+    [SerializeField] private TextMeshProUGUI rewardNumberText;
     [SerializeField] private TextMeshProUGUI progressText;
     [SerializeField] private Slider progressBar;
     [SerializeField] private TextMeshProUGUI totalPointsText;
@@ -118,6 +119,11 @@ public class GoldenPathUI : MonoBehaviour
 
         int currentLevel = GoldenPathManager.Instance.CurrentLevel;
         bool hasPass = GoldenPathManager.Instance.IsPremium;
+
+        if (rewardNumberText != null)
+        {
+            rewardNumberText.text = currentLevel.ToString();
+        }
 
         if (mainMenuGlowEffect != null)
         {
