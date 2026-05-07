@@ -2,18 +2,18 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using System.Collections;
 
-// ساختاری برای نگهداری ظاهر جوایز در اینسپکتور یونیتی
 [System.Serializable]
 public struct GoldenPathRewardData
 {
     [Header("Free Reward")]
     public Sprite freeRewardIcon;
-    public string freeRewardText; // مثلا: 100 یا X2
+    public string freeRewardText;
 
     [Header("Premium Reward")]
     public Sprite premiumRewardIcon;
-    public string premiumRewardText; // مثلا: 500 یا X5
+    public string premiumRewardText;
 }
 
 public class GoldenPathUI : MonoBehaviour
@@ -30,8 +30,16 @@ public class GoldenPathUI : MonoBehaviour
     [SerializeField] private Transform contentParent;
 
     [Header("Rewards Configuration")]
-    [Tooltip("دقیقا 30 المنت در اینجا بسازید و عکس‌ها و متن‌های هر مرحله را پر کنید")]
     public GoldenPathRewardData[] rewardsList = new GoldenPathRewardData[30];
+
+    [Header("Auto Scroll")]
+    [SerializeField] private ScrollRect scrollRect;
+    [SerializeField] private bool isHorizontalScroll = false;
+
+    [Header("Debug")]
+    [SerializeField] private bool useDebugScroll = false;
+    [Range(1, 30)]
+    [SerializeField] private int debugTargetLevel = 1;
 
     [Header("Top Info")]
     [SerializeField] private TextMeshProUGUI progressText;
@@ -78,6 +86,11 @@ public class GoldenPathUI : MonoBehaviour
         if (GoldenPathManager.Instance != null)
         {
             GoldenPathManager.Instance.Initialize();
+        }
+
+        if (gameObject.activeInHierarchy && scrollRect != null)
+        {
+            StartCoroutine(ScrollToCurrentLevelCoroutine());
         }
     }
 
@@ -133,7 +146,6 @@ public class GoldenPathUI : MonoBehaviour
             bool freeClaimed = GoldenPathManager.Instance.IsRewardClaimed(level, false);
             bool premiumClaimed = GoldenPathManager.Instance.IsRewardClaimed(level, true);
 
-            // اطلاعات ظاهری را از لیستی که در یونیتی تنظیم کردی می‌گیریم
             GoldenPathRewardData visualData = new GoldenPathRewardData();
             if (rewardsList != null && i < rewardsList.Length)
             {
@@ -147,5 +159,43 @@ public class GoldenPathUI : MonoBehaviour
     public void OnClickBuyPass()
     {
         GoldenPathManager.Instance.BuyGoldenPass();
+    }
+
+    private System.Collections.IEnumerator ScrollToCurrentLevelCoroutine()
+    {
+        // یک فریم صبر می‌کنیم تا یونیتی کانتنت را بسازد
+        yield return new WaitForEndOfFrame();
+        Canvas.ForceUpdateCanvases();
+
+        // ------------------ تغییر جدید اینجاست ------------------
+        // چک می‌کنیم آیا در حالت دیباگ هستیم یا می‌خواهیم لول واقعی سرور را بگیریم
+        int targetLevel = 1;
+
+        if (useDebugScroll)
+        {
+            targetLevel = debugTargetLevel; // استفاده از عدد تستی شما
+            Debug.Log($"[Debug Mode] Scrolling to test level: {targetLevel}");
+        }
+        else
+        {
+            targetLevel = GoldenPathManager.Instance.CurrentLevel; // استفاده از دیتای واقعی بازی
+        }
+        // --------------------------------------------------------
+
+        // جلوگیری از خطاهای احتمالی اعداد خارج از محدوده
+        if (targetLevel < 1) targetLevel = 1;
+        if (targetLevel > 30) targetLevel = 30;
+
+        // محاسبه درصد اسکرول
+        float scrollFactor = (float)(targetLevel - 1) / 29f;
+
+        if (isHorizontalScroll)
+        {
+            scrollRect.horizontalNormalizedPosition = scrollFactor;
+        }
+        else
+        {
+            scrollRect.verticalNormalizedPosition = 1f - scrollFactor;
+        }
     }
 }

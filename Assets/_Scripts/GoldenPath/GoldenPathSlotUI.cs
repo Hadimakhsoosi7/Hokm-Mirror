@@ -15,19 +15,34 @@ public class GoldenPathSlotUI : MonoBehaviour
     [SerializeField] private GameObject normalLine;
 
     [Header("Free Reward")]
-    [SerializeField] private Image freeRewardImage; // عکس جایزه رایگان
-    [SerializeField] private TextMeshProUGUI freeRewardAmountText; // متن جایزه رایگان
+    [SerializeField] private Image freeRewardImage;
+    [SerializeField] private TextMeshProUGUI freeRewardAmountText;
     [SerializeField] private GameObject freeCheckmark;
     [SerializeField] private Button freeRewardButton;
 
     [Header("Premium Reward")]
-    [SerializeField] private Image premiumRewardImage; // عکس جایزه طلایی
-    [SerializeField] private TextMeshProUGUI premiumRewardAmountText; // متن جایزه طلایی
+    [SerializeField] private Image premiumRewardImage;
+    [SerializeField] private TextMeshProUGUI premiumRewardAmountText;
     [SerializeField] private GameObject premiumCheckmark;
     [SerializeField] private GameObject premiumLockIcon;
     [SerializeField] private Button premiumRewardButton;
 
-    // دیتاهای ظاهری هم به ورودی‌های این تابع اضافه شد
+    // ----- این بخش اضافه شد -----
+    private void Awake()
+    {
+        // متصل کردن دکمه‌ها به توابع به صورت اتوماتیک
+        if (freeRewardButton != null)
+        {
+            freeRewardButton.onClick.AddListener(OnClickFreeReward);
+        }
+
+        if (premiumRewardButton != null)
+        {
+            premiumRewardButton.onClick.AddListener(OnClickPremiumReward);
+        }
+    }
+    // ----------------------------
+
     public void Setup(int level, int currentLevel, bool hasGoldenPass, bool freeClaimed, bool premiumClaimed, GoldenPathRewardData visualData)
     {
         _level = level;
@@ -42,7 +57,6 @@ public class GoldenPathSlotUI : MonoBehaviour
         if (normalLine != null) normalLine.SetActive(!isCurrentBoundary);
         if (darkOverlay != null) darkOverlay.SetActive(!isUnlocked);
 
-        // --- تنظیم عکس‌ها و متن‌های جایزه از روی اطلاعات تنظیم شده در یونیتی ---
         if (freeRewardImage != null && visualData.freeRewardIcon != null)
             freeRewardImage.sprite = visualData.freeRewardIcon;
 
@@ -54,7 +68,6 @@ public class GoldenPathSlotUI : MonoBehaviour
 
         if (premiumRewardAmountText != null)
             premiumRewardAmountText.text = visualData.premiumRewardText;
-        // ------------------------------------------------------------------------
 
         if (freeCheckmark != null) freeCheckmark.SetActive(freeClaimed);
         if (freeRewardButton != null)
