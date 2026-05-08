@@ -10,7 +10,10 @@ public class ChatRoomUI : MonoBehaviour
 
     [Header("Global Chat Panel")]
     [SerializeField] private GameObject globalChatPanel;
-    [SerializeField] private ChatRecyclerViewAdapter globalAdapter;
+
+    // ---> تغییر خط زیر <---
+    [SerializeField] private ChatScrollerController globalAdapter;
+
     [SerializeField] private Button openGlobalBtn;
     [SerializeField] private Button closeGlobalBtn;
     [SerializeField] private TMP_InputField globalMessageInput;
@@ -18,7 +21,10 @@ public class ChatRoomUI : MonoBehaviour
 
     [Header("Private Chat Panel (PV)")]
     [SerializeField] private GameObject privateChatPanel;
-    [SerializeField] private ChatRecyclerViewAdapter privateAdapter;
+
+    // ---> تغییر خط زیر <---
+    [SerializeField] private ChatScrollerController privateAdapter;
+
     [SerializeField] private TextMeshProUGUI privateHeaderTitle;
     [SerializeField] private Button closePrivateBtn;
     [SerializeField] private TMP_InputField privateMessageInput;
@@ -111,8 +117,8 @@ public class ChatRoomUI : MonoBehaviour
 
     private void OnRoomLeft()
     {
-        if (globalAdapter != null) globalAdapter.SetMessages(null);
-        if (privateAdapter != null) privateAdapter.SetMessages(null);
+        if (globalAdapter != null) globalAdapter.SetMessages(new System.Collections.Generic.List<TetraServer.ChatRoom.Message>());
+        if (privateAdapter != null) privateAdapter.SetMessages(new System.Collections.Generic.List<TetraServer.ChatRoom.Message>());
 
         globalChatPanel.SetActive(false);
         privateChatPanel.SetActive(false);

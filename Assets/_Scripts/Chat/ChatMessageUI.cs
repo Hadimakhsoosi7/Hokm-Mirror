@@ -4,8 +4,8 @@ using TMPro;
 using Tetra;
 using System;
 using System.Collections;
-
-public class ChatMessageUI : MonoBehaviour
+using EnhancedUI.EnhancedScroller;
+public class ChatMessageUI : EnhancedScrollerCellView
 {
     [SerializeField] private TextMeshProUGUI usernameText;
     [SerializeField] private TextMeshProUGUI messageText;
@@ -29,27 +29,15 @@ public class ChatMessageUI : MonoBehaviour
 
     private TetraServer.ChatRoom.Message message;
     private RectTransform rectTransform;
-
+    public TextMeshProUGUI GetMessageTextComponent() => messageText;
     void Awake()
     {
         rectTransform = GetComponent<RectTransform>();
     }
 
-    void OnEnable()
-    {
-        if (gameObject.activeInHierarchy)
-        {
-            StartCoroutine(RebuildLayoutNextFrame());
-        }
-    }
-
     public void Setup(TetraServer.ChatRoom.Message msg, bool isMyMessage)
     {
-        if (msg == null || msg.User == null)
-        {
-            Debug.LogWarning("ChatMessageUI.Setup: Message or User is null");
-            return;
-        }
+        if (msg == null || msg.User == null) return;
 
         message = msg;
 
@@ -71,13 +59,10 @@ public class ChatMessageUI : MonoBehaviour
             timeText.alignment = isMyMessage ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
         }
 
-        if (bubbleRect != null)
+        if (bubbleRect != null && bubbleRect.TryGetComponent<Image>(out var bgImage))
         {
-            if (bubbleRect.TryGetComponent<Image>(out var bgImage))
-                bgImage.color = isMyMessage ? myMessageColor : normalColor;
+            bgImage.color = isMyMessage ? myMessageColor : normalColor;
         }
-
-        //AlignBubble(isMyMessage);
 
         if (avatarImage != null)
         {
@@ -86,8 +71,7 @@ public class ChatMessageUI : MonoBehaviour
             if (!isMyMessage && avatarDatabase != null && !string.IsNullOrEmpty(msg.User.Avatar))
             {
                 var sprite = avatarDatabase.GetSprite(msg.User.Avatar);
-                if (sprite != null)
-                    avatarImage.sprite = sprite;
+                if (sprite != null) avatarImage.sprite = sprite;
             }
         }
 
@@ -98,81 +82,33 @@ public class ChatMessageUI : MonoBehaviour
             reportButton.gameObject.SetActive(!isMyMessage);
         }
 
-        if (gameObject.activeInHierarchy)
-        {
-            StartCoroutine(RebuildLayoutNextFrame());
-        }
-    }
-
-    /*private void AlignBubble(bool isMyMessage)
-    {
-        if (bubbleRect == null || rectTransform == null) return;
-        if (rectTransform.parent == null) return;
-
-        RectTransform parentRect = rectTransform.parent as RectTransform;
-        if (parentRect == null) return;
-
-        float parentWidth = parentRect.rect.width;
-        float bubbleWidth = parentWidth * bubbleWidthPercent;
-
-        Vector2 currentSize = bubbleRect.sizeDelta;
-
-        if (bubbleContainer != null)
-        {
-            bubbleContainer.anchorMin = new Vector2(0, 0);
-            bubbleContainer.anchorMax = new Vector2(1, 1);
-            bubbleContainer.pivot = new Vector2(0.5f, 0.5f);
-            bubbleContainer.offsetMin = new Vector2(0, 0);
-            bubbleContainer.offsetMax = new Vector2(0, 0);
-
-            if (isMyMessage)
-            {
-                bubbleRect.anchorMin = new Vector2(1, 0.5f);
-                bubbleRect.anchorMax = new Vector2(1, 0.5f);
-                bubbleRect.pivot = new Vector2(1, 0.5f);
-                bubbleRect.sizeDelta = new Vector2(bubbleWidth, currentSize.y);
-                bubbleRect.anchoredPosition = new Vector2(-sideMargin, 0);
-            }
-            else
-            {
-                bubbleRect.anchorMin = new Vector2(0, 0.5f);
-                bubbleRect.anchorMax = new Vector2(0, 0.5f);
-                bubbleRect.pivot = new Vector2(0, 0.5f);
-                bubbleRect.sizeDelta = new Vector2(bubbleWidth, currentSize.y);
-                bubbleRect.anchoredPosition = new Vector2(sideMargin, 0);
-            }
-        }
-        else
-        {
-            bubbleRect.sizeDelta = new Vector2(bubbleWidth, currentSize.y);
-        }
-    }*/
-
-    private IEnumerator RebuildLayoutNextFrame()
-    {
-        yield return new WaitForEndOfFrame();
-
-        if (this == null || !gameObject.activeInHierarchy) yield break;
-
-        if (bubbleRect != null)
-            LayoutRebuilder.ForceRebuildLayoutImmediate(bubbleRect);
-        if (rectTransform != null)
-            LayoutRebuilder.ForceRebuildLayoutImmediate(rectTransform);
+        // نکته: در EnhancedScroller نیازی به RebuildLayout در فریم بعدی نیست 
+        // چون خود اسکرولر سایزها را مدیریت میکند. اما اگر ContentSizeFitter داری،
+        // میتوانی متد Rebuild را در صورت نیاز اینجا صدا بزنی.
     }
 
     private string GetRelativeTime(TimeSpan timeSpan)
     {
-        double totalMinutes = timeSpan.TotalMinutes;
-        double totalHours = timeSpan.TotalHours;
-        double totalDays = timeSpan.TotalDays;
+        double totalMinutes = Math.Abs(timeSpan.TotalMinutes);
+        double totalHours = Math.Abs(timeSpan.TotalHours);
+        double totalDays = Math.Abs(timeSpan.TotalDays);
 
-        if (totalMinutes < 1) return "همین الان";
-        if (totalMinutes < 2) return "۱ دقیقه پیش";
-        if (totalMinutes < 60) return $"{ToPersianNumber((int)totalMinutes)} دقیقه پیش";
-        if (totalHours < 2) return "۱ ساعت پیش";
-        if (totalHours < 24) return $"{ToPersianNumber((int)totalHours)} ساعت پیش";
-        if (totalDays < 2) return "۱ روز پیش";
-        if (totalDays < 7) return $"{ToPersianNumber((int)totalDays)} روز پیش";
+        int mins = (int)totalMinutes;
+        int hours = (int)totalHours;
+        int days = (int)totalDays;
+
+        if (mins < 1)
+            return "همین الان";
+
+        if (mins < 60)
+            return mins == 1 ? "۱ دقیقه پیش" : $"{ToPersianNumber(mins)} دقیقه پیش";
+
+        if (hours < 24)
+            return hours == 1 ? "۱ ساعت پیش" : $"{ToPersianNumber(hours)} ساعت پیش";
+
+        if (days < 7)
+            return days == 1 ? "۱ روز پیش" : $"{ToPersianNumber(days)} روز پیش";
+
         return "خیلی وقت پیش";
     }
 
