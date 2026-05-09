@@ -1,6 +1,7 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using System;
 
 public class DailyRewardUI : MonoBehaviour
 {
@@ -94,7 +95,8 @@ public class DailyRewardUI : MonoBehaviour
         {
             for (int i = 0; i < daySlots.Length; i++)
             {
-                daySlots[i].Setup(DailyRewardManager.DayStatus.Claimed);
+                // در حالت تکمیل شده، قابلیت کلیک نیازی نیست
+                daySlots[i].Setup(DailyRewardManager.DayStatus.Claimed, null);
             }
 
             claimButton.gameObject.SetActive(true);
@@ -104,10 +106,14 @@ public class DailyRewardUI : MonoBehaviour
             return;
         }
 
+        // اکشنی که به اسلات‌ها پاس می‌دیم همون متد OnClaimClicked هست
+        // اما فقط در صورتی که جایزه‌ای در دسترس باشه
+        Action clickAction = manager.IsRewardAvailable ? OnClaimClicked : (Action)null;
+
         for (int i = 0; i < daySlots.Length; i++)
         {
             var status = manager.GetDayStatus(i + 1);
-            daySlots[i].Setup(status);
+            daySlots[i].Setup(status, clickAction);
         }
 
         if (manager.IsRewardAvailable)
