@@ -119,14 +119,20 @@ public class DailyRewardManager : MonoBehaviour
 
             if (cb.Success && cb.Value == "Success")
             {
-                IsRewardAvailable = false;
+                TetraServer.CheckSyncClientFlexData(() =>
+                {
+                    IsRewardAvailable = false;
 
-                DayReward reward = GetRewardForDay(dayAtRequest);
-                OnRewardClaimed?.Invoke(reward);
+                    DayReward reward = GetRewardForDay(dayAtRequest);
+                    OnRewardClaimed?.Invoke(reward);
 
-                if (dayAtRequest >= 7) OnAllRewardsClaimed?.Invoke();
+                    if (IsCompleted || CurrentDay > 7)
+                    {
+                        OnAllRewardsClaimed?.Invoke();
+                    }
 
-                CurrencyManager.Refresh();
+                    CurrencyManager.Refresh();
+                });
             }
             else
             {
