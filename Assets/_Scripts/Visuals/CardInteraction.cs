@@ -259,7 +259,7 @@ public class CardInteraction : MonoBehaviour,
     /// <summary>
     /// انیمیشن بازی کارت — از بیرون صدا بزن بعد از OnCardPlayed
     /// </summary>
-    public void AnimateToTable(Vector3 worldTargetPos, float duration = 0.3f, Action onComplete = null)
+    public void AnimateToTable(Vector3 worldTargetPos, float targetRotationZ, float duration = 0.3f, Action onComplete = null)
     {
         LeanTween.cancel(gameObject);
         LeanTween.scale(gameObject, Vector3.one, 0.1f);
@@ -270,6 +270,9 @@ public class CardInteraction : MonoBehaviour,
         LeanTween.moveLocal(gameObject, localTarget, duration)
             .setEase(LeanTweenType.easeInOutQuad)
             .setOnComplete(() => onComplete?.Invoke());
+
+        LeanTween.rotateZ(gameObject, targetRotationZ, duration)
+            .setEase(LeanTweenType.easeInOutQuad);
     }
 
     private void ReturnToHand()

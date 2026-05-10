@@ -253,7 +253,7 @@ public class CardDealAnimator : MonoBehaviour
 
         _tableCards.Add(interaction.gameObject);
 
-        interaction.AnimateToTable(slot.position, 0.3f, () =>
+        interaction.AnimateToTable(slot.position, slot.eulerAngles.z, 0.3f, () =>
         {
             StartCoroutine(RepositionHand(_localPlayerIndex));
         });
@@ -302,7 +302,7 @@ public class CardDealAnimator : MonoBehaviour
         GameObject cardObj = target.gameObject;
         LeanTween.cancel(cardObj);
         LeanTween.move(cardObj, slot.position, 0.3f).setEaseOutQuad();
-        LeanTween.rotateZ(cardObj, 0f, 0.2f).setEaseOutQuad();
+        LeanTween.rotateZ(cardObj, slot.eulerAngles.z, 0.2f).setEaseOutQuad();
         LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
 
         StartCoroutine(RepositionHand(playerIndex));
@@ -504,7 +504,7 @@ public class CardDealAnimator : MonoBehaviour
                 interaction.SetPlayable(false);
                 interaction.Deselect();
 
-                interaction.AnimateToTable(slot.position, 0.3f, () =>
+                interaction.AnimateToTable(slot.position, slot.eulerAngles.z, 0.3f, () =>
                 {
                     Destroy(interaction);
                 });
@@ -514,7 +514,9 @@ public class CardDealAnimator : MonoBehaviour
                 GameObject cardObj = target.gameObject;
                 LeanTween.cancel(cardObj);
                 LeanTween.move(cardObj, slot.position, 0.3f).setEaseOutQuad();
-                LeanTween.rotateZ(cardObj, 0f, 0.2f).setEaseOutQuad();
+
+                LeanTween.rotateZ(cardObj, slot.eulerAngles.z, 0.2f).setEaseOutQuad();
+
                 LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
             }
         }
