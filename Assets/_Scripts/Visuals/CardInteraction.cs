@@ -84,6 +84,11 @@ public class CardInteraction : MonoBehaviour,
         _originalLocalPos = newLocalPos;
         _selectedLocalPos = _originalLocalPos + Vector3.up * selectRiseAmount;
 
+        if (!_isDragging)
+        {
+            _originalSiblingIndex = _rt.GetSiblingIndex();
+        }
+
         if (!_isSelected && !_isDragging)
             _rt.localPosition = _originalLocalPos;
     }
@@ -189,7 +194,10 @@ public class CardInteraction : MonoBehaviour,
             _isDragging = true;
             _dragStartLocalPos = _isSelected ? _selectedLocalPos : _originalLocalPos;
 
-            _rt.SetAsLastSibling();
+            // 👈 تغییر مهم: ایندکس را اینجا و با آخرین تغییرات ذخیره می‌کنیم
+            _originalSiblingIndex = _rt.GetSiblingIndex();
+
+            _rt.SetAsLastSibling(); // کارت میاد روی همه
             LeanTween.cancel(gameObject);
             LeanTween.scale(gameObject, Vector3.one * dragScaleMultiplier, 0.1f);
             _canvasGroup.blocksRaycasts = false;

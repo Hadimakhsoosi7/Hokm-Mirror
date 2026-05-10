@@ -47,7 +47,7 @@ public class LeaderboardRowUI : MonoBehaviour
         }
         else
         {
-            deltaText.text = "—";
+            deltaText.text = "";
             deltaText.color = Color.gray;
         }
 
