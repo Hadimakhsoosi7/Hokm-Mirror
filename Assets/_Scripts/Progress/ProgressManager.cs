@@ -13,6 +13,9 @@ public static class ProgressManager
     public static int XP => TetraServer.ClientFlexData["Progress"]["XP"].asIntDef(0);
     public static int Trophy => TetraServer.ClientFlexData["Progress"]["Trophy"].asIntDef(0);
 
+    // اضافه شدن دسترسی سریع به لول فعلی
+    public static int CurrentLevel => GetLevelFromTotalXP(XP);
+
     public static void Init()
     {
         if (IsInitialized) return;
@@ -44,5 +47,31 @@ public static class ProgressManager
             OnTrophyChanged?.Invoke(Trophy);
             onComplete?.Invoke();
         });
+    }
+
+    // متدهای انتقال یافته برای محاسبه لول و XP
+    public static int GetTotalXpRequiredForLevel(int targetLevel)
+    {
+        if (targetLevel <= 1) return 0;
+
+        int L = targetLevel - 1;
+        return 50 * L * (L + 1);
+    }
+
+    public static int GetLevelFromTotalXP(int totalXP)
+    {
+        int level = 1;
+        while (true)
+        {
+            if (totalXP >= GetTotalXpRequiredForLevel(level + 1))
+            {
+                level++;
+            }
+            else
+            {
+                break;
+            }
+        }
+        return level;
     }
 }

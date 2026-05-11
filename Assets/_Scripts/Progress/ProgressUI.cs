@@ -1,14 +1,14 @@
 ﻿using UnityEngine;
 using TMPro;
-using UnityEngine.UI; 
+using UnityEngine.UI;
 
 public class ProgressUI : MonoBehaviour
 {
     [Header("UI References")]
-    [SerializeField] private TextMeshProUGUI levelText;     
-    [SerializeField] private TextMeshProUGUI xpText;        
-    [SerializeField] private TextMeshProUGUI trophyText;    
-    [SerializeField] private Slider xpSlider;               
+    [SerializeField] private TextMeshProUGUI levelText;
+    [SerializeField] private TextMeshProUGUI xpText;
+    [SerializeField] private TextMeshProUGUI trophyText;
+    [SerializeField] private Slider xpSlider;
 
     private void OnEnable()
     {
@@ -27,10 +27,11 @@ public class ProgressUI : MonoBehaviour
 
     private void UpdateXpUI(int totalXP)
     {
-        int currentLevel = GetLevelFromTotalXP(totalXP);
+        // دریافت محاسبات لول از ProgressManager
+        int currentLevel = ProgressManager.GetLevelFromTotalXP(totalXP);
 
-        int xpStartOfCurrentLevel = GetTotalXpRequiredForLevel(currentLevel);
-        int xpStartOfNextLevel = GetTotalXpRequiredForLevel(currentLevel + 1);
+        int xpStartOfCurrentLevel = ProgressManager.GetTotalXpRequiredForLevel(currentLevel);
+        int xpStartOfNextLevel = ProgressManager.GetTotalXpRequiredForLevel(currentLevel + 1);
 
         int currentXpProgress = totalXP - xpStartOfCurrentLevel;
         int xpNeededForLevelUp = xpStartOfNextLevel - xpStartOfCurrentLevel;
@@ -52,31 +53,6 @@ public class ProgressUI : MonoBehaviour
     {
         if (trophyText != null)
             trophyText.text = FormatNumber(amount);
-    }
-
-    private int GetTotalXpRequiredForLevel(int targetLevel)
-    {
-        if (targetLevel <= 1) return 0;
-
-        int L = targetLevel - 1;
-        return 50 * L * (L + 1);
-    }
-
-    private int GetLevelFromTotalXP(int totalXP)
-    {
-        int level = 1;
-        while (true)
-        {
-            if (totalXP >= GetTotalXpRequiredForLevel(level + 1))
-            {
-                level++;
-            }
-            else
-            {
-                break;
-            }
-        }
-        return level;
     }
 
     private string FormatNumber(int num)
