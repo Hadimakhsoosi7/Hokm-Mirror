@@ -65,8 +65,6 @@ public partial class HokmGameSession
         bool hakemIsLocal = (hakemIndex == MyPlayerIndex);
         OnDealBatch?.Invoke(hakemIndex, new List<Card>(firstFive), hakemIsLocal);
 
-        HokmAudioManager.Instance?.PlayCardDeal();
-
         yield return IEWait(firstFive.Count * 0.15f + 0.5f);
 
         SetPhase(GamePhase.ChoosingTrump);
@@ -109,8 +107,6 @@ public partial class HokmGameSession
 
                 bool isLocal = (pIdx == MyPlayerIndex);
                 OnDealBatch?.Invoke(pIdx, new List<Card>(cards), isLocal);
-
-                HokmAudioManager.Instance?.PlayCardDeal();
 
                 yield return IEWait(cards.Count * 0.15f + 0.2f);
             }
@@ -185,7 +181,6 @@ public partial class HokmGameSession
         int myTeam = players[MyPlayerIndex].TeamIndex;
         bool isWinner = (myTeam == winnerTeam);
 
-        // --- محاسبه تعداد دست‌هایی که تیم ما در این بازی گرفته است ---
         int myPoints = (myTeam == 0) ? team0MatchScore : team1MatchScore;
 
         if (isWinner)
@@ -199,7 +194,6 @@ public partial class HokmGameSession
 
         if (MatchmakingManager.CurrentMode != null)
         {
-            // ارسال مقدار myPoints به سرور
             RequestMatchReward(MatchmakingManager.CurrentMode, isWinner, myPoints);
         }
 
@@ -221,7 +215,6 @@ public partial class HokmGameSession
         FinishGame(finishInfo);
     }
 
-    // اضافه شدن myPoints به ورودی‌ها
     private void RequestMatchReward(GameModeConfig modeConfig, bool isWinner, int myPoints)
     {
         Entity economyEntity = TetraServer.EntityManager.GetEntity("Economy", "Manager");

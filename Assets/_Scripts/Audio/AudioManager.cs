@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 public class HokmAudioManager : MonoBehaviour
 {
@@ -39,8 +39,14 @@ public class HokmAudioManager : MonoBehaviour
         Debug.Log($"[Audio] Initialized. AudioSource: {audioSource != null}");
     }
 
+    // 👇 تغییرات در این بخش اعمال شده است 👇
+    public void PlayCardDeal()
+    {
+        // تولید یک عدد تصادفی بین 0.7 و 1.0
+        float randomPitch = Random.Range(0.95f, 1f);
+        PlaySound(cardDealSound, randomPitch);
+    }
 
-    public void PlayCardDeal() => PlaySound(cardDealSound);
     public void PlayCardPlay() => PlaySound(cardPlaySound);
     public void PlayCardCut() => PlaySound(cardCutSound);
     public void PlayTrumpSelected() => PlaySound(trumpSelectedSound);
@@ -49,13 +55,16 @@ public class HokmAudioManager : MonoBehaviour
     public void PlayWin() => PlaySound(winSound);
     public void PlayLose() => PlaySound(loseSound);
 
-    private void PlaySound(AudioClip clip)
+    // پارامتر pitch اضافه شد و مقدار پیش‌فرض آن 1 قرار داده شد
+    private void PlaySound(AudioClip clip, float pitch = 1f)
     {
         if (clip != null && audioSource != null)
         {
-            Debug.Log($"[Audio] Playing: {clip.name} | Volume: {audioSource.volume} | Enabled: {audioSource.enabled}");
+            // تنظیم Pitch قبل از پخش صدا
+            audioSource.pitch = pitch;
+
+            Debug.Log($"[Audio] Playing: {clip.name} | Pitch: {pitch} | Enabled: {audioSource.enabled}");
             audioSource.PlayOneShot(clip, 1f);
         }
     }
-
 }

@@ -102,7 +102,7 @@ public class CardDealAnimator : MonoBehaviour
 
     public IEnumerator DealCardsToPlayer(int playerIndex, List<Card> cards, bool faceUp)
     {
-        if (cards == null || cards.Count == 0)
+        if (cards == null || cards.Count == 0)
         {
             Debug.LogError("[DEAL] cards is null or empty!");
             yield break;
@@ -167,6 +167,9 @@ public class CardDealAnimator : MonoBehaviour
             LeanTween.moveLocal(cv.gameObject, localTarget, dealDuration).setEase(dealEase);
             LeanTween.scale(cv.gameObject, Vector3.one, dealDuration).setEase(dealEase);
             LeanTween.rotateZ(cv.gameObject, targetRot, dealDuration).setEase(dealEase);
+
+            // 👇 صدای پخش کارت دقیقاً اینجا فراخوانی می‌شود 👇
+            HokmAudioManager.Instance?.PlayCardDeal();
 
             yield return new WaitForSeconds(delayBetweenCards);
         }
