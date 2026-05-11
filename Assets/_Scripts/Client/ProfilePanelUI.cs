@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 using Tetra;
 using Tetra.Data;
@@ -6,9 +6,9 @@ using Newtonsoft.Json.Linq;
 using System;
 using RTLTMPro;
 
-using FriendState  = Tetra.TetraServer.FriendState;
-using AccountInfo  = Tetra.TetraServer.AccountInfo;
-using FriendEntry  = Tetra.TetraServer.Friends.Friend;
+using FriendState = Tetra.TetraServer.FriendState;
+using AccountInfo = Tetra.TetraServer.AccountInfo;
+using FriendEntry = Tetra.TetraServer.Friends.Friend;
 using SearchResult = Tetra.TetraServer.Friends.SearchResult;
 using FriendResult = Tetra.TetraServer.Friends.Result;
 
@@ -20,7 +20,7 @@ public class ProfilePanelUI : MonoBehaviour
     [Header("Profile Info")]
     [SerializeField] private RTLTextMeshPro nicknameText;
     [SerializeField] private RTLTextMeshPro levelText;
-    [SerializeField] private RTLTextMeshPro scoreText;
+    [SerializeField] private RTLTextMeshPro trophyText; // اضافه شدن تروفی
     [SerializeField] private Image avatarImage;
 
     [Header("Buttons")]
@@ -28,7 +28,7 @@ public class ProfilePanelUI : MonoBehaviour
     [SerializeField] private GameObject btnRemoveFriend;
     [SerializeField] private GameObject btnSendRequest;
     [SerializeField] private GameObject btnRequestSent;
-    [SerializeField] private Button avatarChangeButton; 
+    [SerializeField] private Button avatarChangeButton;
 
     [Header("Sub Panels")]
     [SerializeField] private GameObject avatarSelectionPanel;
@@ -67,8 +67,10 @@ public class ProfilePanelUI : MonoBehaviour
         targetAccountId = TetraServer.AccountId;
 
         SetNickname(TetraServer.Nickname);
-
         SetAvatar(ProfileManager.CurrentAvatarKey);
+
+        // نمایش لول و تروفی خودمان با استفاده از ProgressManager
+        SetProgress(ProgressManager.CurrentLevel, ProgressManager.Trophy);
 
         RefreshButtons(FriendState.NotRelate, true);
         profilePanel.SetActive(true);
@@ -78,11 +80,12 @@ public class ProfilePanelUI : MonoBehaviour
     {
         if (friend?.Info == null) return;
 
-        isSelfProfile   = false;
+        isSelfProfile = false;
         targetAccountId = friend.Info.AccountId;
 
         SetNickname(friend.Info.Nickname);
         SetAvatarFromAccountInfo(friend.Info);
+        SetProgressFromAccountInfo(friend.Info); // نمایش لول و تروفی دوست
         RefreshButtons(FriendState.Accepted, false);
 
         profilePanel.SetActive(true);
@@ -92,11 +95,12 @@ public class ProfilePanelUI : MonoBehaviour
     {
         if (row?.Info == null) return;
 
-        isSelfProfile   = false;
+        isSelfProfile = false;
         targetAccountId = row.Info.AccountId;
 
         SetNickname(row.Info.Nickname);
         SetAvatarFromAccountInfo(row.Info);
+        SetProgressFromAccountInfo(row.Info); // نمایش لول و تروفی جستجو
         RefreshButtons(row.State, false);
 
         profilePanel.SetActive(true);
@@ -106,12 +110,28 @@ public class ProfilePanelUI : MonoBehaviour
     {
         if (info == null) return;
 
-        isSelfProfile   = isSelf;
+        isSelfProfile = isSelf;
         targetAccountId = info.AccountId;
 
         SetNickname(info.Nickname);
         SetAvatarFromAccountInfo(info);
+        SetProgressFromAccountInfo(info); // نمایش لول و تروفی
         RefreshButtons(state, isSelfProfile);
+
+        profilePanel.SetActive(true);
+    }
+
+    public void ShowLeaderboardProfile(string accountId, string nickname, FlexData avatarData, FriendState state, int level, int trophy)
+    {
+        if (string.IsNullOrEmpty(accountId)) return;
+
+        isSelfProfile = false;
+        targetAccountId = accountId;
+
+        SetNickname(nickname);
+        SetAvatarFromFlexData(avatarData);
+        SetProgress(level, trophy); // لول و تروفی مخصوص لیدربورد
+        RefreshButtons(state, false);
 
         profilePanel.SetActive(true);
     }
@@ -224,29 +244,78 @@ public class ProfilePanelUI : MonoBehaviour
             avatarImage.sprite = sprite;
     }
 
-    // Avatar stored as FlexData JSON: {"avatar_cat_01": true}
+    // آپدیت همزمان لول و تروفی
+    private void SetProgress(int level, int trophy)
+    {
+        if (levelText != null)
+            levelText.text = level.ToString();
+
+        if (trophyText != null)
+            trophyText.text = trophy.ToString("N0"); // نمایش فرمت شده (مثلا 1,200)
+    }
+
+    private void SetProgressFromAccountInfo(AccountInfo info)
+    {
+        if (info == null || info.Avatar == null) return;
+
+        int level = 1;
+        int trophy = 0;
+
+        try
+        {
+            // استخراج تروفی و اکس‌پی از داخل FlexData آواتار دوستمان
+            trophy = info.Avatar["Trophy"].asIntDef(0);
+            int xp = info.Avatar["XP"].asIntDef(0);
+
+            level = ProgressManager.GetLevelFromTotalXP(xp);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[ProfilePanel] Could not read stats from avatar");
+        }
+
+        SetProgress(level, trophy);
+    }
+
     private void SetAvatarFromAccountInfo(AccountInfo info)
     {
         if (info?.Avatar == null) return;
         SetAvatarFromFlexData(info.Avatar);
     }
 
-
     private void SetAvatarFromFlexData(FlexData avatarData)
     {
         if (avatarData == null) return;
 
+        // ۱. تلاش اول: فرمت جدید سرور (دارای کلید Selected)
+        string keyFromSelected = avatarData["Selected"].asString;
+        if (!string.IsNullOrEmpty(keyFromSelected))
+        {
+            SetAvatar(keyFromSelected);
+            return;
+        }
+
+        // ۲. تلاش دوم: فرمت متنی ساده
+        string asStringData = avatarData.asString;
+        if (!string.IsNullOrEmpty(asStringData) && !asStringData.StartsWith("{"))
+        {
+            SetAvatar(asStringData);
+            return;
+        }
+
+        // ۳. تلاش سوم: فرمت قدیمی JSON در سرور (متغیر Boolean)
         try
         {
             var jObj = avatarData.ToJObject();
-            if (jObj == null) return;
-
-            foreach (var prop in jObj.Properties())
+            if (jObj != null)
             {
-                if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
+                foreach (var prop in jObj.Properties())
                 {
-                    SetAvatar(prop.Name);
-                    return;
+                    if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
+                    {
+                        SetAvatar(prop.Name);
+                        return;
+                    }
                 }
             }
         }
@@ -256,23 +325,8 @@ public class ProfilePanelUI : MonoBehaviour
         }
     }
 
-    public void ShowLeaderboardProfile(string accountId, string nickname, FlexData avatarData, FriendState state)
-    {
-        if (string.IsNullOrEmpty(accountId)) return;
-
-        isSelfProfile   = false;
-        targetAccountId = accountId;
-
-        SetNickname(nickname);
-        SetAvatarFromFlexData(avatarData);
-        RefreshButtons(state, false);
-
-        profilePanel.SetActive(true);
-    }
-
     // ========================  Static Helper  ========================
 
-    // Check friend state from local Members list
     public static FriendState GetFriendState(string accountId)
     {
         if (string.IsNullOrEmpty(accountId) || accountId == TetraServer.AccountId)

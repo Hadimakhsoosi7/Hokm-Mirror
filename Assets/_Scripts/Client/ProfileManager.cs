@@ -72,18 +72,14 @@ public static class ProfileManager
             return;
         }
 
+        // ۱. اول آواتار جدید را در دیتای شخصی (Client) خودمان ذخیره می‌کنیم
         TetraServer.ClientFlexData[AVATAR_CATEGORY][SELECTED_AVATAR_KEY].asString = avatarKey;
 
-        try 
-        {
-            FlexData serverAvatar = new FlexData();
-            serverAvatar["Selected"].asString = avatarKey;
-            TetraServer.SetAvatar(serverAvatar);
-        } 
-        catch(Exception e) { Debug.Log("Tetra SetAvatar internal call failed, ignoring..."); }
+        // ۲. حالا پکیج کامل (آواتار جدید + تروفی فعلی + اکس‌پی فعلی) را می‌سازیم و می‌فرستیم
+        SyncPublicProfile();
 
         OnAvatarChanged?.Invoke(avatarKey);
-        
+
         TetraServer.CheckSyncClientFlexData(() =>
         {
             Debug.Log($"[ProfileManager] Avatar Synced and Saved: {avatarKey}");
@@ -117,5 +113,27 @@ public static class ProfileManager
         {
             Debug.Log("[ProfileManager] ClientFlexData Synced");
         });
+    }
+
+    public static void SyncPublicProfile()
+    {
+        try
+        {
+            FlexData publicData = new FlexData();
+
+            // آواتارِ انتخابی (که همین الان آپدیت شد) را می‌گذاریم
+            publicData["Selected"].asString = CurrentAvatarKey;
+
+            // تروفی و اکس‌پی فعلی را هم کنارش می‌گذاریم تا پاک نشوند
+            publicData["Trophy"].asInt = ProgressManager.Trophy;
+            publicData["XP"].asInt = ProgressManager.XP;
+
+            // کل پکیج را به سرور می‌فرستیم
+            TetraServer.SetAvatar(publicData);
+        }
+        catch (Exception e)
+        {
+            Debug.Log("Tetra SetAvatar internal call failed, ignoring...");
+        }
     }
 }
