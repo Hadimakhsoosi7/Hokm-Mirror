@@ -1142,7 +1142,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &15886574
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4432,6 +4432,14 @@ MonoBehaviour:
   shopConfig: {fileID: 11400000, guid: 23f7f0e9f10348b44a76b2860653e383, type: 2}
   productSlots:
   - {fileID: 1103428708}
+  - {fileID: 1077222287}
+  - {fileID: 138852675}
+  - {fileID: 157277395}
+  - {fileID: 748124436}
+  - {fileID: 841472626}
+  - {fileID: 1875498106}
+  - {fileID: 2013363619}
+  - {fileID: 1962487240}
   statusText: {fileID: 1456759184}
 --- !u!114 &61671192
 MonoBehaviour:
@@ -7479,7 +7487,7 @@ RectTransform:
   m_AnchorMin: {x: 0.80957943, y: 0.8072354}
   m_AnchorMax: {x: 0.90693146, y: 0.8522318}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -1.2379456, y: 0}
+  m_SizeDelta: {x: -0.0000038146973, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &104960977
 MonoBehaviour:
@@ -7987,7 +7995,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 2527.851}
+  m_AnchoredPosition: {x: 0, y: -151.6709}
   m_SizeDelta: {x: 0, y: 5055.701}
   m_Pivot: {x: 0.5, y: 0.97}
 --- !u!114 &115735464
@@ -8582,7 +8590,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 95.75
+  m_fontSize: 86.15
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -8769,7 +8777,7 @@ RectTransform:
   m_AnchorMin: {x: 0.6836185, y: 0.12730046}
   m_AnchorMax: {x: 0.9863983, y: 0.87269956}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -1.7904353, y: 0}
+  m_SizeDelta: {x: -0.000015377998, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &134818811
 MonoBehaviour:
@@ -8971,6 +8979,17 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 4042966678612582452, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
   m_PrefabInstance: {fileID: 138852673}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &138852675 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4721162916768136498, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
+  m_PrefabInstance: {fileID: 138852673}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19683515d17f58146a01c5b8d44d6f39, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProductSlotUI
 --- !u!1 &144343070
 GameObject:
   m_ObjectHideFlags: 0
@@ -9932,6 +9951,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 1
   m_AspectRatio: 0.93010753
+--- !u!114 &157277395 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 3873029126186226883, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
+  m_PrefabInstance: {fileID: 157277391}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 157277393}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19683515d17f58146a01c5b8d44d6f39, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProductSlotUI
 --- !u!1 &158991366
 GameObject:
   m_ObjectHideFlags: 0
@@ -19451,7 +19481,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0}
   m_AnchorMax: {x: 0.5, y: 1}
   m_AnchoredPosition: {x: -655, y: 0}
-  m_SizeDelta: {x: 354.10614, y: 58}
+  m_SizeDelta: {x: 325.9733, y: 58}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &371820122
 MonoBehaviour:
@@ -20054,7 +20084,7 @@ RectTransform:
   m_AnchorMin: {x: 0.246875, y: 0.2939767}
   m_AnchorMax: {x: 0.753125, y: 0.61534977}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -6.438062, y: 0}
+  m_SizeDelta: {x: 0.000012934208, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &375706569
 MonoBehaviour:
@@ -25791,7 +25821,7 @@ RectTransform:
   m_AnchorMin: {x: 0.25757712, y: 0.16345507}
   m_AnchorMax: {x: 0.73463476, y: 0.23562998}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0.000017166138, y: 0}
+  m_SizeDelta: {x: 5.4578123, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &473614105
 MonoBehaviour:
@@ -30482,7 +30512,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 49.5
+  m_fontSize: 44.5
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -34608,7 +34638,7 @@ RectTransform:
   m_AnchorMin: {x: 0.083333336, y: 0.083333336}
   m_AnchorMax: {x: 0.9166667, y: 0.9166667}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -0.00001004498, y: 0}
+  m_SizeDelta: {x: 0.000015628835, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &653106106
 MonoBehaviour:
@@ -39335,6 +39365,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 1
   m_AspectRatio: 0.9301077
+--- !u!114 &748124436 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4632077825096363498, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
+  m_PrefabInstance: {fileID: 748124432}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 748124434}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19683515d17f58146a01c5b8d44d6f39, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProductSlotUI
 --- !u!1 &748165985
 GameObject:
   m_ObjectHideFlags: 0
@@ -41453,7 +41494,7 @@ RectTransform:
   m_AnchorMin: {x: 0.083333336, y: 0.083333336}
   m_AnchorMax: {x: 0.9166667, y: 0.9166667}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0.000028198618, y: 0}
+  m_SizeDelta: {x: -0.0000033577305, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &786600328
 MonoBehaviour:
@@ -43289,6 +43330,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 1
   m_AspectRatio: 0.93010753
+--- !u!114 &841472626 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7543855594433486656, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
+  m_PrefabInstance: {fileID: 841472622}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 841472624}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19683515d17f58146a01c5b8d44d6f39, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProductSlotUI
 --- !u!1 &843928743
 GameObject:
   m_ObjectHideFlags: 0
@@ -48669,7 +48721,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 86.75
+  m_fontSize: 78.05
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -52131,7 +52183,7 @@ RectTransform:
   m_AnchorMin: {x: 0.09306853, y: 0.8072354}
   m_AnchorMax: {x: 0.19042057, y: 0.8522318}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -1.2379563, y: 0}
+  m_SizeDelta: {x: -0.000013381243, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &995773054
 MonoBehaviour:
@@ -54198,7 +54250,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5711449, y: 0.05222223}
   m_AnchorMax: {x: 0.9688551, y: 0.94777775}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -1.5756003, y: 0}
+  m_SizeDelta: {x: -0.000033117987, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1035144357
 MonoBehaviour:
@@ -54792,7 +54844,7 @@ RectTransform:
   m_AnchorMin: {x: 0.7647975, y: 0.55579555}
   m_AnchorMax: {x: 0.85825545, y: 0.5989921}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -1.1884384, y: 0}
+  m_SizeDelta: {x: 0.00013065338, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1049526788
 MonoBehaviour:
@@ -56580,6 +56632,17 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 4042966678612582452, guid: 15211f42de44b9047962b9d7ba5c21e1, type: 3}
   m_PrefabInstance: {fileID: 1077222285}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1077222287 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 3580544822611382700, guid: 15211f42de44b9047962b9d7ba5c21e1, type: 3}
+  m_PrefabInstance: {fileID: 1077222285}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19683515d17f58146a01c5b8d44d6f39, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProductSlotUI
 --- !u!1 &1077571060
 GameObject:
   m_ObjectHideFlags: 0
@@ -69738,7 +69801,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5711449, y: 0.05222223}
   m_AnchorMax: {x: 0.9688551, y: 0.94777775}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -1.5756003, y: 0}
+  m_SizeDelta: {x: -0.000033117987, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1304757101
 MonoBehaviour:
@@ -79303,7 +79366,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5711449, y: 0.05222223}
   m_AnchorMax: {x: 0.968855, y: 0.94777775}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -1.5755978, y: 0}
+  m_SizeDelta: {x: -0.00003355043, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1486998577
 MonoBehaviour:
@@ -80556,7 +80619,7 @@ RectTransform:
   m_AnchorMin: {x: 0.083333336, y: 0.083333336}
   m_AnchorMax: {x: 0.9166667, y: 0.9166667}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0.000028101995, y: 0}
+  m_SizeDelta: {x: 0.000002913177, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1513723723
 MonoBehaviour:
@@ -83078,7 +83141,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 50.9
+  m_fontSize: 45.4
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -85304,7 +85367,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 87.65
+  m_fontSize: 78.85
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -87592,7 +87655,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1940084146}
   m_HandleRect: {fileID: 1940084145}
   m_Direction: 2
-  m_Value: 0.46999997
+  m_Value: 1
   m_Size: 0.29745352
   m_NumberOfSteps: 0
   m_OnValueChanged:
@@ -88038,7 +88101,7 @@ RectTransform:
   m_AnchorMin: {x: 0.14174455, y: 0.55579555}
   m_AnchorMax: {x: 0.23520249, y: 0.5989921}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -1.1884384, y: 0}
+  m_SizeDelta: {x: 0.00013065338, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1688926516
 MonoBehaviour:
@@ -88308,7 +88371,7 @@ RectTransform:
   m_AnchorMin: {x: 0.083333336, y: 0.083333336}
   m_AnchorMax: {x: 0.9166667, y: 0.9166667}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0.00007906125, y: 0}
+  m_SizeDelta: {x: -0.0000033577305, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1691337607
 MonoBehaviour:
@@ -90482,7 +90545,7 @@ RectTransform:
   m_AnchorMin: {x: 0.013601741, y: 0.12730046}
   m_AnchorMax: {x: 0.31638148, y: 0.87269956}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -1.7904017, y: 0}
+  m_SizeDelta: {x: 0.000014645979, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1746098555
 MonoBehaviour:
@@ -92942,7 +93005,7 @@ RectTransform:
   m_AnchorMin: {x: 0.34861013, y: 0.12730046}
   m_AnchorMax: {x: 0.6513899, y: 0.87269956}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -1.7904154, y: 0}
+  m_SizeDelta: {x: 0.000002413988, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1805088632
 MonoBehaviour:
@@ -97711,6 +97774,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 1
   m_AspectRatio: 0.9380054
+--- !u!114 &1875498106 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 621674189731096552, guid: 1126681087923e24a92fc3982180412a, type: 3}
+  m_PrefabInstance: {fileID: 1875498102}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1875498104}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19683515d17f58146a01c5b8d44d6f39, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProductSlotUI
 --- !u!1 &1876828575
 GameObject:
   m_ObjectHideFlags: 0
@@ -100686,7 +100760,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5711449, y: 0.052222382}
   m_AnchorMax: {x: 0.968855, y: 0.9477776}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -1.5755978, y: 0}
+  m_SizeDelta: {x: -0.0000030328501, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1939382123
 MonoBehaviour:
@@ -100772,8 +100846,8 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 244580519}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0.33019683}
-  m_AnchorMax: {x: 1, y: 0.6276504}
+  m_AnchorMin: {x: 0, y: 0.7025465}
+  m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 20, y: 20}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -100899,7 +100973,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 49.5
+  m_fontSize: 44.5
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -101729,6 +101803,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 1
   m_AspectRatio: 0.9380054
+--- !u!114 &1962487240 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 5330273517986880316, guid: bff656b841e5ef746b080d89a6fd9029, type: 3}
+  m_PrefabInstance: {fileID: 1962487236}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1962487238}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19683515d17f58146a01c5b8d44d6f39, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProductSlotUI
 --- !u!1 &1969585545
 GameObject:
   m_ObjectHideFlags: 0
@@ -103668,6 +103753,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 1
   m_AspectRatio: 0.93800557
+--- !u!114 &2013363619 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 5998770539925497587, guid: 2f6b3181f49757a4f8ac535294c1957c, type: 3}
+  m_PrefabInstance: {fileID: 2013363615}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2013363617}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19683515d17f58146a01c5b8d44d6f39, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProductSlotUI
 --- !u!1 &2014525630
 GameObject:
   m_ObjectHideFlags: 0
@@ -104462,7 +104558,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 58.4
+  m_fontSize: 52.05
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
