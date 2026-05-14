@@ -1,8 +1,9 @@
-﻿using UnityEngine;
-using UnityEngine.UI;
-using TMPro;
+﻿using System.Collections;
 using Tetra;
-using System.Collections;
+using TMPro;
+using UMI;
+using UnityEngine;
+using UnityEngine.UI;
 
 public class ChatRoomUI : MonoBehaviour
 {
@@ -10,29 +11,24 @@ public class ChatRoomUI : MonoBehaviour
 
     [Header("Global Chat Panel")]
     [SerializeField] private GameObject globalChatPanel;
-
-    // ---> تغییر خط زیر <---
     [SerializeField] private ChatScrollerController globalAdapter;
-
     [SerializeField] private Button openGlobalBtn;
     [SerializeField] private Button closeGlobalBtn;
-    [SerializeField] private TMP_InputField globalMessageInput;
+    [SerializeField] private MobileInputField globalMessageInput;
     [SerializeField] private Button globalSendButton;
 
     [Header("Private Chat Panel (PV)")]
     [SerializeField] private GameObject privateChatPanel;
-
-    // ---> تغییر خط زیر <---
     [SerializeField] private ChatScrollerController privateAdapter;
-
     [SerializeField] private TextMeshProUGUI privateHeaderTitle;
     [SerializeField] private Button closePrivateBtn;
-    [SerializeField] private TMP_InputField privateMessageInput;
+    [SerializeField] private MobileInputField privateMessageInput;
     [SerializeField] private Button privateSendButton;
 
     [Header("Private Chat Header Info")]
     [SerializeField] private Image privateHeaderAvatar;
     [SerializeField] private TextMeshProUGUI privateHeaderUsername;
+
     private Coroutine sendTimeoutCoroutine;
 
     void Awake()
@@ -43,6 +39,8 @@ public class ChatRoomUI : MonoBehaviour
             return;
         }
         Instance = this;
+
+        MobileInput.Init();
     }
 
     void Start()
@@ -57,10 +55,7 @@ public class ChatRoomUI : MonoBehaviour
         if (closePrivateBtn != null) closePrivateBtn.onClick.AddListener(CloseChatUI);
 
         if (globalSendButton != null) globalSendButton.onClick.AddListener(() => OnSendClicked(false));
-        if (globalMessageInput != null) globalMessageInput.onSubmit.AddListener((_) => OnSendClicked(false));
-
         if (privateSendButton != null) privateSendButton.onClick.AddListener(() => OnSendClicked(true));
-        if (privateMessageInput != null) privateMessageInput.onSubmit.AddListener((_) => OnSendClicked(true));
 
         if (ChatRoomManager.Instance != null)
         {
@@ -90,7 +85,10 @@ public class ChatRoomUI : MonoBehaviour
 
     public void OpenChat()
     {
-        if (openGlobalBtn != null) openGlobalBtn.gameObject.SetActive(false);
+        if (openGlobalBtn != null)
+        {
+            openGlobalBtn.interactable = false;
+        }
     }
 
     public void CloseChatUI()
@@ -98,7 +96,10 @@ public class ChatRoomUI : MonoBehaviour
         globalChatPanel.SetActive(false);
         privateChatPanel.SetActive(false);
 
-        if (openGlobalBtn != null) openGlobalBtn.gameObject.SetActive(true);
+        if (openGlobalBtn != null)
+        {
+            openGlobalBtn.interactable = true;
+        }
 
         ChatRoomManager.Instance.LeaveRoom();
     }
@@ -155,13 +156,16 @@ public class ChatRoomUI : MonoBehaviour
 
     private void OnSendClicked(bool isPrivate)
     {
-        TMP_InputField activeInput = isPrivate ? privateMessageInput : globalMessageInput;
+        MobileInputField activeInput = isPrivate ? privateMessageInput : globalMessageInput;
         Button activeSendBtn = isPrivate ? privateSendButton : globalSendButton;
 
         if (activeInput == null || activeSendBtn == null) return;
 
-        string text = activeInput.text.Trim();
+        string text = activeInput.Text.Trim();
         if (string.IsNullOrEmpty(text)) return;
+
+        activeInput.Text = "";
+        activeInput.SetFocus(true);
 
         activeSendBtn.interactable = false;
 
@@ -174,10 +178,10 @@ public class ChatRoomUI : MonoBehaviour
 
             if (activeSendBtn != null) activeSendBtn.interactable = true;
 
-            if (success && activeInput != null)
+            if (!success && activeInput != null)
             {
-                activeInput.text = "";
-                activeInput.ActivateInputField();
+                activeInput.Text = text;
+                activeInput.SetFocus(true);
             }
         });
     }
@@ -190,7 +194,10 @@ public class ChatRoomUI : MonoBehaviour
 
     public void OpenPrivateChat(string targetAccountId, string targetUsername, Sprite targetAvatar = null)
     {
-        if (openGlobalBtn != null) openGlobalBtn.gameObject.SetActive(false);
+        if (openGlobalBtn != null)
+        {
+            openGlobalBtn.interactable = false;
+        }
 
         if (privateHeaderUsername != null)
             privateHeaderUsername.text = targetUsername;

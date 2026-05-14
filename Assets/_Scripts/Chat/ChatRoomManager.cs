@@ -3,15 +3,16 @@ using System.Collections.Generic;
 using UnityEngine;
 using Tetra;
 using Tetra.Core;
+using UMI;
 
 public class ChatRoomManager : MonoBehaviour
 {
     public static ChatRoomManager Instance { get; private set; }
 
     [Header("Settings")]
-    [SerializeField] private string globalRoomId = "global_chat"; // تغییر نام برای وضوح
+    [SerializeField] private string globalRoomId = "global_chat";
     [SerializeField] private int maxMessages = 50;
-    [SerializeField] private float sendCooldown = 1f; // کمی سریع‌تر برای پی‌وی
+    [SerializeField] private float sendCooldown = 1f;
     [SerializeField] private int maxMessageLength = 200;
 
     public TetraServer.ChatRoom CurrentRoom { get; private set; }
@@ -19,7 +20,6 @@ public class ChatRoomManager : MonoBehaviour
     public int OnlineCount { get; private set; }
     public bool IsConnected => CurrentRoom != null;
     
-    // متغیر برای تشخیص اینکه در پی‌وی هستیم یا گلوبال
     public bool IsPrivateChat => CurrentRoom != null && CurrentRoom.Id != globalRoomId;
 
     public event Action<TetraServer.ChatRoom.Message> OnMessageReceived;
@@ -31,6 +31,8 @@ public class ChatRoomManager : MonoBehaviour
 
     void Awake()
     {
+        MobileInput.Init();
+
         if (Instance != null && Instance != this)
         {
             Destroy(gameObject);
@@ -40,24 +42,15 @@ public class ChatRoomManager : MonoBehaviour
         DontDestroyOnLoad(gameObject);
     }
 
-    void Start()
-    {
-        // شروع خودکار با چت گلوبال
-        //JoinRoom(globalRoomId);
-    }
-
     void OnDestroy()
     {
         LeaveRoom();
     }
 
-    // تغییر متد به حالت پارامتریک برای پذیرش RoomId های مختلف
     public void JoinRoom(string targetRoomId)
     {
-        // اگر همین الان در این روم هستیم، کاری نکن
         if (CurrentRoom != null && CurrentRoom.Id == targetRoomId) return;
 
-        // ابتدا از روم فعلی خارج شو
         if (IsConnected)
         {
             LeaveRoom(() => ActualJoin(targetRoomId));
@@ -93,12 +86,10 @@ public class ChatRoomManager : MonoBehaviour
         }, gameObject);
     }
 
-    // متد اختصاصی برای ورود به چت خصوصی با یک دوست
     public void JoinPrivateChat(string targetAccountId)
     {
         string myId = TetraServer.AccountId;
         
-        // تولید آی‌دی منحصر به فرد بر اساس آلفابت (برای اینکه هر دو نفر به یک آی‌دی برسند)
         string pvId = string.Compare(myId, targetAccountId) < 0 
             ? $"pv_{myId}_{targetAccountId}" 
             : $"pv_{targetAccountId}_{myId}";
@@ -106,7 +97,6 @@ public class ChatRoomManager : MonoBehaviour
         JoinRoom(pvId);
     }
 
-    // متد برای بازگشت سریع به چت گلوبال
     public void JoinGlobalChat()
     {
         JoinRoom(globalRoomId);

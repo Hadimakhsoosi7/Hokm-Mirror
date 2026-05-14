@@ -14,6 +14,8 @@ public class ChatScrollerController : MonoBehaviour, IEnhancedScrollerDelegate
     [SerializeField] private float minCellHeight = 120f;
     private List<TetraServer.ChatRoom.Message> messages = new List<TetraServer.ChatRoom.Message>();
 
+    private Dictionary<int, float> heightCache = new Dictionary<int, float>();
+
     void Awake()
     {
         scroller.Delegate = this;
@@ -22,14 +24,12 @@ public class ChatScrollerController : MonoBehaviour, IEnhancedScrollerDelegate
     public void SetMessages(List<TetraServer.ChatRoom.Message> newMessages)
     {
         messages = newMessages ?? new List<TetraServer.ChatRoom.Message>();
+        heightCache.Clear();
 
         scroller.ReloadData();
 
         if (messages.Count > 0)
         {
-            // تغییرات اینجاست: 
-            // scrollerOffset = 1f (یعنی پایین اسکرولر)
-            // cellOffset = 1f (یعنی پایین سلول پیام)
             scroller.JumpToDataIndex(messages.Count - 1, scrollerOffset: 1f, cellOffset: 1f);
         }
     }
@@ -41,6 +41,11 @@ public class ChatScrollerController : MonoBehaviour, IEnhancedScrollerDelegate
 
     public float GetCellViewSize(EnhancedScroller scroller, int dataIndex)
     {
+        if (heightCache.TryGetValue(dataIndex, out float cachedHeight))
+        {
+            return cachedHeight;
+        }
+
         var msg = messages[dataIndex];
         string textContent = msg.Body ?? "";
 
@@ -48,17 +53,13 @@ public class ChatScrollerController : MonoBehaviour, IEnhancedScrollerDelegate
         float maxBubbleWidth = scrollerWidth * 0.75f;
         float maxTextWidth = maxBubbleWidth - 30f;
 
-        TextMeshProUGUI tmpComponent = messagePrefab.GetMessageTextComponent();
-        Vector2 predictedSize = tmpComponent.GetPreferredValues(textContent, maxTextWidth, 0f);
+        Vector2 predictedSize = messagePrefab.GetMessageTextComponent().GetPreferredValues(textContent, maxTextWidth, 0f);
 
-        float textHeight = predictedSize.y;
-        float extraPadding = 80f;
+        float calculatedHeight = Mathf.Max(predictedSize.y + 80f, minCellHeight);
 
-        // ۱. ارتفاع کل را حساب می‌کنیم
-        float calculatedHeight = textHeight + extraPadding;
+        heightCache[dataIndex] = calculatedHeight;
 
-        // ۲. جادوی حداقل ارتفاع: هر کدام که بزرگتر بود را برمی‌گرداند
-        return Mathf.Max(calculatedHeight, minCellHeight);
+        return calculatedHeight;
     }
 
     public EnhancedScrollerCellView GetCellView(EnhancedScroller scroller, int dataIndex, int cellIndex)
@@ -72,5 +73,13 @@ public class ChatScrollerController : MonoBehaviour, IEnhancedScrollerDelegate
         cellView.name = $"ChatItem_{dataIndex}";
 
         return cellView;
+    }
+
+    public void ScrollToBottom()
+    {
+        if (scroller != null && messages != null && messages.Count > 0)
+        {
+            scroller.JumpToDataIndex(messages.Count - 1, scrollerOffset: 1f, cellOffset: 1f);
+        }
     }
 }

@@ -3,14 +3,15 @@ using UnityEngine.UI;
 using TMPro;
 using Tetra;
 using System;
-using System.Collections;
 using EnhancedUI.EnhancedScroller;
+using Newtonsoft.Json.Linq;
+
 public class ChatMessageUI : EnhancedScrollerCellView
 {
     [SerializeField] private TextMeshProUGUI usernameText;
     [SerializeField] private TextMeshProUGUI messageText;
     [SerializeField] private TextMeshProUGUI timeText;
-    [SerializeField] private Button reportButton;
+    [SerializeField] private Button messageClickButton;
     [SerializeField] private Image avatarImage;
     [SerializeField] private RectTransform bubbleRect;
 
@@ -29,7 +30,9 @@ public class ChatMessageUI : EnhancedScrollerCellView
 
     private TetraServer.ChatRoom.Message message;
     private RectTransform rectTransform;
+
     public TextMeshProUGUI GetMessageTextComponent() => messageText;
+
     void Awake()
     {
         rectTransform = GetComponent<RectTransform>();
@@ -70,21 +73,83 @@ public class ChatMessageUI : EnhancedScrollerCellView
 
             if (!isMyMessage && avatarDatabase != null && !string.IsNullOrEmpty(msg.User.Avatar))
             {
-                var sprite = avatarDatabase.GetSprite(msg.User.Avatar);
-                if (sprite != null) avatarImage.sprite = sprite;
+                SetAvatarFromString(msg.User.Avatar);
             }
         }
 
-        if (reportButton != null)
+        if (messageClickButton != null)
         {
-            reportButton.onClick.RemoveAllListeners();
-            reportButton.onClick.AddListener(OnReportClicked);
-            reportButton.gameObject.SetActive(!isMyMessage);
+            messageClickButton.onClick.RemoveAllListeners();
+
+            if (!isMyMessage)
+            {
+                messageClickButton.enabled = true;
+                messageClickButton.onClick.AddListener(OnMessageClicked);
+            }
+            else
+            {
+                messageClickButton.enabled = false;
+            }
+        }
+    }
+
+    private void OnMessageClicked()
+    {
+        if (message != null && MessageContextMenuUI.Instance != null)
+        {
+            // ما bubbleRect (حباب پیام) رو به عنوان نقطه هدف به منو می‌فرستیم
+            MessageContextMenuUI.Instance.OpenMenu(message, bubbleRect);
+        }
+    }
+
+    private void SetAvatarFromString(string avatarDataString)
+    {
+        if (string.IsNullOrEmpty(avatarDataString)) return;
+
+        if (!avatarDataString.StartsWith("{"))
+        {
+            SetAvatar(avatarDataString);
+            return;
         }
 
-        // نکته: در EnhancedScroller نیازی به RebuildLayout در فریم بعدی نیست 
-        // چون خود اسکرولر سایزها را مدیریت میکند. اما اگر ContentSizeFitter داری،
-        // میتوانی متد Rebuild را در صورت نیاز اینجا صدا بزنی.
+        try
+        {
+            var jObj = JObject.Parse(avatarDataString);
+
+            if (jObj["Selected"] != null)
+            {
+                string keyFromSelected = jObj["Selected"].ToString();
+                if (!string.IsNullOrEmpty(keyFromSelected))
+                {
+                    SetAvatar(keyFromSelected);
+                    return;
+                }
+            }
+
+            foreach (var prop in jObj.Properties())
+            {
+                if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
+                {
+                    SetAvatar(prop.Name);
+                    return;
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"Failed to parse avatar data in ChatMessageUI: {e.Message}");
+        }
+    }
+
+    private void SetAvatar(string avatarKey)
+    {
+        if (avatarImage == null || avatarDatabase == null || string.IsNullOrEmpty(avatarKey)) return;
+
+        Sprite sprite = avatarDatabase.GetSprite(avatarKey);
+        if (sprite != null)
+        {
+            avatarImage.sprite = sprite;
+        }
     }
 
     private string GetRelativeTime(TimeSpan timeSpan)
@@ -101,30 +166,15 @@ public class ChatMessageUI : EnhancedScrollerCellView
             return "همین الان";
 
         if (mins < 60)
-            return mins == 1 ? "۱ دقیقه پیش" : $"{ToPersianNumber(mins)} دقیقه پیش";
+            return $"{mins} دقیقه پیش";
 
         if (hours < 24)
-            return hours == 1 ? "۱ ساعت پیش" : $"{ToPersianNumber(hours)} ساعت پیش";
+            return $"{hours} ساعت پیش";
 
         if (days < 7)
-            return days == 1 ? "۱ روز پیش" : $"{ToPersianNumber(days)} روز پیش";
+            return $"{days} روز پیش";
 
         return "خیلی وقت پیش";
-    }
-
-    private string ToPersianNumber(int number)
-    {
-        string result = "";
-        string numStr = number.ToString();
-        foreach (char c in numStr)
-            result += (char)('۰' + (c - '0'));
-        return result;
-    }
-
-    private void OnReportClicked()
-    {
-        if (ChatRoomManager.Instance != null && message != null)
-            ChatRoomManager.Instance.ReportMessage(message);
     }
 
     public void ResetToDefault()
@@ -134,6 +184,6 @@ public class ChatMessageUI : EnhancedScrollerCellView
         if (timeText != null) timeText.text = "";
 
         if (avatarImage != null) avatarImage.gameObject.SetActive(false);
-        if (reportButton != null) reportButton.gameObject.SetActive(false);
+        if (messageClickButton != null) messageClickButton.enabled = false;
     }
 }
