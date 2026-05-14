@@ -6,6 +6,7 @@ using System;
 using EnhancedUI.EnhancedScroller;
 using Newtonsoft.Json.Linq;
 
+[RequireComponent(typeof(CanvasGroup))]
 public class ChatMessageUI : EnhancedScrollerCellView
 {
     [SerializeField] private TextMeshProUGUI usernameText;
@@ -30,19 +31,27 @@ public class ChatMessageUI : EnhancedScrollerCellView
 
     private TetraServer.ChatRoom.Message message;
     private RectTransform rectTransform;
+    private CanvasGroup canvasGroup;
+    private int currentDataIndex = -1;
 
     public TextMeshProUGUI GetMessageTextComponent() => messageText;
 
     void Awake()
     {
         rectTransform = GetComponent<RectTransform>();
+        canvasGroup = GetComponent<CanvasGroup>();
+        if (canvasGroup == null)
+            canvasGroup = gameObject.AddComponent<CanvasGroup>();
     }
 
-    public void Setup(TetraServer.ChatRoom.Message msg, bool isMyMessage)
+    public void Setup(TetraServer.ChatRoom.Message msg, bool isMyMessage, bool playAnimation = false, int dataIndex = -1)
     {
         if (msg == null || msg.User == null) return;
 
         message = msg;
+
+        bool isSameIndex = (currentDataIndex == dataIndex && dataIndex != -1);
+        currentDataIndex = dataIndex;
 
         if (usernameText != null)
         {
@@ -91,13 +100,58 @@ public class ChatMessageUI : EnhancedScrollerCellView
                 messageClickButton.enabled = false;
             }
         }
+
+        if (playAnimation)
+        {
+            if (!isSameIndex || !LeanTween.isTweening(bubbleRect.gameObject))
+            {
+                PlayAppleStyleAnimation();
+            }
+        }
+        else
+        {
+            bool isCurrentlyAnimating = bubbleRect != null && LeanTween.isTweening(bubbleRect.gameObject);
+
+            if (!isSameIndex || !isCurrentlyAnimating)
+            {
+                if (bubbleRect != null)
+                {
+                    LeanTween.cancel(bubbleRect.gameObject);
+                    bubbleRect.localScale = Vector3.one;
+                }
+                if (canvasGroup != null) canvasGroup.alpha = 1f;
+            }
+        }
+    }
+
+    private void PlayAppleStyleAnimation()
+    {
+        if (canvasGroup == null || bubbleRect == null) return;
+
+        // متوقف کردن انیمیشن‌های قبلی روی حباب
+        LeanTween.cancel(bubbleRect.gameObject);
+        LeanTween.cancel(canvasGroup.gameObject);
+
+        // تنظیمات اولیه مینیمال
+        bubbleRect.localScale = new Vector3(0.9f, 0.9f, 0.9f);
+        canvasGroup.alpha = 0f;
+
+        // زمان‌بندی کوتاه و سریع برای حس چابکی (Snappy)
+        float duration = 0.35f;
+
+        // انیمیشن تغییر سایز نرم بدون لرزش اضافه
+        LeanTween.scale(bubbleRect.gameObject, Vector3.one, duration)
+            .setEase(LeanTweenType.easeOutCubic);
+
+        // فید شدن همزمان و بسیار نرم
+        LeanTween.alphaCanvas(canvasGroup, 1f, duration * 0.8f)
+            .setEase(LeanTweenType.easeOutQuint);
     }
 
     private void OnMessageClicked()
     {
         if (message != null && MessageContextMenuUI.Instance != null)
         {
-            // ما bubbleRect (حباب پیام) رو به عنوان نقطه هدف به منو می‌فرستیم
             MessageContextMenuUI.Instance.OpenMenu(message, bubbleRect);
         }
     }
@@ -162,23 +216,17 @@ public class ChatMessageUI : EnhancedScrollerCellView
         int hours = (int)totalHours;
         int days = (int)totalDays;
 
-        if (mins < 1)
-            return "همین الان";
-
-        if (mins < 60)
-            return $"{mins} دقیقه پیش";
-
-        if (hours < 24)
-            return $"{hours} ساعت پیش";
-
-        if (days < 7)
-            return $"{days} روز پیش";
+        if (mins < 1) return "همین الان";
+        if (mins < 60) return $"{mins} دقیقه پیش";
+        if (hours < 24) return $"{hours} ساعت پیش";
+        if (days < 7) return $"{days} روز پیش";
 
         return "خیلی وقت پیش";
     }
 
     public void ResetToDefault()
     {
+        currentDataIndex = -1;
         if (usernameText != null) usernameText.text = "";
         if (messageText != null) messageText.text = "";
         if (timeText != null) timeText.text = "";

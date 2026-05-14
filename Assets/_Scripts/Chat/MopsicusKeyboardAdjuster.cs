@@ -67,7 +67,7 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
     // ---> متد جدید برای بستن دستی کیبورد <---
     public void CloseKeyboard()
     {
-        if (chatMobileInput != null && chatMobileInput.Visible)
+        if (chatMobileInput != null)
         {
             chatMobileInput.SetFocus(false);
         }
