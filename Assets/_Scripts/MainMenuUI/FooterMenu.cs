@@ -1,162 +1,299 @@
 ﻿using UnityEngine;
-using UnityEngine.EventSystems;
+using System.Collections.Generic;
 
-public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+public class FooterMenu : MonoBehaviour
 {
     [Header("Panels")]
-    public RectTransform homePanel;
     public RectTransform shopPanel;
+    public RectTransform homePanel;
     public RectTransform clanPanel;
 
     [Header("Animators")]
-    public Animator homeAnimator;
     public Animator shopAnimator;
+    public Animator homeAnimator;
     public Animator clanAnimator;
 
     [Header("Settings")]
     public float slideDuration = 0.3f;
-    public float swipeThreshold = 100f; // حداقل فاصله برای تشخیص swipe
+    public float swipeThreshold = 0.2f;
+    public float dragStartThreshold = 15f;
     public MainMenuButtons mainMenuButtons;
 
-    private int currentTab = 1; // 0: Shop, 1: Home, 2: Clan
+    [Header("Footer Animation")]
+    public RectTransform footerContainer;
+    public float footerVisibleY = 0f;
+    public float footerHiddenY = -300f;
+    public float footerSlideDuration = 0.15f;
+    private bool isFooterVisible = true;
+
+    [Header("Blocking Panels")]
+    public List<GameObject> blockingPanels;
+
+    [Header("Auto-Close Panels")]
+    public List<GameObject> autoClosePanels;
+
+    private int currentTab = 1;
     private float screenWidth;
-    private Vector2 dragStartPosition;
-    private bool isDragging = false;
+    private float canvasScaleFactor;
+
+    private Vector2 touchStartPosition;
+    private bool isTrackingTouch = false;
+    private bool isDraggingHorizontal = false;
+    private float currentDragOffset = 0f;
 
     void Start()
     {
         Canvas canvas = GetComponentInParent<Canvas>();
         screenWidth = canvas.GetComponent<RectTransform>().rect.width;
+        canvasScaleFactor = canvas.scaleFactor;
 
-        homePanel.anchoredPosition = Vector2.zero;
+        shopPanel.gameObject.SetActive(true);
         homePanel.gameObject.SetActive(true);
+        clanPanel.gameObject.SetActive(true);
 
-        shopPanel.anchoredPosition = new Vector2(-screenWidth, 0);
-        shopPanel.gameObject.SetActive(false);
+        UpdatePanelsPosition(0);
 
-        clanPanel.anchoredPosition = new Vector2(screenWidth, 0);
-        clanPanel.gameObject.SetActive(false);
+        if (homeAnimator) homeAnimator.enabled = false;
+        if (shopAnimator) shopAnimator.enabled = false;
+        if (clanAnimator) clanAnimator.enabled = false;
 
-        homeAnimator.enabled = false;
-        shopAnimator.enabled = false;
-        clanAnimator.enabled = false;
-    }
-
-    // شروع درگ (کشیدن)
-    public void OnBeginDrag(PointerEventData eventData)
-    {
-        dragStartPosition = eventData.position;
-        isDragging = true;
-    }
-
-    // حین درگ
-    public void OnDrag(PointerEventData eventData)
-    {
-        // اختیاری: می‌تونید پنل‌ها رو همزمان با کشیدن حرکت بدید
-        // فعلاً خالی می‌ذاریم
-    }
-
-    // پایان درگ
-    public void OnEndDrag(PointerEventData eventData)
-    {
-        if (!isDragging) return;
-        isDragging = false;
-
-        Vector2 dragDelta = eventData.position - dragStartPosition;
-        float horizontalSwipe = dragDelta.x;
-
-        // تشخیص swipe به چپ یا راست
-        if (Mathf.Abs(horizontalSwipe) > swipeThreshold)
+        if (footerContainer != null)
         {
-            if (horizontalSwipe > 0)
+            footerContainer.anchoredPosition = new Vector2(footerContainer.anchoredPosition.x, footerVisibleY);
+        }
+    }
+
+    void Update()
+    {
+        // چک کردن اینکه آیا باید فوتر مخفی باشد یا نه
+        bool shouldHideFooter = IsAnySubPanelOpen() || IsAnyAutoClosePanelOpen();
+
+        if (shouldHideFooter && isFooterVisible)
+        {
+            HideFooter();
+        }
+        else if (!shouldHideFooter && !isFooterVisible)
+        {
+            ShowFooter();
+        }
+
+        if (IsAnyBlockingPanelActive())
+        {
+            if (isDraggingHorizontal) ReleaseDrag();
+            isTrackingTouch = false;
+            return;
+        }
+
+        if (Input.GetMouseButtonDown(0))
+        {
+            touchStartPosition = Input.mousePosition;
+            isTrackingTouch = true;
+            isDraggingHorizontal = false;
+        }
+
+        if (Input.GetMouseButton(0))
+        {
+            if (isTrackingTouch)
             {
-                // Swipe به راست -> تب قبلی
-                SwipeToPrevious();
+                Vector2 delta = (Vector2)Input.mousePosition - touchStartPosition;
+
+                if (delta.magnitude > dragStartThreshold)
+                {
+                    isTrackingTouch = false;
+
+                    if (Mathf.Abs(delta.x) > Mathf.Abs(delta.y))
+                    {
+                        isDraggingHorizontal = true;
+                        touchStartPosition = Input.mousePosition;
+
+                        if (!shouldHideFooter)
+                        {
+                            LeanTween.cancel(shopPanel);
+                            LeanTween.cancel(homePanel);
+                            LeanTween.cancel(clanPanel);
+                        }
+                    }
+                }
             }
-            else
+
+            if (isDraggingHorizontal)
             {
-                // Swipe به چپ -> تب بعدی
-                SwipeToNext();
+                float dragDeltaX = (Input.mousePosition.x - touchStartPosition.x) / canvasScaleFactor;
+                currentDragOffset = dragDeltaX;
+
+                if (!shouldHideFooter)
+                {
+                    if (currentTab == 0 && dragDeltaX > 0) dragDeltaX /= 3f;
+                    if (currentTab == 2 && dragDeltaX < 0) dragDeltaX /= 3f;
+                    UpdatePanelsPosition(currentDragOffset);
+                }
+            }
+        }
+
+        if (Input.GetMouseButtonUp(0))
+        {
+            isTrackingTouch = false;
+            if (isDraggingHorizontal)
+            {
+                ReleaseDrag();
             }
         }
     }
 
-    public void SwipeToNext()
+    private void HideFooter()
     {
-        switch (currentTab)
-        {
-            case 0: // Shop -> Home
-                OpenTab(1);
-                break;
-            case 1: // Home -> Clan
-                OpenTab(2);
-                break;
-            case 2: // Clan (آخرین تب، می‌تونید کاری نکنید یا به اول برگرده)
-                // OpenTab(0); // اگر می‌خواهید چرخشی باشه
-                break;
-        }
+        if (footerContainer == null) return;
+        isFooterVisible = false;
+        LeanTween.cancel(footerContainer.gameObject);
+        LeanTween.value(footerContainer.gameObject, footerContainer.anchoredPosition.y, footerHiddenY, footerSlideDuration)
+            .setOnUpdate((float y) => {
+                footerContainer.anchoredPosition = new Vector2(footerContainer.anchoredPosition.x, y);
+            }).setEase(LeanTweenType.easeOutQuad);
     }
 
-    public void SwipeToPrevious()
+    private void ShowFooter()
     {
-        switch (currentTab)
-        {
-            case 0: // Shop (اولین تب)
-                // OpenTab(2); // اگر می‌خواهید چرخشی باشه
-                break;
-            case 1: // Home -> Shop
-                OpenTab(0);
-                break;
-            case 2: // Clan -> Home
-                OpenTab(1);
-                break;
-        }
+        if (footerContainer == null) return;
+        isFooterVisible = true;
+        LeanTween.cancel(footerContainer.gameObject);
+        LeanTween.value(footerContainer.gameObject, footerContainer.anchoredPosition.y, footerVisibleY, footerSlideDuration)
+            .setOnUpdate((float y) => {
+                footerContainer.anchoredPosition = new Vector2(footerContainer.anchoredPosition.x, y);
+            }).setEase(LeanTweenType.easeOutQuad);
     }
 
-    // متدهای کلیک (همان قبلی)
-    public void OnShopClicked() => OpenTab(0);
-    public void OnHomeClicked() => OpenTab(1);
-    public void OnClanClicked() => OpenTab(2);
-
-    void OpenTab(int tabIndex)
+    private bool IsAnySubPanelOpen()
     {
-        if (currentTab == tabIndex) return;
+        if (mainMenuButtons == null) return false;
 
-        if (mainMenuButtons != null)
-        {
-            mainMenuButtons.CloseAllSubPanels();
-        }
-
-        RectTransform oldPanel = GetPanel(currentTab);
-        RectTransform newPanel = GetPanel(tabIndex);
-
-        GetAnimator(currentTab).enabled = true;
-        GetAnimator(currentTab).SetTrigger("Reverse");
-        GetAnimator(tabIndex).enabled = true;
-        GetAnimator(tabIndex).SetTrigger("Forward");
-
-        float direction = tabIndex > currentTab ? 1 : -1;
-
-        newPanel.gameObject.SetActive(true);
-        newPanel.anchoredPosition = new Vector2(direction * screenWidth, 0);
-
-        LeanTween.moveX(oldPanel, -direction * screenWidth, slideDuration)
-                 .setEase(LeanTweenType.easeInOutQuad)
-                 .setOnComplete(() => oldPanel.gameObject.SetActive(false));
-
-        LeanTween.moveX(newPanel, 0, slideDuration)
-                 .setEase(LeanTweenType.easeInOutQuad);
-
-        currentTab = tabIndex;
+        return mainMenuButtons.gameTablesPanel.gameObject.activeSelf ||
+               mainMenuButtons.dorhamiPanel.gameObject.activeSelf ||
+               mainMenuButtons.privateTablePanel.gameObject.activeSelf;
     }
 
-    RectTransform GetPanel(int index)
+    private bool IsAnyAutoClosePanelOpen()
     {
-        return index == 0 ? shopPanel : index == 1 ? homePanel : clanPanel;
+        if (autoClosePanels == null) return false;
+
+        foreach (GameObject panel in autoClosePanels)
+        {
+            if (panel != null && panel.activeSelf) return true;
+        }
+        return false;
+    }
+
+    private void ReleaseDrag()
+    {
+        isDraggingHorizontal = false;
+        float thresholdDistance = screenWidth * swipeThreshold;
+
+        if (IsAnySubPanelOpen() || IsAnyAutoClosePanelOpen())
+        {
+            if (Mathf.Abs(currentDragOffset) > thresholdDistance)
+            {
+                if (IsAnySubPanelOpen()) mainMenuButtons.OnBackClicked();
+                CloseAutoClosePanels();
+            }
+
+            currentDragOffset = 0f;
+            return;
+        }
+
+        int previousTab = currentTab;
+
+        if (currentDragOffset > thresholdDistance && currentTab > 0)
+        {
+            currentTab--;
+        }
+        else if (currentDragOffset < -thresholdDistance && currentTab < 2)
+        {
+            currentTab++;
+        }
+
+        if (previousTab != currentTab)
+        {
+            TriggerAnimators(previousTab, currentTab);
+
+            if (UIAudioManager.Instance != null)
+                UIAudioManager.Instance.PlaySound("Swipe");
+        }
+
+        SnapToTab(currentTab);
+        currentDragOffset = 0f;
+    }
+
+    private void UpdatePanelsPosition(float offset)
+    {
+        shopPanel.anchoredPosition = new Vector2((0 - currentTab) * screenWidth + offset, 0);
+        homePanel.anchoredPosition = new Vector2((1 - currentTab) * screenWidth + offset, 0);
+        clanPanel.anchoredPosition = new Vector2((2 - currentTab) * screenWidth + offset, 0);
+    }
+
+    private void SnapToTab(int tabIndex)
+    {
+        float targetShopX = (0 - tabIndex) * screenWidth;
+        float targetHomeX = (1 - tabIndex) * screenWidth;
+        float targetClanX = (2 - tabIndex) * screenWidth;
+
+        LeanTween.moveX(shopPanel, targetShopX, slideDuration).setEase(LeanTweenType.easeOutCubic);
+        LeanTween.moveX(homePanel, targetHomeX, slideDuration).setEase(LeanTweenType.easeOutCubic);
+        LeanTween.moveX(clanPanel, targetClanX, slideDuration).setEase(LeanTweenType.easeOutCubic);
+    }
+
+    private void TriggerAnimators(int oldIndex, int newIndex)
+    {
+        Animator oldAnim = GetAnimator(oldIndex);
+        Animator newAnim = GetAnimator(newIndex);
+
+        if (oldAnim) { oldAnim.enabled = true; oldAnim.SetTrigger("Reverse"); }
+        if (newAnim) { newAnim.enabled = true; newAnim.SetTrigger("Forward"); }
     }
 
     Animator GetAnimator(int index)
     {
         return index == 0 ? shopAnimator : index == 1 ? homeAnimator : clanAnimator;
+    }
+
+    public void OnShopClicked() => OpenTab(0);
+    public void OnHomeClicked() => OpenTab(1);
+    public void OnClanClicked() => OpenTab(2);
+
+    private void OpenTab(int tabIndex)
+    {
+        if (currentTab == tabIndex) return;
+
+        CloseAutoClosePanels();
+        if (mainMenuButtons != null) mainMenuButtons.CloseAllSubPanels();
+
+        TriggerAnimators(currentTab, tabIndex);
+        currentTab = tabIndex;
+        SnapToTab(currentTab);
+
+        if (UIAudioManager.Instance != null)
+            UIAudioManager.Instance.PlaySound("Swipe");
+    }
+
+    private bool IsAnyBlockingPanelActive()
+    {
+        if (blockingPanels == null) return false;
+
+        foreach (GameObject panel in blockingPanels)
+        {
+            if (panel != null && panel.activeInHierarchy) return true;
+        }
+        return false;
+    }
+
+    private void CloseAutoClosePanels()
+    {
+        if (autoClosePanels == null) return;
+
+        foreach (GameObject panel in autoClosePanels)
+        {
+            if (panel != null && panel.activeSelf)
+            {
+                panel.SetActive(false);
+            }
+        }
     }
 }

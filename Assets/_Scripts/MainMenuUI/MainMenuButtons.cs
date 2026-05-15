@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 public class MainMenuButtons : MonoBehaviour
 {
@@ -37,6 +37,8 @@ public class MainMenuButtons : MonoBehaviour
 
         LeanTween.moveX(mainMenuPanel, -screenWidth, slideDuration).setEase(LeanTweenType.easeInOutQuad);
         LeanTween.moveX(gameTablesPanel, 0, slideDuration).setEase(LeanTweenType.easeInOutQuad);
+
+        PlayClickSound();
     }
 
     public void OnDorhamiClicked()
@@ -46,6 +48,8 @@ public class MainMenuButtons : MonoBehaviour
 
         LeanTween.moveX(mainMenuPanel, -screenWidth, slideDuration).setEase(LeanTweenType.easeInOutQuad);
         LeanTween.moveX(dorhamiPanel, 0, slideDuration).setEase(LeanTweenType.easeInOutQuad);
+
+        PlayClickSound();
     }
 
     public void OnPrivateTableClicked()
@@ -55,11 +59,14 @@ public class MainMenuButtons : MonoBehaviour
 
         LeanTween.moveX(mainMenuPanel, -screenWidth, slideDuration).setEase(LeanTweenType.easeInOutQuad);
         LeanTween.moveX(privateTablePanel, 0, slideDuration).setEase(LeanTweenType.easeInOutQuad);
+
+        PlayClickSound();
     }
 
     public void OnBackClicked()
     {
         LeanTween.moveX(mainMenuPanel, 0, slideDuration).setEase(LeanTweenType.easeInOutQuad);
+
         if (gameTablesPanel.gameObject.activeSelf)
         {
             LeanTween.moveX(gameTablesPanel, screenWidth, slideDuration)
@@ -72,17 +79,23 @@ public class MainMenuButtons : MonoBehaviour
                      .setEase(LeanTweenType.easeInOutQuad)
                      .setOnComplete(() => dorhamiPanel.gameObject.SetActive(false));
         }
-
         if (privateTablePanel.gameObject.activeSelf)
         {
             LeanTween.moveX(privateTablePanel, screenWidth, slideDuration)
                      .setEase(LeanTweenType.easeInOutQuad)
                      .setOnComplete(() => privateTablePanel.gameObject.SetActive(false));
         }
+
+        PlayClickSound();
     }
 
     public void CloseAllSubPanels()
     {
+        LeanTween.cancel(mainMenuPanel);
+        LeanTween.cancel(gameTablesPanel);
+        LeanTween.cancel(dorhamiPanel);
+        LeanTween.cancel(privateTablePanel);
+
         if (gameTablesPanel.gameObject.activeSelf)
         {
             gameTablesPanel.anchoredPosition = new Vector2(screenWidth, 0);
@@ -98,6 +111,15 @@ public class MainMenuButtons : MonoBehaviour
             privateTablePanel.anchoredPosition = new Vector2(screenWidth, 0);
             privateTablePanel.gameObject.SetActive(false);
         }
+
         mainMenuPanel.anchoredPosition = Vector2.zero;
+    }
+
+    private void PlayClickSound()
+    {
+        if (UIAudioManager.Instance != null)
+        {
+            UIAudioManager.Instance.PlaySound("Click");
+        }
     }
 }
