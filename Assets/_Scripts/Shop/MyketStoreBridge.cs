@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -94,20 +94,37 @@ public class MyketStoreBridge : MonoBehaviour, IStoreBridge
         _isInitialized = false;
         _isAvailable = false;
 
-        GameObject myketListener = new GameObject("MyketIABEventListener", typeof(MyketStoreBridge));
-        GameObject.DontDestroyOnLoad(myketListener.gameObject);
-        LogToFile("Created MyketIABEventListener GameObject");
+        // اصلاح ۱: جلوگیری از ساخت نمونه‌های تکراری. از همین گیم‌ابجکتی که اسکریپت رویش است استفاده می‌کنیم.
+        this.gameObject.name = "MyketIABEventListener";
+        DontDestroyOnLoad(this.gameObject);
+        LogToFile("Configured existing GameObject as MyketIABEventListener");
 
+        // اصلاح ۲: ثبت امن ایونت‌ها برای جلوگیری از اجرای چندباره (اول کم می‌کنیم، بعد اضافه می‌کنیم)
+        IABEventManager.billingNotSupportedEvent -= Myket_billingNotSupportedEvent;
         IABEventManager.billingNotSupportedEvent += Myket_billingNotSupportedEvent;
+
+        IABEventManager.billingSupportedEvent -= Myket_billingSupportedEvent;
         IABEventManager.billingSupportedEvent += Myket_billingSupportedEvent;
+
+        IABEventManager.purchaseSucceededEvent -= Myket_purchaseSucceededEvent;
         IABEventManager.purchaseSucceededEvent += Myket_purchaseSucceededEvent;
+
+        IABEventManager.purchaseFailedEvent -= Myket_purchaseFailedEvent;
         IABEventManager.purchaseFailedEvent += Myket_purchaseFailedEvent;
+
+        IABEventManager.consumePurchaseSucceededEvent -= Myket_consumePurchaseSucceededEvent;
         IABEventManager.consumePurchaseSucceededEvent += Myket_consumePurchaseSucceededEvent;
+
+        IABEventManager.consumePurchaseFailedEvent -= Myket_consumePurchaseFailedEvent;
         IABEventManager.consumePurchaseFailedEvent += Myket_consumePurchaseFailedEvent;
+
+        IABEventManager.queryInventorySucceededEvent -= Myket_queryInventorySucceededEvent;
         IABEventManager.queryInventorySucceededEvent += Myket_queryInventorySucceededEvent;
+
+        IABEventManager.queryInventoryFailedEvent -= Myket_queryInventoryFailedEvent;
         IABEventManager.queryInventoryFailedEvent += Myket_queryInventoryFailedEvent;
 
-        LogToFile("Event handlers registered");
+        LogToFile("Event handlers registered safely");
 
         try
         {

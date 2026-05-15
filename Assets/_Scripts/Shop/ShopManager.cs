@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using Tetra;
-using Tetra.Data; // اضافه شده برای FlexData
+using Tetra.Data;
 
 public static class ShopManager
 {
     public static event Action<List<ShopProduct>> OnProductsLoaded;
     public static event Action<PurchaseResult> OnPurchaseCompleted;
 
+    private static MyketStoreBridge _cachedBridge;
     public static bool IsInitialized { get; private set; }
     public static List<ShopProduct> Products { get; private set; } = new List<ShopProduct>();
 
@@ -31,8 +32,6 @@ public static class ShopManager
     public class ShopProduct
     {
         public string productId;
-        // در صورت نیاز مقادیر سکه و کش را باید از طریق KeyEntitys دیتای محصول استخراج کنید
-        // فعلا برای سادگی نگه داشته شده است
         public int coinAmount; 
         public int cashAmount;
         public bool isPurchased;
@@ -48,12 +47,10 @@ public static class ShopManager
 
     private static MyketStoreBridge GetMyketBridge()
     {
-        GameObject listener = GameObject.Find("MyketIABEventListener");
-        if (listener != null)
-        {
-            return listener.GetComponent<MyketStoreBridge>();
-        }
-        return GameObject.FindObjectOfType<MyketStoreBridge>();
+        if (_cachedBridge != null) return _cachedBridge;
+
+        _cachedBridge = GameObject.FindObjectOfType<MyketStoreBridge>();
+        return _cachedBridge;
     }
 
     public static void LoadProducts(Action<bool, string> onComplete = null)
@@ -67,7 +64,6 @@ public static class ShopManager
             return;
         }
 
-        // بررسی می‌کنیم که آیا محصولات توسط خود TetraServer دریافت شده‌اند یا خیر
         if (TetraServer.Market.ShopProducts != null)
         {
             Products.Clear();
@@ -76,9 +72,7 @@ public static class ShopManager
                 Products.Add(new ShopProduct
                 {
                     productId = tetraProduct.ProductId,
-                    // اگر قیمت تومانی یا دلاری مهم است، می‌توانید اینجا ست کنید:
-                    // localizedPrice = tetraProduct.IRR_Price.ToString(), 
-                    isPurchased = false // وضعیت خرید باید از موجودی کاربر چک شود
+                    isPurchased = false 
                 });
             }
 
@@ -98,7 +92,6 @@ public static class ShopManager
     {
         LogToFile($"=== PurchaseProduct: {productId} ===");
 
-        // 1. پیدا کردن محصول در لیست محصولات فریم‌ورک
         var tetraProduct = TetraServer.Market.ShopProducts?.Find(p => p.ProductId == productId);
         if (tetraProduct == null)
         {
@@ -117,15 +110,13 @@ public static class ShopManager
 
         LogToFile("1. Calling TetraServer PreOrder...");
 
-        // 2. ایجاد پیش‌فاکتور (PreOrder) در سرور
-        FlexData emptyFlexData = new FlexData(); // دیتای اضافه (در صورت نیاز)
+        FlexData emptyFlexData = new FlexData(); 
         
         TetraServer.Market.PreOrder(tetraProduct, emptyFlexData, 
             (TetraServer.Market.Purchase preOrderPurchase) =>
             {
                 LogToFile($"PreOrder Success. OrderId: {preOrderPurchase.OrderId}. Opening Myket...");
 
-                // 3. باز کردن درگاه پرداخت مایکت
                 bridge.PurchaseProduct(productId, payload, (transaction) =>
                 {
                     LogToFile($"Myket callback - Status: {transaction.status}");
@@ -134,7 +125,6 @@ public static class ShopManager
                     {
                         LogToFile("Myket Purchase successful. Validating with server...");
                         
-                        // 4. اعتبارسنجی رسید با سرور (ValidPurchase)
                         ValidateOnServer(preOrderPurchase.OrderId, transaction.receipt, productId, onComplete);
                     }
                     else
@@ -166,7 +156,6 @@ public static class ShopManager
             {
                 LogToFile("SUCCESS: Purchase Validated on Server. Executing Consume...");
 
-                // اگر محصول مصرفی است (سکه، جم)، در سرور متد Consume آن را صدا می‌زنیم
                 TetraServer.Market.TransActConsume(orderId, () =>
                 {
                     LogToFile("SUCCESS: Transaction Consumed on Server.");
