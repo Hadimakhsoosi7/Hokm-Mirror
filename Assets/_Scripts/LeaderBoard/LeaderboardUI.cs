@@ -3,7 +3,6 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using Tetra;
-using RTLTMPro; // اگر برای کلمه "پایان رقابت" از فونت فارسی استفاده می‌کنی
 
 public class LeaderboardUI : MonoBehaviour
 {
@@ -16,22 +15,27 @@ public class LeaderboardUI : MonoBehaviour
     [SerializeField] private Button closeButton;
 
     [Header("Tabs")]
-    [SerializeField] private Button globalTabBtn;
+    [SerializeField] private Button monthlyTabBtn;
     [SerializeField] private Button weeklyTabBtn;
     [SerializeField] private Button dailyTabBtn;
 
     [Header("Timer")]
-    [SerializeField] private TextMeshProUGUI timerText; // متن نمایش تایمر
+    [SerializeField] private TextMeshProUGUI timerText;
+
+    [Header("Top 3 Podium UI")]
+    [SerializeField] private LeaderboardTopRankUI rank1Holder;
+    [SerializeField] private LeaderboardTopRankUI rank2Holder;
+    [SerializeField] private LeaderboardTopRankUI rank3Holder;
 
     private bool _needsRefresh = false;
-    private string _currentTab = "global"; // ذخیره تب فعلی برای محاسبه تایمر
+    private string _currentTab = "monthly";
 
     private void Awake()
     {
         if (openButton != null) openButton.onClick.AddListener(OpenPanel);
         if (closeButton != null) closeButton.onClick.AddListener(ClosePanel);
 
-        if (globalTabBtn != null) globalTabBtn.onClick.AddListener(() => SwitchTab("global", 0));
+        if (monthlyTabBtn != null) monthlyTabBtn.onClick.AddListener(() => SwitchTab("monthly", 0));
         if (weeklyTabBtn != null) weeklyTabBtn.onClick.AddListener(() => SwitchTab("weekly", 1));
         if (dailyTabBtn != null) dailyTabBtn.onClick.AddListener(() => SwitchTab("daily", 2));
 
@@ -59,7 +63,7 @@ public class LeaderboardUI : MonoBehaviour
     public void OpenPanel()
     {
         if (panel != null) panel.SetActive(true);
-        SwitchTab("global", 0);
+        SwitchTab("monthly", 0);
     }
 
     public void ClosePanel()
@@ -69,37 +73,74 @@ public class LeaderboardUI : MonoBehaviour
 
     private void SwitchTab(string boardType, int index)
     {
-        _currentTab = boardType; // تب فعلی را ذخیره می‌کنیم
+        _currentTab = boardType;
 
-        if (globalTabBtn != null) globalTabBtn.gameObject.SetActive(index != 0);
+        if (monthlyTabBtn != null) monthlyTabBtn.gameObject.SetActive(index != 0);
         if (weeklyTabBtn != null) weeklyTabBtn.gameObject.SetActive(index != 1);
         if (dailyTabBtn != null) dailyTabBtn.gameObject.SetActive(index != 2);
 
-        foreach (Transform child in content) Destroy(child.gameObject);
-        if (emptyMessage != null) emptyMessage.SetActive(false);
-
-        // برای تب گلوبال تایمر را مخفی یا خط تیره می‌کنیم
-        if (timerText != null)
-        {
-            if (_currentTab == "global")
-                timerText.text = "رقابت دائمی";
-        }
+        ResetPodiumAndList();
 
         LeaderboardManager.Instance.FetchLeaderboard(boardType);
     }
 
+    private void ResetPodiumAndList()
+    {
+        foreach (Transform child in content) Destroy(child.gameObject);
+
+        if (emptyMessage != null) emptyMessage.SetActive(false);
+
+        // مخفی کردن پیش‌فرض المان‌های ۳ نفر برتر تا زمان لود دیتای جدید
+        if (rank1Holder != null) rank1Holder.gameObject.SetActive(false);
+        if (rank2Holder != null) rank2Holder.gameObject.SetActive(false);
+        if (rank3Holder != null) rank3Holder.gameObject.SetActive(false);
+    }
+
     private void RefreshList()
     {
+        // ۱. پاکسازی لیست اسکرول (رتبه‌های ۴ به بعد)
         foreach (Transform child in content) Destroy(child.gameObject);
 
         var rows = LeaderboardManager.Instance.Rows;
 
         if (emptyMessage != null) emptyMessage.SetActive(rows.Count == 0);
 
+        // ۲. ابتدا هر ۳ جایگاه اختصاصی را غیرفعال می‌کنیم
+        if (rank1Holder != null) rank1Holder.gameObject.SetActive(false);
+        if (rank2Holder != null) rank2Holder.gameObject.SetActive(false);
+        if (rank3Holder != null) rank3Holder.gameObject.SetActive(false);
+
         foreach (var row in rows)
         {
-            var obj = Instantiate(rowPrefab, content);
-            obj.GetComponent<LeaderboardRowUI>().Setup(row);
+            if (row.Rank == 1)
+            {
+                if (rank1Holder != null)
+                {
+                    rank1Holder.gameObject.SetActive(true);
+                    rank1Holder.Setup(row);
+                }
+            }
+            else if (row.Rank == 2)
+            {
+                if (rank2Holder != null)
+                {
+                    rank2Holder.gameObject.SetActive(true);
+                    rank2Holder.Setup(row);
+                }
+            }
+            else if (row.Rank == 3)
+            {
+                if (rank3Holder != null)
+                {
+                    rank3Holder.gameObject.SetActive(true);
+                    rank3Holder.Setup(row);
+                }
+            }
+            else 
+            {
+                var obj = Instantiate(rowPrefab, content);
+                obj.GetComponent<LeaderboardRowUI>().Setup(row);
+            }
         }
     }
 
@@ -116,14 +157,12 @@ public class LeaderboardUI : MonoBehaviour
             RefreshList();
         }
 
-        // آپدیت کردن تایمر در هر فریم (اگر پنل باز باشد)
-        if (panel != null && panel.activeSelf && timerText != null && _currentTab != "global")
+        if (panel != null && panel.activeSelf && timerText != null)
         {
             UpdateTimerUI();
         }
     }
 
-    // ======================== محاسبه زمان باقیمانده ========================
     private void UpdateTimerUI()
     {
         DateTime now = TetraServer.ServerTime_utc;
@@ -141,6 +180,11 @@ public class LeaderboardUI : MonoBehaviour
 
             DateTime nextMonday = now.Date.AddDays(daysUntilMonday);
             timeLeft = nextMonday - now;
+        }
+        else if (_currentTab == "monthly")
+        {
+            DateTime firstOfNextMonth = new DateTime(now.Year, now.Month, 1).AddMonths(1);
+            timeLeft = firstOfNextMonth - now;
         }
 
         if (timeLeft.TotalDays >= 1)

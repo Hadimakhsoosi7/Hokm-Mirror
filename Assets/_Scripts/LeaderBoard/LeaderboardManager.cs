@@ -30,7 +30,7 @@ namespace Tetra
             Debug.Log("[Leaderboard] Manager initialized");
         }
 
-        public void FetchLeaderboard(string boardType = "global")
+        public void FetchLeaderboard(string boardType = "monthly") // تغییر مقدار پیش‌فرض از global به monthly
         {
             Debug.Log($"[Leaderboard] FetchLeaderboard called for type: {boardType}");
 
@@ -47,6 +47,7 @@ namespace Tetra
 
             entity.RPC("Global", (RPCCallBack cb) =>
             {
+                // ... بقیه کد کلاینت بدون تغییر باقی می‌ماند ...
                 Debug.Log($"[Leaderboard] RPC response — Success: {cb.Success}, Error: {cb.Error}");
                 Debug.Log($"[Leaderboard] Raw Value: {cb.Value}");
 
