@@ -13,6 +13,7 @@ namespace Hokm.UI
         [SerializeField] private Image avatarImage;
         [SerializeField] private RTLTextMeshPro nameText;
         [SerializeField] private RTLTextMeshPro statusText;
+        [SerializeField] private RTLTextMeshPro uniqueIdText; // متغیر جدید برای نمایش Unique ID
         [SerializeField] private Button addButton;
         [SerializeField] private ProfileButton profileButton;
         [SerializeField] private AvatarDatabase avatarDatabase;
@@ -31,6 +32,13 @@ namespace Hokm.UI
 
             if (nameText != null)
                 nameText.text = row.Info.Nickname;
+
+            // مقداردهی Unique ID در UI
+            if (uniqueIdText != null)
+            {
+                // می‌توانید یک پیشوند مثل "ID: " هم اضافه کنید، مثلا: "ID: " + row.Info.UniqueId
+                uniqueIdText.text = string.IsNullOrEmpty(row.Info.UniqueId) ? "بدون آیدی" : row.Info.UniqueId;
+            }
 
             if (statusText != null)
             {

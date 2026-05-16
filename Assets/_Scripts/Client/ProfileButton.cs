@@ -22,7 +22,7 @@ public class ProfileButton : MonoBehaviour
     private string rawNickname;
     private FlexData rawAvatar;
     private int rawLevel;
-    private int rawTrophy; // اضافه شدن تروفی
+    private int rawTrophy;
 
     private void Awake()
     {
@@ -33,8 +33,6 @@ public class ProfileButton : MonoBehaviour
         if (openSelfOnClick)
             SetAsSelf();
     }
-
-    // ======================== Set Methods ========================
 
     public void SetAsSelf()
     {
@@ -84,17 +82,14 @@ public class ProfileButton : MonoBehaviour
         rawNickname = row.Nickname;
         rawAvatar = row.AvatarFlexData;
 
-        // دریافت تروفی از Score لیدربورد تترا
         rawTrophy = row.Score;
-        rawLevel = 1; // مقدار پیش‌فرض تا زمانی که لول را از سرور دریافت کنید
+        rawLevel = 1;
 
         cachedState = ProfilePanelUI.GetFriendState(row.AccountId);
         useRawData = true;
         isSelf = (row.AccountId == TetraServer.AccountId);
         isReady = true;
     }
-
-    // ======================== OnClick ========================
 
     private void OnClick()
     {
@@ -107,7 +102,6 @@ public class ProfileButton : MonoBehaviour
         }
         else if (useRawData)
         {
-            // پاس دادن اطلاعات از جمله تروفی به پنل
             ProfilePanelUI.Instance.ShowLeaderboardProfile(rawAccountId, rawNickname, rawAvatar, cachedState, rawLevel, rawTrophy);
         }
         else
