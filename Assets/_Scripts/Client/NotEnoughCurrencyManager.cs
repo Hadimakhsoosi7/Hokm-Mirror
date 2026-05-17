@@ -44,33 +44,26 @@ public class NotEnoughCurrencyManager : MonoBehaviour
         int currentCoins = CurrencyManager.Coin;
         int shortage = requiredCoins - currentCoins;
 
-        if (shortage <= 0) return; // موجودی کافی است
+        if (shortage <= 0) return; 
 
-        // محاسبه کش مورد نیاز (رند کردن به بالا)
         int requiredCash = Mathf.CeilToInt((float)shortage / COIN_PER_CASH);
         int currentCash = CurrencyManager.Cash;
 
         if (currentCash >= requiredCash)
         {
-            // کش کافی دارد -> نمایش پنل تبدیل
             ShowPayWithCashPanel(requiredCash, shortage, onPayWithCashConfirmed);
         }
         else
         {
-            // کش هم ندارد -> نمایش پنل فروشگاه
             ShowGoToStorePanel(onGoToStoreClicked);
         }
     }
 
-    /// <summary>
-    /// برای مواقعی که خرید مستقیماً با Cash است و کاربر Cash کم دارد
-    /// </summary>
     public void HandleCashShortage(int requiredCash, Action onGoToStoreClicked)
     {
         int currentCash = CurrencyManager.Cash;
         if (currentCash >= requiredCash) return;
 
-        // مستقیما پنل فروشگاه رو نشون بده
         ShowGoToStorePanel(onGoToStoreClicked);
     }
 
@@ -78,14 +71,12 @@ public class NotEnoughCurrencyManager : MonoBehaviour
 
     private void ShowPayWithCashPanel(int requiredCash, int coinShortage, Action<int> onConfirm)
     {
-        // آپدیت متن‌ها بر اساس دیزاین شما
         if (coinShortageText != null)
-            coinShortageText.text = $"{coinShortage} سکه؟"; // یا میتونی از اعداد فارسی استفاده کنی اگه فونتت ساپورت نمیکنه
+            coinShortageText.text = $"{coinShortage} سکه؟";
 
         if (cashCostText != null)
             cashCostText.text = requiredCash.ToString();
 
-        // تنظیم دکمه تایید
         if (confirmPayWithCashButton != null)
         {
             confirmPayWithCashButton.onClick.RemoveAllListeners();
@@ -101,21 +92,18 @@ public class NotEnoughCurrencyManager : MonoBehaviour
 
     private void ShowGoToStorePanel(Action onGoToStoreClicked)
     {
-        // تنظیم دکمه رفتن به فروشگاه
         if (openStoreButton != null)
         {
             openStoreButton.onClick.RemoveAllListeners();
             openStoreButton.onClick.AddListener(() =>
             {
                 onGoToStoreClicked?.Invoke();
-                CloseGoToStorePanel(); // پنل اخطار رو ببند
+                CloseGoToStorePanel();
             });
         }
 
         if (goToStorePanel != null) goToStorePanel.SetActive(true);
     }
-
-    // --- توابع بستن پنل‌ها (برای دکمه‌های X قرمز) ---
 
     public void ClosePayWithCashPanel()
     {
@@ -125,5 +113,22 @@ public class NotEnoughCurrencyManager : MonoBehaviour
     public void CloseGoToStorePanel()
     {
         if (goToStorePanel != null) goToStorePanel.SetActive(false);
+    }
+
+    public void ShowStoreConfirmation(int coinAmount, int cashCost, Action onConfirm, Action onGoToStoreClicked)
+    {
+        int currentCash = CurrencyManager.Cash;
+
+        if (currentCash >= cashCost)
+        {
+            ShowPayWithCashPanel(cashCost, coinAmount, (cash) =>
+            {
+                onConfirm?.Invoke();
+            });
+        }
+        else
+        {
+            ShowGoToStorePanel(onGoToStoreClicked);
+        }
     }
 }
