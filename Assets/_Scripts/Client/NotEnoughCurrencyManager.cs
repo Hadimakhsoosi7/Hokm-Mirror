@@ -9,21 +9,15 @@ public class NotEnoughCurrencyManager : MonoBehaviour
 
     private const int COIN_PER_CASH = 600; // نرخ تبدیل: هر 1 کش = 600 سکه
 
-    [Header("Pay With Cash Panel (Coin Shortage)")]
+    [Header("Panel 1: Pay With Cash (Coin Shortage)")]
     [SerializeField] private GameObject payWithCashPanel;
-    [SerializeField] private TextMeshProUGUI payWithCashTitle;
-    [SerializeField] private TextMeshProUGUI payWithCashMessage;
-    [SerializeField] private Button confirmPayWithCashButton; // دکمه تایید پرداخت با کش
+    [SerializeField] private TextMeshProUGUI coinShortageText; // متنی که وسط پنل میگه مثلا "1252 سکه؟"
+    [SerializeField] private TextMeshProUGUI cashCostText; // عدد کش روی دکمه سبز رنگ
+    [SerializeField] private Button confirmPayWithCashButton; // دکمه سبز رنگ برای تایید
 
-    [Header("Go To Store Panel (Both Empty)")]
+    [Header("Panel 2: Go To Store (Not Enough Cash)")]
     [SerializeField] private GameObject goToStorePanel;
-    [SerializeField] private TextMeshProUGUI goToStoreTitle;
-    [SerializeField] private TextMeshProUGUI goToStoreMessage;
-
-    [Header("Cash Panel (Direct Cash Shortage)")]
-    [SerializeField] private GameObject cashPanel;
-    [SerializeField] private TextMeshProUGUI cashPanelTitle;
-    [SerializeField] private TextMeshProUGUI cashPanelMessage;
+    [SerializeField] private Button openStoreButton; // دکمه "خرید اسکناس"
 
     private void Awake()
     {
@@ -32,10 +26,9 @@ public class NotEnoughCurrencyManager : MonoBehaviour
         else
             Destroy(gameObject);
 
-        // غیرفعال کردن همه پنل‌ها در ابتدا
+        // غیرفعال کردن پنل‌ها در ابتدا
         if (payWithCashPanel != null) payWithCashPanel.SetActive(false);
         if (goToStorePanel != null) goToStorePanel.SetActive(false);
-        if (cashPanel != null) cashPanel.SetActive(false);
     }
 
     // --- منطق اصلی چک کردن سکه و اسکناس ---
@@ -45,14 +38,15 @@ public class NotEnoughCurrencyManager : MonoBehaviour
     /// </summary>
     /// <param name="requiredCoins">تعداد کل سکه مورد نیاز برای خرید</param>
     /// <param name="onPayWithCashConfirmed">کال‌بکی که اگر کاربر تایید کرد با کش پرداخت کند، اجرا می‌شود</param>
-    public void HandleCoinShortage(int requiredCoins, Action<int> onPayWithCashConfirmed)
+    /// <param name="onGoToStoreClicked">کال‌بکی که اگر کاربر دکمه خرید اسکناس رو زد، اجرا میشه تا فروشگاه باز بشه</param>
+    public void HandleCoinShortage(int requiredCoins, Action<int> onPayWithCashConfirmed, Action onGoToStoreClicked)
     {
         int currentCoins = CurrencyManager.Coin;
         int shortage = requiredCoins - currentCoins;
 
-        if (shortage <= 0) return; // موجودی کافی است، اصلا نیازی به این پنل نبود!
+        if (shortage <= 0) return; // موجودی کافی است
 
-        // محاسبه کش مورد نیاز (با رند کردن به بالا. مثلا اگر 650 سکه کم داشت، میشه 2 کش)
+        // محاسبه کش مورد نیاز (رند کردن به بالا)
         int requiredCash = Mathf.CeilToInt((float)shortage / COIN_PER_CASH);
         int currentCash = CurrencyManager.Cash;
 
@@ -64,17 +58,32 @@ public class NotEnoughCurrencyManager : MonoBehaviour
         else
         {
             // کش هم ندارد -> نمایش پنل فروشگاه
-            ShowGoToStorePanel();
+            ShowGoToStorePanel(onGoToStoreClicked);
         }
+    }
+
+    /// <summary>
+    /// برای مواقعی که خرید مستقیماً با Cash است و کاربر Cash کم دارد
+    /// </summary>
+    public void HandleCashShortage(int requiredCash, Action onGoToStoreClicked)
+    {
+        int currentCash = CurrencyManager.Cash;
+        if (currentCash >= requiredCash) return;
+
+        // مستقیما پنل فروشگاه رو نشون بده
+        ShowGoToStorePanel(onGoToStoreClicked);
     }
 
     // --- توابع باز کردن پنل‌ها ---
 
     private void ShowPayWithCashPanel(int requiredCash, int coinShortage, Action<int> onConfirm)
     {
-        if (payWithCashTitle != null) payWithCashTitle.text = "سکه ناکافی!";
-        if (payWithCashMessage != null)
-            payWithCashMessage.text = $"شما {coinShortage} سکه کم دارید.\nآیا می‌خواهید با پرداخت {requiredCash} اسکناس (Cash) این مبلغ را جبران کنید؟";
+        // آپدیت متن‌ها بر اساس دیزاین شما
+        if (coinShortageText != null)
+            coinShortageText.text = $"{coinShortage} سکه؟"; // یا میتونی از اعداد فارسی استفاده کنی اگه فونتت ساپورت نمیکنه
+
+        if (cashCostText != null)
+            cashCostText.text = requiredCash.ToString();
 
         // تنظیم دکمه تایید
         if (confirmPayWithCashButton != null)
@@ -82,7 +91,7 @@ public class NotEnoughCurrencyManager : MonoBehaviour
             confirmPayWithCashButton.onClick.RemoveAllListeners();
             confirmPayWithCashButton.onClick.AddListener(() =>
             {
-                onConfirm?.Invoke(requiredCash); // ارسال تعداد کش کسر شده به عنوان خروجی
+                onConfirm?.Invoke(requiredCash);
                 ClosePayWithCashPanel();
             });
         }
@@ -90,23 +99,23 @@ public class NotEnoughCurrencyManager : MonoBehaviour
         if (payWithCashPanel != null) payWithCashPanel.SetActive(true);
     }
 
-    public void ShowGoToStorePanel(string message = "سکه و اسکناس شما کافی نیست! برای ادامه باید از فروشگاه خرید کنید.", string title = "موجودی ناکافی")
+    private void ShowGoToStorePanel(Action onGoToStoreClicked)
     {
-        if (goToStoreTitle != null) goToStoreTitle.text = title;
-        if (goToStoreMessage != null) goToStoreMessage.text = message;
+        // تنظیم دکمه رفتن به فروشگاه
+        if (openStoreButton != null)
+        {
+            openStoreButton.onClick.RemoveAllListeners();
+            openStoreButton.onClick.AddListener(() =>
+            {
+                onGoToStoreClicked?.Invoke();
+                CloseGoToStorePanel(); // پنل اخطار رو ببند
+            });
+        }
 
         if (goToStorePanel != null) goToStorePanel.SetActive(true);
     }
 
-    public void ShowCashPanel(string message = "اسکناس (Cash) کافی نیست!", string title = "اخطار")
-    {
-        if (cashPanelTitle != null) cashPanelTitle.text = title;
-        if (cashPanelMessage != null) cashPanelMessage.text = message;
-
-        if (cashPanel != null) cashPanel.SetActive(true);
-    }
-
-    // --- توابع بستن پنل‌ها ---
+    // --- توابع بستن پنل‌ها (برای دکمه‌های X قرمز) ---
 
     public void ClosePayWithCashPanel()
     {
@@ -116,10 +125,5 @@ public class NotEnoughCurrencyManager : MonoBehaviour
     public void CloseGoToStorePanel()
     {
         if (goToStorePanel != null) goToStorePanel.SetActive(false);
-    }
-
-    public void CloseCashPanel()
-    {
-        if (cashPanel != null) cashPanel.SetActive(false);
     }
 }

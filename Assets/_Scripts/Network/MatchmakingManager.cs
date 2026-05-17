@@ -75,7 +75,57 @@ public class MatchmakingManager : MonoBehaviour
 
         if (isMatching) return;
 
-        StartActualMatch();
+        if (selectedMode.entryType == CurrencyType.Coin)
+        {
+            if (CurrencyManager.HasEnoughCoin(selectedMode.entryCost))
+            {
+                StartActualMatch();
+            }
+            else
+            {
+                NotEnoughCurrencyManager.Instance.HandleCoinShortage(
+                    selectedMode.entryCost,
+                    (requiredCash) =>
+                    {
+                        Debug.Log($"[Matchmaking] User confirmed to pay {requiredCash} cash. Requesting exchange...");
+
+                        CurrencyManager.ExchangeCashForCoin(
+                            requiredCash,
+                            () =>
+                            {
+                                Debug.Log("[Matchmaking] Exchange successful. Starting match...");
+                                StartActualMatch();
+                            },
+                            (errorMsg) =>
+                            {
+                                Debug.LogError($"[Matchmaking] Exchange failed: {errorMsg}");
+                            }
+                        );
+                    },
+                    () =>
+                    {
+                        Debug.Log("[Matchmaking] Opening store tab...");
+                    }
+                );
+            }
+        }
+        else if (selectedMode.entryType == CurrencyType.Cash)
+        {
+            if (CurrencyManager.HasEnoughCash(selectedMode.entryCost))
+            {
+                StartActualMatch();
+            }
+            else
+            {
+                NotEnoughCurrencyManager.Instance.HandleCashShortage(
+                    selectedMode.entryCost,
+                    () =>
+                    {
+                        Debug.Log("[Matchmaking] Opening store tab...");
+                    }
+                );
+            }
+        }
     }
 
     private void StartActualMatch()
