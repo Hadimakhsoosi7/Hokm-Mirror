@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 7052909360007525569}
   - component: {fileID: 8976243390534780036}
   - component: {fileID: 5835856435023734496}
+  - component: {fileID: 7358751919257602115}
   m_Layer: 5
   m_Name: Background
   m_TagString: Untagged
@@ -75,6 +76,25 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 2
+--- !u!114 &7358751919257602115
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 595338194629214424}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7522d06c9ac11f840b67b315b65db5a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SkinShopItemUI
+  targetSkinName: Skin_04
+  cardSpriteData: {fileID: 11400000, guid: 126edf120cfad2a4391b183e404857b4, type: 2}
+  buyStateObj: {fileID: 2611651029878104163}
+  chooseStateObj: {fileID: 7221700612278670237}
+  alreadyChosenObj: {fileID: 1841984585090745006}
+  buyButton: {fileID: 7539661815599170977}
+  chooseButton: {fileID: 8534172056616688232}
 --- !u!1 &1841984585090745006
 GameObject:
   m_ObjectHideFlags: 0
@@ -365,7 +385,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 49.6
+  m_fontSize: 41.6
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -981,6 +1001,7 @@ GameObject:
   - component: {fileID: 7755528760438044286}
   - component: {fileID: 986062662228641457}
   - component: {fileID: 3912339214415312056}
+  - component: {fileID: 2403946835473851798}
   m_Layer: 5
   m_Name: Store Card Pack 4
   m_TagString: Untagged
@@ -1096,6 +1117,25 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &2403946835473851798
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5987257862199357241}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7522d06c9ac11f840b67b315b65db5a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SkinShopItemUI
+  targetSkinName: Skin_04
+  cardSpriteData: {fileID: 11400000, guid: 126edf120cfad2a4391b183e404857b4, type: 2}
+  buyStateObj: {fileID: 2611651029878104163}
+  chooseStateObj: {fileID: 7221700612278670237}
+  alreadyChosenObj: {fileID: 1841984585090745006}
+  buyButton: {fileID: 7539661815599170977}
+  chooseButton: {fileID: 8534172056616688232}
 --- !u!1 &7221700612278670237
 GameObject:
   m_ObjectHideFlags: 0

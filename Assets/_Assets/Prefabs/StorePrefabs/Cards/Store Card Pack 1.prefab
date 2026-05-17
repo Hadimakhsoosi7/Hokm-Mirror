@@ -87,7 +87,7 @@ GameObject:
   - component: {fileID: 7423826841275824869}
   - component: {fileID: 6764710896892155645}
   m_Layer: 5
-  m_Name: Text InApp Price
+  m_Name: PriceText
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -167,7 +167,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 49.6
+  m_fontSize: 41.6
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -230,7 +230,7 @@ GameObject:
   - component: {fileID: 3682916043299269481}
   - component: {fileID: 5097621212964816308}
   m_Layer: 5
-  m_Name: Button Image
+  m_Name: BuyButton
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -431,7 +431,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 42.25
+  m_fontSize: 35.45
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -494,7 +494,7 @@ GameObject:
   - component: {fileID: 9133941129196119278}
   - component: {fileID: 5178807035216398065}
   m_Layer: 5
-  m_Name: Pack Image (2)
+  m_Name: CardStyleImage
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -874,7 +874,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 51.05
+  m_fontSize: 42.8
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -936,6 +936,7 @@ GameObject:
   - component: {fileID: 7755528760438044286}
   - component: {fileID: 986062662228641457}
   - component: {fileID: 3912339214415312056}
+  - component: {fileID: 7470145855481435173}
   m_Layer: 5
   m_Name: Store Card Pack 1
   m_TagString: Untagged
@@ -1051,6 +1052,25 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &7470145855481435173
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5987257862199357241}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7522d06c9ac11f840b67b315b65db5a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SkinShopItemUI
+  targetSkinName: Skin_01
+  cardSpriteData: {fileID: 11400000, guid: 126edf120cfad2a4391b183e404857b4, type: 2}
+  buyStateObj: {fileID: 2136638541786462678}
+  chooseStateObj: {fileID: 3701761624741895155}
+  alreadyChosenObj: {fileID: 6850278926189866120}
+  buyButton: {fileID: 5097621212964816308}
+  chooseButton: {fileID: 7850403388226126897}
 --- !u!1 &6850278926189866120
 GameObject:
   m_ObjectHideFlags: 0
@@ -1253,7 +1273,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5565232, y: 0.18338943}
   m_AnchorMax: {x: 0.8446259, y: 0.813932}
   m_AnchoredPosition: {x: 0.47083664, y: 0}
-  m_SizeDelta: {x: -0.000009000301, y: 0}
+  m_SizeDelta: {x: 0.000013764557, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2642255851401032683
 CanvasRenderer:
