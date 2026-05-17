@@ -94,6 +94,12 @@ public class HokmUIManager : MonoBehaviour
         return (playerIndex - session.MyPlayerIndex + 4) % 4;
     }
 
+    // متد معکوس برای پیدا کردن ایندکس واقعی بازیکن از روی صندلی UI
+    private int ToPlayerIndex(int seatIndex)
+    {
+        return (seatIndex + session.MyPlayerIndex) % 4;
+    }
+
     private void Start()
     {
         if (session == null)
@@ -181,6 +187,77 @@ public class HokmUIManager : MonoBehaviour
             foreach (var btn in backToMenuButtons)
             {
                 if (btn != null) btn.onClick.AddListener(OnBackToMenu);
+            }
+        }
+
+        // داینامیک کردن آواتارها برای کلیک شدن
+        if (playerAvatarImages != null)
+        {
+            for (int i = 0; i < playerAvatarImages.Length; i++)
+            {
+                if (playerAvatarImages[i] != null)
+                {
+                    Button btn = playerAvatarImages[i].GetComponent<Button>();
+                    if (btn == null) btn = playerAvatarImages[i].gameObject.AddComponent<Button>();
+
+                    int seatIndex = i; // متغیر موقت برای استفاده در کلوژر
+                    btn.onClick.AddListener(() => OnAvatarClicked(seatIndex));
+                }
+            }
+        }
+    }
+
+    // متد باز کردن پروفایل هنگام کلیک روی آواتار
+    private void OnAvatarClicked(int seatIndex)
+    {
+        if (session == null || session.Members == null) return;
+
+        int playerIndex = ToPlayerIndex(seatIndex);
+
+        if (playerIndex >= 0 && playerIndex < session.Members.Count)
+        {
+            var member = session.Members[playerIndex];
+            if (member == null) return;
+
+            // بررسی می‌کنیم که آیا این آواتارِ خودمان است؟
+            bool isSelf = (playerIndex == session.MyPlayerIndex);
+
+            // 🛑 اگر روی عکس خودش کلیک کرد، کاری انجام نده و خارج شو
+            if (isSelf) return;
+
+            if (ProfilePanelUI.Instance != null)
+            {
+                // برای بقیه بازیکنان، دیتا را دستی استخراج می‌کنیم
+                string accountId = member.AccountId;
+                string nickname = member.Nickname ?? "کاربر ناشناس";
+                FlexData avatarData = member.Avatar;
+
+                int level = 1;
+                int trophy = 0;
+
+                // استخراج لول و کاپ از FlexData آواتار
+                if (avatarData != null)
+                {
+                    try
+                    {
+                        int xp = avatarData["Stats"]["XP"].asIntDef(0);
+                        if (xp > 0)
+                        {
+                            level = ProgressManager.GetLevelFromTotalXP(xp);
+                        }
+                        trophy = avatarData["Stats"]["Trophy"].asIntDef(0);
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogWarning($"[HokmUI] Could not extract stats for profile: {e.Message}");
+                    }
+                }
+
+                // پیدا کردن وضعیت دوستی
+                var friendState = ProfilePanelUI.GetFriendState(accountId);
+
+                // باز کردن پروفایل حریف
+                ProfilePanelUI.Instance.ShowLeaderboardProfile(accountId, nickname, avatarData, friendState, level, trophy);
             }
         }
     }
@@ -531,39 +608,21 @@ public class HokmUIManager : MonoBehaviour
             ? session.Players[playerIndex].DisplayName : $"P{playerIndex}";
     }
 
+    // ======================== سیستم هوشمند Avatar ========================
     private Sprite GetAvatarSprite(FlexData avatarData)
     {
         if (avatarData == null || avatarDatabase == null) return null;
 
-        string keyFromSelected = avatarData["Selected"].asString;
-        if (!string.IsNullOrEmpty(keyFromSelected))
+        // خواندن فرمت جدید و استانداردی که ساختیم (از گروه Appearance)
+        string avatarKey = avatarData["Appearance"]["Selected"].asString;
+
+        // سیستم جایگزین (Fallback)
+        if (string.IsNullOrEmpty(avatarKey))
         {
-            return avatarDatabase.GetSprite(keyFromSelected);
+            avatarKey = "Avatar01";
         }
 
-        string asStringData = avatarData.asString;
-        if (!string.IsNullOrEmpty(asStringData) && !asStringData.StartsWith("{"))
-        {
-            return avatarDatabase.GetSprite(asStringData);
-        }
-
-        try
-        {
-            var jObj = avatarData.ToJObject();
-            if (jObj != null)
-            {
-                foreach (var prop in jObj.Properties())
-                {
-                    if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
-                    {
-                        return avatarDatabase.GetSprite(prop.Name);
-                    }
-                }
-            }
-        }
-        catch { }
-
-        return null;
+        return avatarDatabase.GetSprite(avatarKey);
     }
 
     private Sprite GetPlayerAvatarSprite(int playerIndex)

@@ -121,19 +121,19 @@ public static class ProfileManager
         {
             FlexData publicData = new FlexData();
 
-            // آواتارِ انتخابی (که همین الان آپدیت شد) را می‌گذاریم
-            publicData["Selected"].asString = CurrentAvatarKey;
+            // ۱. دسته‌بندی اطلاعات ظاهری (آواتار)
+            publicData["Appearance"]["Selected"].asString = CurrentAvatarKey;
 
-            // تروفی و اکس‌پی فعلی را هم کنارش می‌گذاریم تا پاک نشوند
-            publicData["Trophy"].asInt = ProgressManager.Trophy;
-            publicData["XP"].asInt = ProgressManager.XP;
+            // ۲. دسته‌بندی اطلاعات پیشرفت و آمار (تروفی و اکس‌پی)
+            publicData["Stats"]["Trophy"].asInt = ProgressManager.Trophy;
+            publicData["Stats"]["XP"].asInt = ProgressManager.XP;
 
-            // کل پکیج را به سرور می‌فرستیم
+            // کل این پکیجِ ساختاریافته را به عنوان دیتای عمومی می‌فرستیم
             TetraServer.SetAvatar(publicData);
         }
         catch (Exception e)
         {
-            Debug.Log("Tetra SetAvatar internal call failed, ignoring...");
+            Debug.Log($"Tetra SetAvatar internal call failed: {e.Message}");
         }
     }
 }

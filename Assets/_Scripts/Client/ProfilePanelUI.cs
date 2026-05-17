@@ -185,19 +185,42 @@ public class ProfilePanelUI : MonoBehaviour
     {
         if (isSelfProfile || string.IsNullOrEmpty(targetAccountId)) return;
 
-        TetraServer.Friends.SendFriendRequest(targetAccountId, (result) =>
+        // دکمه را موقتاً غیرفعال می‌کنیم تا کاربر نتواند اسپم کلیک کند
+        var btn = btnSendRequest.GetComponent<Button>();
+        if (btn != null) btn.interactable = false;
+
+        // اگر طرف مقابل به ما درخواست داده بود، الان باید Accept کنیم
+        if (currentFriendState == FriendState.Requested)
         {
-            if (result.status == FriendResult.Status.Successful)
-                RefreshButtons(FriendState.RequestPending, false);
-        }, this);
+            TetraServer.Friends.AcceptFriendRequest(targetAccountId, (result) =>
+            {
+                if (btn != null) btn.interactable = true;
+                if (result.status == FriendResult.Status.Successful)
+                    RefreshButtons(FriendState.Accepted, false);
+            }, this);
+        }
+        else // در غیر این صورت درخواست دوستی می‌فرستیم
+        {
+            TetraServer.Friends.SendFriendRequest(targetAccountId, (result) =>
+            {
+                if (btn != null) btn.interactable = true;
+                if (result.status == FriendResult.Status.Successful)
+                    RefreshButtons(FriendState.RequestPending, false);
+            }, this);
+        }
     }
 
     public void OnClick_RemoveFriend()
     {
         if (isSelfProfile || string.IsNullOrEmpty(targetAccountId)) return;
 
+        // جلوگیری از اسپم کلیک
+        var btn = btnRemoveFriend.GetComponent<Button>();
+        if (btn != null) btn.interactable = false;
+
         TetraServer.Friends.RemoveFriend(targetAccountId, (result) =>
         {
+            if (btn != null) btn.interactable = true;
             if (result.status == FriendResult.Status.Successful)
                 RefreshButtons(FriendState.NotRelate, false);
         }, this);
@@ -207,8 +230,12 @@ public class ProfilePanelUI : MonoBehaviour
     {
         if (isSelfProfile || string.IsNullOrEmpty(targetAccountId)) return;
 
+        var btn = btnRequestSent.GetComponent<Button>();
+        if (btn != null) btn.interactable = false;
+
         TetraServer.Friends.CancellFriendRequest(targetAccountId, (result) =>
         {
+            if (btn != null) btn.interactable = true;
             if (result.status == FriendResult.Status.Successful)
                 RefreshButtons(FriendState.NotRelate, false);
         }, this);
@@ -263,15 +290,15 @@ public class ProfilePanelUI : MonoBehaviour
 
         try
         {
-            // استخراج تروفی و اکس‌پی از داخل FlexData آواتار دوستمان
-            trophy = info.Avatar["Trophy"].asIntDef(0);
-            int xp = info.Avatar["XP"].asIntDef(0);
+            // حالا دقیقاً از گروه Stats اطلاعات را می‌خوانیم
+            trophy = info.Avatar["Stats"]["Trophy"].asIntDef(0);
+            int xp = info.Avatar["Stats"]["XP"].asIntDef(0);
 
             level = ProgressManager.GetLevelFromTotalXP(xp);
         }
         catch (Exception e)
         {
-            Debug.LogWarning($"[ProfilePanel] Could not read stats from avatar");
+            Debug.LogWarning("[ProfilePanel] Could not read stats from avatar");
         }
 
         SetProgress(level, trophy);
@@ -287,41 +314,12 @@ public class ProfilePanelUI : MonoBehaviour
     {
         if (avatarData == null) return;
 
-        // ۱. تلاش اول: فرمت جدید سرور (دارای کلید Selected)
-        string keyFromSelected = avatarData["Selected"].asString;
-        if (!string.IsNullOrEmpty(keyFromSelected))
-        {
-            SetAvatar(keyFromSelected);
-            return;
-        }
+        // خواندن فرمت جدید و تمیز ما (از گروه Appearance)
+        string avatarKey = avatarData["Appearance"]["Selected"].asString;
 
-        // ۲. تلاش دوم: فرمت متنی ساده
-        string asStringData = avatarData.asString;
-        if (!string.IsNullOrEmpty(asStringData) && !asStringData.StartsWith("{"))
+        if (!string.IsNullOrEmpty(avatarKey))
         {
-            SetAvatar(asStringData);
-            return;
-        }
-
-        // ۳. تلاش سوم: فرمت قدیمی JSON در سرور (متغیر Boolean)
-        try
-        {
-            var jObj = avatarData.ToJObject();
-            if (jObj != null)
-            {
-                foreach (var prop in jObj.Properties())
-                {
-                    if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
-                    {
-                        SetAvatar(prop.Name);
-                        return;
-                    }
-                }
-            }
-        }
-        catch (Exception e)
-        {
-            Debug.LogWarning($"[ProfilePanel] Avatar parse error: {e.Message}");
+            SetAvatar(avatarKey);
         }
     }
 

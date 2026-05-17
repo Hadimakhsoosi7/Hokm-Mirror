@@ -1,9 +1,9 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
+using System;
 using Tetra;
 using Tetra.Data;
 using Newtonsoft.Json.Linq;
-using System;
 using RTLTMPro;
 
 namespace Hokm.UI
@@ -13,7 +13,8 @@ namespace Hokm.UI
         [SerializeField] private Image avatarImage;
         [SerializeField] private RTLTextMeshPro nameText;
         [SerializeField] private RTLTextMeshPro statusText;
-        [SerializeField] private RTLTextMeshPro uniqueIdText; // متغیر جدید برای نمایش Unique ID
+        [SerializeField] private RTLTextMeshPro uniqueIdText;
+        [SerializeField] private RTLTextMeshPro levelText; // <--- متغیر جدید برای نمایش لول
         [SerializeField] private Button addButton;
         [SerializeField] private ProfileButton profileButton;
         [SerializeField] private AvatarDatabase avatarDatabase;
@@ -36,7 +37,6 @@ namespace Hokm.UI
             // مقداردهی Unique ID در UI
             if (uniqueIdText != null)
             {
-                // می‌توانید یک پیشوند مثل "ID: " هم اضافه کنید، مثلا: "ID: " + row.Info.UniqueId
                 uniqueIdText.text = string.IsNullOrEmpty(row.Info.UniqueId) ? "بدون آیدی" : row.Info.UniqueId;
             }
 
@@ -46,8 +46,11 @@ namespace Hokm.UI
                 statusText.color = row.Info.IsOnline ? Color.green : Color.gray;
             }
 
-            // لود آواتار با سیستم چندحالته
+            // لود آواتار با سیستم جدید
             SetAvatarFromAccountInfo(row.Info);
+
+            // محاسبه و نمایش لول
+            SetLevelFromAccountInfo(row.Info);
 
             if (profileButton != null)
                 profileButton.SetSearchResult(row);
@@ -76,7 +79,7 @@ namespace Hokm.UI
             }
         }
 
-        // ======================== Avatar ========================
+        // ======================== Avatar & Level ========================
 
         private void SetAvatarFromAccountInfo(TetraServer.AccountInfo info)
         {
@@ -84,44 +87,20 @@ namespace Hokm.UI
             SetAvatarFromFlexData(info.Avatar);
         }
 
-        // سیستم هوشمند لود آواتار (پشتیبانی از فرمت‌های جدید و قدیمی سرور)
         private void SetAvatarFromFlexData(FlexData avatarData)
         {
             if (avatarData == null) return;
 
-            // ۱. تلاش اول: فرمت جدید (دارای کلید Selected)
-            string keyFromSelected = avatarData["Selected"].asString;
-            if (!string.IsNullOrEmpty(keyFromSelected))
+            // خواندن کلید آواتار با فرمت جدید و استانداردی که ساختیم
+            string avatarKey = avatarData["Appearance"]["Selected"].asString;
+
+            // سیستم جایگزین (Fallback) برای کسانی که دیتای قدیمی دارند
+            if (string.IsNullOrEmpty(avatarKey))
             {
-                SetAvatar(keyFromSelected);
-                return;
+                avatarKey = "Avatar01";
             }
 
-            // ۲. تلاش دوم: فرمت متنی ساده
-            string asStringData = avatarData.asString;
-            if (!string.IsNullOrEmpty(asStringData) && !asStringData.StartsWith("{"))
-            {
-                SetAvatar(asStringData);
-                return;
-            }
-
-            // ۳. تلاش سوم: فرمت قدیمی JSON (دارای متغیر Boolean)
-            try
-            {
-                var jObj = avatarData.ToJObject();
-                if (jObj != null)
-                {
-                    foreach (var prop in jObj.Properties())
-                    {
-                        if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
-                        {
-                            SetAvatar(prop.Name);
-                            return;
-                        }
-                    }
-                }
-            }
-            catch { }
+            SetAvatar(avatarKey);
         }
 
         private void SetAvatar(string avatarKey)
@@ -133,6 +112,27 @@ namespace Hokm.UI
             {
                 avatarImage.sprite = sprite;
             }
+        }
+
+        private void SetLevelFromAccountInfo(TetraServer.AccountInfo info)
+        {
+            if (levelText == null || info?.Avatar == null) return;
+
+            int level = 1;
+
+            try
+            {
+                // خواندن XP از گروه Stats 
+                int xp = info.Avatar["Stats"]["XP"].asIntDef(0);
+
+                level = ProgressManager.GetLevelFromTotalXP(xp);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[SearchResultItemUI] Could not read XP for level: {e.Message}");
+            }
+
+            levelText.text = level.ToString();
         }
 
         // ======================== Add Friend ========================

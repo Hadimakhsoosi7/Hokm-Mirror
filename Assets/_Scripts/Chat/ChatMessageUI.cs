@@ -2,9 +2,9 @@
 using UnityEngine.UI;
 using TMPro;
 using Tetra;
+using Tetra.Data;
 using System;
 using EnhancedUI.EnhancedScroller;
-using Newtonsoft.Json.Linq;
 
 [RequireComponent(typeof(CanvasGroup))]
 public class ChatMessageUI : EnhancedScrollerCellView
@@ -156,43 +156,39 @@ public class ChatMessageUI : EnhancedScrollerCellView
         }
     }
 
+    // ======================== سیستم هوشمند Avatar ========================
     private void SetAvatarFromString(string avatarDataString)
     {
-        if (string.IsNullOrEmpty(avatarDataString)) return;
+        string avatarKey = "Avatar01"; // مقدار پیش‌فرض
 
-        if (!avatarDataString.StartsWith("{"))
+        if (!string.IsNullOrEmpty(avatarDataString) && avatarDataString != "{}" && avatarDataString != "null")
         {
-            SetAvatar(avatarDataString);
-            return;
-        }
-
-        try
-        {
-            var jObj = JObject.Parse(avatarDataString);
-
-            if (jObj["Selected"] != null)
+            try
             {
-                string keyFromSelected = jObj["Selected"].ToString();
-                if (!string.IsNullOrEmpty(keyFromSelected))
+                if (avatarDataString.Trim().StartsWith("{"))
                 {
-                    SetAvatar(keyFromSelected);
-                    return;
+                    // 🟢 فرمت جدید ما (دارای جیسون)
+                    FlexData fd = FlexData.Parse(avatarDataString);
+                    string parsedAvatar = fd["Appearance"]["Selected"].asString;
+
+                    if (!string.IsNullOrEmpty(parsedAvatar))
+                    {
+                        avatarKey = parsedAvatar;
+                    }
+                }
+                else
+                {
+                    // 🟠 فرمت قدیمی/ساده (سرور فقط اسم آواتار را فرستاده است)
+                    avatarKey = avatarDataString.Trim();
                 }
             }
-
-            foreach (var prop in jObj.Properties())
+            catch (Exception e)
             {
-                if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
-                {
-                    SetAvatar(prop.Name);
-                    return;
-                }
+                Debug.LogWarning($"[ChatMessageUI] Failed to parse avatar data: {e.Message}");
             }
         }
-        catch (Exception e)
-        {
-            Debug.LogWarning($"Failed to parse avatar data in ChatMessageUI: {e.Message}");
-        }
+
+        SetAvatar(avatarKey);
     }
 
     private void SetAvatar(string avatarKey)

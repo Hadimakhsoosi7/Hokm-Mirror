@@ -232,43 +232,26 @@ public class MatchmakingManager : MonoBehaviour
         }
     }
 
+    // ======================== سیستم هوشمند Avatar ========================
     private Sprite GetAvatarSprite(FlexData avatarData)
     {
         if (avatarData == null || avatarDatabase == null)
             return defaultAvatarSprite;
 
-        string keyFromSelected = avatarData["Selected"].asString;
-        if (!string.IsNullOrEmpty(keyFromSelected))
+        // خواندن فرمت جدید و استانداردی که ساختیم (از گروه Appearance)
+        string avatarKey = avatarData["Appearance"]["Selected"].asString;
+
+        // سیستم جایگزین (Fallback)
+        if (string.IsNullOrEmpty(avatarKey))
         {
-            Sprite sprite = avatarDatabase.GetSprite(keyFromSelected);
-            if (sprite != null) return sprite;
+            avatarKey = "Avatar01";
         }
 
-        string asStringData = avatarData.asString;
-        if (!string.IsNullOrEmpty(asStringData) && !asStringData.StartsWith("{"))
-        {
-            Sprite sprite = avatarDatabase.GetSprite(asStringData);
-            if (sprite != null) return sprite;
-        }
+        // پیدا کردن عکس از دیتابیس
+        Sprite sprite = avatarDatabase.GetSprite(avatarKey);
 
-        try
-        {
-            var jObj = avatarData.ToJObject();
-            if (jObj != null)
-            {
-                foreach (var prop in jObj.Properties())
-                {
-                    if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
-                    {
-                        Sprite sprite = avatarDatabase.GetSprite(prop.Name);
-                        if (sprite != null) return sprite;
-                    }
-                }
-            }
-        }
-        catch { }
-
-        return defaultAvatarSprite;
+        // اگر عکس پیدا شد آن را برمی‌گردانیم، در غیر این صورت عکس دیفالت
+        return sprite != null ? sprite : defaultAvatarSprite;
     }
 
     private IEnumerator WaitForGameSession()

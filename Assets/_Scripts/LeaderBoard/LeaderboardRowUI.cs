@@ -14,6 +14,7 @@ public class LeaderboardRowUI : MonoBehaviour
     [SerializeField] private RTLTextMeshPro nicknameText;
     [SerializeField] private TextMeshProUGUI scoreText;
     [SerializeField] private TextMeshProUGUI deltaText;
+    [SerializeField] private RTLTextMeshPro levelText; // <--- متغیر جدید برای لول
     [SerializeField] private Image avatarImage;
     [SerializeField] private Image backgroundImage;
 
@@ -58,8 +59,8 @@ public class LeaderboardRowUI : MonoBehaviour
             backgroundImage.color = isSelf ? selfColor : normalColor;
         }
 
-        // ======================== لود آواتار با سیستم هوشمند ========================
-        SetAvatarFromFlexData(row.AvatarFlexData);
+        // ======================== لود آواتار و لول با سیستم جدید ========================
+        SetAvatarAndLevelFromData(row.AvatarFlexData);
 
         // ======================== ProfileButton ========================
         if (profileButton != null)
@@ -72,51 +73,57 @@ public class LeaderboardRowUI : MonoBehaviour
         }
     }
 
-    // ======================== سیستم هوشمند Avatar ========================
+    // ======================== سیستم هوشمند Avatar و Level ========================
 
-    private void SetAvatarFromFlexData(string avatarDataStr)
+    private void SetAvatarAndLevelFromData(string avatarDataStr)
     {
-        // اگر دیتا خالی بود یا فقط یک آبجکت خالی جیسون بود، کاری نکن
-        if (string.IsNullOrEmpty(avatarDataStr) || avatarDataStr == "{}" || avatarDataStr == "null")
-            return;
+        // مقادیر پیش‌فرض
+        string avatarKey = "Avatar01";
+        int level = 1;
 
-        try
+        if (!string.IsNullOrEmpty(avatarDataStr) && avatarDataStr != "{}" && avatarDataStr != "null")
         {
-            // ۱. تلاش اول: اگر دیتا متنی ساده است و جیسون نیست (مثلاً فقط نوشته "avatar_5")
-            if (!avatarDataStr.StartsWith("{"))
+            try
             {
-                SetAvatar(avatarDataStr);
-                return;
-            }
-
-            // تبدیل استرینگ به آبجکت جیسون برای بررسی‌های بعدی
-            var jObj = JObject.Parse(avatarDataStr);
-            if (jObj == null) return;
-
-            // ۲. تلاش دوم: فرمت جدید (دارای کلید Selected)
-            if (jObj["Selected"] != null)
-            {
-                string keyFromSelected = jObj["Selected"].ToString();
-                if (!string.IsNullOrEmpty(keyFromSelected))
+                // بررسی می‌کنیم که آیا دیتا جیسون است یا فقط یک متن ساده
+                if (avatarDataStr.Trim().StartsWith("{"))
                 {
-                    SetAvatar(keyFromSelected);
-                    return;
+                    // 🟢 فرمت جدید ما (دارای جیسون)
+                    FlexData fd = FlexData.Parse(avatarDataStr);
+
+                    // ۱. خواندن آواتار از گروه Appearance
+                    string parsedAvatar = fd["Appearance"]["Selected"].asString;
+                    if (!string.IsNullOrEmpty(parsedAvatar))
+                    {
+                        avatarKey = parsedAvatar;
+                    }
+
+                    // ۲. خواندن XP از گروه Stats و تبدیل به لول
+                    int xp = fd["Stats"]["XP"].asIntDef(0);
+                    if (xp > 0)
+                    {
+                        level = ProgressManager.GetLevelFromTotalXP(xp);
+                    }
+                }
+                else
+                {
+                    // 🟠 فرمت قدیمی/ساده (سرور فقط اسم آواتار را فرستاده است)
+                    avatarKey = avatarDataStr.Trim();
                 }
             }
-
-            // ۳. تلاش سوم: فرمت قدیمی JSON (متغیرهای Boolean)
-            foreach (var prop in jObj.Properties())
+            catch (Exception e)
             {
-                if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
-                {
-                    SetAvatar(prop.Name);
-                    return;
-                }
+                Debug.LogWarning($"[Leaderboard] Parse error for data '{avatarDataStr}': {e.Message}");
             }
         }
-        catch (Exception e)
+
+        // اعمال آواتار
+        SetAvatar(avatarKey);
+
+        // اعمال لول
+        if (levelText != null)
         {
-            Debug.LogWarning($"[LeaderboardRowUI] Avatar parse error for data '{avatarDataStr}': {e.Message}");
+            levelText.text = level.ToString();
         }
     }
 

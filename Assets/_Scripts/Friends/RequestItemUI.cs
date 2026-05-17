@@ -12,6 +12,7 @@ namespace Hokm.UI
     {
         [SerializeField] private Image avatarImage;
         [SerializeField] private RTLTextMeshPro nameText;
+        [SerializeField] private RTLTextMeshPro levelText; // اضافه شدن فیلد لول
         [SerializeField] private Button acceptButton;
         [SerializeField] private Button rejectButton;
         [SerializeField] private ProfileButton profileButton;
@@ -31,7 +32,7 @@ namespace Hokm.UI
             requestRow = row;
             onHandled = onHandledCallback;
 
-            // بررسی امن برای جلوگیری از کرش در صورت فراموش کردن متصل کردن در Inspector
+            // بررسی امن برای نام
             if (nameText != null)
             {
                 nameText.text = row.Info.Nickname;
@@ -41,15 +42,18 @@ namespace Hokm.UI
                 Debug.LogError("🛑 [UI Error] 'nameText' is NOT assigned in the Inspector!");
             }
 
-            // لود آواتار با سیستم چندحالته
+            // لود آواتار با سیستم جدید
             SetAvatarFromAccountInfo(row.Info);
+
+            // محاسبه و نمایش لول
+            SetLevelFromAccountInfo(row.Info);
 
             // ProfileButton
             if (profileButton != null)
                 profileButton.SetSearchResult(row);
         }
 
-        // ======================== Avatar ========================
+        // ======================== Avatar & Level ========================
 
         private void SetAvatarFromAccountInfo(TetraServer.AccountInfo info)
         {
@@ -61,39 +65,16 @@ namespace Hokm.UI
         {
             if (avatarData == null) return;
 
-            // ۱. تلاش اول: فرمت جدید (دارای کلید Selected)
-            string keyFromSelected = avatarData["Selected"].asString;
-            if (!string.IsNullOrEmpty(keyFromSelected))
+            // خواندن کلید آواتار با فرمت جدید و استانداردی که ساختیم
+            string avatarKey = avatarData["Appearance"]["Selected"].asString;
+
+            // سیستم جایگزین (Fallback) برای کسانی که دیتای قدیمی دارند
+            if (string.IsNullOrEmpty(avatarKey))
             {
-                SetAvatar(keyFromSelected);
-                return;
+                avatarKey = "Avatar01";
             }
 
-            // ۲. تلاش دوم: فرمت متنی ساده
-            string asStringData = avatarData.asString;
-            if (!string.IsNullOrEmpty(asStringData) && !asStringData.StartsWith("{"))
-            {
-                SetAvatar(asStringData);
-                return;
-            }
-
-            // ۳. تلاش سوم: فرمت قدیمی JSON (دارای متغیر Boolean)
-            try
-            {
-                var jObj = avatarData.ToJObject();
-                if (jObj != null)
-                {
-                    foreach (var prop in jObj.Properties())
-                    {
-                        if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
-                        {
-                            SetAvatar(prop.Name);
-                            return;
-                        }
-                    }
-                }
-            }
-            catch { }
+            SetAvatar(avatarKey);
         }
 
         private void SetAvatar(string avatarKey)
@@ -103,6 +84,27 @@ namespace Hokm.UI
             Sprite sprite = avatarDatabase.GetSprite(avatarKey);
             if (sprite != null)
                 avatarImage.sprite = sprite;
+        }
+
+        private void SetLevelFromAccountInfo(TetraServer.AccountInfo info)
+        {
+            if (levelText == null || info?.Avatar == null) return;
+
+            int level = 1;
+
+            try
+            {
+                // خواندن XP از گروه Stats 
+                int xp = info.Avatar["Stats"]["XP"].asIntDef(0);
+
+                level = ProgressManager.GetLevelFromTotalXP(xp);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[RequestItemUI] Could not read XP for level: {e.Message}");
+            }
+
+            levelText.text = level.ToString();
         }
 
         // ======================== Accept / Reject ========================

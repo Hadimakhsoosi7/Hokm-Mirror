@@ -2,6 +2,7 @@
 using UnityEngine.UI;
 using Tetra;
 using Tetra.Data;
+using System;
 
 using AccountInfo = Tetra.TetraServer.AccountInfo;
 using FriendState = Tetra.TetraServer.FriendState;
@@ -80,10 +81,45 @@ public class ProfileButton : MonoBehaviour
 
         rawAccountId = row.AccountId;
         rawNickname = row.Nickname;
-        rawAvatar = row.AvatarFlexData;
 
+        // تروفی (کاپ) همان Score در ردیف لیدربورد است
         rawTrophy = row.Score;
-        rawLevel = 1;
+        rawLevel = 1; // مقدار پیش‌فرض
+
+        // سیستم هوشمند پارس کردن دیتای آواتار و استخراج لول
+        if (!string.IsNullOrEmpty(row.AvatarFlexData) && row.AvatarFlexData != "{}" && row.AvatarFlexData != "null")
+        {
+            try
+            {
+                if (row.AvatarFlexData.Trim().StartsWith("{"))
+                {
+                    // 🟢 فرمت جدید: دیتای جیسون را کامل به FlexData تبدیل می‌کنیم
+                    rawAvatar = FlexData.Parse(row.AvatarFlexData);
+
+                    // استخراج لول از روی XP
+                    int xp = rawAvatar["Stats"]["XP"].asIntDef(0);
+                    if (xp > 0)
+                    {
+                        rawLevel = ProgressManager.GetLevelFromTotalXP(xp);
+                    }
+                }
+                else
+                {
+                    // 🟠 فرمت قدیمی: سرور فقط یک اسم فرستاده است
+                    rawAvatar = new FlexData();
+                    rawAvatar["Appearance"]["Selected"].asString = row.AvatarFlexData.Trim();
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[ProfileButton] Parse error: {e.Message}");
+                rawAvatar = new FlexData();
+            }
+        }
+        else
+        {
+            rawAvatar = new FlexData();
+        }
 
         cachedState = ProfilePanelUI.GetFriendState(row.AccountId);
         useRawData = true;
@@ -102,6 +138,7 @@ public class ProfileButton : MonoBehaviour
         }
         else if (useRawData)
         {
+            // حالا دیتای تمیز و درست (همراه با لول واقعی) به پروفایل فرستاده می‌شود
             ProfilePanelUI.Instance.ShowLeaderboardProfile(rawAccountId, rawNickname, rawAvatar, cachedState, rawLevel, rawTrophy);
         }
         else

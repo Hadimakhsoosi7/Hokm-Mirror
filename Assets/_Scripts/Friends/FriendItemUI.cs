@@ -12,6 +12,7 @@ namespace Hokm.UI
     {
         [SerializeField] private Image avatarImage;
         [SerializeField] private RTLTextMeshPro nameText;
+        [SerializeField] private RTLTextMeshPro levelText;
         [SerializeField] private GameObject onlineIndicator;
         [SerializeField] private Button removeButton;
         [SerializeField] private Button chatButton;
@@ -50,18 +51,45 @@ namespace Hokm.UI
         {
             friend = friendData;
 
-            // بررسی امن برای تکست
+            // بررسی امن برای تکست نام
             if (nameText != null)
                 nameText.text = friend.Info.Nickname;
 
             if (onlineIndicator != null)
                 onlineIndicator.SetActive(friend.Info.IsOnline);
 
-            // لود آواتار با سیستم چندحالته
+            // لود آواتار
             SetAvatarFromAccountInfo(friend.Info);
+
+            // خواندن و نمایش سطح (Level)
+            SetLevelFromAccountInfo(friend.Info); // <--- این خط اضافه شد
 
             if (profileButton != null)
                 profileButton.SetFriend(friend);
+        }
+
+        private void SetLevelFromAccountInfo(TetraServer.AccountInfo info)
+        {
+            // اگر تکست لول ست نشده بود، نیازی به پردازش نیست
+            if (levelText == null || info?.Avatar == null) return;
+
+            int level = 1;
+
+            try
+            {
+                // خواندن XP از گروه Stats که خودمان ساخته بودیم
+                int xp = info.Avatar["Stats"]["XP"].asIntDef(0);
+
+                // تبدیل XP به سطح با متد ProgressManager
+                level = ProgressManager.GetLevelFromTotalXP(xp);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[FriendItemUI] Could not read XP for level: {e.Message}");
+            }
+
+            // نمایش سطح در رابط کاربری
+            levelText.text = level.ToString();
         }
 
         public void UpdateOnlineStatus(bool isOnline)
@@ -82,39 +110,13 @@ namespace Hokm.UI
         {
             if (avatarData == null) return;
 
-            // ۱. تلاش اول: فرمت جدید سرور (دارای کلید Selected)
-            string keyFromSelected = avatarData["Selected"].asString;
-            if (!string.IsNullOrEmpty(keyFromSelected))
-            {
-                SetAvatar(keyFromSelected);
-                return;
-            }
+            // خواندن فرمت جدید و استانداردی که ساختیم (از گروه Appearance)
+            string avatarKey = avatarData["Appearance"]["Selected"].asString;
 
-            // ۲. تلاش دوم: فرمت متنی ساده
-            string asStringData = avatarData.asString;
-            if (!string.IsNullOrEmpty(asStringData) && !asStringData.StartsWith("{"))
+            if (!string.IsNullOrEmpty(avatarKey))
             {
-                SetAvatar(asStringData);
-                return;
+                SetAvatar(avatarKey);
             }
-
-            // ۳. تلاش سوم: فرمت قدیمی JSON در سرور (متغیر Boolean)
-            try
-            {
-                var jObj = avatarData.ToJObject();
-                if (jObj != null)
-                {
-                    foreach (var prop in jObj.Properties())
-                    {
-                        if (prop.Value.Type == JTokenType.Boolean && (bool)prop.Value)
-                        {
-                            SetAvatar(prop.Name);
-                            return;
-                        }
-                    }
-                }
-            }
-            catch { }
         }
 
         private void SetAvatar(string avatarKey)
