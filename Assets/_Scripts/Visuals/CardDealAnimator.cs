@@ -4,7 +4,6 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Splines;
-using static UnityEngine.GraphicsBuffer;
 
 public class CardDealAnimator : MonoBehaviour
 {
@@ -37,34 +36,31 @@ public class CardDealAnimator : MonoBehaviour
     [Header("Anchor Reference")]
     [SerializeField] private RectTransform anchorReference;
 
-
-
     private List<CardView>[] _handCards = new List<CardView>[4];
     private int _localPlayerIndex;
 
-    private List<GameObject> _tableCards = new List<GameObject>();
+    private List<GameObject> _tableCards = new List<GameObject>();
 
     public event Action<Card> OnLocalCardPlayed;
 
     private void ApplyAnchorPreset(RectTransform target)
     {
         if (anchorReference == null) return;
-
         target.anchorMin = anchorReference.anchorMin;
         target.anchorMax = anchorReference.anchorMax;
         target.pivot = anchorReference.pivot;
     }
+
     private void ResetAnchorsForAnimation(RectTransform target)
     {
         if (anchorReference == null) return;
-
         target.anchorMin = anchorReference.anchorMin;
         target.anchorMax = anchorReference.anchorMax;
         target.pivot = anchorReference.pivot;
-
         target.offsetMin = new Vector2(target.offsetMin.x, 0);
         target.offsetMax = new Vector2(target.offsetMax.x, 0);
     }
+
     public void Initialize(int localPlayerIndex)
     {
         _localPlayerIndex = localPlayerIndex;
@@ -77,11 +73,9 @@ public class CardDealAnimator : MonoBehaviour
         return (playerIndex - _localPlayerIndex + 4) % 4;
     }
 
-    private void EvaluateSplineWorld(SplineContainer container, float t,
-      out Vector3 worldPos, out Vector3 worldTangent)
+    private void EvaluateSplineWorld(SplineContainer container, float t, out Vector3 worldPos, out Vector3 worldTangent)
     {
         var spline = container.Spline;
-
         Unity.Mathematics.float3 pos, tan, up;
         SplineUtility.Evaluate(spline, t, out pos, out tan, out up);
 
@@ -89,7 +83,7 @@ public class CardDealAnimator : MonoBehaviour
         worldTangent = container.transform.TransformDirection(new Vector3(tan.x, tan.y, tan.z)).normalized;
     }
 
-    private Transform GetTableSlot(int playerIndex)
+    private Transform GetTableSlot(int playerIndex)
     {
         int seat = ToSeatIndex(playerIndex);
         if (tableSlots == null || seat < 0 || seat >= tableSlots.Length || tableSlots[seat] == null)
@@ -102,29 +96,12 @@ public class CardDealAnimator : MonoBehaviour
 
     public IEnumerator DealCardsToPlayer(int playerIndex, List<Card> cards, bool faceUp)
     {
-        if (cards == null || cards.Count == 0)
-        {
-            Debug.LogError("[DEAL] cards is null or empty!");
-            yield break;
-        }
-        if (deckSpawnPoint == null || cardPrefab == null || cardSpriteData == null)
-        {
-            Debug.LogError("[DEAL] Missing reference in Inspector!");
-            yield break;
-        }
+        if (cards == null || cards.Count == 0) yield break;
+        if (deckSpawnPoint == null || cardPrefab == null || cardSpriteData == null) yield break;
 
         int seat = ToSeatIndex(playerIndex);
-
-        if (handSplines == null || seat < 0 || seat >= handSplines.Length || handSplines[seat] == null)
-        {
-            Debug.LogError($"[DEAL] handSplines problem! seat={seat}");
-            yield break;
-        }
-        if (_handCards == null || playerIndex < 0 || playerIndex >= _handCards.Length || _handCards[playerIndex] == null)
-        {
-            Debug.LogError($"[DEAL] _handCards problem! playerIndex={playerIndex}");
-            yield break;
-        }
+        if (handSplines == null || seat < 0 || seat >= handSplines.Length || handSplines[seat] == null) yield break;
+        if (_handCards == null || playerIndex < 0 || playerIndex >= _handCards.Length || _handCards[playerIndex] == null) yield break;
 
         Transform parent = cardParent != null ? cardParent : deckSpawnPoint.parent;
         SplineContainer spline = handSplines[seat];
@@ -133,14 +110,8 @@ public class CardDealAnimator : MonoBehaviour
         for (int i = 0; i < cards.Count; i++)
         {
             var card = cards[i];
-
             CardView cv = Instantiate(cardPrefab, parent);
-
-            if (cv == null)
-            {
-                Debug.LogError("[DEAL] Instantiate returned NULL!");
-                continue;
-            }
+            if (cv == null) continue;
 
             RectTransform rt = cv.GetComponent<RectTransform>();
             ResetAnchorsForAnimation(rt);
@@ -168,7 +139,6 @@ public class CardDealAnimator : MonoBehaviour
             LeanTween.scale(cv.gameObject, Vector3.one, dealDuration).setEase(dealEase);
             LeanTween.rotateZ(cv.gameObject, targetRot, dealDuration).setEase(dealEase);
 
-            // 👇 صدای پخش کارت دقیقاً اینجا فراخوانی می‌شود 👇
             HokmAudioManager.Instance?.PlayCardDeal();
 
             yield return new WaitForSeconds(delayBetweenCards);
@@ -178,8 +148,6 @@ public class CardDealAnimator : MonoBehaviour
 
         if (isLocalPlayer)
             SyncInteractionRestPositions(playerIndex);
-
-        Debug.Log($"[DEAL] DealCardsToPlayer DONE for player {playerIndex}");
     }
 
     public IEnumerator RepositionHand(int playerIndex)
@@ -192,9 +160,8 @@ public class CardDealAnimator : MonoBehaviour
         {
             if (hand[i] == null) continue;
 
-            LeanTween.cancel(hand[i].gameObject);
-
-            hand[i].transform.SetSiblingIndex(i);
+            LeanTween.cancel(hand[i].gameObject);
+            hand[i].transform.SetSiblingIndex(i);
 
             float t = GetSplineT(playerIndex, i);
             Vector3 worldTarget, worldTangent;
@@ -202,13 +169,9 @@ public class CardDealAnimator : MonoBehaviour
 
             float targetRot = GetCardRotation(worldTangent, seat);
 
-            LeanTween.move(hand[i].gameObject, worldTarget, 0.3f)
-        .setEase(LeanTweenType.easeOutQuint);
-
-            LeanTween.rotateZ(hand[i].gameObject, targetRot, 0.3f)
-        .setEase(LeanTweenType.easeOutQuint);
-
-            LeanTween.scale(hand[i].gameObject, Vector3.one, 0.3f);
+            LeanTween.move(hand[i].gameObject, worldTarget, 0.3f).setEase(LeanTweenType.easeOutQuint);
+            LeanTween.rotateZ(hand[i].gameObject, targetRot, 0.3f).setEase(LeanTweenType.easeOutQuint);
+            LeanTween.scale(hand[i].gameObject, Vector3.one, 0.3f);
         }
 
         yield return new WaitForSeconds(0.3f);
@@ -239,22 +202,18 @@ public class CardDealAnimator : MonoBehaviour
         }
     }
 
-    private void HandleCardPlayed(CardInteraction interaction)
+    private void HandleCardPlayed(CardInteraction interaction)
     {
-        if (interaction?.CardView?.Card == null)
-        {
-            Debug.LogError("[PLAY] CardView or Card is null!");
-            return;
-        }
+        if (interaction?.CardView?.Card == null) return;
 
         Card card = interaction.CardView.Card;
-
         RemoveCard(_localPlayerIndex, card);
 
         Transform slot = GetTableSlot(_localPlayerIndex);
         if (slot == null) return;
 
         _tableCards.Add(interaction.gameObject);
+        interaction.transform.SetAsLastSibling();
 
         interaction.AnimateToTable(slot.position, slot.eulerAngles.z, 0.3f, () =>
         {
@@ -264,7 +223,7 @@ public class CardDealAnimator : MonoBehaviour
         OnLocalCardPlayed?.Invoke(card);
     }
 
-    public void PlayRemoteCard(int playerIndex, Card card, bool flipToFaceUp = true)
+    public void PlayRemoteCard(int playerIndex, Card card, bool flipToFaceUp = true)
     {
         Transform slot = GetTableSlot(playerIndex);
         if (slot == null) return;
@@ -283,67 +242,106 @@ public class CardDealAnimator : MonoBehaviour
             }
         }
 
-        if (target == null && hand.Count > 0)
+        if (target == null && hand.Count > 0)
         {
             targetIdx = hand.Count - 1;
             target = hand[targetIdx];
         }
 
-        if (target == null)
-        {
-            Debug.LogError($"[PLAY] No card found for player {playerIndex}");
-            return;
-        }
+        if (target == null) return;
 
         hand.RemoveAt(targetIdx);
 
-        if (flipToFaceUp || debugShowAllFaceUp)
+        if (flipToFaceUp || debugShowAllFaceUp)
             target.SetFaceUp(true);
 
         _tableCards.Add(target.gameObject);
-
         GameObject cardObj = target.gameObject;
+        cardObj.transform.SetAsLastSibling();
+
         LeanTween.cancel(cardObj);
         LeanTween.move(cardObj, slot.position, 0.3f).setEaseOutQuad();
         LeanTween.rotateZ(cardObj, slot.eulerAngles.z, 0.2f).setEaseOutQuad();
         LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
 
         StartCoroutine(RepositionHand(playerIndex));
-
     }
 
-    public void ClearTableCards(float delay = 0.5f)
+    // =========================================================================
+    // سیستم جدید جمع‌آوری کارت‌ها به سمت نشانگر (Trick Dot)
+    // =========================================================================
+    public void CollectCardsToPoint(Vector3 targetPosition, Action onComplete, float delay = 0.5f)
     {
+        StartCoroutine(CollectCardsRoutine(targetPosition, onComplete, delay));
+    }
+
+    private IEnumerator CollectCardsRoutine(Vector3 targetPosition, Action onComplete, float delay)
+    {
+        yield return new WaitForSeconds(delay);
+
+        float animDuration = 0.45f;
+        int cardsCount = _tableCards.Count;
+
+        if (cardsCount == 0)
+        {
+            onComplete?.Invoke();
+            yield break;
+        }
+
+        for (int i = 0; i < cardsCount; i++)
+        {
+            var obj = _tableCards[i];
+            if (obj == null) continue;
+
+            LeanTween.cancel(obj);
+            obj.transform.SetAsLastSibling(); // تا حین پرواز زیر کارت‌های دیگه نره
+
+            // حرکت روان به سمت نقطه مقصد
+            LeanTween.move(obj, targetPosition, animDuration).setEase(LeanTweenType.easeInOutCubic);
+
+            // کوچک شدن همزمان کارت‌ها برای القای حس جمع شدن در یک نقطه
+            LeanTween.scale(obj, Vector3.zero, animDuration).setEase(LeanTweenType.easeInOutCubic);
+        }
+
+        // صبر می‌کنیم تا انیمیشن کارت‌ها تمام شود
+        yield return new WaitForSeconds(animDuration);
+
+        // نابود کردن کارت‌های روی میز
+        foreach (var obj in _tableCards)
+        {
+            if (obj != null) Destroy(obj);
+        }
+        _tableCards.Clear();
+
+        // اجرای عملیات نهایی (روشن شدن نشانگر) در کلاس HokmUIManager
+        onComplete?.Invoke();
+    }
+
+    public void ClearTableCards(float delay = 0.5f)
+    {
+        // حفظ متد قدیمی فقط برای حالت‌هایی که کسی امتیاز نگرفته (مثلاً ریست کردن میز)
         StartCoroutine(ClearTableCardsRoutine(delay));
     }
 
     private IEnumerator ClearTableCardsRoutine(float delay)
     {
         yield return new WaitForSeconds(delay);
-
         foreach (var obj in _tableCards)
         {
             if (obj == null) continue;
-
             LeanTween.cancel(obj);
-            LeanTween.scale(obj, Vector3.zero, 0.2f).setEaseInQuad().setOnComplete(() =>
-            {
-                Destroy(obj);
-            });
+            LeanTween.scale(obj, Vector3.zero, 0.2f).setEaseInQuad().setOnComplete(() => { Destroy(obj); });
         }
-
         _tableCards.Clear();
     }
 
-    private float GetSplineT(int playerIndex, int cardIndex)
+    private float GetSplineT(int playerIndex, int cardIndex)
     {
         int count = _handCards[playerIndex].Count;
         if (count <= 1) return 0.5f;
 
         float step = 0.075f;
-
         float maxSpan = 0.9f;
-
         float totalSpan = (count - 1) * step;
 
         if (totalSpan > maxSpan)
@@ -353,16 +351,13 @@ public class CardDealAnimator : MonoBehaviour
         }
 
         float start = 0.5f - (totalSpan / 2f);
-
         return start + (step * cardIndex);
     }
-
 
     private float GetCardRotation(Vector3 tangent, int seat)
     {
         if (tangent.sqrMagnitude < 0.001f) return 0f;
-        float angle = Mathf.Atan2(tangent.y, tangent.x) * Mathf.Rad2Deg;
-        return angle;
+        return Mathf.Atan2(tangent.y, tangent.x) * Mathf.Rad2Deg;
     }
 
     public CardView RemoveCard(int playerIndex, Card card)
@@ -407,7 +402,7 @@ public class CardDealAnimator : MonoBehaviour
 
     public void UpdatePlayableState(int playerIndex, List<Card> playableCards, bool isMyTurn)
     {
-        if (playerIndex != _localPlayerIndex) return;
+        if (playerIndex != _localPlayerIndex) return;
 
         var hand = _handCards[playerIndex];
         if (hand == null) return;
@@ -418,16 +413,14 @@ public class CardDealAnimator : MonoBehaviour
 
         foreach (var cv in hand)
         {
-            bool canPlay = isMyTurn && playableIds.Contains(cv.Card.Id);
-
+            bool canPlay = isMyTurn && playableIds.Contains(cv.Card.Id);
             cv.SetPlayable(canPlay);
 
             var interaction = cv.GetComponent<CardInteraction>();
             if (interaction != null)
             {
                 interaction.SetPlayable(canPlay);
-
-                if (!isMyTurn && interaction.IsSelected)
+                if (!isMyTurn && interaction.IsSelected)
                 {
                     interaction.Deselect();
                 }
@@ -446,7 +439,7 @@ public class CardDealAnimator : MonoBehaviour
         var hand = _handCards[playerIndex];
         var sorted = new List<CardView>(hand.Count);
 
-        if (playerIndex == _localPlayerIndex)
+        if (playerIndex == _localPlayerIndex)
         {
             foreach (var cv in hand)
             {
@@ -455,7 +448,7 @@ public class CardDealAnimator : MonoBehaviour
             }
         }
 
-        foreach (var card in sortedCards)
+        foreach (var card in sortedCards)
         {
             for (int i = 0; i < hand.Count; i++)
             {
@@ -470,13 +463,12 @@ public class CardDealAnimator : MonoBehaviour
         sorted.AddRange(hand);
         _handCards[playerIndex] = sorted;
 
-        StartCoroutine(RepositionHand(playerIndex));
+        StartCoroutine(RepositionHand(playerIndex));
     }
 
     public void ForcePlayLocalCardVisual(Card card)
     {
         var hand = _handCards[_localPlayerIndex];
-        Debug.Log($"[Animator] Trying to force play: {card.Id}. Cards in hand: {hand.Count}");
         CardView target = null;
         int targetIdx = -1;
 
@@ -501,7 +493,6 @@ public class CardDealAnimator : MonoBehaviour
         if (slot != null)
         {
             var interaction = target.GetComponent<CardInteraction>();
-
             if (interaction != null)
             {
                 interaction.SetPlayable(false);
@@ -517,14 +508,11 @@ public class CardDealAnimator : MonoBehaviour
                 GameObject cardObj = target.gameObject;
                 LeanTween.cancel(cardObj);
                 LeanTween.move(cardObj, slot.position, 0.3f).setEaseOutQuad();
-
                 LeanTween.rotateZ(cardObj, slot.eulerAngles.z, 0.2f).setEaseOutQuad();
-
                 LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
             }
         }
 
         StartCoroutine(RepositionHand(_localPlayerIndex));
     }
-
 }

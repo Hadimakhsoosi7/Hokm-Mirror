@@ -5,7 +5,6 @@ using TMPro;
 using Hokm;
 using System.Collections;
 using Tetra.Data;
-using Newtonsoft.Json.Linq;
 using System;
 
 public class HokmUIManager : MonoBehaviour
@@ -36,6 +35,9 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private GameObject[] myTeamTrickDots;
     [SerializeField] private GameObject[] opponentTeamTrickDots;
 
+    [Header("Your Turn Indicator")]
+    [SerializeField] private CanvasGroup yourTurnCanvasGroup;
+
     [Header("Trump Selection Panel")]
     [SerializeField] private GameObject trumpSelectionPanel;
     [SerializeField] private Button btnClubs;
@@ -47,16 +49,19 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private GameObject waitingForHakemPanel;
     [SerializeField] private TextMeshProUGUI waitingHakemNameText;
 
-    // --- تنظیمات جدید برای تایمر تعیین حکم ---
+    [Header("Crown Animation Center")]
+    [SerializeField] private Animator crownAnimator; 
+    [SerializeField] private GameObject centerCrownObject;
+
     [Header("Trump Timer")]
-    [SerializeField] private Image trumpTimerFillImage; // عکس تایمر (باید روی Filled تنظیم شود)
-    [SerializeField] private TextMeshProUGUI trumpTimerText; // (اختیاری) متن ثانیه شمار
-    [SerializeField] private float trumpSelectionTime = 15f; // کل زمان انتخاب حکم (مثلاً 15 ثانیه)
+    [SerializeField] private Image trumpTimerFillImage;
+    [SerializeField] private TextMeshProUGUI trumpTimerText;
+    [SerializeField] private float trumpSelectionTime = 15f;
     private Coroutine trumpTimerCoroutine;
 
-    // --- ارجاع به کلاس جدیدِ انیمیشن ---
     [Header("Trump Animator")]
     [SerializeField] private TrumpAnimatorController trumpAnimatorController;
+    [SerializeField] private float delayBeforeTrumpAnimation = 0.3f;
 
     [Header("Match Over Panels")]
     [SerializeField] private GameObject winPanel;
@@ -97,9 +102,6 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private TextMeshProUGUI losePanelWinnerScoreText;
     [SerializeField] private TextMeshProUGUI losePanelLoserScoreText;
 
-    [Header("Hakem Indicators")]
-    [SerializeField] private GameObject[] hakemIndicators;
-
     [Header("Timer")]
     [SerializeField] private TurnTimerUI turnTimerUI;
 
@@ -138,8 +140,6 @@ public class HokmUIManager : MonoBehaviour
         {
             yield return null;
         }
-
-        Debug.Log($"[HokmUI] MyPlayerIndex = {session.MyPlayerIndex}");
 
         if (dealAnimator != null)
             dealAnimator.Initialize(session.MyPlayerIndex);
@@ -237,7 +237,7 @@ public class HokmUIManager : MonoBehaviour
             if (ProfilePanelUI.Instance != null)
             {
                 string accountId = member.AccountId;
-                string nickname = member.Nickname ?? "کاربر ناشناس";
+                string nickname = member.Nickname ?? "Unknown";
                 FlexData avatarData = member.Avatar;
 
                 int level = 1;
@@ -309,6 +309,7 @@ public class HokmUIManager : MonoBehaviour
     private void OnLocalCardPlayed(Card card)
     {
         session.RequestPlayCard(card.Id);
+        HideYourTurnMessage();
     }
 
     private void HandlePhaseChanged(GamePhase phase)
@@ -318,27 +319,13 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleHakemMustChooseTrump(int hakemIdx, List<Card> firstFive)
     {
-        bool iAmHakem = (session.MyPlayerIndex == hakemIdx);
+        StartCoroutine(HakemSelectionRoutine(hakemIdx));
+    }
 
-        if (iAmHakem)
-        {
-            if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(true);
-            if (waitingForHakemPanel != null) waitingForHakemPanel.SetActive(false);
-
-            // شروع تایمر انتخاب حکم
-            StartTrumpTimer();
-        }
-        else
-        {
-            if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(false);
-            if (waitingForHakemPanel != null) waitingForHakemPanel.SetActive(true);
-
-            if (waitingHakemNameText != null)
-            {
-                string hakemName = GetPlayerNickname(hakemIdx);
-                waitingHakemNameText.text = $"{hakemName} در حال انتخاب حکم است...";
-            }
-        }
+    private IEnumerator HakemSelectionRoutine(int hakemIdx)
+    {
+        if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(false);
+        if (waitingForHakemPanel != null) waitingForHakemPanel.SetActive(false);
 
         for (int playerIdx = 0; playerIdx < 4; playerIdx++)
         {
@@ -348,9 +335,6 @@ public class HokmUIManager : MonoBehaviour
             if (playerNameTexts != null && seat < playerNameTexts.Length && playerNameTexts[seat] != null)
                 playerNameTexts[seat].text = name;
 
-            if (hakemIndicators != null && seat < hakemIndicators.Length && hakemIndicators[seat] != null)
-                hakemIndicators[seat].SetActive(playerIdx == hakemIdx);
-
             if (playerAvatarImages != null && seat < playerAvatarImages.Length && playerAvatarImages[seat] != null
                 && session.Members != null && playerIdx < session.Members.Count)
             {
@@ -358,12 +342,60 @@ public class HokmUIManager : MonoBehaviour
                 playerAvatarImages[seat].gameObject.SetActive(true);
             }
         }
+
+        int hakemSeatIndex = ToSeatIndex(hakemIdx);
+        PlayCrownAnimation(hakemSeatIndex);
+
+        yield return new WaitForSeconds(1.2f);
+
+        bool iAmHakem = (session.MyPlayerIndex == hakemIdx);
+
+        if (iAmHakem)
+        {
+            if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(true);
+            StartTrumpTimer();
+        }
+        else
+        {
+            if (waitingForHakemPanel != null) waitingForHakemPanel.SetActive(true);
+
+            if (waitingHakemNameText != null)
+            {
+                string hakemName = GetPlayerNickname(hakemIdx);
+                waitingHakemNameText.text = $"{hakemName} در حال انتخاب حکم است...";
+            }
+        }
     }
 
-    // --- متدهای مربوط به مدیریت تایمر ---
+    private void PlayCrownAnimation(int seatIndex)
+    {
+        if (crownAnimator == null || centerCrownObject == null) return;
+
+        // روشن کردن آبجکت تاج
+        centerCrownObject.SetActive(true);
+        crownAnimator.enabled = true;
+
+        // بر اساس صندلی، انیمیشن مخصوص به آن را از ثانیه صفر پخش می‌کنیم
+        switch (seatIndex)
+        {
+            case 0: // بازیکن اصلی (پایین)
+                crownAnimator.Play("CrownToMyPanelHakem", -1, 0f);
+                break;
+            case 1: // بازیکن سمت راست
+                crownAnimator.Play("CrownToHakemRight", -1, 0f);
+                break;
+            case 2: // هم‌تیمی (بالا)
+                crownAnimator.Play("CrownToHakemTeammate", -1, 0f);
+                break;
+            case 3: // بازیکن سمت چپ
+                crownAnimator.Play("CrownToHakemLeft", -1, 0f);
+                break;
+        }
+    }
+
     private void StartTrumpTimer()
     {
-        StopTrumpTimer(); // اگر تایمر قبلی روشن بود اول آن را خاموش می‌کنیم
+        StopTrumpTimer();
         trumpTimerCoroutine = StartCoroutine(TrumpTimerRoutine());
     }
 
@@ -382,15 +414,13 @@ public class HokmUIManager : MonoBehaviour
 
         while (timer > 0)
         {
-            timer -= Time.deltaTime; // کم کردن زمان به صورت فریم به فریم
+            timer -= Time.deltaTime;
 
-            // پر و خالی شدن نرمِ تصویر تایمر
             if (trumpTimerFillImage != null)
             {
                 trumpTimerFillImage.fillAmount = timer / trumpSelectionTime;
             }
 
-            // نمایش عدد ثانیه شمار
             if (trumpTimerText != null)
             {
                 trumpTimerText.text = Mathf.CeilToInt(timer).ToString();
@@ -399,22 +429,23 @@ public class HokmUIManager : MonoBehaviour
             yield return null;
         }
 
-        // وقتی زمان تمام شد صفر را نشان بده
         if (trumpTimerFillImage != null) trumpTimerFillImage.fillAmount = 0;
         if (trumpTimerText != null) trumpTimerText.text = "0";
-
-        // (اختیاری) اگر سرور خودکار حکم را در زمان پایان تایمر انتخاب نمی‌کند، می‌توانید اینجا یک منطق رندوم بنویسید.
     }
 
     private void HandleTrumpChosen(Suit suit)
     {
-        // بستن پنل‌ها و متوقف کردن تایمر
         StopTrumpTimer();
+        StartCoroutine(TrumpChosenRoutine(suit));
+    }
 
+    private IEnumerator TrumpChosenRoutine(Suit suit)
+    {
         if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(false);
         if (waitingForHakemPanel != null) waitingForHakemPanel.SetActive(false);
 
-        // اجرا کردن انیمیشن از طریق کلاس مستقل
+        yield return new WaitForSeconds(delayBeforeTrumpAnimation);
+
         if (trumpAnimatorController != null && cardSpriteData != null)
         {
             Sprite trumpSprite = GetTrumpSprite(suit);
@@ -452,6 +483,45 @@ public class HokmUIManager : MonoBehaviour
             string[] seatNames = { "South (You)", "East", "North", "West" };
             trickInfoText.text = $"Trick {session.TrickNumber + 1}/13 | Turn: {seatNames[seat]}";
         }
+
+        if (playerIndex == session.MyPlayerIndex)
+        {
+            ShowYourTurnMessage();
+        }
+        else
+        {
+            HideYourTurnMessage();
+        }
+    }
+
+    private void ShowYourTurnMessage()
+    {
+        if (yourTurnCanvasGroup == null) return;
+
+        LeanTween.cancel(yourTurnCanvasGroup.gameObject);
+
+        yourTurnCanvasGroup.gameObject.SetActive(true);
+        yourTurnCanvasGroup.alpha = 0f;
+
+        RectTransform rect = yourTurnCanvasGroup.GetComponent<RectTransform>();
+        rect.localScale = Vector3.one * 0.9f;
+
+        LeanTween.alphaCanvas(yourTurnCanvasGroup, 1f, 0.4f).setEase(LeanTweenType.easeOutQuint);
+        LeanTween.scale(rect, Vector3.one, 0.4f).setEase(LeanTweenType.easeOutQuint);
+    }
+
+    private void HideYourTurnMessage()
+    {
+        if (yourTurnCanvasGroup == null || !yourTurnCanvasGroup.gameObject.activeSelf) return;
+
+        LeanTween.cancel(yourTurnCanvasGroup.gameObject);
+
+        LeanTween.alphaCanvas(yourTurnCanvasGroup, 0f, 0.15f)
+            .setEase(LeanTweenType.easeOutQuint)
+            .setOnComplete(() =>
+            {
+                yourTurnCanvasGroup.gameObject.SetActive(false);
+            });
     }
 
     private void HandleCardPlayed(int playerIndex, Card card)
@@ -475,11 +545,65 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleTrickWon(int winnerIndex, int t0, int t1)
     {
-        UpdateScore();
-        UpdateTrickDots();
-        if (dealAnimator != null)
-            dealAnimator.ClearTableCards(1.0f);
-        Invoke(nameof(ClearTable), 1.5f);
+        // فقط آپدیت کردن متن اسکور (بدون روشن کردن فوری نقطه‌ها)
+        if (scoreText != null && session != null)
+            scoreText.text = $"T0: {t0} | T1: {t1}  " +
+                $"[Match: {session.Team0MatchScore}-{session.Team1MatchScore}]";
+
+        int myTeam = session.MyPlayerIndex % 2;
+        int winnerTeam = winnerIndex % 2;
+
+        // پیدا کردن آبجکتی که نشان‌دهنده تریکِ برنده شده است
+        GameObject targetTrickDot = null;
+
+        if (winnerTeam == myTeam)
+        {
+            if (t0 > 0 && myTeamTrickDots != null && myTeamTrickDots.Length >= t0)
+                targetTrickDot = myTeamTrickDots[t0 - 1]; // اگر تیم ما برد
+        }
+        else
+        {
+            if (t1 > 0 && opponentTeamTrickDots != null && opponentTeamTrickDots.Length >= t1)
+                targetTrickDot = opponentTeamTrickDots[t1 - 1]; // اگر حریف برد
+        }
+
+        // اگر انیماتور داریم و نقطه مقصد رو هم پیدا کردیم، انیمیشن رو اجرا کن
+        if (dealAnimator != null && targetTrickDot != null)
+        {
+            Vector3 targetWorldPosition = targetTrickDot.transform.position;
+
+            // به انیماتور می‌گیم: کارت‌ها رو بفرست به این مختصات، وقتی رسیدی خبر بده!
+            dealAnimator.CollectCardsToPoint(targetWorldPosition, () =>
+            {
+                // این کد زمانی اجرا می‌شود که کارت‌ها به مقصد رسیده و محو شده‌اند
+                AnimateTrickDot(targetTrickDot);
+                UpdateTrickDots(); // حالا برای محکم‌کاری تمام نقطه‌ها را آپدیت کن
+            }, 1.0f); // 1.0f زمان مکث قبل از جمع شدن کارت‌هاست تا بازیکنان دست روی میز را ببینند
+        }
+        else
+        {
+            // اگر به هر دلیلی نقطه‌ای پیدا نشد (حالت پشتیبان)، سیستم ساده قبلی اجرا شود
+            UpdateTrickDots();
+            if (dealAnimator != null) dealAnimator.ClearTableCards(1.0f);
+        }
+    }
+
+    // متد جدید برای پاپ شدن (Fade-In & Scale) نشانگر تریک
+    private void AnimateTrickDot(GameObject dotObject)
+    {
+        dotObject.SetActive(true);
+
+        // اضافه کردن CanvasGroup به صورت خودکار برای کنترل کردن شفافیت (Alpha)
+        CanvasGroup cg = dotObject.GetComponent<CanvasGroup>();
+        if (cg == null) cg = dotObject.AddComponent<CanvasGroup>();
+
+        // تنظیمات شروع انیمیشن (شفافیت صفر و سایز کوچک)
+        cg.alpha = 0f;
+        dotObject.transform.localScale = Vector3.one * 0.4f;
+
+        // انیمیشن نرم پاپ شدن
+        LeanTween.alphaCanvas(cg, 1f, 0.4f).setEase(LeanTweenType.easeOutBack);
+        LeanTween.scale(dotObject, Vector3.one, 0.4f).setEase(LeanTweenType.easeOutBack);
     }
 
     private void HandleRoundOver(int winningTeam)
