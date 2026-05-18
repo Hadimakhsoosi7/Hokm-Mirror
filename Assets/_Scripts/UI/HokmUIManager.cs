@@ -24,7 +24,6 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private AvatarDatabase avatarDatabase;
 
     [Header("Game Info")]
-    [SerializeField] private Image trumpImage;
     [SerializeField] private TextMeshProUGUI scoreText;
     [SerializeField] private TextMeshProUGUI phaseText;
     [SerializeField] private TextMeshProUGUI trickInfoText;
@@ -43,6 +42,21 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private Button btnDiamonds;
     [SerializeField] private Button btnHearts;
     [SerializeField] private Button btnSpades;
+
+    [Header("Trump Selection Extras")]
+    [SerializeField] private GameObject waitingForHakemPanel;
+    [SerializeField] private TextMeshProUGUI waitingHakemNameText;
+
+    // --- تنظیمات جدید برای تایمر تعیین حکم ---
+    [Header("Trump Timer")]
+    [SerializeField] private Image trumpTimerFillImage; // عکس تایمر (باید روی Filled تنظیم شود)
+    [SerializeField] private TextMeshProUGUI trumpTimerText; // (اختیاری) متن ثانیه شمار
+    [SerializeField] private float trumpSelectionTime = 15f; // کل زمان انتخاب حکم (مثلاً 15 ثانیه)
+    private Coroutine trumpTimerCoroutine;
+
+    // --- ارجاع به کلاس جدیدِ انیمیشن ---
+    [Header("Trump Animator")]
+    [SerializeField] private TrumpAnimatorController trumpAnimatorController;
 
     [Header("Match Over Panels")]
     [SerializeField] private GameObject winPanel;
@@ -94,7 +108,6 @@ public class HokmUIManager : MonoBehaviour
         return (playerIndex - session.MyPlayerIndex + 4) % 4;
     }
 
-    // متد معکوس برای پیدا کردن ایندکس واقعی بازیکن از روی صندلی UI
     private int ToPlayerIndex(int seatIndex)
     {
         return (seatIndex + session.MyPlayerIndex) % 4;
@@ -112,7 +125,7 @@ public class HokmUIManager : MonoBehaviour
         SetupButtons();
 
         if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(false);
-
+        if (waitingForHakemPanel != null) waitingForHakemPanel.SetActive(false);
         if (winPanel != null) winPanel.SetActive(false);
         if (losePanel != null) losePanel.SetActive(false);
 
@@ -190,7 +203,6 @@ public class HokmUIManager : MonoBehaviour
             }
         }
 
-        // داینامیک کردن آواتارها برای کلیک شدن
         if (playerAvatarImages != null)
         {
             for (int i = 0; i < playerAvatarImages.Length; i++)
@@ -200,14 +212,13 @@ public class HokmUIManager : MonoBehaviour
                     Button btn = playerAvatarImages[i].GetComponent<Button>();
                     if (btn == null) btn = playerAvatarImages[i].gameObject.AddComponent<Button>();
 
-                    int seatIndex = i; // متغیر موقت برای استفاده در کلوژر
+                    int seatIndex = i;
                     btn.onClick.AddListener(() => OnAvatarClicked(seatIndex));
                 }
             }
         }
     }
 
-    // متد باز کردن پروفایل هنگام کلیک روی آواتار
     private void OnAvatarClicked(int seatIndex)
     {
         if (session == null || session.Members == null) return;
@@ -219,15 +230,12 @@ public class HokmUIManager : MonoBehaviour
             var member = session.Members[playerIndex];
             if (member == null) return;
 
-            // بررسی می‌کنیم که آیا این آواتارِ خودمان است؟
             bool isSelf = (playerIndex == session.MyPlayerIndex);
 
-            // 🛑 اگر روی عکس خودش کلیک کرد، کاری انجام نده و خارج شو
             if (isSelf) return;
 
             if (ProfilePanelUI.Instance != null)
             {
-                // برای بقیه بازیکنان، دیتا را دستی استخراج می‌کنیم
                 string accountId = member.AccountId;
                 string nickname = member.Nickname ?? "کاربر ناشناس";
                 FlexData avatarData = member.Avatar;
@@ -235,7 +243,6 @@ public class HokmUIManager : MonoBehaviour
                 int level = 1;
                 int trophy = 0;
 
-                // استخراج لول و کاپ از FlexData آواتار
                 if (avatarData != null)
                 {
                     try
@@ -253,10 +260,7 @@ public class HokmUIManager : MonoBehaviour
                     }
                 }
 
-                // پیدا کردن وضعیت دوستی
                 var friendState = ProfilePanelUI.GetFriendState(accountId);
-
-                // باز کردن پروفایل حریف
                 ProfilePanelUI.Instance.ShowLeaderboardProfile(accountId, nickname, avatarData, friendState, level, trophy);
             }
         }
@@ -315,8 +319,26 @@ public class HokmUIManager : MonoBehaviour
     private void HandleHakemMustChooseTrump(int hakemIdx, List<Card> firstFive)
     {
         bool iAmHakem = (session.MyPlayerIndex == hakemIdx);
-        if (trumpSelectionPanel != null)
-            trumpSelectionPanel.SetActive(iAmHakem);
+
+        if (iAmHakem)
+        {
+            if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(true);
+            if (waitingForHakemPanel != null) waitingForHakemPanel.SetActive(false);
+
+            // شروع تایمر انتخاب حکم
+            StartTrumpTimer();
+        }
+        else
+        {
+            if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(false);
+            if (waitingForHakemPanel != null) waitingForHakemPanel.SetActive(true);
+
+            if (waitingHakemNameText != null)
+            {
+                string hakemName = GetPlayerNickname(hakemIdx);
+                waitingHakemNameText.text = $"{hakemName} در حال انتخاب حکم است...";
+            }
+        }
 
         for (int playerIdx = 0; playerIdx < 4; playerIdx++)
         {
@@ -338,13 +360,65 @@ public class HokmUIManager : MonoBehaviour
         }
     }
 
+    // --- متدهای مربوط به مدیریت تایمر ---
+    private void StartTrumpTimer()
+    {
+        StopTrumpTimer(); // اگر تایمر قبلی روشن بود اول آن را خاموش می‌کنیم
+        trumpTimerCoroutine = StartCoroutine(TrumpTimerRoutine());
+    }
+
+    private void StopTrumpTimer()
+    {
+        if (trumpTimerCoroutine != null)
+        {
+            StopCoroutine(trumpTimerCoroutine);
+            trumpTimerCoroutine = null;
+        }
+    }
+
+    private IEnumerator TrumpTimerRoutine()
+    {
+        float timer = trumpSelectionTime;
+
+        while (timer > 0)
+        {
+            timer -= Time.deltaTime; // کم کردن زمان به صورت فریم به فریم
+
+            // پر و خالی شدن نرمِ تصویر تایمر
+            if (trumpTimerFillImage != null)
+            {
+                trumpTimerFillImage.fillAmount = timer / trumpSelectionTime;
+            }
+
+            // نمایش عدد ثانیه شمار
+            if (trumpTimerText != null)
+            {
+                trumpTimerText.text = Mathf.CeilToInt(timer).ToString();
+            }
+
+            yield return null;
+        }
+
+        // وقتی زمان تمام شد صفر را نشان بده
+        if (trumpTimerFillImage != null) trumpTimerFillImage.fillAmount = 0;
+        if (trumpTimerText != null) trumpTimerText.text = "0";
+
+        // (اختیاری) اگر سرور خودکار حکم را در زمان پایان تایمر انتخاب نمی‌کند، می‌توانید اینجا یک منطق رندوم بنویسید.
+    }
+
     private void HandleTrumpChosen(Suit suit)
     {
+        // بستن پنل‌ها و متوقف کردن تایمر
+        StopTrumpTimer();
+
         if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(false);
-        if (trumpImage != null && cardSpriteData != null)
+        if (waitingForHakemPanel != null) waitingForHakemPanel.SetActive(false);
+
+        // اجرا کردن انیمیشن از طریق کلاس مستقل
+        if (trumpAnimatorController != null && cardSpriteData != null)
         {
-            trumpImage.sprite = GetTrumpSprite(suit);
-            trumpImage.enabled = true;
+            Sprite trumpSprite = GetTrumpSprite(suit);
+            trumpAnimatorController.PlayTrumpAnimation(trumpSprite);
         }
     }
 
@@ -383,8 +457,6 @@ public class HokmUIManager : MonoBehaviour
     private void HandleCardPlayed(int playerIndex, Card card)
     {
         bool isLocal = (playerIndex == session.MyPlayerIndex);
-
-        Debug.Log($"[HokmUI] Card Played Event: Player {playerIndex}, Card {card.Id}, IsLocal: {isLocal}");
 
         if (dealAnimator != null)
         {
@@ -473,7 +545,6 @@ public class HokmUIManager : MonoBehaviour
                 winPanelLoserNames[1].text = l2Name;
             }
 
-            // نمایش امتیازها در پنل برد
             if (winPanelWinnerScoreText != null) winPanelWinnerScoreText.text = winningScore.ToString();
             if (winPanelLoserScoreText != null) winPanelLoserScoreText.text = losingScore.ToString();
 
@@ -608,15 +679,12 @@ public class HokmUIManager : MonoBehaviour
             ? session.Players[playerIndex].DisplayName : $"P{playerIndex}";
     }
 
-    // ======================== سیستم هوشمند Avatar ========================
     private Sprite GetAvatarSprite(FlexData avatarData)
     {
         if (avatarData == null || avatarDatabase == null) return null;
 
-        // خواندن فرمت جدید و استانداردی که ساختیم (از گروه Appearance)
         string avatarKey = avatarData["Appearance"]["Selected"].asString;
 
-        // سیستم جایگزین (Fallback)
         if (string.IsNullOrEmpty(avatarKey))
         {
             avatarKey = "Avatar01";
