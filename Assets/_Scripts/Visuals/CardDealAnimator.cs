@@ -38,8 +38,10 @@ public class CardDealAnimator : MonoBehaviour
 
     private List<CardView>[] _handCards = new List<CardView>[4];
     private int _localPlayerIndex;
-
     private List<GameObject> _tableCards = new List<GameObject>();
+
+    private bool _isLocalTurn = false;
+    private HashSet<int> _playableCardIds = new HashSet<int>();
 
     public event Action<Card> OnLocalCardPlayed;
 
@@ -87,10 +89,7 @@ public class CardDealAnimator : MonoBehaviour
     {
         int seat = ToSeatIndex(playerIndex);
         if (tableSlots == null || seat < 0 || seat >= tableSlots.Length || tableSlots[seat] == null)
-        {
-            Debug.LogError($"[TABLE] tableSlots[{seat}] is null! playerIndex={playerIndex}. Check Inspector.");
             return null;
-        }
         return tableSlots[seat];
     }
 
@@ -101,7 +100,6 @@ public class CardDealAnimator : MonoBehaviour
 
         int seat = ToSeatIndex(playerIndex);
         if (handSplines == null || seat < 0 || seat >= handSplines.Length || handSplines[seat] == null) yield break;
-        if (_handCards == null || playerIndex < 0 || playerIndex >= _handCards.Length || _handCards[playerIndex] == null) yield break;
 
         Transform parent = cardParent != null ? cardParent : deckSpawnPoint.parent;
         SplineContainer spline = handSplines[seat];
@@ -144,6 +142,12 @@ public class CardDealAnimator : MonoBehaviour
             yield return new WaitForSeconds(delayBetweenCards);
         }
 
+        float remainingTime = dealDuration - delayBetweenCards;
+        if (remainingTime > 0)
+        {
+            yield return new WaitForSeconds(remainingTime);
+        }
+
         yield return RepositionHand(playerIndex);
 
         if (isLocalPlayer)
@@ -156,28 +160,35 @@ public class CardDealAnimator : MonoBehaviour
         SplineContainer spline = handSplines[seat];
         List<CardView> hand = _handCards[playerIndex];
 
+        float animDuration = 0.35f;
+
+        float[] ts = CalculateSplineTs(playerIndex);
+
         for (int i = 0; i < hand.Count; i++)
         {
-            if (hand[i] == null) continue;
+            if (hand[i] == null || hand[i].gameObject == null) continue;
 
             LeanTween.cancel(hand[i].gameObject);
+
             hand[i].transform.SetSiblingIndex(i);
 
-            float t = GetSplineT(playerIndex, i);
+            float t = ts[i];
             Vector3 worldTarget, worldTangent;
             EvaluateSplineWorld(spline, t, out worldTarget, out worldTangent);
 
             float targetRot = GetCardRotation(worldTangent, seat);
 
-            LeanTween.move(hand[i].gameObject, worldTarget, 0.3f).setEase(LeanTweenType.easeOutQuint);
-            LeanTween.rotateZ(hand[i].gameObject, targetRot, 0.3f).setEase(LeanTweenType.easeOutQuint);
-            LeanTween.scale(hand[i].gameObject, Vector3.one, 0.3f);
+            LeanTween.move(hand[i].gameObject, worldTarget, animDuration).setEase(LeanTweenType.easeOutQuint);
+            LeanTween.rotateZ(hand[i].gameObject, targetRot, animDuration).setEase(LeanTweenType.easeOutQuint);
+            LeanTween.scale(hand[i].gameObject, Vector3.one, animDuration).setEase(LeanTweenType.easeOutQuint);
         }
 
-        yield return new WaitForSeconds(0.3f);
+        yield return new WaitForSeconds(animDuration);
 
         if (playerIndex == _localPlayerIndex)
+        {
             SyncInteractionRestPositions(playerIndex);
+        }
     }
 
     private void SyncInteractionRestPositions(int playerIndex)
@@ -186,12 +197,14 @@ public class CardDealAnimator : MonoBehaviour
         SplineContainer spline = handSplines[seat];
         List<CardView> hand = _handCards[playerIndex];
 
+        float[] ts = CalculateSplineTs(playerIndex);
+
         for (int i = 0; i < hand.Count; i++)
         {
             var interaction = hand[i].GetComponent<CardInteraction>();
             if (interaction == null) continue;
 
-            float t = GetSplineT(playerIndex, i);
+            float t = ts[i];
             Vector3 worldTarget, worldTangent;
             EvaluateSplineWorld(spline, t, out worldTarget, out worldTangent);
 
@@ -267,9 +280,6 @@ public class CardDealAnimator : MonoBehaviour
         StartCoroutine(RepositionHand(playerIndex));
     }
 
-    // =========================================================================
-    // سیستم جدید جمع‌آوری کارت‌ها به سمت نشانگر (Trick Dot)
-    // =========================================================================
     public void CollectCardsToPoint(Vector3 targetPosition, Action onComplete, float delay = 0.5f)
     {
         StartCoroutine(CollectCardsRoutine(targetPosition, onComplete, delay));
@@ -277,16 +287,25 @@ public class CardDealAnimator : MonoBehaviour
 
     private IEnumerator CollectCardsRoutine(Vector3 targetPosition, Action onComplete, float delay)
     {
-        yield return new WaitForSeconds(delay);
+        // مکث اولیه رو هم یکم کمتر کردیم تا بازی ریتم سریع‌تری بگیره
+        yield return new WaitForSeconds(delay * 0.7f);
 
-        float animDuration = 0.45f;
         int cardsCount = _tableCards.Count;
-
         if (cardsCount == 0)
         {
             onComplete?.Invoke();
             yield break;
         }
+
+        Vector3 centerPos = Vector3.zero;
+        foreach (var obj in _tableCards)
+        {
+            if (obj != null) centerPos += obj.transform.position;
+        }
+        centerPos /= cardsCount;
+
+        // سرعتِ جمع شدن کارت‌ها بالاتر رفت
+        float stackDuration = 0.25f;
 
         for (int i = 0; i < cardsCount; i++)
         {
@@ -294,32 +313,50 @@ public class CardDealAnimator : MonoBehaviour
             if (obj == null) continue;
 
             LeanTween.cancel(obj);
-            obj.transform.SetAsLastSibling(); // تا حین پرواز زیر کارت‌های دیگه نره
+            obj.transform.SetAsLastSibling();
 
-            // حرکت روان به سمت نقطه مقصد
-            LeanTween.move(obj, targetPosition, animDuration).setEase(LeanTweenType.easeInOutCubic);
+            // حرکت به مرکز با یک بانس (easeOutBack)
+            LeanTween.move(obj, centerPos, stackDuration).setEase(LeanTweenType.easeOutBack);
 
-            // کوچک شدن همزمان کارت‌ها برای القای حس جمع شدن در یک نقطه
-            LeanTween.scale(obj, Vector3.zero, animDuration).setEase(LeanTweenType.easeInOutCubic);
+            float randomZ = UnityEngine.Random.Range(-5f, 5f);
+            LeanTween.rotateZ(obj, randomZ, stackDuration).setEase(LeanTweenType.easeOutBack);
+
+            // کارت‌ها موقع جمع شدن کوچیک (0.8) می‌شن و چون easeOutBack دارن، یک فنرِ ریز می‌زنن
+            LeanTween.scale(obj, Vector3.one * 0.8f, stackDuration).setEase(LeanTweenType.easeOutBack);
         }
 
-        // صبر می‌کنیم تا انیمیشن کارت‌ها تمام شود
-        yield return new WaitForSeconds(animDuration);
+        // مکث دراماتیکِ کوتاه‌تر
+        yield return new WaitForSeconds(stackDuration + 0.1f);
 
-        // نابود کردن کارت‌های روی میز
+        // پرواز به سمت اسلات (سریع‌تر)
+        float flyDuration = 0.3f;
+
+        for (int i = 0; i < cardsCount; i++)
+        {
+            var obj = _tableCards[i];
+            if (obj == null) continue;
+
+            // حرکت مکشی به سمت اسلات
+            LeanTween.move(obj, targetPosition, flyDuration).setEase(LeanTweenType.easeInBack);
+            LeanTween.scale(obj, Vector3.zero, flyDuration).setEase(LeanTweenType.easeInBack);
+
+            float targetZ = obj.transform.localEulerAngles.z + UnityEngine.Random.Range(-20f, 20f);
+            LeanTween.rotateZ(obj, targetZ, flyDuration).setEase(LeanTweenType.easeInBack);
+        }
+
+        yield return new WaitForSeconds(flyDuration);
+
         foreach (var obj in _tableCards)
         {
             if (obj != null) Destroy(obj);
         }
         _tableCards.Clear();
 
-        // اجرای عملیات نهایی (روشن شدن نشانگر) در کلاس HokmUIManager
         onComplete?.Invoke();
     }
 
     public void ClearTableCards(float delay = 0.5f)
     {
-        // حفظ متد قدیمی فقط برای حالت‌هایی که کسی امتیاز نگرفته (مثلاً ریست کردن میز)
         StartCoroutine(ClearTableCardsRoutine(delay));
     }
 
@@ -335,23 +372,76 @@ public class CardDealAnimator : MonoBehaviour
         _tableCards.Clear();
     }
 
-    private float GetSplineT(int playerIndex, int cardIndex)
+    // =========================================================================
+    // سیستم جدیدِ محاسبه هوشمند فاصله‌ی کارت‌ها روی Spline (Space Dynamically)
+    // =========================================================================
+    private float[] CalculateSplineTs(int playerIndex)
     {
-        int count = _handCards[playerIndex].Count;
-        if (count <= 1) return 0.5f;
+        var hand = _handCards[playerIndex];
+        int count = hand.Count;
+        float[] ts = new float[count];
 
-        float step = 0.075f;
-        float maxSpan = 0.9f;
-        float totalSpan = (count - 1) * step;
+        if (count == 0) return ts;
+        if (count == 1) { ts[0] = 0.5f; return ts; }
 
-        if (totalSpan > maxSpan)
+        // فقط در صورتی فاصله‌ها رو تغییر میدیم که نوبت بازیکن محلی باشه و کارت قابل بازی داشته باشه
+        bool doDynamicSpacing = (playerIndex == _localPlayerIndex && _isLocalTurn && _playableCardIds.Count > 0 && _playableCardIds.Count < count);
+
+        float[] intervals = new float[count - 1];
+        float totalIntervals = 0f;
+
+        for (int i = 0; i < count - 1; i++)
         {
-            totalSpan = maxSpan;
-            step = totalSpan / (count - 1);
+            if (!doDynamicSpacing)
+            {
+                intervals[i] = 1.0f; // حالت عادی: فاصله مساوی بین همه کارت‌ها
+            }
+            else
+            {
+                bool currentPlayable = _playableCardIds.Contains(hand[i].Card.Id);
+                bool nextPlayable = _playableCardIds.Contains(hand[i + 1].Card.Id);
+
+                if (currentPlayable || nextPlayable)
+                    intervals[i] = 1.6f;  // فاصله بیشتر اطراف کارت‌های قابل بازی
+                else
+                    intervals[i] = 0.45f; // چسباندن و فشردگی کارت‌های غیرمجاز به یکدیگر
+            }
+            totalIntervals += intervals[i];
         }
 
-        float start = 0.5f - (totalSpan / 2f);
-        return start + (step * cardIndex);
+        float baseStep = 0.075f;
+        float maxSpan = 0.9f;
+
+        float requestedSpan = totalIntervals * baseStep;
+        float actualStepMultiplier = baseStep;
+
+        // اگر طول دست از حد مجاز بیشتر شد، به صورت نرم کوچک (Scale Down) می‌شود
+        if (requestedSpan > maxSpan)
+        {
+            actualStepMultiplier = maxSpan / totalIntervals;
+            requestedSpan = maxSpan;
+        }
+
+        // نقطه شروع را طوری حساب می‌کنیم که دست همیشه وسط‌چین بماند
+        float currentT = 0.5f - (requestedSpan / 2f);
+
+        for (int i = 0; i < count; i++)
+        {
+            ts[i] = currentT;
+            if (i < count - 1)
+            {
+                currentT += intervals[i] * actualStepMultiplier;
+            }
+        }
+
+        return ts;
+    }
+
+    private float GetSplineT(int playerIndex, int cardIndex)
+    {
+        float[] ts = CalculateSplineTs(playerIndex);
+        if (cardIndex >= 0 && cardIndex < ts.Length) return ts[cardIndex];
+        return 0.5f;
     }
 
     private float GetCardRotation(Vector3 tangent, int seat)
@@ -389,7 +479,13 @@ public class CardDealAnimator : MonoBehaviour
         {
             if (_handCards[i] == null) continue;
             foreach (var cv in _handCards[i])
-                if (cv != null) Destroy(cv.gameObject);
+            {
+                if (cv != null)
+                {
+                    LeanTween.cancel(cv.gameObject);
+                    Destroy(cv.gameObject);
+                }
+            }
             _handCards[i].Clear();
         }
 
@@ -404,16 +500,21 @@ public class CardDealAnimator : MonoBehaviour
     {
         if (playerIndex != _localPlayerIndex) return;
 
+        // ذخیره وضعیتِ فعلی برای استفاده در سیستم فاصله‌دهی داینامیک
+        _isLocalTurn = isMyTurn;
+        _playableCardIds.Clear();
+        if (isMyTurn && playableCards != null)
+        {
+            foreach (var c in playableCards)
+                _playableCardIds.Add(c.Id);
+        }
+
         var hand = _handCards[playerIndex];
         if (hand == null) return;
 
-        HashSet<int> playableIds = new HashSet<int>();
-        foreach (var c in playableCards)
-            playableIds.Add(c.Id);
-
         foreach (var cv in hand)
         {
-            bool canPlay = isMyTurn && playableIds.Contains(cv.Card.Id);
+            bool canPlay = isMyTurn && _playableCardIds.Contains(cv.Card.Id);
             cv.SetPlayable(canPlay);
 
             var interaction = cv.GetComponent<CardInteraction>();
@@ -432,6 +533,8 @@ public class CardDealAnimator : MonoBehaviour
                     img.color = canPlay ? Color.white : new Color(0.6f, 0.6f, 0.6f, 1f);
             }
         }
+
+        StartCoroutine(RepositionHand(playerIndex));
     }
 
     public void ReorderHand(int playerIndex, List<Card> sortedCards)

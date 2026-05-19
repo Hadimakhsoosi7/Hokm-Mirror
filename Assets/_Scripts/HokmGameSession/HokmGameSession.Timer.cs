@@ -38,7 +38,7 @@ public partial class HokmGameSession
 
         NetCall("Net_PlayCard", MyPlayerIndex, card.Id);
 
-        Net_PlayCard(MyPlayerIndex, card.Id);
+        //Net_PlayCard(MyPlayerIndex, card.Id);
     }
 
     // ══ Helpers ══

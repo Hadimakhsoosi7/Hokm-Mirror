@@ -44,15 +44,18 @@ public partial class HokmGameSession
         return isBot != null && playerIndex >= 0 && playerIndex < isBot.Length && isBot[playerIndex];
     }
 
-    private void TryBotAction()
+    public void TryBotAction()
     {
-        if (OwnerPlayer == null || !OwnerPlayer.Owner) return;
+        // جایگزین کردن IsHuman با متد IsBot
+        if (currentPhase == GamePhase.Playing && !IsBot(currentTurnIndex)) return;
+        if (currentPhase == GamePhase.ChoosingTrump && !IsBot(hakemIndex)) return;
 
-        if (currentPhase == GamePhase.ChoosingTrump && IsBot(hakemIndex))
+        // فراخوانی مستقیم کوروتین‌های زمان‌دار و بهینه‌تر خودت
+        if (currentPhase == GamePhase.ChoosingTrump)
         {
             IECall(IE_BotChooseTrump());
         }
-        else if (currentPhase == GamePhase.Playing && IsBot(currentTurnIndex))
+        else if (currentPhase == GamePhase.Playing)
         {
             IECall(IE_BotPlayCard());
         }
@@ -61,7 +64,7 @@ public partial class HokmGameSession
     private IEnumerator IE_BotChooseTrump()
     {
         float delay = Random.Range(botMinDelay, botMaxDelay);
-        yield return IEWait(delay);
+        yield return IEWait(delay); // اعمال تاخیر برای رندر شدن انیمیشن‌های مینیمال رابط کاربری
 
         if (currentPhase != GamePhase.ChoosingTrump) yield break;
 
@@ -82,7 +85,7 @@ public partial class HokmGameSession
     private IEnumerator IE_BotPlayCard()
     {
         float delay = Random.Range(botMinDelay, botMaxDelay);
-        yield return IEWait(delay);
+        yield return IEWait(delay); // جلوگیری از بازی شدن آنی و ایجاد باگ ویژوال
 
         if (currentPhase != GamePhase.Playing) yield break;
         if (currentTurnIndex < 0 || currentTurnIndex >= PLAYER_COUNT) yield break;
@@ -96,9 +99,6 @@ public partial class HokmGameSession
 
         NetCall("Net_PlayCard", currentTurnIndex, card.Id);
 
-        if (!IsSandboxMode)
-        {
-            Net_PlayCard(currentTurnIndex, card.Id);
-        }
+        // فراخوانی تکراری Net_PlayCard برای جلوگیری از باگ منطقی حذف شد
     }
 }

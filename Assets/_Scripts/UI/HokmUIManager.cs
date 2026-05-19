@@ -50,7 +50,7 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private TextMeshProUGUI waitingHakemNameText;
 
     [Header("Crown Animation Center")]
-    [SerializeField] private Animator crownAnimator; 
+    [SerializeField] private Animator crownAnimator;
     [SerializeField] private GameObject centerCrownObject;
 
     [Header("Trump Timer")]
@@ -371,23 +371,21 @@ public class HokmUIManager : MonoBehaviour
     {
         if (crownAnimator == null || centerCrownObject == null) return;
 
-        // روشن کردن آبجکت تاج
         centerCrownObject.SetActive(true);
         crownAnimator.enabled = true;
 
-        // بر اساس صندلی، انیمیشن مخصوص به آن را از ثانیه صفر پخش می‌کنیم
         switch (seatIndex)
         {
-            case 0: // بازیکن اصلی (پایین)
+            case 0:
                 crownAnimator.Play("CrownToMyPanelHakem", -1, 0f);
                 break;
-            case 1: // بازیکن سمت راست
+            case 1:
                 crownAnimator.Play("CrownToHakemRight", -1, 0f);
                 break;
-            case 2: // هم‌تیمی (بالا)
+            case 2:
                 crownAnimator.Play("CrownToHakemTeammate", -1, 0f);
                 break;
-            case 3: // بازیکن سمت چپ
+            case 3:
                 crownAnimator.Play("CrownToHakemLeft", -1, 0f);
                 break;
         }
@@ -545,7 +543,6 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleTrickWon(int winnerIndex, int t0, int t1)
     {
-        // فقط آپدیت کردن متن اسکور (بدون روشن کردن فوری نقطه‌ها)
         if (scoreText != null && session != null)
             scoreText.text = $"T0: {t0} | T1: {t1}  " +
                 $"[Match: {session.Team0MatchScore}-{session.Team1MatchScore}]";
@@ -553,57 +550,45 @@ public class HokmUIManager : MonoBehaviour
         int myTeam = session.MyPlayerIndex % 2;
         int winnerTeam = winnerIndex % 2;
 
-        // پیدا کردن آبجکتی که نشان‌دهنده تریکِ برنده شده است
+        int myTeamTricks = (myTeam == 0) ? t0 : t1;
+        int opponentTeamTricks = (myTeam == 0) ? t1 : t0;
+
         GameObject targetTrickDot = null;
 
         if (winnerTeam == myTeam)
         {
-            if (t0 > 0 && myTeamTrickDots != null && myTeamTrickDots.Length >= t0)
-                targetTrickDot = myTeamTrickDots[t0 - 1]; // اگر تیم ما برد
+            if (myTeamTricks > 0 && myTeamTrickDots != null && myTeamTrickDots.Length >= myTeamTricks)
+                targetTrickDot = myTeamTrickDots[myTeamTricks - 1];
         }
         else
         {
-            if (t1 > 0 && opponentTeamTrickDots != null && opponentTeamTrickDots.Length >= t1)
-                targetTrickDot = opponentTeamTrickDots[t1 - 1]; // اگر حریف برد
+            if (opponentTeamTricks > 0 && opponentTeamTrickDots != null && opponentTeamTrickDots.Length >= opponentTeamTricks)
+                targetTrickDot = opponentTeamTrickDots[opponentTeamTricks - 1];
         }
 
-        // اگر انیماتور داریم و نقطه مقصد رو هم پیدا کردیم، انیمیشن رو اجرا کن
         if (dealAnimator != null && targetTrickDot != null)
         {
+            targetTrickDot.SetActive(true);
+            CanvasGroup cg = targetTrickDot.GetComponent<CanvasGroup>();
+            if (cg == null) cg = targetTrickDot.AddComponent<CanvasGroup>();
+            cg.alpha = 0f;
+
+            if (targetTrickDot.transform.parent != null)
+                UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(targetTrickDot.transform.parent.GetComponent<RectTransform>());
+
             Vector3 targetWorldPosition = targetTrickDot.transform.position;
 
-            // به انیماتور می‌گیم: کارت‌ها رو بفرست به این مختصات، وقتی رسیدی خبر بده!
             dealAnimator.CollectCardsToPoint(targetWorldPosition, () =>
             {
-                // این کد زمانی اجرا می‌شود که کارت‌ها به مقصد رسیده و محو شده‌اند
                 AnimateTrickDot(targetTrickDot);
-                UpdateTrickDots(); // حالا برای محکم‌کاری تمام نقطه‌ها را آپدیت کن
-            }, 1.0f); // 1.0f زمان مکث قبل از جمع شدن کارت‌هاست تا بازیکنان دست روی میز را ببینند
+                UpdateTrickDots();
+            }, 1.0f);
         }
         else
         {
-            // اگر به هر دلیلی نقطه‌ای پیدا نشد (حالت پشتیبان)، سیستم ساده قبلی اجرا شود
             UpdateTrickDots();
             if (dealAnimator != null) dealAnimator.ClearTableCards(1.0f);
         }
-    }
-
-    // متد جدید برای پاپ شدن (Fade-In & Scale) نشانگر تریک
-    private void AnimateTrickDot(GameObject dotObject)
-    {
-        dotObject.SetActive(true);
-
-        // اضافه کردن CanvasGroup به صورت خودکار برای کنترل کردن شفافیت (Alpha)
-        CanvasGroup cg = dotObject.GetComponent<CanvasGroup>();
-        if (cg == null) cg = dotObject.AddComponent<CanvasGroup>();
-
-        // تنظیمات شروع انیمیشن (شفافیت صفر و سایز کوچک)
-        cg.alpha = 0f;
-        dotObject.transform.localScale = Vector3.one * 0.4f;
-
-        // انیمیشن نرم پاپ شدن
-        LeanTween.alphaCanvas(cg, 1f, 0.4f).setEase(LeanTweenType.easeOutBack);
-        LeanTween.scale(dotObject, Vector3.one, 0.4f).setEase(LeanTweenType.easeOutBack);
     }
 
     private void HandleRoundOver(int winningTeam)
@@ -785,12 +770,53 @@ public class HokmUIManager : MonoBehaviour
 
         for (int i = 0; i < 7; i++)
         {
+            // آپدیت نقطه‌های تیم خودمان
             if (myTeamTrickDots != null && i < myTeamTrickDots.Length && myTeamTrickDots[i] != null)
-                myTeamTrickDots[i].SetActive(i < myTeamTricks);
+            {
+                var dot = myTeamTrickDots[i];
+                dot.SetActive(true);
 
+                CanvasGroup cg = dot.GetComponent<CanvasGroup>();
+                if (cg == null) cg = dot.AddComponent<CanvasGroup>();
+
+                cg.alpha = (i < myTeamTricks) ? 1f : 0f;
+
+                dot.transform.localScale = (i < myTeamTricks) ? Vector3.one : Vector3.one * 0.4f;
+            }
+
+            // آپدیت نقطه‌های تیم حریف
             if (opponentTeamTrickDots != null && i < opponentTeamTrickDots.Length && opponentTeamTrickDots[i] != null)
-                opponentTeamTrickDots[i].SetActive(i < opponentTeamTricks);
+            {
+                var dot = opponentTeamTrickDots[i];
+                dot.SetActive(true);
+
+                CanvasGroup cg = dot.GetComponent<CanvasGroup>();
+                if (cg == null) cg = dot.AddComponent<CanvasGroup>();
+
+                cg.alpha = (i < opponentTeamTricks) ? 1f : 0f;
+                dot.transform.localScale = (i < opponentTeamTricks) ? Vector3.one : Vector3.one * 0.4f;
+            }
         }
+    }
+
+    private void AnimateTrickDot(GameObject dotObject)
+    {
+        dotObject.SetActive(true);
+
+        CanvasGroup cg = dotObject.GetComponent<CanvasGroup>();
+        if (cg == null) cg = dotObject.AddComponent<CanvasGroup>();
+
+        // شروع از کاملاً نامرئی و سایز صفر برای پاپ شدنِ قوی‌تر
+        cg.alpha = 0f;
+        dotObject.transform.localScale = Vector3.zero;
+
+        // ظاهر شدن سریع با بانس مینیمال
+        LeanTween.alphaCanvas(cg, 1f, 0.35f).setEase(LeanTweenType.easeOutBack);
+
+        // بزرگ شدن تا سایز ۱ با یک اورشوت (بانس) تنظیم‌شده
+        LeanTween.scale(dotObject, Vector3.one, 0.35f)
+            .setEase(LeanTweenType.easeOutBack)
+            .setOvershoot(1.5f); // این عدد میزان بانس رو تعیین می‌کنه
     }
 
     private string GetPlayerNickname(int playerIndex)
