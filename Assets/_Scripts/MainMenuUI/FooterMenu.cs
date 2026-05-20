@@ -3,6 +3,9 @@ using System.Collections.Generic;
 
 public class FooterMenu : MonoBehaviour
 {
+    // این متغیر تعریف شده بود ولی مقداردهی نمی‌شد!
+    public static FooterMenu Instance;
+
     [Header("Panels")]
     public RectTransform shopPanel;
     public RectTransform homePanel;
@@ -41,6 +44,17 @@ public class FooterMenu : MonoBehaviour
     private bool isDraggingHorizontal = false;
     private float currentDragOffset = 0f;
 
+    // ==========================================
+    // این تابع اضافه شد تا متغیر Instance پر شود
+    private void Awake()
+    {
+        if (Instance == null)
+            Instance = this;
+        else
+            Destroy(gameObject);
+    }
+    // ==========================================
+
     void Start()
     {
         Canvas canvas = GetComponentInParent<Canvas>();
@@ -65,7 +79,6 @@ public class FooterMenu : MonoBehaviour
 
     void Update()
     {
-        // چک کردن اینکه آیا باید فوتر مخفی باشد یا نه
         bool shouldHideFooter = IsAnySubPanelOpen() || IsAnyAutoClosePanelOpen();
 
         if (shouldHideFooter && isFooterVisible)
@@ -260,10 +273,14 @@ public class FooterMenu : MonoBehaviour
 
     private void OpenTab(int tabIndex)
     {
-        if (currentTab == tabIndex) return;
-
+        // ==========================================
+        // این دو خط رو آوردیم قبل از if تا همیشه اجرا بشن
+        // اینطوری هر پنل مزاحمی که باز باشه سریع بسته میشه
         CloseAutoClosePanels();
         if (mainMenuButtons != null) mainMenuButtons.CloseAllSubPanels();
+
+        if (currentTab == tabIndex) return;
+        // ==========================================
 
         TriggerAnimators(currentTab, tabIndex);
         currentTab = tabIndex;

@@ -98,6 +98,12 @@ public class NotEnoughCurrencyManager : MonoBehaviour
             openStoreButton.onClick.AddListener(() =>
             {
                 onGoToStoreClicked?.Invoke();
+
+                if (FooterMenu.Instance != null)
+                {
+                    FooterMenu.Instance.OnShopClicked();
+                }
+
                 CloseGoToStorePanel();
             });
         }

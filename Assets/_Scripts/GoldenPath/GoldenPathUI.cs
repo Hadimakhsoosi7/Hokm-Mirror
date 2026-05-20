@@ -25,6 +25,16 @@ public class GoldenPathUI : MonoBehaviour
     [Header("Main Menu Notification")]
     [SerializeField] private GameObject mainMenuGlowEffect;
 
+    // ==========================================
+    // متغیرهای جدید برای مدیریت آبجکت‌ها بر اساس در دسترس بودن جایزه
+    [Header("Reward Available Objects")]
+    [Tooltip("آبجکت هایی که وقتی جایزه آماده دریافت است باید فعال شوند")]
+    [SerializeField] private GameObject[] objectsToActivateWhenRewardAvailable;
+
+    [Tooltip("آبجکت هایی که وقتی جایزه آماده دریافت است باید غیرفعال شوند")]
+    [SerializeField] private GameObject[] objectsToDeactivateWhenRewardAvailable;
+    // ==========================================
+
     [Header("Prefabs & Parents")]
     [SerializeField] private GoldenPathSlotUI slotPrefab;
     [SerializeField] private Transform contentParent;
@@ -120,6 +130,9 @@ public class GoldenPathUI : MonoBehaviour
         int currentLevel = GoldenPathManager.Instance.CurrentLevel;
         bool hasPass = GoldenPathManager.Instance.IsPremium;
 
+        // چک کردن اینکه آیا جایزه‌ای برای دریافت وجود دارد یا خیر
+        bool hasUnclaimedRewards = GoldenPathManager.Instance.HasAnyUnclaimedReward();
+
         if (rewardNumberText != null)
         {
             rewardNumberText.text = currentLevel.ToString();
@@ -127,9 +140,24 @@ public class GoldenPathUI : MonoBehaviour
 
         if (mainMenuGlowEffect != null)
         {
-            bool showGlow = GoldenPathManager.Instance.HasAnyUnclaimedReward();
-            mainMenuGlowEffect.SetActive(showGlow);
+            mainMenuGlowEffect.SetActive(hasUnclaimedRewards);
         }
+
+        // ==========================================
+        // اعمال وضعیت جدید برای آبجکت‌های تعریف شده
+
+        // فعال کردن آبجکت‌های گروه اول (و غیرفعال شدنشان وقتی جایزه‌ای نیست)
+        foreach (GameObject obj in objectsToActivateWhenRewardAvailable)
+        {
+            if (obj != null) obj.SetActive(hasUnclaimedRewards);
+        }
+
+        // غیرفعال کردن آبجکت‌های گروه دوم (و فعال شدنشان وقتی جایزه‌ای نیست)
+        foreach (GameObject obj in objectsToDeactivateWhenRewardAvailable)
+        {
+            if (obj != null) obj.SetActive(!hasUnclaimedRewards);
+        }
+        // ==========================================
 
         if (progressText != null)
             progressText.text = $"{GoldenPathManager.Instance.ProgressToNextLevel} / 5";

@@ -104,7 +104,13 @@ public class MatchmakingManager : MonoBehaviour
                     },
                     () =>
                     {
+                        // ===== تغییرات در این بخش اعمال شد =====
                         Debug.Log("[Matchmaking] Opening store tab...");
+                        if (FooterMenu.Instance != null)
+                        {
+                            FooterMenu.Instance.OnShopClicked();
+                        }
+                        // =======================================
                     }
                 );
             }
@@ -121,7 +127,13 @@ public class MatchmakingManager : MonoBehaviour
                     selectedMode.entryCost,
                     () =>
                     {
+                        // ===== تغییرات در این بخش اعمال شد =====
                         Debug.Log("[Matchmaking] Opening store tab...");
+                        if (FooterMenu.Instance != null)
+                        {
+                            FooterMenu.Instance.OnShopClicked();
+                        }
+                        // =======================================
                     }
                 );
             }
