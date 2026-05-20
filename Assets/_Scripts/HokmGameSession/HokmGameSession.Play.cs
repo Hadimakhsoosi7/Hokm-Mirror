@@ -5,6 +5,9 @@ using Hokm;
 
 public partial class HokmGameSession
 {
+    // 👇 این متغیر رو اینجا تعریف می‌کنیم تا تعداد برش‌های موفق در یک تریک رو بشمره
+    private int validCutsInCurrentTrick = 0;
+
     // ══ Player Requests ══
 
     public void RequestChooseTrump(int suitIndex)
@@ -46,20 +49,59 @@ public partial class HokmGameSession
     public void Net_PlayCard(int playerIndex, int cardId)
     {
         if (currentPhase != GamePhase.Playing) return;
-
         if (playerIndex != currentTurnIndex) return;
 
         var card = Card.FromId(cardId);
         var player = players[playerIndex];
         if (!player.HasCard(card)) return;
 
+        // 🟢 بررسی منطق "رو دست بریدن" قبل از اضافه شدن کارت به میز 🟢
+        bool isOverCut = false;
+
+        // اگر خال زمینه مشخص شده (نفر اول نیستیم) و زمینه حکم نیست
+        if (currentTrick.LeadSuit.HasValue && currentTrick.LeadSuit.Value != trumpSuit)
+        {
+            // اگر کارتی که بازیکن انداخته حکم است
+            if (card.Suit == trumpSuit)
+            {
+                Card currentWinningCard = currentTrick.GetCurrentWinningCard();
+
+                // حالت اول: هنوز هیچ‌کس نبریده (این اولین برش است)
+                if (currentWinningCard.Suit != trumpSuit)
+                {
+                    isOverCut = true;
+                }
+                // حالت دوم: یک نفر قبلاً بریده، آیا کارت ما از کارت برش اون بالاتره؟
+                else if (currentWinningCard.Suit == trumpSuit && card.Rank > currentWinningCard.Rank)
+                {
+                    isOverCut = true;
+                }
+                // اگر ارزش کارتمون کمتر باشه (isOverCut همون false میمونه و صدای عادی پخش میشه)
+            }
+        }
+
+        int currentCutLevel = 0;
+
+        // پخش صدای مناسب
+        if (isOverCut)
+        {
+            validCutsInCurrentTrick++;
+            currentCutLevel = validCutsInCurrentTrick; // 👈 این خط باید اضافه بشه!
+
+            HokmAudioManager.Instance?.PlayCardCut(currentCutLevel);
+        }
+        else
+        {
+            HokmAudioManager.Instance?.PlayCardPlay();
+        }
+
+        // حالا کارت رو به منطق بازی اضافه می‌کنیم
         player.PlayCard(card);
         currentTrick.AddCard(playerIndex, card);
-
         TurnTimerManager.I.Stop();
 
-        HokmAudioManager.Instance?.PlayCardPlay();
-        OnCardPlayed?.Invoke(playerIndex, card);
+        // الان عدد ۱ یا ۲ یا ۳ به درستی به UI ارسال میشه
+        OnCardPlayed?.Invoke(playerIndex, card, currentCutLevel);
 
         if (currentTrick.IsComplete)
         {
@@ -76,12 +118,6 @@ public partial class HokmGameSession
         int winner = currentTrick.DetermineWinner();
         int winnerTeam = players[winner].TeamIndex;
 
-        var winningCard = currentTrick.GetWinningCard();
-        if (winningCard.Suit == trumpSuit && currentTrick.LeadSuit != trumpSuit)
-        {
-            HokmAudioManager.Instance?.PlayCardCut();
-        }
-
         if (winnerTeam == 0) team0Tricks++; else team1Tricks++;
         trickNumber++;
 
@@ -92,8 +128,8 @@ public partial class HokmGameSession
         if (team1Tricks >= TRICKS_TO_WIN) { IECall(IE_EndRound(1)); yield break; }
 
         currentTrick = new TrickManager(trumpSuit);
+        validCutsInCurrentTrick = 0; 
 
         SetNextTurn(winner);
     }
-
 }

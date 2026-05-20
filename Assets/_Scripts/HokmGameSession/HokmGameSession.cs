@@ -25,7 +25,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     public event System.Action<GamePhase> OnPhaseChanged;
     public event System.Action OnCardsDealt;
     public event System.Action<int> OnTurnChanged;
-    public event System.Action<int, Card> OnCardPlayed;
+    public event System.Action<int, Card, int> OnCardPlayed;
     public event System.Action<int, int, int> OnTrickWon;
     public event System.Action<int> OnRoundOver;
     public event System.Action<int, List<Card>> OnHakemMustChooseTrump;

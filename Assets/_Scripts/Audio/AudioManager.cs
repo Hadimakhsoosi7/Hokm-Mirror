@@ -7,7 +7,10 @@ public class HokmAudioManager : MonoBehaviour
     [Header("Audio Clips")]
     [SerializeField] private AudioClip cardDealSound;
     [SerializeField] private AudioClip cardPlaySound;
-    [SerializeField] private AudioClip cardCutSound;
+    [SerializeField] private AudioClip cardCut1Sound; // برش اول
+    [SerializeField] private AudioClip cardCut2Sound; // رو دست بریدن (دوم)
+    [SerializeField] private AudioClip cardCut3Sound; // رو دست بریدن (سوم)
+    [SerializeField] private AudioClip trickEndSound;
     [SerializeField] private AudioClip trumpSelectedSound;
     [SerializeField] private AudioClip roundStartSound;
     [SerializeField] private AudioClip roundEndSound;
@@ -28,42 +31,33 @@ public class HokmAudioManager : MonoBehaviour
         audioSource = GetComponent<AudioSource>();
         if (audioSource == null)
         {
-            Debug.LogWarning("[Audio] No AudioSource found, adding one...");
             audioSource = gameObject.AddComponent<AudioSource>();
         }
 
         audioSource.playOnAwake = false;
         audioSource.volume = 1f;
         audioSource.spatialBlend = 0f;
-
-        Debug.Log($"[Audio] Initialized. AudioSource: {audioSource != null}");
     }
 
-    // 👇 تغییرات در این بخش اعمال شده است 👇
-    public void PlayCardDeal()
-    {
-        // تولید یک عدد تصادفی بین 0.7 و 1.0
-        float randomPitch = Random.Range(0.95f, 1f);
-        PlaySound(cardDealSound, randomPitch);
-    }
-
+    public void PlayCardDeal() => PlaySound(cardDealSound);
     public void PlayCardPlay() => PlaySound(cardPlaySound);
-    public void PlayCardCut() => PlaySound(cardCutSound);
+    public void PlayCardCut(int cutLevel)
+    {
+        if (cutLevel == 1) PlaySound(cardCut1Sound);
+        else if (cutLevel == 2) PlaySound(cardCut2Sound);
+        else if (cutLevel >= 3) PlaySound(cardCut3Sound);
+    }
+    public void PlayTrickEnd() => PlaySound(trickEndSound); 
     public void PlayTrumpSelected() => PlaySound(trumpSelectedSound);
     public void PlayRoundStart() => PlaySound(roundStartSound);
     public void PlayRoundEnd() => PlaySound(roundEndSound);
     public void PlayWin() => PlaySound(winSound);
     public void PlayLose() => PlaySound(loseSound);
 
-    // پارامتر pitch اضافه شد و مقدار پیش‌فرض آن 1 قرار داده شد
-    private void PlaySound(AudioClip clip, float pitch = 1f)
+    private void PlaySound(AudioClip clip)
     {
         if (clip != null && audioSource != null)
         {
-            // تنظیم Pitch قبل از پخش صدا
-            audioSource.pitch = pitch;
-
-            Debug.Log($"[Audio] Playing: {clip.name} | Pitch: {pitch} | Enabled: {audioSource.enabled}");
             audioSource.PlayOneShot(clip, 1f);
         }
     }

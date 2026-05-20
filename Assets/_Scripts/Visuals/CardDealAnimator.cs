@@ -236,7 +236,8 @@ public class CardDealAnimator : MonoBehaviour
         OnLocalCardPlayed?.Invoke(card);
     }
 
-    public void PlayRemoteCard(int playerIndex, Card card, bool flipToFaceUp = true)
+    // 🔴 آپدیت اتصال به UIShakeTest 🔴
+    public void PlayRemoteCard(int playerIndex, Card card, bool flipToFaceUp = true, int cutLevel = 0)
     {
         Transform slot = GetTableSlot(playerIndex);
         if (slot == null) return;
@@ -273,11 +274,72 @@ public class CardDealAnimator : MonoBehaviour
         cardObj.transform.SetAsLastSibling();
 
         LeanTween.cancel(cardObj);
-        LeanTween.move(cardObj, slot.position, 0.3f).setEaseOutQuad();
-        LeanTween.rotateZ(cardObj, slot.eulerAngles.z, 0.2f).setEaseOutQuad();
-        LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
+
+        if (cutLevel == 0)
+        {
+            LeanTween.move(cardObj, slot.position, 0.3f).setEaseOutQuad();
+            LeanTween.rotateZ(cardObj, slot.eulerAngles.z, 0.2f).setEaseOutQuad();
+            LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
+        }
+        else
+        {
+            float moveDuration = cutLevel == 1 ? 0.2f : 0.15f;
+            float targetScale = cutLevel == 1 ? 1.3f : 1.5f;
+
+            LeanTween.move(cardObj, slot.position, moveDuration).setEaseOutQuad().setOnComplete(() =>
+            {
+                LeanTween.scale(cardObj, Vector3.one * targetScale, 0.1f).setEaseOutQuad().setOnComplete(() =>
+                {
+                    LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutBounce();
+                });
+
+                // 🔴 فراخوانی لرزش از UIShakeTest با شدت متغیر 🔴
+                if (UIShakeTest.Instance != null)
+                {
+                    float shakeIntensity = cutLevel == 1 ? 1.0f : (cutLevel == 2 ? 1.5f : 2.0f);
+                    UIShakeTest.Instance.PlayShake(shakeIntensity);
+                }
+            });
+
+            LeanTween.rotateZ(cardObj, slot.eulerAngles.z, moveDuration).setEaseOutQuad();
+            LeanTween.scale(cardObj, Vector3.one, moveDuration).setEaseOutQuad();
+        }
 
         StartCoroutine(RepositionHand(playerIndex));
+    }
+
+    // 🔴 آپدیت اتصال به UIShakeTest 🔴
+    public void ApplyLocalCutImpact(Card card, int cutLevel)
+    {
+        if (cutLevel <= 0) return;
+
+        GameObject cardObj = null;
+        foreach (var tc in _tableCards)
+        {
+            var cv = tc.GetComponent<CardView>();
+            if (cv != null && cv.Card.Id == card.Id)
+            {
+                cardObj = tc;
+                break;
+            }
+        }
+
+        if (cardObj != null)
+        {
+            float targetScale = cutLevel == 1 ? 1.3f : 1.5f;
+
+            LeanTween.scale(cardObj, Vector3.one * targetScale, 0.1f).setEaseOutQuad().setOnComplete(() =>
+            {
+                LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutBounce();
+            });
+        }
+
+        // 🔴 فراخوانی لرزش از UIShakeTest با شدت متغیر 🔴
+        if (UIShakeTest.Instance != null)
+        {
+            float shakeIntensity = cutLevel == 1 ? 1.0f : (cutLevel == 2 ? 1.5f : 2.0f);
+            UIShakeTest.Instance.PlayShake(shakeIntensity);
+        }
     }
 
     public void CollectCardsToPoint(Vector3 targetPosition, Action onComplete, float delay = 0.5f)
@@ -287,7 +349,6 @@ public class CardDealAnimator : MonoBehaviour
 
     private IEnumerator CollectCardsRoutine(Vector3 targetPosition, Action onComplete, float delay)
     {
-        // مکث اولیه رو هم یکم کمتر کردیم تا بازی ریتم سریع‌تری بگیره
         yield return new WaitForSeconds(delay * 0.7f);
 
         int cardsCount = _tableCards.Count;
@@ -304,7 +365,6 @@ public class CardDealAnimator : MonoBehaviour
         }
         centerPos /= cardsCount;
 
-        // سرعتِ جمع شدن کارت‌ها بالاتر رفت
         float stackDuration = 0.25f;
 
         for (int i = 0; i < cardsCount; i++)
@@ -315,31 +375,24 @@ public class CardDealAnimator : MonoBehaviour
             LeanTween.cancel(obj);
             obj.transform.SetAsLastSibling();
 
-            // حرکت به مرکز با یک بانس (easeOutBack)
             LeanTween.move(obj, centerPos, stackDuration).setEase(LeanTweenType.easeOutBack);
-
             float randomZ = UnityEngine.Random.Range(-5f, 5f);
             LeanTween.rotateZ(obj, randomZ, stackDuration).setEase(LeanTweenType.easeOutBack);
-
-            // کارت‌ها موقع جمع شدن کوچیک (0.8) می‌شن و چون easeOutBack دارن، یک فنرِ ریز می‌زنن
             LeanTween.scale(obj, Vector3.one * 0.8f, stackDuration).setEase(LeanTweenType.easeOutBack);
         }
 
-        // مکث دراماتیکِ کوتاه‌تر
         yield return new WaitForSeconds(stackDuration + 0.1f);
 
-        // پرواز به سمت اسلات (سریع‌تر)
         float flyDuration = 0.3f;
+        HokmAudioManager.Instance?.PlayTrickEnd();
 
         for (int i = 0; i < cardsCount; i++)
         {
             var obj = _tableCards[i];
             if (obj == null) continue;
 
-            // حرکت مکشی به سمت اسلات
             LeanTween.move(obj, targetPosition, flyDuration).setEase(LeanTweenType.easeInBack);
             LeanTween.scale(obj, Vector3.zero, flyDuration).setEase(LeanTweenType.easeInBack);
-
             float targetZ = obj.transform.localEulerAngles.z + UnityEngine.Random.Range(-20f, 20f);
             LeanTween.rotateZ(obj, targetZ, flyDuration).setEase(LeanTweenType.easeInBack);
         }
@@ -372,9 +425,6 @@ public class CardDealAnimator : MonoBehaviour
         _tableCards.Clear();
     }
 
-    // =========================================================================
-    // سیستم جدیدِ محاسبه هوشمند فاصله‌ی کارت‌ها روی Spline (Space Dynamically)
-    // =========================================================================
     private float[] CalculateSplineTs(int playerIndex)
     {
         var hand = _handCards[playerIndex];
@@ -384,7 +434,6 @@ public class CardDealAnimator : MonoBehaviour
         if (count == 0) return ts;
         if (count == 1) { ts[0] = 0.5f; return ts; }
 
-        // فقط در صورتی فاصله‌ها رو تغییر میدیم که نوبت بازیکن محلی باشه و کارت قابل بازی داشته باشه
         bool doDynamicSpacing = (playerIndex == _localPlayerIndex && _isLocalTurn && _playableCardIds.Count > 0 && _playableCardIds.Count < count);
 
         float[] intervals = new float[count - 1];
@@ -394,7 +443,7 @@ public class CardDealAnimator : MonoBehaviour
         {
             if (!doDynamicSpacing)
             {
-                intervals[i] = 1.0f; // حالت عادی: فاصله مساوی بین همه کارت‌ها
+                intervals[i] = 1.0f;
             }
             else
             {
@@ -402,9 +451,9 @@ public class CardDealAnimator : MonoBehaviour
                 bool nextPlayable = _playableCardIds.Contains(hand[i + 1].Card.Id);
 
                 if (currentPlayable || nextPlayable)
-                    intervals[i] = 1.6f;  // فاصله بیشتر اطراف کارت‌های قابل بازی
+                    intervals[i] = 1.6f;
                 else
-                    intervals[i] = 0.45f; // چسباندن و فشردگی کارت‌های غیرمجاز به یکدیگر
+                    intervals[i] = 0.45f;
             }
             totalIntervals += intervals[i];
         }
@@ -415,14 +464,12 @@ public class CardDealAnimator : MonoBehaviour
         float requestedSpan = totalIntervals * baseStep;
         float actualStepMultiplier = baseStep;
 
-        // اگر طول دست از حد مجاز بیشتر شد، به صورت نرم کوچک (Scale Down) می‌شود
         if (requestedSpan > maxSpan)
         {
             actualStepMultiplier = maxSpan / totalIntervals;
             requestedSpan = maxSpan;
         }
 
-        // نقطه شروع را طوری حساب می‌کنیم که دست همیشه وسط‌چین بماند
         float currentT = 0.5f - (requestedSpan / 2f);
 
         for (int i = 0; i < count; i++)
@@ -500,7 +547,6 @@ public class CardDealAnimator : MonoBehaviour
     {
         if (playerIndex != _localPlayerIndex) return;
 
-        // ذخیره وضعیتِ فعلی برای استفاده در سیستم فاصله‌دهی داینامیک
         _isLocalTurn = isMyTurn;
         _playableCardIds.Clear();
         if (isMyTurn && playableCards != null)

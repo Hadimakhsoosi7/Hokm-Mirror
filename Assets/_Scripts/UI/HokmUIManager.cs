@@ -522,7 +522,7 @@ public class HokmUIManager : MonoBehaviour
             });
     }
 
-    private void HandleCardPlayed(int playerIndex, Card card)
+    private void HandleCardPlayed(int playerIndex, Card card, int cutLevel)
     {
         bool isLocal = (playerIndex == session.MyPlayerIndex);
 
@@ -530,11 +530,16 @@ public class HokmUIManager : MonoBehaviour
         {
             if (!isLocal)
             {
-                dealAnimator.PlayRemoteCard(playerIndex, card, true);
+                // حریف بازی کرده، کارت رو همراه با انیمیشن میندازیم رو میز
+                dealAnimator.PlayRemoteCard(playerIndex, card, true, cutLevel);
             }
             else
             {
+                // خودمون بازی کردیم
                 dealAnimator.ForcePlayLocalCardVisual(card);
+
+                // افکت دوربین و لرزش رو هم برای خودمون فراخوانی می‌کنیم
+                dealAnimator.ApplyLocalCutImpact(card, cutLevel);
             }
         }
 
