@@ -15,9 +15,15 @@ public class GameModeConfig
     public int handsPerRound = 3;
 
     [Header("Progression Rewards")]
-    public int xpReward = 50;           
-    public int winTrophy = 30;          
-    public int loseTrophyPenalty = 10;  
+    public int xpReward = 50;
+    public int winTrophy = 30;
+    public int loseTrophyPenalty = 10;
+
+    // ══ اضافه شده: تنظیمات بات‌ها برای این میز ══
+    [Header("Bot Difficulty Distribution (Max 3)")]
+    [Range(0, 3)] public int easyBotCount = 0;
+    [Range(0, 3)] public int mediumBotCount = 0;
+    [Range(0, 3)] public int hardBotCount = 0;
 }
 
 public enum CurrencyType

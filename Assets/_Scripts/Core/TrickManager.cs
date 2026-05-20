@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace Hokm
@@ -43,9 +43,25 @@ namespace Hokm
             return true;
         }
 
+        // ─── متدهای مربوط به پایان دست (۴ کارت) ───
+
         public int DetermineWinner()
         {
             if (!IsComplete) return -1;
+            return GetCurrentWinningPlayerIndex();
+        }
+
+        public Card GetWinningCard()
+        {
+            if (!IsComplete) return null;
+            return GetCurrentWinningCard();
+        }
+
+        // ─── متدهای جدید اضافه شده برای تصمیم‌گیری بات‌ها در اواسط دست ───
+
+        public int GetCurrentWinningPlayerIndex()
+        {
+            if (PlayedCards.Count == 0) return -1;
 
             int winnerIdx = 0;
             Card winning = PlayedCards[0].Card;
@@ -62,9 +78,9 @@ namespace Hokm
             return PlayedCards[winnerIdx].PlayerIndex;
         }
 
-        public Card GetWinningCard()
+        public Card GetCurrentWinningCard()
         {
-            if (!IsComplete) return null;
+            if (PlayedCards.Count == 0) return null;
 
             int winnerIdx = 0;
             Card winning = PlayedCards[0].Card;
@@ -80,6 +96,8 @@ namespace Hokm
             }
             return winning;
         }
+
+        // ─── منطق مقایسه کارت‌ها ───
 
         private bool Beats(Card challenger, Card current)
         {
