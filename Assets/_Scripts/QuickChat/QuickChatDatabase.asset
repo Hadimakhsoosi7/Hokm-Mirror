@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 393ff022dfd69ed4dbc7727c9db11cdf, type: 3}
+  m_Name: QuickChatDatabase
+  m_EditorClassIdentifier: Assembly-CSharp::QuickChatDatabase
+  packs:
+  - packId: GeneralMessages
+    packName: "\u0639\u0645\u0648\u0645\u06CC"
+    isPremium: 0
+    costCoins: 0
+    costCash: 0
+    messages:
+    - id: 0
+      text: "\u0633\u0644\u0627\u0645"
+    - id: 1
+      text: "\u0686\u0647 \u0634\u0627\u0646\u0633\u06CC!!"
+    - id: 2
+      text: "\u0627\u0635\u0644\u0627 \u062D\u0648\u0627\u0633\u0645 \u0646\u0628\u0648\u062F"
+  - packId: KalKalMessages
+    packName: "\u06A9\u0644 \u06A9\u0644"
+    isPremium: 1
+    costCoins: 0
+    costCash: 10
+    messages:
+    - id: 0
+      text: "\u0628\u0627\u0631 \u0627\u0648\u0644\u062A\u0647\u061F"
+    - id: 1
+      text: "\u0628\u0644\u062F \u0646\u06CC\u0633\u062A\u06CC\u0627!"
+    - id: 2
+      text: "\u062E\u062E\u062E\u062E..."
+  - packId: FriendlyMessages
+    packName: "\u062F\u0648\u0633\u062A\u0627\u0646\u0647"
+    isPremium: 1
+    costCoins: 0
+    costCash: 15
+    messages:
+    - id: 0
+      text: "\u0639\u0634\u0642\u06CC"
+    - id: 1
+      text: "\u0622\u0642\u0627 \u0645\u062E\u0644\u0635\u06CC\u0645"
+    - id: 2
+      text: "\u0633\u0644\u0637\u0627\u0646!!"
+  - packId: HokmBazMessages
+    packName: "\u062D\u06A9\u0645 \u0628\u0627\u0632"
+    isPremium: 1
+    costCoins: 0
+    costCash: 20
+    messages:
+    - id: 0
+      text: "\u0627\u06CC\u0646 \u0686\u06CC \u0628\u0648\u062F \u0622\u062E\u0647!"
+    - id: 1
+      text: "\u0628\u0648\u06CC \u06A9\u062A \u0645\u06CC\u0627\u062F!"
+    - id: 2
+      text: "\u06A9\u0645\u0647!"

@@ -105,6 +105,10 @@ public class HokmUIManager : MonoBehaviour
     [Header("Timer")]
     [SerializeField] private TurnTimerUI turnTimerUI;
 
+    [Header("Quick Chat In-Game")]
+    [SerializeField] private QuickChatDatabase chatDatabase;
+    [SerializeField] private ChatBubbleUI[] chatBubbles;
+
     private int ToSeatIndex(int playerIndex)
     {
         return (playerIndex - session.MyPlayerIndex + 4) % 4;
@@ -168,6 +172,7 @@ public class HokmUIManager : MonoBehaviour
         session.OnDealClearAll += HandleDealClearAll;
         session.OnDealBatch += HandleDealBatch;
         session.OnDealAllDone += HandleDealAllDone;
+        session.OnQuickChatReceived += HandleQuickChatReceived;
     }
 
     private void UnsubscribeFromEvents()
@@ -186,6 +191,7 @@ public class HokmUIManager : MonoBehaviour
         session.OnDealClearAll -= HandleDealClearAll;
         session.OnDealBatch -= HandleDealBatch;
         session.OnDealAllDone -= HandleDealAllDone;
+        session.OnQuickChatReceived -= HandleQuickChatReceived;
     }
 
     private void SetupButtons()
@@ -855,5 +861,26 @@ public class HokmUIManager : MonoBehaviour
             return GetAvatarSprite(session.Members[playerIndex].Avatar);
         }
         return null;
+    }
+
+    private void HandleQuickChatReceived(int senderPlayerIndex, int messageId)
+    {
+        // تبدیل ایندکس سرور به ایندکس صندلی در گوشی شما
+        int seatIndex = ToSeatIndex(senderPlayerIndex);
+
+        if (chatDatabase != null && chatBubbles != null && seatIndex >= 0 && seatIndex < chatBubbles.Length)
+        {
+            if (chatBubbles[seatIndex] != null)
+            {
+                // خواندن متن پیام از روی دیتابیس بر اساس آیدی
+                string msgText = chatDatabase.GetMessageText(messageId);
+
+                // نمایش پیام در حباب چت همون صندلی
+                chatBubbles[seatIndex].ShowMessage(msgText);
+
+                // پخش صدای پاپام برای پیام جدید (اختیاری)
+                // HokmAudioManager.Instance?.PlayChatPop();
+            }
+        }
     }
 }
