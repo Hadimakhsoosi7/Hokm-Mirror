@@ -30,8 +30,10 @@ public class QuickChatItemUI : MonoBehaviour
             _session.RequestSendQuickChat(_messageId);
         }
 
+        // 🟢 اضافه کردن پیام به لیست پیام‌های اخیر
         if (_parentPanel != null)
         {
+            _parentPanel.AddToRecent(_messageId);
             _parentPanel.ClosePanel();
         }
     }

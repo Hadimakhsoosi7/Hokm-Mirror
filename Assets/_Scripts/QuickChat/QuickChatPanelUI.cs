@@ -1,44 +1,38 @@
-﻿using UnityEngine;
+﻿using System.Collections.Generic;
+using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using System.Linq;
 
 public class QuickChatPanelUI : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private QuickChatDatabase chatDatabase;
     [SerializeField] private HokmGameSession gameSession;
-    [SerializeField] private GameObject panelRoot; // 👈 رفرنس خود آبجکت پنل اصلی چت
+    [SerializeField] private GameObject panelRoot;
 
     [Header("UI Box Container")]
-    [SerializeField] private Transform contentContainer; // همون باکس خالی وسط تصویر
+    [SerializeField] private Transform contentContainer;
     [SerializeField] private QuickChatItemUI messagePrefab;
 
-    [Header("Purchase Overlay (When Pack is Locked)")]
-    [SerializeField] private GameObject purchaseOverlay; // یک پنل که روی محتوای وسط میاد
+    [Header("Purchase Overlay")]
+    [SerializeField] private GameObject purchaseOverlay;
     [SerializeField] private TextMeshProUGUI purchaseDescText;
     [SerializeField] private TextMeshProUGUI priceText;
     [SerializeField] private Button buyButton;
 
-    private string _currentSelectedPackId;
+    [Header("Notification (Toast)")]
+    [SerializeField] private CanvasGroup notificationGroup;
+    [SerializeField] private TextMeshProUGUI notificationText;
 
-    /// <summary>
-    /// این متد را به دکمه چت در گیم‌پلی بازی (مثلاً آیکون چت کنار صفحه) وصل کنید.
-    /// </summary>
+    private string _currentSelectedPackId;
+    private const string RECENT_TAB_ID = "RecentMessages"; // آیدی تب پیام‌های اخیر
+    private const string PREFS_RECENT_KEY = "Hokm_RecentQuickChats"; // کلید ذخیره‌سازی در گوشی
+
     public void OpenPanel()
     {
-        // ۱. فعال کردن خود گیم‌ابجکت پنل از روی رفرنس
-        if (panelRoot != null)
-        {
-            panelRoot.SetActive(true);
+        if (panelRoot != null) panelRoot.SetActive(true);
 
-            // اگر از افکت‌های LeanTween استفاده می‌کنی، باید روی panelRoot اعمال بشن:
-            /*
-            panelRoot.transform.localScale = Vector3.one * 0.8f;
-            LeanTween.scale(panelRoot, Vector3.one, 0.25f).setEase(LeanTweenType.easeOutBack);
-            */
-        }
-
-        // ۲. لود کردن خودکار اولین تب به محض باز شدن
         if (chatDatabase != null && chatDatabase.packs.Length > 0)
         {
             string tabToOpen = string.IsNullOrEmpty(_currentSelectedPackId) ? chatDatabase.packs[0].packId : _currentSelectedPackId;
@@ -46,28 +40,27 @@ public class QuickChatPanelUI : MonoBehaviour
         }
     }
 
-    // این متد رو به دکمه‌های بالای صفحه (تب‌ها) وصل کن (On Click)
-    // و تو بخش String، آیدی همون تب (مثلاً KalKal) رو بنویس
     public void OpenTab(string packId)
     {
         _currentSelectedPackId = packId;
+        ClearContainer();
 
-        // پیدا کردن دیتا بیسِ این بسته
+        // 🟢 هندل کردن تب ویژه: پیام‌های اخیر
+        if (packId == RECENT_TAB_ID)
+        {
+            purchaseOverlay.SetActive(false);
+            LoadRecentMessages();
+            return;
+        }
+
         QuickChatDatabase.ChatPack currentPack = GetPackById(packId);
         if (currentPack == null) return;
 
-        // پاک کردن پیام‌های قبلیِ داخل باکس
-        ClearContainer();
-
-        // چک کردن اینکه آیا بسته برای بازیکن فعاله؟
         bool isActive = QuickChatManager.IsPackActive(currentPack.packId, currentPack.isPremium);
 
         if (isActive)
         {
-            // مخفی کردن صفحه خرید
             purchaseOverlay.SetActive(false);
-
-            // لود کردن پیام‌ها
             foreach (var msg in currentPack.messages)
             {
                 QuickChatItemUI newItem = Instantiate(messagePrefab, contentContainer);
@@ -76,71 +69,139 @@ public class QuickChatPanelUI : MonoBehaviour
         }
         else
         {
-            // نمایش صفحه خرید
             ShowPurchaseOverlay(currentPack);
         }
     }
 
-    private void ShowPurchaseOverlay(QuickChatDatabase.ChatPack pack)
+    // ─── سیستم نوتیفیکیشن (Toast) ──────────────────────────────────
+    private void ShowNotification(string message, bool isError)
     {
-        purchaseOverlay.SetActive(true);
+        if (notificationGroup == null || notificationText == null) return;
 
-        purchaseDescText.text = $"بسته «{pack.packName}» قفل است!\nبرای استفاده به مدت ۳۰ روز آن را خریداری کنید.";
+        notificationText.text = message;
+        // مثلاً قرمز برای ارور و سبز برای موفقیت (رنگ‌ها رو می‌تونی تو ادیتور هم دیفالت بدی)
+        notificationText.color = isError ? new Color(1f, 0.4f, 0.4f) : new Color(0.4f, 1f, 0.4f);
 
-        if (pack.costCoins > 0)
-            priceText.text = $"{pack.costCoins} سکه";
-        else if (pack.costCash > 0)
-            priceText.text = $"{pack.costCash} اسکناس";
+        LeanTween.cancel(notificationGroup.gameObject);
 
-        buyButton.onClick.RemoveAllListeners();
-        buyButton.onClick.AddListener(() => OnBuyClicked(pack));
+        notificationGroup.gameObject.SetActive(true);
+        notificationGroup.alpha = 0f;
+
+        // ظاهر شدن
+        LeanTween.alphaCanvas(notificationGroup, 1f, 0.2f);
+
+        // محو شدن بعد از ۳ ثانیه
+        LeanTween.alphaCanvas(notificationGroup, 0f, 0.3f)
+            .setDelay(3f)
+            .setOnComplete(() => notificationGroup.gameObject.SetActive(false));
     }
 
+    // ─── سیستم پیام‌های اخیر ────────────────────────────────────────
+    public void AddToRecent(int msgId)
+    {
+        string recentData = PlayerPrefs.GetString(PREFS_RECENT_KEY, "");
+        List<string> ids = recentData.Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries).ToList();
+
+        string idStr = msgId.ToString();
+        if (ids.Contains(idStr)) ids.Remove(idStr); // اگه بود حذفش کن بیاد اول لیست
+        ids.Insert(0, idStr); // اضافه کردن به بالای لیست
+
+        if (ids.Count > 15) ids.RemoveAt(ids.Count - 1); // نگه‌داشتن فقط ۱۵ تای آخر
+
+        PlayerPrefs.SetString(PREFS_RECENT_KEY, string.Join(",", ids));
+        PlayerPrefs.Save();
+    }
+
+    private void LoadRecentMessages()
+    {
+        string recentData = PlayerPrefs.GetString(PREFS_RECENT_KEY, "");
+        if (string.IsNullOrEmpty(recentData)) return;
+
+        string[] ids = recentData.Split(',');
+        List<string> validIds = new List<string>();
+
+        foreach (string idStr in ids)
+        {
+            if (int.TryParse(idStr, out int msgId))
+            {
+                QuickChatDatabase.ChatPack pack = GetPackByMessageId(msgId);
+
+                // چک می‌کنیم بسته وجود داشته باشه و اگر پولی بود، هنوز اعتبار داشته باشه
+                if (pack != null && QuickChatManager.IsPackActive(pack.packId, pack.isPremium))
+                {
+                    string text = GetMessageTextFromPack(pack, msgId);
+                    QuickChatItemUI newItem = Instantiate(messagePrefab, contentContainer);
+                    newItem.Setup(msgId, text, gameSession, this);
+
+                    validIds.Add(idStr); // این پیام معتبره، نگهش دار
+                }
+            }
+        }
+
+        // آپدیت لیست در گوشی: پیام‌هایی که بسته‌شون منقضی شده بودن کلاً از لیست گوشی پاک می‌شن
+        PlayerPrefs.SetString(PREFS_RECENT_KEY, string.Join(",", validIds));
+        PlayerPrefs.Save();
+    }
+
+    // ─── متدهای کمکی ────────────────────────────────────────────────
     private void OnBuyClicked(QuickChatDatabase.ChatPack pack)
     {
-        // غیرفعال کردن دکمه حین ریکوئست برای جلوگیری از کلیک اسپم
         buyButton.interactable = false;
 
         QuickChatManager.BuyChatPack(pack.packId,
             onSuccess: () =>
             {
                 buyButton.interactable = true;
-                Debug.Log($"[QuickChat] بسته {pack.packName} خریداری شد!");
-                // رفرش کردن تب فعلی تا پیام‌ها نمایش داده بشن
+                ShowNotification($"بسته {pack.packName} با موفقیت فعال شد!", isError: false);
                 OpenTab(pack.packId);
             },
             onError: (errorMsg) =>
             {
                 buyButton.interactable = true;
-                Debug.LogError($"[QuickChat] Purchase Failed: {errorMsg}");
+                ShowNotification(errorMsg, isError: true); // نمایش ارور توست (مثل اسکناس ناکافی)
             }
         );
     }
 
+    private void ShowPurchaseOverlay(QuickChatDatabase.ChatPack pack)
+    {
+        purchaseOverlay.SetActive(true);
+        purchaseDescText.text = $"بسته «{pack.packName}» قفل است!\nبرای استفاده به مدت ۳۰ روز آن را خریداری کنید.";
+
+        if (pack.costCoins > 0) priceText.text = $"{pack.costCoins} سکه";
+        else if (pack.costCash > 0) priceText.text = $"{pack.costCash} اسکناس";
+
+        buyButton.onClick.RemoveAllListeners();
+        buyButton.onClick.AddListener(() => OnBuyClicked(pack));
+    }
+
     private void ClearContainer()
     {
-        // حذف تمام فرزندهای (پیام‌های) داخل باکس
-        foreach (Transform child in contentContainer)
-        {
-            Destroy(child.gameObject);
-        }
+        foreach (Transform child in contentContainer) Destroy(child.gameObject);
     }
 
     private QuickChatDatabase.ChatPack GetPackById(string id)
     {
-        foreach (var pack in chatDatabase.packs)
-        {
-            if (pack.packId == id) return pack;
-        }
+        foreach (var pack in chatDatabase.packs) if (pack.packId == id) return pack;
         return null;
     }
 
-    // متد برای دکمه "برگشت"
+    private QuickChatDatabase.ChatPack GetPackByMessageId(int msgId)
+    {
+        foreach (var pack in chatDatabase.packs)
+            foreach (var msg in pack.messages)
+                if (msg.id == msgId) return pack;
+        return null;
+    }
+
+    private string GetMessageTextFromPack(QuickChatDatabase.ChatPack pack, int msgId)
+    {
+        foreach (var msg in pack.messages) if (msg.id == msgId) return msg.text;
+        return "";
+    }
+
     public void ClosePanel()
     {
-        if (panelRoot != null)
-        {
-            panelRoot.SetActive(false);
-        }
+        if (panelRoot != null) panelRoot.SetActive(false);
     }
 }

@@ -1,5 +1,6 @@
 ﻿using UnityEngine;
 using TMPro;
+using UnityEngine.UI;
 
 [RequireComponent(typeof(CanvasGroup))]
 public class ChatBubbleUI : MonoBehaviour
@@ -8,7 +9,7 @@ public class ChatBubbleUI : MonoBehaviour
     [SerializeField] private TextMeshProUGUI messageText;
 
     [Header("Settings")]
-    [SerializeField] private float displayDuration = 3f; // 👈 تایمر قابل تنظیم از اینسپکتور
+    [SerializeField] private float displayDuration = 3f;
 
     private CanvasGroup canvasGroup;
     private RectTransform rectTransform;
@@ -18,7 +19,8 @@ public class ChatBubbleUI : MonoBehaviour
         canvasGroup = GetComponent<CanvasGroup>();
         rectTransform = GetComponent<RectTransform>();
 
-        // در ابتدا کاملاً مخفی باشد
+        // چون تو ادیتور روشنشون کردیم، یونیتی الان سایزشون رو حساب کرده.
+        // حالا اینجا خودمون شفافیت رو صفر می‌کنیم و خاموشش می‌کنیم تا وقتش برسه.
         canvasGroup.alpha = 0f;
         gameObject.SetActive(false);
     }
@@ -28,7 +30,11 @@ public class ChatBubbleUI : MonoBehaviour
         messageText.text = text;
         gameObject.SetActive(true);
 
-        // متوقف کردن انیمیشن‌های قبلی (برای زمانی که کاربر پشت سر هم پیام می‌دهد)
+        // آپدیت کردن اجباری سایز بوم (Canvas) برای اطمینان 100 درصدی
+        Canvas.ForceUpdateCanvases();
+        LayoutRebuilder.ForceRebuildLayoutImmediate(rectTransform);
+
+        // متوقف کردن انیمیشن‌های قبلی
         LeanTween.cancel(gameObject);
 
         // ریست کردن مقیاس و شفافیت برای شروع انیمیشن
@@ -39,7 +45,7 @@ public class ChatBubbleUI : MonoBehaviour
         LeanTween.alphaCanvas(canvasGroup, 1f, 0.2f);
         LeanTween.scale(rectTransform, Vector3.one, 0.4f).setEase(LeanTweenType.easeOutElastic);
 
-        // انیمیشن محو شدن بعد از اتمام تایمر
+        // انیمیشن محو شدن
         LeanTween.alphaCanvas(canvasGroup, 0f, 0.3f)
             .setDelay(displayDuration)
             .setEase(LeanTweenType.easeOutCubic)
