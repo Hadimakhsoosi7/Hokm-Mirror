@@ -35,8 +35,12 @@ public partial class HokmGameSession
             }
         };
 
+        int realSeed = ClientFlexData["MatchSeed"].asInt;
+        SetRandomState(realSeed);
+
         roundSeed = RandomRange(0, 999999);
         hakemIndex = RandomRange(0, PLAYER_COUNT) % PLAYER_COUNT;
+
         IECall(IE_StartRound());
     }
 
