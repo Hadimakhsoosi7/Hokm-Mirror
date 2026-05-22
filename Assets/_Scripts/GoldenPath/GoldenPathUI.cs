@@ -10,10 +10,18 @@ public struct GoldenPathRewardData
     [Header("Free Reward")]
     public Sprite freeRewardIcon;
     public string freeRewardText;
+    // --- مقادیر مربوط به VFX ---
+    public bool freeIsCurrency; // تیک بزنید اگر جایزه سکه یا اسکناس است
+    public CurrencyVFXManager.CurrencyType freeCurrencyType;
+    public int freeAmount;
 
     [Header("Premium Reward")]
     public Sprite premiumRewardIcon;
     public string premiumRewardText;
+    // --- مقادیر مربوط به VFX ---
+    public bool premiumIsCurrency; // تیک بزنید اگر جایزه سکه یا اسکناس است
+    public CurrencyVFXManager.CurrencyType premiumCurrencyType;
+    public int premiumAmount;
 }
 
 public class GoldenPathUI : MonoBehaviour

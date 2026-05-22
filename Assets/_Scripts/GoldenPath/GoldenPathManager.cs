@@ -59,7 +59,8 @@ public class GoldenPathManager : MonoBehaviour
         return list.Contains($",{level},");
     }
 
-    public void ClaimReward(int level, bool isPremium)
+    // اضافه کردن اکشن‌های موفقیت و خطا
+    public void ClaimReward(int level, bool isPremium, Action onSuccess = null, Action onError = null)
     {
         Debug.Log($"<color=cyan>[STEP 1]</color> Clicked Level: {level}, isPremium: {isPremium}");
 
@@ -68,8 +69,6 @@ public class GoldenPathManager : MonoBehaviour
             Debug.LogWarning("<color=yellow>[STOP]</color> Already processing another request!");
             return;
         }
-
-        Debug.Log($"<color=cyan>[STEP 2]</color> CurrentLevel: {CurrentLevel}, HandsWon: {HandsWon}");
 
         if (level > CurrentLevel)
         {
@@ -80,10 +79,10 @@ public class GoldenPathManager : MonoBehaviour
         Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
         if (entity == null)
         {
-            Debug.LogError($"<color=red>[ENTITY ERROR]</color> Could not find entity: {ENTITY_NAME} in group: {ENTITY_GROUP}");
+            Debug.LogError($"<color=red>[ENTITY ERROR]</color> Could not find entity.");
+            onError?.Invoke();
             return;
         }
-        Debug.Log("<color=green>[STEP 3]</color> Entity found! Sending RPC...");
 
         _isProcessing = true;
 
@@ -99,11 +98,16 @@ public class GoldenPathManager : MonoBehaviour
                 if (cb.Success && cb.Value == "Success")
                 {
                     Debug.Log("<color=lime>[SUCCESS]</color> Reward claimed successfully!");
+
+                    // سرور تایید کرد! حالا به UI خبر بده انیمیشن رو پخش کنه
+                    onSuccess?.Invoke();
+
                     if (CurrencyManager.IsInitialized) CurrencyManager.Refresh();
                 }
                 else
                 {
-                    Debug.LogError($"<color=red>[SERVER ERROR]</color> cb.Value: {cb.Value}, cb.Success: {cb.Success}");
+                    Debug.LogError($"<color=red>[SERVER ERROR]</color> cb.Value: {cb.Value}");
+                    onError?.Invoke();
                 }
             }), requestData);
         }
@@ -111,6 +115,7 @@ public class GoldenPathManager : MonoBehaviour
         {
             _isProcessing = false;
             Debug.LogError($"<color=red>[CRASH]</color> RPC failed: {e.Message}");
+            onError?.Invoke();
         }
     }
 

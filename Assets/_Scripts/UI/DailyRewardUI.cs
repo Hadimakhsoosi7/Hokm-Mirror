@@ -52,30 +52,12 @@ public class DailyRewardUI : MonoBehaviour
 
     public void TryAutoOpen()
     {
-        if (manager == null)
-        {
-            Debug.Log("[DailyRewardUI] TryAutoOpen - manager is null");
-            return;
-        }
+        if (manager == null) return;
+        if (manager.IsCompleted) return;
+        if (!manager.IsRewardAvailable) return;
 
-        Debug.Log($"[DailyRewardUI] TryAutoOpen - IsCompleted: {manager.IsCompleted}, IsRewardAvailable: {manager.IsRewardAvailable}, CurrentDay: {manager.CurrentDay}");
-
-        if (manager.IsCompleted)
-        {
-            Debug.Log("[DailyRewardUI] TryAutoOpen - BLOCKED by IsCompleted");
-            return;
-        }
-
-        if (!manager.IsRewardAvailable)
-        {
-            Debug.Log("[DailyRewardUI] TryAutoOpen - BLOCKED by !IsRewardAvailable");
-            return;
-        }
-
-        Debug.Log("[DailyRewardUI] TryAutoOpen - Opening panel");
         Open();
     }
-
 
     public void Open()
     {
@@ -95,7 +77,6 @@ public class DailyRewardUI : MonoBehaviour
         {
             for (int i = 0; i < daySlots.Length; i++)
             {
-                // در حالت تکمیل شده، قابلیت کلیک نیازی نیست
                 daySlots[i].Setup(DailyRewardManager.DayStatus.Claimed, null);
             }
 
@@ -106,8 +87,6 @@ public class DailyRewardUI : MonoBehaviour
             return;
         }
 
-        // اکشنی که به اسلات‌ها پاس می‌دیم همون متد OnClaimClicked هست
-        // اما فقط در صورتی که جایزه‌ای در دسترس باشه
         Action clickAction = manager.IsRewardAvailable ? OnClaimClicked : (Action)null;
 
         for (int i = 0; i < daySlots.Length; i++)
@@ -134,6 +113,13 @@ public class DailyRewardUI : MonoBehaviour
     private void OnClaimClicked()
     {
         claimButton.interactable = false;
+
+        foreach (var slot in daySlots)
+        {
+            var btn = slot.GetComponentInChildren<Button>();
+            if (btn != null) btn.interactable = false;
+        }
+
         claimButtonText.text = "در حال دریافت";
         manager.ClaimReward();
     }
@@ -149,7 +135,44 @@ public class DailyRewardUI : MonoBehaviour
 
     private void OnRewardWasClaimed(DailyRewardManager.DayReward reward)
     {
-        RefreshUI();
+        int currentDayIndex = reward.day - 1;
+
+        if (currentDayIndex >= 0 && currentDayIndex < daySlots.Length)
+        {
+            DailyRewardDayUI activeSlot = daySlots[currentDayIndex];
+
+            bool hasCoin = reward.coinAmount > 0;
+            bool hasCash = reward.cashAmount > 0;
+
+            if (hasCoin && hasCash)
+            {
+                int completedAnims = 0;
+                Action onOneAnimComplete = () =>
+                {
+                    completedAnims++;
+                    if (completedAnims == 2) RefreshUI();
+                };
+
+                activeSlot.PlayRewardVFX(reward.coinAmount, CurrencyVFXManager.CurrencyType.Coin, onOneAnimComplete);
+                activeSlot.PlayRewardVFX(reward.cashAmount, CurrencyVFXManager.CurrencyType.Cash, onOneAnimComplete);
+            }
+            else if (hasCoin)
+            {
+                activeSlot.PlayRewardVFX(reward.coinAmount, CurrencyVFXManager.CurrencyType.Coin, () => RefreshUI());
+            }
+            else if (hasCash)
+            {
+                activeSlot.PlayRewardVFX(reward.cashAmount, CurrencyVFXManager.CurrencyType.Cash, () => RefreshUI());
+            }
+            else
+            {
+                RefreshUI();
+            }
+        }
+        else
+        {
+            RefreshUI();
+        }
     }
 
     private void OnAllDone()

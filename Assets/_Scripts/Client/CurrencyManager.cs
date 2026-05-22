@@ -14,8 +14,39 @@ public static class CurrencyManager
 
     public static bool IsInitialized { get; private set; }
 
-    public static int Coin => TetraServer.ClientFlexData["Resource"]["Coin"].asIntDef(0);
-    public static int Cash => TetraServer.ClientFlexData["Resource"]["Cash"].asIntDef(0);
+    // 🔥 متغیرهای کَش برای محافظت در برابر باگ خالی شدن موقت دیتای سرور 🔥
+    private static int _cachedCoin = 0;
+    private static int _cachedCash = 0;
+
+    public static int Coin
+    {
+        get
+        {
+            // به جای 0 از 1- استفاده می‌کنیم. اگر دیتا موقتا در دسترس نبود 1- می‌دهد و ما متوجه قطعی موقت می‌شویم
+            int val = TetraServer.ClientFlexData["Resource"]["Coin"].asIntDef(-1);
+
+            // اگر عدد معتبر بود (صفر یا بیشتر) کَش را آپدیت کن
+            if (val >= 0)
+            {
+                _cachedCoin = val;
+            }
+
+            return _cachedCoin; // همیشه آخرین عدد معتبر را برمی‌گرداند
+        }
+    }
+
+    public static int Cash
+    {
+        get
+        {
+            int val = TetraServer.ClientFlexData["Resource"]["Cash"].asIntDef(-1);
+            if (val >= 0)
+            {
+                _cachedCash = val;
+            }
+            return _cachedCash;
+        }
+    }
 
     public static void Init()
     {
@@ -56,13 +87,26 @@ public static class CurrencyManager
 
     private static void HandleResourceChange(string key, object value, FlexData fd)
     {
+        if (fd == null) return;
+
+        // در اینجا هم چک می‌کنیم که مقادیر نامعتبرِ حین سینک به UI ارسال نشوند
         if (key == "Coin")
         {
-            OnCoinChanged?.Invoke(fd.asInt);
+            int val = fd.asIntDef(-1);
+            if (val >= 0)
+            {
+                _cachedCoin = val;
+                OnCoinChanged?.Invoke(_cachedCoin);
+            }
         }
         else if (key == "Cash")
         {
-            OnCashChanged?.Invoke(fd.asInt);
+            int val = fd.asIntDef(-1);
+            if (val >= 0)
+            {
+                _cachedCash = val;
+                OnCashChanged?.Invoke(_cachedCash);
+            }
         }
     }
 
@@ -70,6 +114,7 @@ public static class CurrencyManager
     {
         TetraServer.CheckSyncClientFlexData(() =>
         {
+            // حالا با خیال راحت این رویدادها صدا زده می‌شوند، چون پراپرتی‌های بالا از باگ صفر شدن جلوگیری می‌کنند
             OnCoinChanged?.Invoke(Coin);
             OnCashChanged?.Invoke(Cash);
             onComplete?.Invoke();
@@ -99,15 +144,11 @@ public static class CurrencyManager
             {
                 try
                 {
-                    // ۱. تبدیل رشته JSON به JObject برای خواندن مقادیر
                     JObject responseJson = JObject.Parse(cb.Value);
-
-                    // ۲. استخراج مقادیر با استفاده از JObject
                     string status = responseJson["Status"]?.ToString();
 
                     if (status == "Success")
                     {
-                        // تبدیل توکن JSON به عدد صحیح
                         int coinsAdded = responseJson["CoinsAdded"]?.ToObject<int>() ?? 0;
                         Debug.Log($"[CurrencyManager] Exchange successful. Coins received: {coinsAdded}");
 

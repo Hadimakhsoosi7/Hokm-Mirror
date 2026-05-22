@@ -5,6 +5,7 @@ using TMPro;
 public class GoldenPathSlotUI : MonoBehaviour
 {
     private int _level;
+    private GoldenPathRewardData _rewardData; // برای ذخیره دیتای جایزه در این اسلات
 
     [Header("UI Elements")]
     [SerializeField] private TextMeshProUGUI levelNumberText;
@@ -43,6 +44,7 @@ public class GoldenPathSlotUI : MonoBehaviour
     public void Setup(int level, int currentLevel, bool hasGoldenPass, bool freeClaimed, bool premiumClaimed, GoldenPathRewardData visualData)
     {
         _level = level;
+        _rewardData = visualData; // ذخیره اطلاعات برای استفاده موقع کلیک
 
         if (levelNumberText != null)
             levelNumberText.text = level.ToString();
@@ -79,11 +81,55 @@ public class GoldenPathSlotUI : MonoBehaviour
 
     public void OnClickFreeReward()
     {
-        GoldenPathManager.Instance.ClaimReward(_level, false);
+        // 1. غیرفعال کردن دکمه برای جلوگیری از اسپم کلیک
+        freeRewardButton.interactable = false;
+
+        // 2. درخواست به سرور
+        GoldenPathManager.Instance.ClaimReward(_level, false,
+            onSuccess: () =>
+            {
+                // 3. اگر سرور تایید کرد و جایزه از جنس پول بود، افکت رو پخش کن!
+                if (_rewardData.freeIsCurrency)
+                {
+                    CurrencyVFXManager.Instance.PlayCurrencyVFX(
+                        startScreenPos: freeRewardButton.transform.position,
+                        actualAmount: _rewardData.freeAmount,
+                        type: _rewardData.freeCurrencyType,
+                        style: CurrencyVFXManager.AnimStyle.Burst
+                    );
+                }
+
+                // تیک سبز خودکار توسط سیستم Event-Driven شما (OnDataUpdated) روشن می‌شود
+            },
+            onError: () =>
+            {
+                // در صورت خطای سرور، دکمه دوباره فعال شود
+                freeRewardButton.interactable = true;
+            }
+        );
     }
 
     public void OnClickPremiumReward()
     {
-        GoldenPathManager.Instance.ClaimReward(_level, true);
+        premiumRewardButton.interactable = false;
+
+        GoldenPathManager.Instance.ClaimReward(_level, true,
+            onSuccess: () =>
+            {
+                if (_rewardData.premiumIsCurrency)
+                {
+                    CurrencyVFXManager.Instance.PlayCurrencyVFX(
+                        startScreenPos: premiumRewardButton.transform.position,
+                        actualAmount: _rewardData.premiumAmount,
+                        type: _rewardData.premiumCurrencyType,
+                        style: CurrencyVFXManager.AnimStyle.Burst
+                    );
+                }
+            },
+            onError: () =>
+            {
+                premiumRewardButton.interactable = true;
+            }
+        );
     }
 }

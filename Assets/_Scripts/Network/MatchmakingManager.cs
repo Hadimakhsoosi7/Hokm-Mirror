@@ -104,13 +104,11 @@ public class MatchmakingManager : MonoBehaviour
                     },
                     () =>
                     {
-                        // ===== تغییرات در این بخش اعمال شد =====
                         Debug.Log("[Matchmaking] Opening store tab...");
                         if (FooterMenu.Instance != null)
                         {
                             FooterMenu.Instance.OnShopClicked();
                         }
-                        // =======================================
                     }
                 );
             }
@@ -127,13 +125,11 @@ public class MatchmakingManager : MonoBehaviour
                     selectedMode.entryCost,
                     () =>
                     {
-                        // ===== تغییرات در این بخش اعمال شد =====
                         Debug.Log("[Matchmaking] Opening store tab...");
                         if (FooterMenu.Instance != null)
                         {
                             FooterMenu.Instance.OnShopClicked();
                         }
-                        // =======================================
                     }
                 );
             }
@@ -244,31 +240,39 @@ public class MatchmakingManager : MonoBehaviour
         }
     }
 
-    // ======================== سیستم هوشمند Avatar ========================
     private Sprite GetAvatarSprite(FlexData avatarData)
     {
         if (avatarData == null || avatarDatabase == null)
             return defaultAvatarSprite;
 
-        // خواندن فرمت جدید و استانداردی که ساختیم (از گروه Appearance)
         string avatarKey = avatarData["Appearance"]["Selected"].asString;
 
-        // سیستم جایگزین (Fallback)
         if (string.IsNullOrEmpty(avatarKey))
         {
             avatarKey = "Avatar01";
         }
 
-        // پیدا کردن عکس از دیتابیس
         Sprite sprite = avatarDatabase.GetSprite(avatarKey);
 
-        // اگر عکس پیدا شد آن را برمی‌گردانیم، در غیر این صورت عکس دیفالت
         return sprite != null ? sprite : defaultAvatarSprite;
     }
 
     private IEnumerator WaitForGameSession()
     {
-        yield return new WaitUntil(() => TetraServer.HasGameSession);
+        float timeout = 20f;
+
+        while (!TetraServer.HasGameSession && timeout > 0)
+        {
+            timeout -= Time.deltaTime;
+            yield return null;
+        }
+
+        if (!TetraServer.HasGameSession)
+        {
+            Debug.LogError("[Matchmaking] Session creation timed out!");
+            CancelMatchmaking();
+            yield break;
+        }
 
         CleanupLobby();
         isMatching = false;

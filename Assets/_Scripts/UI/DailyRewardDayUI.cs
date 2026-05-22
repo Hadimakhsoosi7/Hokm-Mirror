@@ -1,6 +1,6 @@
 ﻿using System;
 using UnityEngine;
-using UnityEngine.UI; // برای دسترسی به Button
+using UnityEngine.UI;
 
 public class DailyRewardDayUI : MonoBehaviour
 {
@@ -8,7 +8,7 @@ public class DailyRewardDayUI : MonoBehaviour
     [SerializeField] private GameObject claimedIcon;
 
     [Header("Interaction")]
-    [SerializeField] private Button slotButton; // دکمه‌ای که روی اسلات قرار می‌گیره
+    [SerializeField] private Button slotButton;
 
     public void Setup(DailyRewardManager.DayStatus status, Action onSlotClicked = null)
     {
@@ -19,13 +19,9 @@ public class DailyRewardDayUI : MonoBehaviour
         if (lockIcon != null) lockIcon.SetActive(isLocked);
         if (claimedIcon != null) claimedIcon.SetActive(isClaimed);
 
-        // مدیریت دکمه اسلات
         if (slotButton != null)
         {
-            // دکمه فقط در صورتی قابل کلیک است که وضعیت روز "Current" باشد
             slotButton.interactable = isCurrent;
-
-            // پاک کردن لیسنرهای قبلی برای جلوگیری از اجرای چندباره
             slotButton.onClick.RemoveAllListeners();
 
             if (isCurrent && onSlotClicked != null)
@@ -33,5 +29,27 @@ public class DailyRewardDayUI : MonoBehaviour
                 slotButton.onClick.AddListener(() => onSlotClicked.Invoke());
             }
         }
+    }
+
+    // 🔥 تابع جدید برای پخش جادوی بصری از روی همین کارتِ جایزه
+    public void PlayRewardVFX(int rewardAmount, CurrencyVFXManager.CurrencyType currencyType, Action onVFXComplete = null)
+    {
+        // برای جایزه روزانه، استایل Fountain (فواره) معمولاً حس بهتری نسبت به Burst دارد
+        CurrencyVFXManager.AnimStyle style = CurrencyVFXManager.AnimStyle.Fountain;
+
+        CurrencyVFXManager.Instance.PlayCurrencyVFX(
+            startScreenPos: slotButton.transform.position, // سکه‌ها از وسط همین دکمه فوران می‌کنند
+            actualAmount: rewardAmount,
+            type: currencyType,
+            style: style,
+            onAllTokensReached: () =>
+            {
+                // وقتی انیمیشن تمام شد، تیک Claimed را روشن کن
+                if (claimedIcon != null) claimedIcon.SetActive(true);
+
+                // اجرای کدهای اضافه (مثل بستن پنجره جوایز روزانه)
+                onVFXComplete?.Invoke();
+            }
+        );
     }
 }
