@@ -8,21 +8,31 @@ public class ConnectionMonitor : MonoBehaviour
 
     private void Start()
     {
-        // در شروع بازی وضعیت را ثبت می‌کنیم
+        // وضعیت اولیه را ثبت می‌کنیم
         wasConnected = TetraServer.IsConnected;
     }
 
     private void Update()
     {
-        // اگر قبلاً وصل بودیم و الان قطع شد، یعنی اینترنت افتاده است
-        if (wasConnected && !TetraServer.IsConnected)
+        // ۱. بررسی آنی سخت‌افزار: آیا وای‌فای/دیتا دستگاه کلاً خاموش شده است؟
+        bool isDeviceOffline = Application.internetReachability == NetworkReachability.NotReachable;
+
+        // ۲. بررسی نرم‌افزاری: آیا ارتباط سوکت با سرور قطع شده است؟
+        bool isServerDisconnected = wasConnected && !TetraServer.IsConnected;
+
+        // اگر هر کدام از این دو حالت رخ داد، یعنی ارتباط قطع است
+        if (isDeviceOffline || isServerDisconnected)
         {
-            wasConnected = false;
-            HandleDisconnection();
+            // جلوگیری از اجرای چندباره
+            if (wasConnected)
+            {
+                wasConnected = false;
+                HandleDisconnection();
+            }
         }
-        else if (!wasConnected && TetraServer.IsConnected)
+        else if (!wasConnected && !isDeviceOffline && TetraServer.IsConnected)
         {
-            wasConnected = true; // اگر دوباره وصل شد، وضعیت را آپدیت می‌کنیم
+            wasConnected = true;
         }
     }
 
@@ -30,7 +40,7 @@ public class ConnectionMonitor : MonoBehaviour
     {
         Debug.Log("<color=red>[ConnectionMonitor] Connection lost! Returning to LoginScene...</color>");
 
-        // بازگشت به صحنه لاگین (دقت کنید اسم صحنه لاگین پروژه شما همین باشد)
+        // بازگشت به صفحه لاگین
         SceneManager.LoadScene("LoginScene");
     }
 }

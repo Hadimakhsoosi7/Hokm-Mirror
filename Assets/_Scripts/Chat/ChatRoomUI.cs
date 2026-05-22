@@ -93,8 +93,8 @@ public class ChatRoomUI : MonoBehaviour
 
     public void CloseChatUI()
     {
-        globalChatPanel.SetActive(false);
-        privateChatPanel.SetActive(false);
+        ClosePanelWithAnimation(globalChatPanel);
+        ClosePanelWithAnimation(privateChatPanel);
 
         if (openGlobalBtn != null)
         {
@@ -107,7 +107,6 @@ public class ChatRoomUI : MonoBehaviour
     public void LeaveCurrentRoom()
     {
         CloseChatUI();
-        ChatRoomManager.Instance.LeaveRoom();
     }
 
     public void SetHeaderTitle(string title)
@@ -120,9 +119,6 @@ public class ChatRoomUI : MonoBehaviour
     {
         if (globalAdapter != null) globalAdapter.SetMessages(new System.Collections.Generic.List<TetraServer.ChatRoom.Message>());
         if (privateAdapter != null) privateAdapter.SetMessages(new System.Collections.Generic.List<TetraServer.ChatRoom.Message>());
-
-        globalChatPanel.SetActive(false);
-        privateChatPanel.SetActive(false);
     }
 
     private void OnRoomJoined()
@@ -131,8 +127,16 @@ public class ChatRoomUI : MonoBehaviour
 
         bool isPV = ChatRoomManager.Instance.IsPrivateChat;
 
-        globalChatPanel.SetActive(!isPV);
-        privateChatPanel.SetActive(isPV);
+        if (isPV)
+        {
+            ClosePanelWithAnimation(globalChatPanel);
+            if (privateChatPanel != null) privateChatPanel.SetActive(true);
+        }
+        else
+        {
+            ClosePanelWithAnimation(privateChatPanel);
+            if (globalChatPanel != null) globalChatPanel.SetActive(true);
+        }
 
         UpdateCurrentList(ChatRoomManager.Instance.Messages);
     }
@@ -206,5 +210,23 @@ public class ChatRoomUI : MonoBehaviour
             privateHeaderAvatar.sprite = targetAvatar;
 
         ChatRoomManager.Instance.JoinPrivateChat(targetAccountId);
+    }
+
+    private void ClosePanelWithAnimation(GameObject panel)
+    {
+        if (panel == null || !panel.activeSelf) return;
+
+        CanvasGroup cg = panel.GetComponent<CanvasGroup>();
+        if (cg != null && !cg.interactable) return;
+
+        AutoPanelAnimator animator = panel.GetComponent<AutoPanelAnimator>();
+        if (animator != null)
+        {
+            animator.ClosePanel();
+        }
+        else
+        {
+            panel.SetActive(false);
+        }
     }
 }

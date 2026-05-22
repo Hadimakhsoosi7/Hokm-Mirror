@@ -16,7 +16,7 @@ public class AvatarSelectionPanel : MonoBehaviour
 
     void Start()
     {
-        closeButton.onClick.AddListener(() => panel.SetActive(false));
+        closeButton.onClick.AddListener(() => ClosePanelWithAnimation(panel));
 
         if (AvatarManager.Instance != null)
             AvatarManager.Instance.OnAvatarPurchased += HandleAvatarPurchased;
@@ -103,5 +103,20 @@ public class AvatarSelectionPanel : MonoBehaviour
     {
         ProfileManager.SetAvatar(clickedItem.AvatarKey);
         RefreshAllItems();
+    }
+
+    private void ClosePanelWithAnimation(GameObject targetPanel)
+    {
+        if (targetPanel == null) return;
+
+        AutoPanelAnimator animator = targetPanel.GetComponent<AutoPanelAnimator>();
+        if (animator != null)
+        {
+            animator.ClosePanel();
+        }
+        else
+        {
+            targetPanel.SetActive(false);
+        }
     }
 }

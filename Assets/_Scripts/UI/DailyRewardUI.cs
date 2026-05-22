@@ -67,8 +67,20 @@ public class DailyRewardUI : MonoBehaviour
 
     public void Close()
     {
-        rewardPanel.SetActive(false);
         isTimerRunning = false;
+
+        if (rewardPanel != null)
+        {
+            AutoPanelAnimator animator = rewardPanel.GetComponent<AutoPanelAnimator>();
+            if (animator != null)
+            {
+                animator.ClosePanel();
+            }
+            else
+            {
+                rewardPanel.SetActive(false);
+            }
+        }
     }
 
     private void RefreshUI()

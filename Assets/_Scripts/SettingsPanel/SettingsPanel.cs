@@ -24,12 +24,25 @@ public class SettingsPopup : MonoBehaviour
     [Header("Success Message")]
     [SerializeField] private TMP_Text successMessageText;
 
+    [Header("Audio Settings")]
+    [SerializeField] private Button musicButton;
+    [SerializeField] private Image musicButtonImage;
+    [SerializeField] private Sprite musicOnSprite;
+    [SerializeField] private Sprite musicOffSprite;
+
+    [SerializeField] private Button sfxButton;
+    [SerializeField] private Image sfxButtonImage;
+    [SerializeField] private Sprite sfxOnSprite;
+    [SerializeField] private Sprite sfxOffSprite;
+
     const int MIN_CHAR = 3;
     const int MAX_CHAR = 12;
     const string ENTITY_GROUP = "Manager";
     const string ENTITY_NAME = "Economy";
 
     private bool isFirstTimeFree;
+    private bool isMusicOn = true;
+    private bool isSfxOn = true;
 
     void Start()
     {
@@ -39,24 +52,79 @@ public class SettingsPopup : MonoBehaviour
         nameInput.characterLimit = MAX_CHAR;
         confirmButton.interactable = false;
 
+        LoadAudioSettings();
+
         openButton.onClick.AddListener(() => panel.SetActive(true));
-        closeButton.onClick.AddListener(() => panel.SetActive(false));
+        closeButton.onClick.AddListener(() => ClosePanelWithAnimation(panel));
         openChangeNameButton.onClick.AddListener(OpenChangeNamePanel);
-        closeChangeNameButton.onClick.AddListener(() => changeNamePanel.SetActive(false));
+        closeChangeNameButton.onClick.AddListener(() => ClosePanelWithAnimation(changeNamePanel));
         confirmButton.onClick.AddListener(ChangeName);
         nameInput.onValueChanged.AddListener(OnNameInputChanged);
+
+        if (musicButton != null) musicButton.onClick.AddListener(ToggleMusic);
+        if (sfxButton != null) sfxButton.onClick.AddListener(ToggleSFX);
+    }
+
+    private void LoadAudioSettings()
+    {
+        isMusicOn = PlayerPrefs.GetInt("MusicSetting", 1) == 1;
+        isSfxOn = PlayerPrefs.GetInt("SFXSetting", 1) == 1;
+
+        UpdateAudioUI();
+        ApplyAudioSettings();
+    }
+
+    private void ToggleMusic()
+    {
+        isMusicOn = !isMusicOn;
+        PlayerPrefs.SetInt("MusicSetting", isMusicOn ? 1 : 0);
+        PlayerPrefs.Save();
+
+        UpdateAudioUI();
+        ApplyAudioSettings();
+    }
+
+    private void ToggleSFX()
+    {
+        isSfxOn = !isSfxOn;
+        PlayerPrefs.SetInt("SFXSetting", isSfxOn ? 1 : 0);
+        PlayerPrefs.Save();
+
+        UpdateAudioUI();
+        ApplyAudioSettings();
+    }
+
+    private void UpdateAudioUI()
+    {
+        if (musicButtonImage != null)
+        {
+            musicButtonImage.sprite = isMusicOn ? musicOnSprite : musicOffSprite;
+        }
+
+        if (sfxButtonImage != null)
+        {
+            sfxButtonImage.sprite = isSfxOn ? sfxOnSprite : sfxOffSprite;
+        }
+    }
+
+    private void ApplyAudioSettings()
+    {
+        if (UIAudioManager.Instance != null)
+        {
+            UIAudioManager.Instance.ApplySettings(isSfxOn, isMusicOn);
+        }
     }
 
     void OpenChangeNamePanel()
     {
         changeNamePanel.SetActive(true);
         nameInput.text = ProfileManager.Nickname;
-        
+
         isFirstTimeFree = !TetraServer.ClientFlexData["Meta"]["HasChangedName"].asBoolDef(false);
-        
+
         if (confirmButtonText != null)
             confirmButtonText.text = isFirstTimeFree ? "تایید (رایگان)" : "تایید (۱۰۰۰ سکه)";
-        
+
         UpdateConfirmButton(nameInput.text.Trim());
     }
 
@@ -69,41 +137,41 @@ public class SettingsPopup : MonoBehaviour
     {
         bool validLength = name.Length >= MIN_CHAR;
         bool notSameName = name != ProfileManager.Nickname;
-        
+
         if (!validLength || !notSameName)
         {
             confirmButton.interactable = false;
             return;
         }
-        
+
         if (!isFirstTimeFree && CurrencyManager.Coin < 1000)
         {
             confirmButton.interactable = false;
             return;
         }
-        
+
         confirmButton.interactable = true;
     }
 
     void ChangeName()
     {
         string newName = nameInput.text.Trim();
-        
+
         if (newName.Length < MIN_CHAR || newName.Length > MAX_CHAR)
             return;
 
         Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
-        
+
         entity.RPC("ChangeName", (RPCCallBack cb) =>
         {
             if (cb.Success)
             {
                 ProfileManager.SetNickname(newName);
                 CurrencyManager.Refresh();
-                
-                changeNamePanel.SetActive(false);
+
+                ClosePanelWithAnimation(changeNamePanel);
                 nameInput.text = "";
-                
+
                 StartCoroutine(ShowSuccessMessage());
             }
         });
@@ -113,13 +181,13 @@ public class SettingsPopup : MonoBehaviour
     {
         successMessageText.text = ".نام شما با موفقیت تغییر یافت";
         successMessageText.gameObject.SetActive(true);
-        
+
         yield return new WaitForSeconds(1.5f);
-        
+
         float fadeTime = 0.5f;
         float elapsed = 0f;
         Color color = successMessageText.color;
-        
+
         while (elapsed < fadeTime)
         {
             elapsed += Time.deltaTime;
@@ -127,7 +195,7 @@ public class SettingsPopup : MonoBehaviour
             successMessageText.color = color;
             yield return null;
         }
-        
+
         successMessageText.gameObject.SetActive(false);
         color.a = 1;
         successMessageText.color = color;
@@ -136,5 +204,20 @@ public class SettingsPopup : MonoBehaviour
     void OnDestroy()
     {
         nameInput.onValueChanged.RemoveListener(OnNameInputChanged);
+    }
+
+    private void ClosePanelWithAnimation(GameObject targetPanel)
+    {
+        if (targetPanel == null) return;
+
+        AutoPanelAnimator animator = targetPanel.GetComponent<AutoPanelAnimator>();
+        if (animator != null)
+        {
+            animator.ClosePanel();
+        }
+        else
+        {
+            targetPanel.SetActive(false);
+        }
     }
 }

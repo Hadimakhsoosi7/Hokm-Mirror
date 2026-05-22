@@ -300,7 +300,17 @@ public class MatchmakingManager : MonoBehaviour
         matchTimer = 0f;
 
         if (matchmakingPanel != null)
-            matchmakingPanel.SetActive(false);
+        {
+            AutoPanelAnimator animator = matchmakingPanel.GetComponent<AutoPanelAnimator>();
+            if (animator != null)
+            {
+                animator.ClosePanel();
+            }
+            else
+            {
+                matchmakingPanel.SetActive(false);
+            }
+        }
 
         CleanupLobby();
 

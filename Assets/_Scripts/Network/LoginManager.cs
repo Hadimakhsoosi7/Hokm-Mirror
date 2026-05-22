@@ -14,7 +14,7 @@ public class LoginManager : MonoBehaviour
 
     [Header("Settings")]
     [SerializeField] private string menuSceneName = "Menu";
-    [SerializeField] private float timeoutDuration = 10f;
+    [SerializeField] private float timeoutDuration = 5f;
 
     private Coroutine connectionTimeoutCoroutine;
 

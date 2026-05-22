@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 
@@ -18,7 +18,9 @@ namespace Hokm.UI
         private void Awake()
         {
             friendsButton.onClick.AddListener(OnFriendsButtonClicked);
-            closeButton.onClick.AddListener(() => friendsPanel.SetActive(false));
+
+            // به جای SetActive(false)، متد جدیدی که نوشتیم رو صدا می‌زنیم
+            closeButton.onClick.AddListener(CloseFriendsPanel);
         }
 
         private void OnEnable()
@@ -34,7 +36,32 @@ namespace Hokm.UI
 
         private void OnFriendsButtonClicked()
         {
-            friendsPanel.SetActive(!friendsPanel.activeSelf);
+            // اگر پنل خاموشه، روشنش کن (اسکریپت AutoPanelAnimator خودش انیمیشن باز شدن رو اجرا می‌کنه)
+            if (!friendsPanel.activeSelf)
+            {
+                friendsPanel.SetActive(true);
+            }
+            else // اگر پنل روشنه، با انیمیشن ببندش
+            {
+                CloseFriendsPanel();
+            }
+        }
+
+        // این متد رو اضافه کردیم تا انیمیشن رو تشخیص بده
+        private void CloseFriendsPanel()
+        {
+            AutoPanelAnimator animator = friendsPanel.GetComponent<AutoPanelAnimator>();
+
+            if (animator != null)
+            {
+                // اگر پنل اسکریپت انیمیشن رو داشت، با انیمیشن ببند
+                animator.ClosePanel();
+            }
+            else
+            {
+                // اگر نداشت (یا یادت رفته بود اسکریپت رو به پنل بدی)، همون درجا خاموشش کن
+                friendsPanel.SetActive(false);
+            }
         }
 
         private void OnNewFriendRequest(Tetra.TetraServer.Friends.Friend _)

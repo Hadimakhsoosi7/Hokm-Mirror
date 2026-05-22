@@ -68,7 +68,18 @@ public class LeaderboardUI : MonoBehaviour
 
     public void ClosePanel()
     {
-        if (panel != null) panel.SetActive(false);
+        if (panel != null)
+        {
+            AutoPanelAnimator animator = panel.GetComponent<AutoPanelAnimator>();
+            if (animator != null)
+            {
+                animator.ClosePanel();
+            }
+            else
+            {
+                panel.SetActive(false);
+            }
+        }
     }
 
     private void SwitchTab(string boardType, int index)
@@ -90,7 +101,6 @@ public class LeaderboardUI : MonoBehaviour
 
         if (emptyMessage != null) emptyMessage.SetActive(false);
 
-        // مخفی کردن پیش‌فرض المان‌های ۳ نفر برتر تا زمان لود دیتای جدید
         if (rank1Holder != null) rank1Holder.gameObject.SetActive(false);
         if (rank2Holder != null) rank2Holder.gameObject.SetActive(false);
         if (rank3Holder != null) rank3Holder.gameObject.SetActive(false);
@@ -98,14 +108,12 @@ public class LeaderboardUI : MonoBehaviour
 
     private void RefreshList()
     {
-        // ۱. پاکسازی لیست اسکرول (رتبه‌های ۴ به بعد)
         foreach (Transform child in content) Destroy(child.gameObject);
 
         var rows = LeaderboardManager.Instance.Rows;
 
         if (emptyMessage != null) emptyMessage.SetActive(rows.Count == 0);
 
-        // ۲. ابتدا هر ۳ جایگاه اختصاصی را غیرفعال می‌کنیم
         if (rank1Holder != null) rank1Holder.gameObject.SetActive(false);
         if (rank2Holder != null) rank2Holder.gameObject.SetActive(false);
         if (rank3Holder != null) rank3Holder.gameObject.SetActive(false);
@@ -136,7 +144,7 @@ public class LeaderboardUI : MonoBehaviour
                     rank3Holder.Setup(row);
                 }
             }
-            else 
+            else
             {
                 var obj = Instantiate(rowPrefab, content);
                 obj.GetComponent<LeaderboardRowUI>().Setup(row);

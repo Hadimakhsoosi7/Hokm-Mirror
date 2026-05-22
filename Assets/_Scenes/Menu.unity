@@ -635,6 +635,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
+  closeButton: {fileID: 0}
+  playSounds: 1
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
 --- !u!225 &5975812
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -1912,7 +1916,7 @@ RectTransform:
   m_AnchorMin: {x: 0.56100005, y: 0.54478556}
   m_AnchorMax: {x: 0.93900007, y: 0.6383567}
   m_AnchoredPosition: {x: 1.5020142, y: 2.3240204}
-  m_SizeDelta: {x: 2.3636475, y: -3.8423717}
+  m_SizeDelta: {x: 2.3636475, y: -3.766108}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &23391781
 MonoBehaviour:
@@ -11546,7 +11550,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 52.9
+  m_fontSize: 59.35
   m_fontSizeBase: 48.7
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -12696,6 +12700,14 @@ MonoBehaviour:
   confirmButton: {fileID: 2025088057}
   confirmButtonText: {fileID: 1810337332}
   successMessageText: {fileID: 15886574}
+  musicButton: {fileID: 1047241704}
+  musicButtonImage: {fileID: 1047241705}
+  musicOnSprite: {fileID: 21300000, guid: d1c6c10fe6ccb1a45bf8d17d485b479f, type: 3}
+  musicOffSprite: {fileID: 21300000, guid: caf51eb5af96bdc4793b08b3ee4625bb, type: 3}
+  sfxButton: {fileID: 1982568440}
+  sfxButtonImage: {fileID: 1982568441}
+  sfxOnSprite: {fileID: 21300000, guid: d1c6c10fe6ccb1a45bf8d17d485b479f, type: 3}
+  sfxOffSprite: {fileID: 21300000, guid: caf51eb5af96bdc4793b08b3ee4625bb, type: 3}
 --- !u!1 &200072233
 GameObject:
   m_ObjectHideFlags: 0
@@ -15927,6 +15939,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
+  closeButton: {fileID: 0}
+  playSounds: 1
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
 --- !u!225 &270091265
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -17851,7 +17867,7 @@ RectTransform:
   m_AnchorMin: {x: 0.56100005, y: 0.08078555}
   m_AnchorMax: {x: 0.94400007, y: 0.21864575}
   m_AnchoredPosition: {x: -0.5, y: 4}
-  m_SizeDelta: {x: -3.6363525, y: -3.6051884}
+  m_SizeDelta: {x: -3.6363525, y: -2.882199}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &314247791
 MonoBehaviour:
@@ -19104,6 +19120,11 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 197350646}
+  - {fileID: 1353501413}
+  - {fileID: 502320733}
+  - {fileID: 789666003}
+  - {fileID: 937708804}
   - {fileID: 1769204429}
   - {fileID: 597222735}
   - {fileID: 967598934}
@@ -19114,11 +19135,6 @@ Transform:
   - {fileID: 516264851}
   - {fileID: 855233131}
   - {fileID: 61671190}
-  - {fileID: 197350646}
-  - {fileID: 1353501413}
-  - {fileID: 502320733}
-  - {fileID: 789666003}
-  - {fileID: 937708804}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &345197473
@@ -20584,7 +20600,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 52.25
+  m_fontSize: 58.7
   m_fontSizeBase: 48.7
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -20868,7 +20884,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 53.9
+  m_fontSize: 60.95
   m_fontSizeBase: 48.7
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -22427,7 +22443,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 51.95
+  m_fontSize: 59.2
   m_fontSizeBase: 48.7
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -26932,7 +26948,7 @@ RectTransform:
   m_AnchorMin: {x: 0.62600005, y: 0.8753567}
   m_AnchorMax: {x: 0.873, y: 0.9480001}
   m_AnchoredPosition: {x: 2, y: -3.5}
-  m_SizeDelta: {x: -4.700012, y: -10.7718725}
+  m_SizeDelta: {x: -4.700012, y: -11.431645}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &459242123
 MonoBehaviour:
@@ -26981,7 +26997,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 52.35
+  m_fontSize: 59.15
   m_fontSizeBase: 48.7
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -27878,6 +27894,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
+  closeButton: {fileID: 995646279}
+  playSounds: 1
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
 --- !u!225 &481437798
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -28159,7 +28179,7 @@ RectTransform:
   m_AnchorMin: {x: 0.056, y: 0.08078555}
   m_AnchorMax: {x: 0.439, y: 0.21864575}
   m_AnchoredPosition: {x: 0.49993896, y: 3.5}
-  m_SizeDelta: {x: -3.6363525, y: -2.6051884}
+  m_SizeDelta: {x: -3.6363525, y: -1.7532318}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &490483533
 MonoBehaviour:
@@ -33091,25 +33111,25 @@ MonoBehaviour:
   - name: Swipe
     clip: {fileID: 8300000, guid: ac639de17fee4b84081bcc05b1e44a40, type: 3}
     volume: 1
-    basePitch: 3
+    basePitch: 1
     randomizePitch: 0
     pitchVariation: 0
   - name: Click
     clip: {fileID: 8300000, guid: 689b87e0e79d90143a3753f7d443ed3e, type: 3}
     volume: 1
-    basePitch: 3
+    basePitch: 1
     randomizePitch: 0
     pitchVariation: 0
   - name: CashBurst
     clip: {fileID: 8300000, guid: 689b87e0e79d90143a3753f7d443ed3e, type: 3}
     volume: 1
-    basePitch: 3
+    basePitch: 1
     randomizePitch: 0
     pitchVariation: 0
   - name: CashCollect
     clip: {fileID: 8300000, guid: 689b87e0e79d90143a3753f7d443ed3e, type: 3}
     volume: 1
-    basePitch: 0.1
+    basePitch: 1
     randomizePitch: 0
     pitchVariation: 0
   - name: CoinBurst
@@ -33124,6 +33144,20 @@ MonoBehaviour:
     basePitch: 1
     randomizePitch: 1
     pitchVariation: 0.25
+  - name: PanelOpen
+    clip: {fileID: 8300000, guid: a093806181289834db49d8c162044b89, type: 3}
+    volume: 1
+    basePitch: 1
+    randomizePitch: 0
+    pitchVariation: 0
+  - name: PanelClose
+    clip: {fileID: 8300000, guid: 8bc0c4a85eddfca49979b047fb26cb43, type: 3}
+    volume: 1
+    basePitch: 1
+    randomizePitch: 0
+    pitchVariation: 0
+  menuMusicClip: {fileID: 8300000, guid: d8e67fe930343a5469aacbd62987a6dd, type: 3}
+  musicVolume: 0.5
 --- !u!1 &599614578
 GameObject:
   m_ObjectHideFlags: 0
@@ -35273,6 +35307,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
+  closeButton: {fileID: 0}
+  playSounds: 1
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
 --- !u!225 &622101682
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -37454,6 +37492,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
+  closeButton: {fileID: 0}
+  playSounds: 1
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
 --- !u!225 &656183868
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -45168,7 +45210,7 @@ RectTransform:
   m_AnchorMin: {x: 0.56100005, y: 0.32535666}
   m_AnchorMax: {x: 0.93900007, y: 0.4197856}
   m_AnchoredPosition: {x: 1.0020142, y: 0.49093628}
-  m_SizeDelta: {x: 1.3636475, y: -4.8467216}
+  m_SizeDelta: {x: 1.3636475, y: -4.8538513}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &804613827
 MonoBehaviour:
@@ -52046,7 +52088,7 @@ RectTransform:
   m_AnchorMin: {x: 0.056, y: 0.54949886}
   m_AnchorMax: {x: 0.439, y: 0.6383567}
   m_AnchoredPosition: {x: 1.4918823, y: -0.2579956}
-  m_SizeDelta: {x: -0.5083008, y: 2.1819339}
+  m_SizeDelta: {x: -0.5083008, y: 3.1063757}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &932308848
 MonoBehaviour:
@@ -54832,7 +54874,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 53.3
+  m_fontSize: 60.3
   m_fontSizeBase: 48.7
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -58197,7 +58239,7 @@ RectTransform:
   m_AnchorMin: {x: 0.056, y: 0.767}
   m_AnchorMax: {x: 0.439, y: 0.85978556}
   m_AnchoredPosition: {x: 1.4920654, y: 1.5290527}
-  m_SizeDelta: {x: -0.5083008, y: -1.8383615}
+  m_SizeDelta: {x: -0.5083008, y: -1.3995245}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1047241704
 MonoBehaviour:
@@ -59564,7 +59606,7 @@ RectTransform:
   m_AnchorMin: {x: 0.09188474, y: 0.23343989}
   m_AnchorMax: {x: 0.9073273, y: 0.76764005}
   m_AnchoredPosition: {x: 0.5, y: 1}
-  m_SizeDelta: {x: -2, y: 0.0000074505806}
+  m_SizeDelta: {x: -2, y: 15.042976}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1065036780
 MonoBehaviour:
@@ -68331,7 +68373,7 @@ RectTransform:
   m_AnchorMin: {x: 0.056, y: 0.32535666}
   m_AnchorMax: {x: 0.439, y: 0.4197856}
   m_AnchoredPosition: {x: 1.9981079, y: -0.009002686}
-  m_SizeDelta: {x: -3.6363525, y: -4.846691}
+  m_SizeDelta: {x: -3.6363525, y: -4.6579895}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1210104366
 MonoBehaviour:
@@ -68745,6 +68787,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
+  closeButton: {fileID: 0}
+  playSounds: 1
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
 --- !u!225 &1219249420
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -75796,6 +75842,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
+  closeButton: {fileID: 0}
+  playSounds: 1
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
 --- !u!225 &1327133970
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -79019,6 +79069,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
+  closeButton: {fileID: 0}
+  playSounds: 1
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
 --- !u!225 &1383277385
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -79594,6 +79648,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
+  closeButton: {fileID: 0}
+  playSounds: 1
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
 --- !u!225 &1391968381
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -83027,6 +83085,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
+  closeButton: {fileID: 0}
+  playSounds: 1
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
 --- !u!225 &1457387335
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -84299,6 +84361,7 @@ GameObject:
   - component: {fileID: 1478501176}
   - component: {fileID: 1478501175}
   - component: {fileID: 1478501174}
+  - component: {fileID: 1478501177}
   m_Layer: 5
   m_Name: Plus
   m_TagString: Untagged
@@ -84407,6 +84470,19 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1478501172}
   m_CullTransparentMesh: 1
+--- !u!114 &1478501177
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1478501172}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00b7c7d4cd4dec74cb815488891f8710, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoToStoreButton
+  currentPanelToClose: {fileID: 0}
 --- !u!1 &1478841553
 GameObject:
   m_ObjectHideFlags: 0
@@ -90255,6 +90331,7 @@ GameObject:
   - component: {fileID: 1600111481}
   - component: {fileID: 1600111480}
   - component: {fileID: 1600111479}
+  - component: {fileID: 1600111482}
   m_Layer: 5
   m_Name: Plus
   m_TagString: Untagged
@@ -90363,6 +90440,19 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1600111477}
   m_CullTransparentMesh: 1
+--- !u!114 &1600111482
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1600111477}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00b7c7d4cd4dec74cb815488891f8710, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoToStoreButton
+  currentPanelToClose: {fileID: 0}
 --- !u!1 &1600456609
 GameObject:
   m_ObjectHideFlags: 0
@@ -95618,7 +95708,7 @@ RectTransform:
   m_AnchorMin: {x: 0.845, y: 0.9026524}
   m_AnchorMax: {x: 0.97800004, y: 0.9946524}
   m_AnchoredPosition: {x: 0.7999878, y: -1.8000488}
-  m_SizeDelta: {x: 33.66667, y: 33.666687}
+  m_SizeDelta: {x: 33.607616, y: 33.666687}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1710086452
 MonoBehaviour:
@@ -97539,7 +97629,7 @@ RectTransform:
   m_AnchorMin: {x: 0.35200003, y: 0.9133262}
   m_AnchorMax: {x: 0.648, y: 0.98067385}
   m_AnchoredPosition: {x: 0, y: -1}
-  m_SizeDelta: {x: 1.999983, y: 1}
+  m_SizeDelta: {x: 1.868008, y: 1}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1754104878
 MonoBehaviour:
@@ -99962,6 +100052,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
+  closeButton: {fileID: 0}
+  playSounds: 1
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
 --- !u!225 &1798916050
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -100788,6 +100882,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
+  closeButton: {fileID: 0}
+  playSounds: 1
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
 --- !u!225 &1810916002
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -100995,6 +101093,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
+  closeButton: {fileID: 0}
+  playSounds: 1
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
 --- !u!225 &1814959638
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -101100,6 +101202,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
+  closeButton: {fileID: 0}
+  playSounds: 1
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
 --- !u!225 &1816165186
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -110328,7 +110434,7 @@ RectTransform:
   m_AnchorMin: {x: 0.56100005, y: 0.767}
   m_AnchorMax: {x: 0.94400007, y: 0.85978556}
   m_AnchoredPosition: {x: -1.4979248, y: 0.029052734}
-  m_SizeDelta: {x: 0.67559814, y: -2.838392}
+  m_SizeDelta: {x: 0.67559814, y: -2.573322}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1982568440
 MonoBehaviour:
@@ -110394,7 +110500,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: d1c6c10fe6ccb1a45bf8d17d485b479f, type: 3}
+  m_Sprite: {fileID: 21300000, guid: caf51eb5af96bdc4793b08b3ee4625bb, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -111047,6 +111153,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
+  closeButton: {fileID: 0}
+  playSounds: 1
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
 --- !u!225 &1991453100
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -114023,7 +114133,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &2028078324
 RectTransform:
   m_ObjectHideFlags: 0
@@ -114040,8 +114150,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
   m_AnchorMin: {x: 1, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -256.279, y: 3.4999428}
-  m_SizeDelta: {x: 0, y: -6.9998856}
+  m_AnchoredPosition: {x: -310.1125, y: 3.4999428}
+  m_SizeDelta: {x: 81.81263, y: -6.9998856}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &2028078325
 MonoBehaviour:
@@ -115568,8 +115678,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ef323d90c979edd4ea202f5e88692e16, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
-  animType: 7
+  animType: 2
   duration: 0.35
+  closeButton: {fileID: 0}
+  playSounds: 1
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
 --- !u!225 &2052601918
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -119474,6 +119588,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
+  closeButton: {fileID: 0}
+  playSounds: 1
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
 --- !u!225 &2103422586
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -122039,8 +122157,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ef323d90c979edd4ea202f5e88692e16, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
-  animType: 0
+  animType: 2
   duration: 0.35
+  closeButton: {fileID: 0}
+  playSounds: 1
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
 --- !u!225 &7766339204200598278
 CanvasGroup:
   m_ObjectHideFlags: 0

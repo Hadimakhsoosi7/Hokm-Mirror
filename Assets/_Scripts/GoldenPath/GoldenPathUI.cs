@@ -10,16 +10,14 @@ public struct GoldenPathRewardData
     [Header("Free Reward")]
     public Sprite freeRewardIcon;
     public string freeRewardText;
-    // --- مقادیر مربوط به VFX ---
-    public bool freeIsCurrency; // تیک بزنید اگر جایزه سکه یا اسکناس است
+    public bool freeIsCurrency;
     public CurrencyVFXManager.CurrencyType freeCurrencyType;
     public int freeAmount;
 
     [Header("Premium Reward")]
     public Sprite premiumRewardIcon;
     public string premiumRewardText;
-    // --- مقادیر مربوط به VFX ---
-    public bool premiumIsCurrency; // تیک بزنید اگر جایزه سکه یا اسکناس است
+    public bool premiumIsCurrency;
     public CurrencyVFXManager.CurrencyType premiumCurrencyType;
     public int premiumAmount;
 }
@@ -33,15 +31,9 @@ public class GoldenPathUI : MonoBehaviour
     [Header("Main Menu Notification")]
     [SerializeField] private GameObject mainMenuGlowEffect;
 
-    // ==========================================
-    // متغیرهای جدید برای مدیریت آبجکت‌ها بر اساس در دسترس بودن جایزه
     [Header("Reward Available Objects")]
-    [Tooltip("آبجکت هایی که وقتی جایزه آماده دریافت است باید فعال شوند")]
     [SerializeField] private GameObject[] objectsToActivateWhenRewardAvailable;
-
-    [Tooltip("آبجکت هایی که وقتی جایزه آماده دریافت است باید غیرفعال شوند")]
     [SerializeField] private GameObject[] objectsToDeactivateWhenRewardAvailable;
-    // ==========================================
 
     [Header("Prefabs & Parents")]
     [SerializeField] private GoldenPathSlotUI slotPrefab;
@@ -115,7 +107,19 @@ public class GoldenPathUI : MonoBehaviour
 
     public void CloseGoldenPathMenu()
     {
-        if (goldenPathPanel != null) goldenPathPanel.SetActive(false);
+        if (goldenPathPanel != null)
+        {
+            AutoPanelAnimator animator = goldenPathPanel.GetComponent<AutoPanelAnimator>();
+            if (animator != null)
+            {
+                animator.ClosePanel();
+            }
+            else
+            {
+                goldenPathPanel.SetActive(false);
+            }
+        }
+
         if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
     }
 
@@ -138,7 +142,6 @@ public class GoldenPathUI : MonoBehaviour
         int currentLevel = GoldenPathManager.Instance.CurrentLevel;
         bool hasPass = GoldenPathManager.Instance.IsPremium;
 
-        // چک کردن اینکه آیا جایزه‌ای برای دریافت وجود دارد یا خیر
         bool hasUnclaimedRewards = GoldenPathManager.Instance.HasAnyUnclaimedReward();
 
         if (rewardNumberText != null)
@@ -151,21 +154,15 @@ public class GoldenPathUI : MonoBehaviour
             mainMenuGlowEffect.SetActive(hasUnclaimedRewards);
         }
 
-        // ==========================================
-        // اعمال وضعیت جدید برای آبجکت‌های تعریف شده
-
-        // فعال کردن آبجکت‌های گروه اول (و غیرفعال شدنشان وقتی جایزه‌ای نیست)
         foreach (GameObject obj in objectsToActivateWhenRewardAvailable)
         {
             if (obj != null) obj.SetActive(hasUnclaimedRewards);
         }
 
-        // غیرفعال کردن آبجکت‌های گروه دوم (و فعال شدنشان وقتی جایزه‌ای نیست)
         foreach (GameObject obj in objectsToDeactivateWhenRewardAvailable)
         {
             if (obj != null) obj.SetActive(!hasUnclaimedRewards);
         }
-        // ==========================================
 
         if (progressText != null)
             progressText.text = $"{GoldenPathManager.Instance.ProgressToNextLevel} / 5";
@@ -213,7 +210,6 @@ public class GoldenPathUI : MonoBehaviour
         if (useDebugScroll)
         {
             targetLevel = debugTargetLevel;
-            Debug.Log($"[Debug Mode] Scrolling to test level: {targetLevel}");
         }
         else
         {

@@ -20,7 +20,7 @@ public class ProfilePanelUI : MonoBehaviour
     [Header("Profile Info")]
     [SerializeField] private RTLTextMeshPro nicknameText;
     [SerializeField] private RTLTextMeshPro levelText;
-    [SerializeField] private RTLTextMeshPro trophyText; // اضافه شدن تروفی
+    [SerializeField] private RTLTextMeshPro trophyText;
     [SerializeField] private Image avatarImage;
 
     [Header("Buttons")]
@@ -59,8 +59,6 @@ public class ProfilePanelUI : MonoBehaviour
             avatarSelectionPanel.SetActive(true);
     }
 
-    // ========================  Show Profile  ========================
-
     public void ShowSelfProfile()
     {
         isSelfProfile = true;
@@ -69,7 +67,6 @@ public class ProfilePanelUI : MonoBehaviour
         SetNickname(TetraServer.Nickname);
         SetAvatar(ProfileManager.CurrentAvatarKey);
 
-        // نمایش لول و تروفی خودمان با استفاده از ProgressManager
         SetProgress(ProgressManager.CurrentLevel, ProgressManager.Trophy);
 
         RefreshButtons(FriendState.NotRelate, true);
@@ -85,7 +82,7 @@ public class ProfilePanelUI : MonoBehaviour
 
         SetNickname(friend.Info.Nickname);
         SetAvatarFromAccountInfo(friend.Info);
-        SetProgressFromAccountInfo(friend.Info); // نمایش لول و تروفی دوست
+        SetProgressFromAccountInfo(friend.Info);
         RefreshButtons(FriendState.Accepted, false);
 
         profilePanel.SetActive(true);
@@ -100,7 +97,7 @@ public class ProfilePanelUI : MonoBehaviour
 
         SetNickname(row.Info.Nickname);
         SetAvatarFromAccountInfo(row.Info);
-        SetProgressFromAccountInfo(row.Info); // نمایش لول و تروفی جستجو
+        SetProgressFromAccountInfo(row.Info);
         RefreshButtons(row.State, false);
 
         profilePanel.SetActive(true);
@@ -115,7 +112,7 @@ public class ProfilePanelUI : MonoBehaviour
 
         SetNickname(info.Nickname);
         SetAvatarFromAccountInfo(info);
-        SetProgressFromAccountInfo(info); // نمایش لول و تروفی
+        SetProgressFromAccountInfo(info);
         RefreshButtons(state, isSelfProfile);
 
         profilePanel.SetActive(true);
@@ -130,13 +127,11 @@ public class ProfilePanelUI : MonoBehaviour
 
         SetNickname(nickname);
         SetAvatarFromFlexData(avatarData);
-        SetProgress(level, trophy); // لول و تروفی مخصوص لیدربورد
+        SetProgress(level, trophy);
         RefreshButtons(state, false);
 
         profilePanel.SetActive(true);
     }
-
-    // ========================  Button State  ========================
 
     private void RefreshButtons(FriendState state, bool selfMode)
     {
@@ -173,8 +168,6 @@ public class ProfilePanelUI : MonoBehaviour
         }
     }
 
-    // ========================  OnClick Handlers  ========================
-
     public void OnClick_Edit()
     {
         if (!isSelfProfile) return;
@@ -185,11 +178,9 @@ public class ProfilePanelUI : MonoBehaviour
     {
         if (isSelfProfile || string.IsNullOrEmpty(targetAccountId)) return;
 
-        // دکمه را موقتاً غیرفعال می‌کنیم تا کاربر نتواند اسپم کلیک کند
         var btn = btnSendRequest.GetComponent<Button>();
         if (btn != null) btn.interactable = false;
 
-        // اگر طرف مقابل به ما درخواست داده بود، الان باید Accept کنیم
         if (currentFriendState == FriendState.Requested)
         {
             TetraServer.Friends.AcceptFriendRequest(targetAccountId, (result) =>
@@ -199,7 +190,7 @@ public class ProfilePanelUI : MonoBehaviour
                     RefreshButtons(FriendState.Accepted, false);
             }, this);
         }
-        else // در غیر این صورت درخواست دوستی می‌فرستیم
+        else
         {
             TetraServer.Friends.SendFriendRequest(targetAccountId, (result) =>
             {
@@ -214,7 +205,6 @@ public class ProfilePanelUI : MonoBehaviour
     {
         if (isSelfProfile || string.IsNullOrEmpty(targetAccountId)) return;
 
-        // جلوگیری از اسپم کلیک
         var btn = btnRemoveFriend.GetComponent<Button>();
         if (btn != null) btn.interactable = false;
 
@@ -241,8 +231,6 @@ public class ProfilePanelUI : MonoBehaviour
         }, this);
     }
 
-    // ========================  Open / Close  ========================
-
     public void Open()
     {
         ShowSelfProfile();
@@ -250,10 +238,19 @@ public class ProfilePanelUI : MonoBehaviour
 
     public void Close()
     {
-        profilePanel.SetActive(false);
+        if (profilePanel != null)
+        {
+            AutoPanelAnimator animator = profilePanel.GetComponent<AutoPanelAnimator>();
+            if (animator != null)
+            {
+                animator.ClosePanel();
+            }
+            else
+            {
+                profilePanel.SetActive(false);
+            }
+        }
     }
-
-    // ========================  UI Helpers  ========================
 
     private void SetNickname(string nickname)
     {
@@ -271,14 +268,13 @@ public class ProfilePanelUI : MonoBehaviour
             avatarImage.sprite = sprite;
     }
 
-    // آپدیت همزمان لول و تروفی
     private void SetProgress(int level, int trophy)
     {
         if (levelText != null)
             levelText.text = level.ToString();
 
         if (trophyText != null)
-            trophyText.text = trophy.ToString("N0"); // نمایش فرمت شده (مثلا 1,200)
+            trophyText.text = trophy.ToString("N0");
     }
 
     private void SetProgressFromAccountInfo(AccountInfo info)
@@ -290,13 +286,12 @@ public class ProfilePanelUI : MonoBehaviour
 
         try
         {
-            // حالا دقیقاً از گروه Stats اطلاعات را می‌خوانیم
             trophy = info.Avatar["Stats"]["Trophy"].asIntDef(0);
             int xp = info.Avatar["Stats"]["XP"].asIntDef(0);
 
             level = ProgressManager.GetLevelFromTotalXP(xp);
         }
-        catch (Exception e)
+        catch (Exception)
         {
             Debug.LogWarning("[ProfilePanel] Could not read stats from avatar");
         }
@@ -314,7 +309,6 @@ public class ProfilePanelUI : MonoBehaviour
     {
         if (avatarData == null) return;
 
-        // خواندن فرمت جدید و تمیز ما (از گروه Appearance)
         string avatarKey = avatarData["Appearance"]["Selected"].asString;
 
         if (!string.IsNullOrEmpty(avatarKey))
@@ -322,8 +316,6 @@ public class ProfilePanelUI : MonoBehaviour
             SetAvatar(avatarKey);
         }
     }
-
-    // ========================  Static Helper  ========================
 
     public static FriendState GetFriendState(string accountId)
     {
