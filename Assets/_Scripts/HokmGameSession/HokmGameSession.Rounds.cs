@@ -1,7 +1,6 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.SceneManagement; // 👈 اضافه شد برای مدیریت تغییر صحنه
 using Hokm;
 using Tetra;
 using Tetra.Data;
@@ -12,9 +11,6 @@ public partial class HokmGameSession
 
     public override void NetStart()
     {
-        // 👈 فقط یک‌بار در ابتدای بازی بات‌ها را تنظیم می‌کنیم
-        InitBots();
-
         players = new Player[PLAYER_COUNT];
         for (int i = 0; i < PLAYER_COUNT; i++)
         {
@@ -39,59 +35,9 @@ public partial class HokmGameSession
             }
         };
 
-        IECall(IE_WaitAndStartMatch());
-    }
-
-    private IEnumerator IE_WaitAndStartMatch()
-    {
-        Debug.Log("[MatchSeed] Waiting for server to sync the match seed...");
-
-        float timeout = 15f; // حداکثر ۱۵ ثانیه به کلاینت فرصت می‌دهیم
-
-        // منتظر می‌مانیم تا دیتا بیاید یا زمان تمام شود
-        while (ClientFlexData["MatchSeed"].asInt == 0 && timeout > 0)
-        {
-            yield return IEWait(0.1f);
-            timeout -= 0.1f;
-        }
-
-        // بررسی می‌کنیم که آیا زمان تمام شده و دیتا هنوز نیامده است؟
-        if (ClientFlexData["MatchSeed"].asInt == 0)
-        {
-            Debug.LogError("[MatchSeed] CRITICAL: Failed to receive seed from server. Connection too slow or lost.");
-
-            // توقف اجرای بازی و بازگشت به منوی اصلی
-            LeaveGameAndReturnToMenu();
-
-            yield break; // کوروتین را همینجا متوقف می‌کنیم
-        }
-
-        // اگر به اینجا رسیدیم، یعنی دیتا با موفقیت و قبل از ۱۵ ثانیه دریافت شده است
-        int realSeed = ClientFlexData["MatchSeed"].asInt;
-        Debug.Log($"[MatchSeed] Success! Received seed from server: {realSeed}");
-
-        // اعمال Seed یکپارچه سرور روی کلاینت
-        SetRandomState(realSeed);
-
         roundSeed = RandomRange(0, 999999);
         hakemIndex = RandomRange(0, PLAYER_COUNT) % PLAYER_COUNT;
-
         IECall(IE_StartRound());
-    }
-
-    // ─── تابع جدید برای خروج از بازی و بازگشت به لابی ────────────
-    public void LeaveGameAndReturnToMenu()
-    {
-        Debug.Log("<color=red>[GameSession] Leaving game and returning to menu...</color>");
-
-        // ۱. اعلام تسلیم به سرور (تا بات جایگزین ما شود)
-        Giveup();
-
-        // ۲. متوقف کردن تایمرها
-        TurnTimerManager.I.Stop();
-
-        // ۳. بازگشت به منوی اصلی (نام صحنه را اگر فرق دارد، تغییر دهید)
-        SceneManager.LoadScene("Menu");
     }
 
     private IEnumerator IE_StartRound()
@@ -126,6 +72,7 @@ public partial class HokmGameSession
         TurnTimerManager.I.StartTimer(TimerType.ChoosingTrump, TurnTimerConfig.I.chooseTrumpDuration, this);
         TryBotAction();
     }
+
 
     private IEnumerator IE_DealAndStartPlay()
     {
@@ -184,6 +131,7 @@ public partial class HokmGameSession
         SetNextTurn(hakemIndex);
     }
 
+
     private IEnumerator IE_EndRound(int winningTeam)
     {
         TurnTimerManager.I.Stop();
@@ -218,59 +166,12 @@ public partial class HokmGameSession
         IECall(IE_StartRound());
     }
 
-    // ─── مدیریت ورود، خروج و قطع اتصال بازیکنان ─────────────────────────────
-
     public override void OnEnterMember(SessionMember sp)
     {
         base.OnEnterMember(sp);
-
-        // اگر بازیکنی که اینترنتش قطع شده بود دوباره برگشت (Reconnect)
-        int playerIndex = Members.FindIndex(m => m.PlayerId == sp.PlayerId);
-        if (playerIndex >= 0 && playerIndex < PLAYER_COUNT && isBot != null)
-        {
-            Debug.Log($"<color=cyan>[Reconnect] Player {playerIndex} came back. Removing bot.</color>");
-            isBot[playerIndex] = false; // خارج کردن از حالت بات
-        }
+        InitBots();
+        Debug.Log($"<color=cyan>[Join] Member joined, re-initializing bots. Members.Count={Members.Count}</color>");
     }
-
-    public override void OnExitMember(SessionMember sp)
-    {
-        base.OnExitMember(sp);
-        HandlePlayerLeft(sp);
-    }
-
-    public override void OnGiveUpMember(SessionMember sp)
-    {
-        base.OnGiveUpMember(sp);
-        HandlePlayerLeft(sp);
-    }
-
-    private void HandlePlayerLeft(SessionMember sp)
-    {
-        int playerIndex = Members.FindIndex(m => m.PlayerId == sp.PlayerId);
-        if (playerIndex >= 0 && playerIndex < PLAYER_COUNT && isBot != null)
-        {
-            Debug.Log($"<color=red>[Disconnect/Giveup] Player {playerIndex} left. Bot taking over.</color>");
-
-            // ۱. تبدیل صندلی به بات
-            isBot[playerIndex] = true;
-            if (botDifficulties != null)
-            {
-                botDifficulties[playerIndex] = defaultBotDifficulty; // سطح سختی بات جایگزین
-            }
-
-            // ۲. متوقف کردن تایمر (چون دیگه نیازی نیست منتظر بازیکن واقعی بمونیم)
-            if (currentTurnIndex == playerIndex || (currentPhase == GamePhase.ChoosingTrump && hakemIndex == playerIndex))
-            {
-                TurnTimerManager.I.Stop();
-            }
-
-            // ۳. اگر نوبت همین بازیکنی بوده که رفته، بلافاصله به بات می‌گیم حرکتش رو انجام بده
-            TryBotAction();
-        }
-    }
-
-    // ───────────────────────────────────────────────────────────────────────
 
     private void EndMatch(int winnerTeam)
     {
