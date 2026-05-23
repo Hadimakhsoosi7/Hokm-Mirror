@@ -150,7 +150,6 @@ public static class ShopManager
     {
         LogToFile($"=== ValidateOnServer: OrderId {orderId} ===");
 
-        // فراخوانی متد داخلی فریم‌ورک برای اعتبارسنجی
         TetraServer.Market.ValidPurchase(orderId, receiptToken,
             (TetraServer.Market.Purchase validPurchase) =>
             {
@@ -159,6 +158,16 @@ public static class ShopManager
                 TetraServer.Market.TransActConsume(orderId, () =>
                 {
                     LogToFile("SUCCESS: Transaction Consumed on Server.");
+
+                    MyketStoreBridge bridge = GetMyketBridge();
+                    if (bridge != null)
+                    {
+                        bridge.ConsumeProduct(productId, orderId, (consumeResult) =>
+                        {
+                            LogToFile($"Myket Client Consume Result: {consumeResult.status}");
+                        });
+                    }
+                    // ========================================================
 
                     var purchaseResult = new PurchaseResult
                     {
@@ -195,5 +204,35 @@ public static class ShopManager
     {
         ShopProduct product = Products.Find(p => p.productId == productId);
         return product?.isPurchased ?? false;
+    }
+
+    // این متد تمام خریدهای معلق مایکت را پیدا کرده و پاک (Consume) می‌کند
+    public static void ForceClearStuckPurchases()
+    {
+        LogToFile("=== Force Clearing Stuck Purchases ===");
+        MyketStoreBridge bridge = GetMyketBridge();
+        if (bridge != null)
+        {
+            // ۱. لیست خریدهای قبلی را از مایکت می‌گیریم
+            bridge.RestorePurchases((transactions, error) =>
+            {
+                if (transactions != null && transactions.Count > 0)
+                {
+                    LogToFile($"Found {transactions.Count} stuck items. Consuming them now...");
+                    // ۲. دونه دونه پاکشون می‌کنیم
+                    foreach (var tx in transactions)
+                    {
+                        bridge.ConsumeProduct(tx.productId, tx.transactionId, (result) =>
+                        {
+                            LogToFile($"Force consumed: {tx.productId}");
+                        });
+                    }
+                }
+                else
+                {
+                    LogToFile("No stuck purchases found or restore failed.");
+                }
+            });
+        }
     }
 }

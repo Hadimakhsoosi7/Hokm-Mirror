@@ -1,109 +1,235 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 
 public class ShopUIManager : MonoBehaviour
 {
     [Header("Shop Configuration")]
-    [Tooltip("اسکریپتیبل آبجکت حاوی اطلاعات ظاهری محصولات")]
     [SerializeField] private ShopConfigSO shopConfig;
 
     [Header("UI References")]
-    [Tooltip("لیست تمام جایگاه‌های (اسلات‌های) از پیش چیده شده در صفحه")]
     [SerializeField] private List<ProductSlotUI> productSlots;
-    [SerializeField] private Text statusText;
+    [SerializeField] private TMP_Text statusText;
+
+    [Header("Popups & UI Feedback")]
+    [SerializeField] private GameObject loadingOverlay;
+
+    [SerializeField] private GameObject errorPopup;
+    [SerializeField] private TMP_Text errorMessageText;
+    [SerializeField] private Button closeErrorButton;
+
+    [SerializeField] private GameObject successPopup;
+    [SerializeField] private Button closeSuccessButton;
+
+    [Header("Debug Tools")]
+    [SerializeField] private Button clearStuckPurchasesButton;
 
     void Start()
     {
         ShopManager.OnProductsLoaded += OnProductsLoaded;
 
-        // مرحله اول: مقداردهی اولیه ظاهر اسلات‌ها از روی Scriptable Object
-        InitializeSlots();
+        if (clearStuckPurchasesButton != null)
+            clearStuckPurchasesButton.onClick.AddListener(OnClearStuckPurchasesClicked);
 
-        // مرحله دوم: دریافت اطلاعات اقتصادی و وضعیت خرید از سرور
+        if (closeErrorButton != null) closeErrorButton.onClick.AddListener(CloseErrorPopup);
+        if (closeSuccessButton != null) closeSuccessButton.onClick.AddListener(CloseSuccessPopup);
+
+        if (loadingOverlay) loadingOverlay.SetActive(false);
+        if (errorPopup) errorPopup.SetActive(false);
+        if (successPopup) successPopup.SetActive(false);
+
+        InitializeSlots();
         RefreshShop();
     }
 
     void OnDestroy()
     {
         ShopManager.OnProductsLoaded -= OnProductsLoaded;
+        if (clearStuckPurchasesButton != null) clearStuckPurchasesButton.onClick.RemoveListener(OnClearStuckPurchasesClicked);
+        if (closeErrorButton != null) closeErrorButton.onClick.RemoveListener(CloseErrorPopup);
+        if (closeSuccessButton != null) closeSuccessButton.onClick.RemoveListener(CloseSuccessPopup);
     }
 
     void OnEnable()
     {
-        // در صورت فعال شدن مجدد صفحه فروشگاه، فقط دیتا را از سرور بروز می‌کنیم
         RefreshShop();
     }
 
     private void InitializeSlots()
     {
-        if (shopConfig == null)
-        {
-            Debug.LogError("ShopConfigSO is not assigned!");
-            return;
-        }
+        if (shopConfig == null) return;
 
         foreach (var slot in productSlots)
         {
-            // مقداردهی ظاهر و اتصال دکمه خرید به متد OnBuyClicked در همین کلاس
             slot.Initialize(shopConfig, OnBuyClicked);
         }
     }
 
     private void RefreshShop()
     {
-        SetStatus("Loading products from server...");
+        ShowLoading();
 
         ShopManager.LoadProducts((success, error) =>
         {
+            HideLoading();
             if (!success)
             {
-                SetStatus($"Failed: {error}");
+                ShowErrorPopup("Failed to load shop:\n" + error);
             }
         });
     }
 
-    // این متد وقتی سرور اطلاعات را برگرداند صدا زده می‌شود
     private void OnProductsLoaded(List<ShopManager.ShopProduct> products)
     {
         foreach (var product in products)
         {
-            // پیدا کردن اسلات مربوط به این محصول
             var matchingSlot = productSlots.Find(slot => slot.TargetProductId == product.productId);
 
             if (matchingSlot != null)
             {
-                // مرحله سوم: بروزرسانی اسلات با قیمت واقعی، جایزه و وضعیت خرید
                 matchingSlot.UpdateServerData(product);
             }
-            else
-            {
-                Debug.LogWarning($"Product {product.productId} received from server, but no UI Slot found for it!");
-            }
         }
-
-        SetStatus(""); // پاک کردن پیام لودینگ
     }
 
     private void OnBuyClicked(string productId)
     {
-        SetStatus($"Buying {productId}...");
+        ShowLoading();
+
+        var clickedSlot = productSlots.Find(slot => slot.TargetProductId == productId);
+        Vector3 spawnPosition = clickedSlot != null ? clickedSlot.transform.position : new Vector3(Screen.width / 2f, Screen.height / 2f, 0);
 
         ShopManager.PurchaseProduct(productId, "", (result) =>
         {
+            HideLoading();
+
             if (result.success)
             {
-                SetStatus($"Purchase successful!");
-                
-                RefreshShop(); 
+                int cashReward = GetCashRewardAmount(productId);
+                int coinReward = GetCoinRewardAmount(productId);
+                bool hasVfxPlayed = false;
+
+                if (cashReward > 0)
+                {
+                    hasVfxPlayed = true;
+                    CurrencyVFXManager.Instance.PlayCurrencyVFX(
+                        startScreenPos: spawnPosition,
+                        actualAmount: cashReward,
+                        type: CurrencyVFXManager.CurrencyType.Cash,
+                        style: CurrencyVFXManager.AnimStyle.Burst,
+                        onAllTokensReached: () => RefreshShop()
+                    );
+                }
+
+                if (coinReward > 0)
+                {
+                    hasVfxPlayed = true;
+                    CurrencyVFXManager.Instance.PlayCurrencyVFX(
+                        startScreenPos: spawnPosition,
+                        actualAmount: coinReward,
+                        type: CurrencyVFXManager.CurrencyType.Coin,
+                        style: CurrencyVFXManager.AnimStyle.Burst,
+                        onAllTokensReached: () => RefreshShop()
+                    );
+                }
+
+                if (!hasVfxPlayed) RefreshShop();
             }
             else
             {
-                SetStatus($"Purchase failed: {result.errorMessage}");
+                string userFriendlyError = GetUserFriendlyError(result.errorMessage);
+                ShowErrorPopup(userFriendlyError);
             }
         });
     }
 
+    private void ShowLoading()
+    {
+        if (loadingOverlay) loadingOverlay.SetActive(true);
+    }
+
+    private void HideLoading()
+    {
+        if (loadingOverlay) loadingOverlay.SetActive(false);
+    }
+
+    private void ShowErrorPopup(string message)
+    {
+        if (errorPopup == null) return;
+
+        errorMessageText.text = message;
+        errorPopup.SetActive(true);
+
+        errorPopup.transform.localScale = Vector3.one * 0.8f;
+        LeanTween.scale(errorPopup, Vector3.one, 0.3f).setEaseOutBack();
+    }
+
+    private void CloseErrorPopup()
+    {
+        LeanTween.scale(errorPopup, Vector3.zero, 0.2f).setEaseInBack().setOnComplete(() =>
+        {
+            errorPopup.SetActive(false);
+        });
+    }
+
+    private void ShowSuccessPopup()
+    {
+        if (successPopup == null) return;
+
+        successPopup.SetActive(true);
+        successPopup.transform.localScale = Vector3.one * 0.8f;
+        LeanTween.scale(successPopup, Vector3.one, 0.3f).setEaseOutBack();
+    }
+
+    private void CloseSuccessPopup()
+    {
+        LeanTween.scale(successPopup, Vector3.zero, 0.2f).setEaseInBack().setOnComplete(() =>
+        {
+            successPopup.SetActive(false);
+        });
+    }
+
+    private string GetUserFriendlyError(string rawError)
+    {
+        if (string.IsNullOrEmpty(rawError)) return "خطای ناشناخته‌ای رخ داد.";
+        if (rawError.Contains("User canceled")) return "عملیات خرید لغو شد.";
+        if (rawError.Contains("Billing not supported")) return "خرید درون‌برنامه‌ای روی دستگاه شما پشتیبانی نمی‌شود.";
+        if (rawError.Contains("timeout")) return "ارتباط با سرور زمان‌بر شد. لطفاً اینترنت خود را بررسی کنید.";
+
+        return "خطا در انجام عملیات:\n" + rawError;
+    }
+
+    private int GetCashRewardAmount(string productId)
+    {
+        if (productId == "gem1") return 60;
+        if (productId == "gem2") return 150;
+        if (productId == "gem3") return 1200;
+        if (productId == "gem4") return 60;
+        if (productId == "gem5") return 150;
+        if (productId == "gem6") return 1200;
+
+        if (productId == "bundle1") return 10;
+        if (productId == "bundle2") return 16;
+        if (productId == "bundle3") return 5;
+
+        return 0;
+    }
+
+    private int GetCoinRewardAmount(string productId)
+    {
+        if (productId == "bundle1") return 2000;
+        if (productId == "bundle2") return 8000;
+        if (productId == "bundle3") return 1500;
+
+        return 0;
+    }
+
+    private void OnClearStuckPurchasesClicked()
+    {
+        SetStatus("Clearing stuck purchases in background...");
+        ShopManager.ForceClearStuckPurchases();
+    }
 
     private void SetStatus(string message)
     {
