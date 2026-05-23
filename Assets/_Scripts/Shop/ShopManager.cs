@@ -167,7 +167,14 @@ public static class ShopManager
                             LogToFile($"Myket Client Consume Result: {consumeResult.status}");
                         });
                     }
-                    // ========================================================
+
+                    // 🔥 === این سه خط را اینجا اضافه کنید === 🔥
+                    // سرور پول را داده، حالا کلاینت را مجبور می‌کنیم آخرین موجودی را دانلود و UI را آپدیت کند
+                    if (CurrencyManager.IsInitialized)
+                    {
+                        CurrencyManager.Refresh();
+                    }
+                    // ===========================================
 
                     var purchaseResult = new PurchaseResult
                     {

@@ -15,7 +15,7 @@ public class GoldenPathManager : MonoBehaviour
 
     public string CurrentSeason => TetraServer.ClientFlexData[CATEGORY]["SeasonId"].asStringDef("");
     public int HandsWon => TetraServer.ClientFlexData[CATEGORY]["HandsWon"].asIntDef(0);
-    public bool IsPremium => TetraServer.ClientFlexData[CATEGORY]["IsPremium"].asInt == 1;
+    public bool IsPremium => TetraServer.ProfileFlexData[CATEGORY]["IsPremium"].asInt == 1;
 
     private string ClaimedFreeStr => TetraServer.ClientFlexData[CATEGORY]["ClaimedFree"].asStringDef(",");
     private string ClaimedPremiumStr => TetraServer.ClientFlexData[CATEGORY]["ClaimedPremium"].asStringDef(",");
@@ -44,8 +44,11 @@ public class GoldenPathManager : MonoBehaviour
         TetraServer.ClientFlexData[CATEGORY].OnChange -= OnFlexDataChanged;
         TetraServer.ClientFlexData[CATEGORY].OnChange += OnFlexDataChanged;
 
+        TetraServer.ProfileFlexData[CATEGORY].OnChange -= OnFlexDataChanged;
+        TetraServer.ProfileFlexData[CATEGORY].OnChange += OnFlexDataChanged;
+
         OnDataUpdated?.Invoke();
-        Debug.Log($"[GoldenPath] Initialized. Season: {CurrentSeason}, Hands Won: {HandsWon}, Level: {CurrentLevel}");
+        Debug.Log($"[GoldenPath] Initialized. Season: {CurrentSeason}, Hands Won: {HandsWon}, Level: {CurrentLevel}, Premium: {IsPremium}");
     }
 
     private void OnFlexDataChanged(string key, object value, FlexData fd)

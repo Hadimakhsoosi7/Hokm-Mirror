@@ -60,12 +60,24 @@ public class GoldenPathUI : MonoBehaviour
     [SerializeField] private GameObject buyPassButton; // دکمه اصلی در صفحه
     [SerializeField] private TMP_Text timerText;
 
-    // === فیلدهای مدیریت پاپ‌آپ خرید اشتراک ===
+    // === فیلدهای جدید برای شخصی‌سازی ظاهر دکمه اصلی در اینسپکتور ===
+    [Header("Main Buy Button Visuals")]
+    [SerializeField] private Image mainBuyButtonImage; // کامپوننت Image دکمه اصلی
+    [SerializeField] private TMP_Text mainBuyButtonText; // متن داخل دکمه اصلی
+
+    [Tooltip("تنظیمات زمانی که بازیکن هنوز اشتراک را نخریده است")]
+    [SerializeField] private string textWhenNotPurchased = "خرید اشتراک طلایی";
+    [SerializeField] private Sprite spriteWhenNotPurchased;
+
+    [Tooltip("تنظیمات زمانی که بازیکن اشتراک را خریده است")]
+    [SerializeField] private string textWhenPurchased = "اشتراک فعال است";
+    [SerializeField] private Sprite spriteWhenPurchased;
+    // ================================================================
+
     [Header("Buy Pass Popup")]
     [SerializeField] private GameObject buyPassPopupPanel;
     [SerializeField] private Button confirmPurchaseButton;
     [SerializeField] private Button closePopupButton;
-    // ==========================================
 
     private List<GoldenPathSlotUI> spawnedSlots = new List<GoldenPathSlotUI>();
     private bool isInitialized = false;
@@ -81,13 +93,12 @@ public class GoldenPathUI : MonoBehaviour
         if (confirmPurchaseButton != null) confirmPurchaseButton.onClick.AddListener(OnConfirmPurchasePass);
         if (closePopupButton != null) closePopupButton.onClick.AddListener(CloseBuyPassPopup);
 
-        // --- اتصال خودکار دکمه اصلی به پاپ‌آپ ---
         if (buyPassButton != null)
         {
             Button mainBtn = buyPassButton.GetComponent<Button>();
             if (mainBtn != null)
             {
-                mainBtn.onClick.RemoveAllListeners(); // پاک کردن تنظیمات قبلی
+                mainBtn.onClick.RemoveAllListeners();
                 mainBtn.onClick.AddListener(OpenBuyPassPopup);
             }
             else
@@ -95,7 +106,6 @@ public class GoldenPathUI : MonoBehaviour
                 Debug.LogWarning("[GoldenPathUI] buyPassButton does not have a Button component!");
             }
         }
-        // ----------------------------------------
 
         if (!isInitialized)
         {
@@ -215,8 +225,29 @@ public class GoldenPathUI : MonoBehaviour
         if (totalPointsText != null)
             totalPointsText.text = GoldenPathManager.Instance.HandsWon.ToString();
 
+        // --- منطق جدید برای ظاهر دکمه اصلی (متن و عکس داینامیک) ---
         if (buyPassButton != null)
-            buyPassButton.SetActive(!hasPass);
+        {
+            buyPassButton.SetActive(true); // همیشه روشن می‌ماند تا وضعیت را نشان دهد
+
+            Button btnComponent = buyPassButton.GetComponent<Button>();
+            if (btnComponent != null)
+            {
+                // اگر اشتراک را خریده باشد، دکمه غیرفعال (غیرقابل کلیک) می‌شود
+                btnComponent.interactable = !hasPass;
+            }
+
+            if (mainBuyButtonImage != null && spriteWhenNotPurchased != null && spriteWhenPurchased != null)
+            {
+                mainBuyButtonImage.sprite = hasPass ? spriteWhenPurchased : spriteWhenNotPurchased;
+            }
+
+            if (mainBuyButtonText != null)
+            {
+                mainBuyButtonText.text = hasPass ? textWhenPurchased : textWhenNotPurchased;
+            }
+        }
+        // ---------------------------------------------------------
 
         for (int i = 0; i < spawnedSlots.Count; i++)
         {
@@ -258,22 +289,15 @@ public class GoldenPathUI : MonoBehaviour
 
     private void OnConfirmPurchasePass()
     {
-        ShopManager.PurchaseProduct("goldenpath1", "", (result) =>
+        ShopManager.PurchaseProduct("goldenpath2", "", (result) =>
         {
             if (result.success)
             {
-                GoldenPathManager.Instance.BuyGoldenPass();
-
+                // ۱. بستن پاپ‌آپ پس از خرید موفق
                 CloseBuyPassPopup();
 
-                Vector3 spawnPosition = confirmPurchaseButton != null ? confirmPurchaseButton.transform.position : Vector3.zero;
-                CurrencyVFXManager.Instance.PlayCurrencyVFX(
-                    startScreenPos: spawnPosition,
-                    actualAmount: 25000,
-                    type: CurrencyVFXManager.CurrencyType.Coin,
-                    style: CurrencyVFXManager.AnimStyle.Burst,
-                    onAllTokensReached: () => { RefreshUI(); }
-                );
+                // ۲. به‌روزرسانی UI برای تغییر متن دکمه به "اشتراک فعال است" و باز شدن قفل جوایز
+                RefreshUI();
             }
         });
     }
