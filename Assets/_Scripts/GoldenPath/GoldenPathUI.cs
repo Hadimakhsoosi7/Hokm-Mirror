@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using System.Collections;
+using System;
 
 [System.Serializable]
 public struct GoldenPathRewardData
@@ -56,15 +57,45 @@ public class GoldenPathUI : MonoBehaviour
     [SerializeField] private TextMeshProUGUI progressText;
     [SerializeField] private Slider progressBar;
     [SerializeField] private TextMeshProUGUI totalPointsText;
-    [SerializeField] private GameObject buyPassButton;
+    [SerializeField] private GameObject buyPassButton; // دکمه اصلی در صفحه
+    [SerializeField] private TMP_Text timerText;
+
+    // === فیلدهای مدیریت پاپ‌آپ خرید اشتراک ===
+    [Header("Buy Pass Popup")]
+    [SerializeField] private GameObject buyPassPopupPanel;
+    [SerializeField] private Button confirmPurchaseButton;
+    [SerializeField] private Button closePopupButton;
+    // ==========================================
 
     private List<GoldenPathSlotUI> spawnedSlots = new List<GoldenPathSlotUI>();
     private bool isInitialized = false;
+    private Coroutine timerCoroutine;
 
     private void Start()
     {
         if (goldenPathPanel != null) goldenPathPanel.SetActive(false);
         if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
+
+        if (buyPassPopupPanel != null) buyPassPopupPanel.SetActive(false);
+
+        if (confirmPurchaseButton != null) confirmPurchaseButton.onClick.AddListener(OnConfirmPurchasePass);
+        if (closePopupButton != null) closePopupButton.onClick.AddListener(CloseBuyPassPopup);
+
+        // --- اتصال خودکار دکمه اصلی به پاپ‌آپ ---
+        if (buyPassButton != null)
+        {
+            Button mainBtn = buyPassButton.GetComponent<Button>();
+            if (mainBtn != null)
+            {
+                mainBtn.onClick.RemoveAllListeners(); // پاک کردن تنظیمات قبلی
+                mainBtn.onClick.AddListener(OpenBuyPassPopup);
+            }
+            else
+            {
+                Debug.LogWarning("[GoldenPathUI] buyPassButton does not have a Button component!");
+            }
+        }
+        // ----------------------------------------
 
         if (!isInitialized)
         {
@@ -79,6 +110,9 @@ public class GoldenPathUI : MonoBehaviour
             GoldenPathManager.Instance.OnDataUpdated += RefreshUI;
             RefreshUI();
         }
+
+        if (timerCoroutine != null) StopCoroutine(timerCoroutine);
+        timerCoroutine = StartCoroutine(UpdateSeasonTimer());
     }
 
     private void OnDisable()
@@ -86,6 +120,12 @@ public class GoldenPathUI : MonoBehaviour
         if (GoldenPathManager.Instance != null)
         {
             GoldenPathManager.Instance.OnDataUpdated -= RefreshUI;
+        }
+
+        if (timerCoroutine != null)
+        {
+            StopCoroutine(timerCoroutine);
+            timerCoroutine = null;
         }
     }
 
@@ -141,7 +181,6 @@ public class GoldenPathUI : MonoBehaviour
 
         int currentLevel = GoldenPathManager.Instance.CurrentLevel;
         bool hasPass = GoldenPathManager.Instance.IsPremium;
-
         bool hasUnclaimedRewards = GoldenPathManager.Instance.HasAnyUnclaimedReward();
 
         if (rewardNumberText != null)
@@ -195,12 +234,75 @@ public class GoldenPathUI : MonoBehaviour
         }
     }
 
-    public void OnClickBuyPass()
+    public void OpenBuyPassPopup()
     {
-        GoldenPathManager.Instance.BuyGoldenPass();
+        if (buyPassPopupPanel != null)
+        {
+            buyPassPopupPanel.SetActive(true);
+
+            buyPassPopupPanel.transform.localScale = Vector3.one * 0.8f;
+            LeanTween.scale(buyPassPopupPanel, Vector3.one, 0.3f).setEaseOutBack();
+        }
     }
 
-    private System.Collections.IEnumerator ScrollToCurrentLevelCoroutine()
+    public void CloseBuyPassPopup()
+    {
+        if (buyPassPopupPanel != null)
+        {
+            LeanTween.scale(buyPassPopupPanel, Vector3.zero, 0.2f).setEaseInBack().setOnComplete(() =>
+            {
+                buyPassPopupPanel.SetActive(false);
+            });
+        }
+    }
+
+    private void OnConfirmPurchasePass()
+    {
+        ShopManager.PurchaseProduct("goldenpath1", "", (result) =>
+        {
+            if (result.success)
+            {
+                GoldenPathManager.Instance.BuyGoldenPass();
+
+                CloseBuyPassPopup();
+
+                Vector3 spawnPosition = confirmPurchaseButton != null ? confirmPurchaseButton.transform.position : Vector3.zero;
+                CurrencyVFXManager.Instance.PlayCurrencyVFX(
+                    startScreenPos: spawnPosition,
+                    actualAmount: 25000,
+                    type: CurrencyVFXManager.CurrencyType.Coin,
+                    style: CurrencyVFXManager.AnimStyle.Burst,
+                    onAllTokensReached: () => { RefreshUI(); }
+                );
+            }
+        });
+    }
+
+    private IEnumerator UpdateSeasonTimer()
+    {
+        while (true)
+        {
+            DateTime now = DateTime.UtcNow;
+            DateTime nextMonth = new DateTime(now.Year, now.Month, 1).AddMonths(1);
+            TimeSpan timeRemaining = nextMonth - now;
+
+            if (timerText != null)
+            {
+                if (timeRemaining.Days > 0)
+                {
+                    timerText.text = $"{timeRemaining.Days}d {timeRemaining.Hours:D2}:{timeRemaining.Minutes:D2}:{timeRemaining.Seconds:D2}";
+                }
+                else
+                {
+                    timerText.text = $"{timeRemaining.Hours:D2}:{timeRemaining.Minutes:D2}:{timeRemaining.Seconds:D2}";
+                }
+            }
+
+            yield return new WaitForSeconds(1f);
+        }
+    }
+
+    private IEnumerator ScrollToCurrentLevelCoroutine()
     {
         yield return new WaitForEndOfFrame();
         Canvas.ForceUpdateCanvases();
