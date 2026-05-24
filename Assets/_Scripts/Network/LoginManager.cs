@@ -12,6 +12,10 @@ public class LoginManager : MonoBehaviour
     [Tooltip("پنلی که در صورت خطا نمایش داده می‌شود")]
     [SerializeField] private GameObject retryPanel;
 
+    [Header("Terms & Conditions")]
+    [SerializeField] private GameObject termsPanel;
+    [SerializeField] private Button acceptButton;
+
     [Header("Settings")]
     [SerializeField] private string menuSceneName = "Menu";
     [SerializeField] private float timeoutDuration = 5f;
@@ -26,9 +30,40 @@ public class LoginManager : MonoBehaviour
         if (retryPanel != null) retryPanel.SetActive(false);
         progressBar.value = 0f;
 
+        // بررسی اولین اجرا
+        if (PlayerPrefs.GetInt("TermsAccepted", 0) == 0)
+        {
+            ShowTermsPanel();
+        }
+        else
+        {
+            StartGame();
+        }
+    }
+
+    private void ShowTermsPanel()
+    {
+        termsPanel.SetActive(true);
+        progressBar.gameObject.SetActive(false);
+        acceptButton.onClick.AddListener(OnAcceptTerms);
+    }
+
+    private void OnAcceptTerms()
+    {
+        PlayerPrefs.SetInt("TermsAccepted", 1);
+        PlayerPrefs.Save();
+
+        termsPanel.SetActive(false);
+        progressBar.gameObject.SetActive(true);
+
+        StartGame();
+    }
+
+    private void StartGame()
+    {
         TetraServer.Wakeup();
 
-        // ثبت رویدادها (خطاهای مربوط به Disconnect حذف شد)
+        // ثبت رویدادها
         TetraServer.OnConnectToServer += OnServerConnected;
         TetraServer.OnLoginToServer += OnLoginSuccess;
 
