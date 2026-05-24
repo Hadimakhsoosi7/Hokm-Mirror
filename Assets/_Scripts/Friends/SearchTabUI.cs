@@ -52,7 +52,12 @@ namespace Hokm.UI
                         if (displayedAccountIds.Contains(row.Info.AccountId))
                             continue;
 
-                        if (!ContainsCaseInsensitive(row.Info.Nickname, searchText))
+                        bool matchNickname = ContainsCaseInsensitive(row.Info.Nickname, searchText);
+                        bool matchAccountId = ContainsCaseInsensitive(row.Info.AccountId, searchText);
+                        bool matchUniqueId = ContainsCaseInsensitive(row.Info.UniqueId, searchText); // <--- این خط اضافه شد
+
+                        // اگر تو هیچ‌کدوم از این ۳ تا نبود، بی‌خیالش شو
+                        if (!matchNickname && !matchAccountId && !matchUniqueId)
                             continue;
 
                         displayedAccountIds.Add(row.Info.AccountId);
