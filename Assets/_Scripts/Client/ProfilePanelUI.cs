@@ -57,6 +57,7 @@ public class ProfilePanelUI : MonoBehaviour
     {
         if (avatarSelectionPanel != null)
             avatarSelectionPanel.SetActive(true);
+        Close();
     }
 
     public void ShowSelfProfile()

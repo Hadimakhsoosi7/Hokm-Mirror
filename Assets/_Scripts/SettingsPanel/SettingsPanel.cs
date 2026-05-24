@@ -21,6 +21,11 @@ public class SettingsPopup : MonoBehaviour
     [SerializeField] private Button confirmButton;
     [SerializeField] private TMP_Text confirmButtonText;
 
+    [Header("Support Panel")]
+    [SerializeField] private GameObject supportPanel;
+    [SerializeField] private Button openSupportButton;
+    [SerializeField] private Button closeSupportButton;
+
     [Header("Success Message")]
     [SerializeField] private TMP_Text successMessageText;
 
@@ -48,6 +53,7 @@ public class SettingsPopup : MonoBehaviour
     {
         panel.SetActive(false);
         changeNamePanel.SetActive(false);
+        supportPanel.SetActive(false);
 
         nameInput.characterLimit = MAX_CHAR;
         confirmButton.interactable = false;
@@ -60,6 +66,9 @@ public class SettingsPopup : MonoBehaviour
         closeChangeNameButton.onClick.AddListener(() => ClosePanelWithAnimation(changeNamePanel));
         confirmButton.onClick.AddListener(ChangeName);
         nameInput.onValueChanged.AddListener(OnNameInputChanged);
+
+        openSupportButton.onClick.AddListener(() => supportPanel.SetActive(true));
+        closeSupportButton.onClick.AddListener(() => ClosePanelWithAnimation(supportPanel));
 
         if (musicButton != null) musicButton.onClick.AddListener(ToggleMusic);
         if (sfxButton != null) sfxButton.onClick.AddListener(ToggleSFX);
