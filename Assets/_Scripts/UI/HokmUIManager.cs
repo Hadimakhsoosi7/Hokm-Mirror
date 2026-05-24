@@ -1,11 +1,12 @@
-﻿using System.Collections.Generic;
+﻿using Hokm;
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using Tetra;
+using Tetra.Data;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using TMPro;
-using Hokm;
-using System.Collections;
-using Tetra.Data;
-using System;
 
 public class HokmUIManager : MonoBehaviour
 {
@@ -109,6 +110,15 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private QuickChatDatabase chatDatabase;
     [SerializeField] private ChatBubbleUI[] chatBubbles;
 
+    [Header("Give Up System")]
+    [SerializeField] private Button btnGiveUp;
+    [SerializeField] private GameObject giveUpConfirmPanel;
+    [SerializeField] private Button btnConfirmGiveUp;
+    [SerializeField] private Button btnCancelGiveUp;
+
+    [Header("Network Status UI")]
+    [SerializeField] private GameObject reconnectingPanel;
+
     private int ToSeatIndex(int playerIndex)
     {
         return (playerIndex - session.MyPlayerIndex + 4) % 4;
@@ -134,8 +144,29 @@ public class HokmUIManager : MonoBehaviour
         if (waitingForHakemPanel != null) waitingForHakemPanel.SetActive(false);
         if (winPanel != null) winPanel.SetActive(false);
         if (losePanel != null) losePanel.SetActive(false);
+        if (giveUpConfirmPanel != null) giveUpConfirmPanel.SetActive(false);
 
         StartCoroutine(WaitAndInitialize());
+
+        TetraServer.OnDisconnect += HandleDisconnect;
+        TetraServer.OnConnectToServer += HandleReconnect;
+
+        // مخفی کردن پنل در شروع
+        if (reconnectingPanel != null) reconnectingPanel.SetActive(false);
+    }
+
+    private void HandleDisconnect(Tetra.Core.DisconnectReason reason)
+    {
+        // وقتی نت قطع میشه، پنل رو نشون بده تا کاربر نفهمیده "بات" داره جاش بازی می‌کنه!
+        if (reconnectingPanel != null) reconnectingPanel.SetActive(true);
+        Debug.Log("[HokmUI] Connection lost, showing reconnect panel.");
+    }
+
+    private void HandleReconnect()
+    {
+        // وقتی وصل شدیم، پنل رو ببند
+        if (reconnectingPanel != null) reconnectingPanel.SetActive(false);
+        Debug.Log("[HokmUI] Reconnected! Hiding panel.");
     }
 
     private IEnumerator WaitAndInitialize()
@@ -155,6 +186,9 @@ public class HokmUIManager : MonoBehaviour
             dealAnimator.OnLocalCardPlayed -= OnLocalCardPlayed;
 
         UnsubscribeFromEvents();
+
+        TetraServer.OnDisconnect -= HandleDisconnect;
+        TetraServer.OnConnectToServer -= HandleReconnect;
     }
 
     private void SubscribeToEvents()
@@ -200,6 +234,14 @@ public class HokmUIManager : MonoBehaviour
         if (btnDiamonds != null) btnDiamonds.onClick.AddListener(() => OnTrumpClicked(Suit.Diamonds));
         if (btnHearts != null) btnHearts.onClick.AddListener(() => OnTrumpClicked(Suit.Hearts));
         if (btnSpades != null) btnSpades.onClick.AddListener(() => OnTrumpClicked(Suit.Spades));
+        if (btnGiveUp != null)
+            btnGiveUp.onClick.AddListener(() => { if (giveUpConfirmPanel != null) giveUpConfirmPanel.SetActive(true); });
+
+        if (btnCancelGiveUp != null)
+            btnCancelGiveUp.onClick.AddListener(() => { if (giveUpConfirmPanel != null) giveUpConfirmPanel.SetActive(false); });
+
+        if (btnConfirmGiveUp != null)
+            btnConfirmGiveUp.onClick.AddListener(OnGiveUpConfirmed);
 
         if (backToMenuButtons != null)
         {
@@ -739,7 +781,17 @@ public class HokmUIManager : MonoBehaviour
         bool isMyTurn = (myIdx == session.CurrentTurnIndex);
         dealAnimator.UpdatePlayableState(myIdx, playable, isMyTurn);
     }
+    private void OnGiveUpConfirmed()
+    {
+        if (giveUpConfirmPanel != null) giveUpConfirmPanel.SetActive(false);
 
+        if (session != null)
+        {
+            session.Giveup();
+        }
+
+        OnBackToMenu();
+    }
     private void ClearTable()
     {
     }

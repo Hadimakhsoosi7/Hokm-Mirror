@@ -32,12 +32,12 @@ public partial class HokmGameSession
         };
     }
 
-    // این متد توسط تترا زمانی صدا زده میشه که پکت SessionData همراه با Seed اختصاصی سرور دریافت شده
     public override void OnSessionStart()
     {
         base.OnSessionStart();
 
-        // 1. حالا که مطمئنیم اعضا (Members) کانکت شدن، آرایه پلیرها رو می‌سازیم
+        hasGivenUp = new bool[PLAYER_COUNT];
+
         players = new Player[PLAYER_COUNT];
         for (int i = 0; i < PLAYER_COUNT; i++)
         {
@@ -45,15 +45,9 @@ public partial class HokmGameSession
             players[i] = new Player(i, name);
         }
 
-        // 2. تولید یک Seed کاملاً امن و سینک شده با استفاده از State سرور
         roundSeed = RandomRange(100000, 999999);
-
-        // 3. انتخاب حاکم بر اساس همون State امن
         hakemIndex = RandomRange(0, PLAYER_COUNT);
-
-        Debug.Log($"<color=green>[MATCH START] SECURE SERVER SEED: {roundSeed} | Hakem: {hakemIndex}</color>");
-
-        // 4. استارت راند
+        //Debug.Log($"<color=green>[MATCH START] SECURE SERVER SEED: {roundSeed} | Hakem: {hakemIndex}</color>");
         IECall(IE_StartRound());
     }
 
@@ -183,11 +177,70 @@ public partial class HokmGameSession
         IECall(IE_StartRound());
     }
 
+    private int GetPlayerIndexBySessionId(int playerId)
+    {
+        for (int i = 0; i < PLAYER_COUNT; i++)
+        {
+            if (i < Members.Count && Members[i].PlayerId == playerId)
+                return i;
+        }
+        return -1;
+    }
+
     public override void OnEnterMember(SessionMember sp)
     {
         base.OnEnterMember(sp);
         InitBots();
         Debug.Log($"<color=cyan>[Join] Member joined, re-initializing bots. Members.Count={Members.Count}</color>");
+
+        int pIdx = GetPlayerIndexBySessionId(sp.PlayerId);
+        if (pIdx != -1)
+        {
+            if (hasGivenUp != null && !hasGivenUp[pIdx])
+            {
+                if (isBot != null) isBot[pIdx] = false;
+                Debug.Log($"<color=green>[Network] Player {pIdx} reconnected! Bot disabled.</color>");
+            }
+            else if (hasGivenUp != null && hasGivenUp[pIdx])
+            {
+                Debug.Log($"<color=yellow>[Network] Player {pIdx} reconnected, but had already given up. Bot continues.</color>");
+            }
+        }
+    }
+
+    public override void OnExitMember(SessionMember sp)
+    {
+        base.OnExitMember(sp);
+
+        int pIdx = GetPlayerIndexBySessionId(sp.PlayerId);
+        if (pIdx != -1 && hasGivenUp != null && !hasGivenUp[pIdx])
+        {
+            if (isBot != null) isBot[pIdx] = true;
+            Debug.Log($"<color=red>[Network] Player {pIdx} disconnected. Bot taking over.</color>");
+
+            if (currentPhase == GamePhase.Playing && currentTurnIndex == pIdx)
+                TryBotAction();
+            else if (currentPhase == GamePhase.ChoosingTrump && hakemIndex == pIdx)
+                TryBotAction();
+        }
+    }
+
+    public override void OnGiveUpMember(SessionMember sp)
+    {
+        base.OnGiveUpMember(sp);
+
+        int pIdx = GetPlayerIndexBySessionId(sp.PlayerId);
+        if (pIdx != -1)
+        {
+            if (isBot != null) isBot[pIdx] = true;
+            if (hasGivenUp != null) hasGivenUp[pIdx] = true;
+            Debug.Log($"<color=red>[Network] Player {pIdx} GAVE UP. Bot permanently takes over.</color>");
+
+            if (currentPhase == GamePhase.Playing && currentTurnIndex == pIdx)
+                TryBotAction();
+            else if (currentPhase == GamePhase.ChoosingTrump && hakemIndex == pIdx)
+                TryBotAction();
+        }
     }
 
     private void EndMatch(int winnerTeam)

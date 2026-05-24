@@ -1,46 +1,62 @@
-﻿using UnityEngine;
+﻿using System.Collections;
+using UnityEngine;
 using UnityEngine.SceneManagement;
 using Tetra;
 
 public class ConnectionMonitor : MonoBehaviour
 {
-    private bool wasConnected = false;
+    [Header("Scenes")]
+    [SerializeField] private string loginSceneName = "LoginScene";
+    [SerializeField] private string gameSceneName = "GameScene - Copy";
 
     private void Start()
     {
-        // وضعیت اولیه را ثبت می‌کنیم
-        wasConnected = TetraServer.IsConnected;
+        // به جای Update، از معماری رویدادمحور (Event-Driven) استفاده می‌کنیم
+        TetraServer.OnDisconnect += HandleDisconnection;
     }
 
-    private void Update()
+    private void HandleDisconnection(Tetra.Core.DisconnectReason reason)
     {
-        // ۱. بررسی آنی سخت‌افزار: آیا وای‌فای/دیتا دستگاه کلاً خاموش شده است؟
-        bool isDeviceOffline = Application.internetReachability == NetworkReachability.NotReachable;
+        string currentScene = SceneManager.GetActiveScene().name;
 
-        // ۲. بررسی نرم‌افزاری: آیا ارتباط سوکت با سرور قطع شده است؟
-        bool isServerDisconnected = wasConnected && !TetraServer.IsConnected;
-
-        // اگر هر کدام از این دو حالت رخ داد، یعنی ارتباط قطع است
-        if (isDeviceOffline || isServerDisconnected)
+        if (currentScene == gameSceneName)
         {
-            // جلوگیری از اجرای چندباره
-            if (wasConnected)
+            // 🟢 وسط بازی هستیم!
+            // صحنه رو عوض نمی‌کنیم تا پنل Reconnect توی HokmUIManager بتونه نمایش داده بشه.
+            // فقط یک کوروتین اجرا می‌کنیم که در پس‌زمینه مدام تلاش کنه دوباره وصل بشه.
+            Debug.Log("<color=yellow>[ConnectionMonitor] Disconnected in-game. Attempting background reconnect...</color>");
+            StartCoroutine(TryReconnectInGame());
+        }
+        else if (currentScene != loginSceneName)
+        {
+            // 🔴 تو منو یا لابی هستیم!
+            // اینجا دلیلی نداره بمونیم، پرت میشیم به صفحه لاگین.
+            Debug.Log("<color=red>[ConnectionMonitor] Connection lost in Menu! Returning to LoginScene...</color>");
+            SceneManager.LoadScene(loginSceneName);
+        }
+    }
+
+    private IEnumerator TryReconnectInGame()
+    {
+        // تا زمانی که وصل نشدیم، هر 3 ثانیه یک بار تلاش کن
+        while (!TetraServer.IsConnected)
+        {
+            // فقط زمانی درخواست وصل شدن بفرست که وای‌فای/دیتای گوشی کلاً خاموش نباشه
+            if (Application.internetReachability != NetworkReachability.NotReachable)
             {
-                wasConnected = false;
-                HandleDisconnection();
+                Debug.Log("[ConnectionMonitor] Sending reconnect ping...");
+                TetraServer.Connect(); // فراخوانی اتصال مجدد تترا
             }
+
+            yield return new WaitForSeconds(3f);
         }
-        else if (!wasConnected && !isDeviceOffline && TetraServer.IsConnected)
-        {
-            wasConnected = true;
-        }
+
+        // اگر از حلقه اومدیم بیرون یعنی وصل شده!
+        Debug.Log("<color=green>[ConnectionMonitor] Background reconnect successful!</color>");
     }
 
-    private void HandleDisconnection()
+    private void OnDestroy()
     {
-        Debug.Log("<color=red>[ConnectionMonitor] Connection lost! Returning to LoginScene...</color>");
-
-        // بازگشت به صفحه لاگین
-        SceneManager.LoadScene("LoginScene");
+        TetraServer.OnDisconnect -= HandleDisconnection;
     }
 }

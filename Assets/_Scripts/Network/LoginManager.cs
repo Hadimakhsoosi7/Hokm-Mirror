@@ -18,9 +18,11 @@ public class LoginManager : MonoBehaviour
 
     [Header("Settings")]
     [SerializeField] private string menuSceneName = "Menu";
+    [SerializeField] private string gameSceneName = "GameScene - Copy"; // 👈 صحنه بازی رو اینجا تعریف کردیم
     [SerializeField] private float timeoutDuration = 5f;
 
     private Coroutine connectionTimeoutCoroutine;
+    private bool isConnecting = false; // برای جلوگیری از اجرای چندباره خطا
 
     private void Start()
     {
@@ -66,12 +68,14 @@ public class LoginManager : MonoBehaviour
         // ثبت رویدادها
         TetraServer.OnConnectToServer += OnServerConnected;
         TetraServer.OnLoginToServer += OnLoginSuccess;
+        TetraServer.OnDisconnect += OnTetraDisconnected; // 👈 ثبت ایونت قطعی برای فِیل شدن سریع‌تر
 
         StartConnectionProcess();
     }
 
     private void StartConnectionProcess()
     {
+        isConnecting = true;
         if (retryPanel != null) retryPanel.SetActive(false);
         progressBar.value = 0.1f;
 
@@ -93,8 +97,8 @@ public class LoginManager : MonoBehaviour
     {
         yield return new WaitForSeconds(timeoutDuration);
 
-        // اگر بعد از 10 ثانیه هنوز متصل نشده بود
-        if (!TetraServer.IsConnected)
+        // اگر بعد از ۵ ثانیه هنوز متصل نشده بود
+        if (!TetraServer.IsConnected && isConnecting)
         {
             Debug.LogError("<color=red>[LoginManager] Connection Timed Out!</color>");
             OnConnectionFailed();
@@ -111,14 +115,36 @@ public class LoginManager : MonoBehaviour
 
     private void OnLoginSuccess()
     {
-        Debug.Log("<color=green>[LoginManager] Login Successful! Loading Menu...</color>");
+        isConnecting = false; // پروسه با موفقیت تمام شد
+        Debug.Log("<color=green>[LoginManager] Login Successful!</color>");
         progressBar.value = 0.7f;
 
-        StartCoroutine(LoadMenuSceneAsync());
+        // 🟢 بررسی بازی ناتمام 🟢
+        if (TetraServer.HasGameSession)
+        {
+            Debug.Log("<color=green>[LoginManager] Active session found! Loading Game Scene...</color>");
+            StartCoroutine(LoadSceneAsync(gameSceneName));
+        }
+        else
+        {
+            Debug.Log("<color=green>[LoginManager] No active session. Loading Menu...</color>");
+            StartCoroutine(LoadSceneAsync(menuSceneName));
+        }
+    }
+
+    private void OnTetraDisconnected(Tetra.Core.DisconnectReason reason)
+    {
+        // اگر وسط پروسه لاگین سرور ارتباط رو قطع کرد، فوراً پنل خطا رو نشون بده
+        if (isConnecting)
+        {
+            Debug.LogError($"<color=red>[LoginManager] Disconnected by server. Reason: {reason}</color>");
+            OnConnectionFailed();
+        }
     }
 
     private void OnConnectionFailed()
     {
+        isConnecting = false;
         if (connectionTimeoutCoroutine != null) StopCoroutine(connectionTimeoutCoroutine);
 
         Debug.Log("<color=red>[LoginManager] Connection or Login Failed! Showing Retry Panel.</color>");
@@ -133,9 +159,10 @@ public class LoginManager : MonoBehaviour
         StartConnectionProcess();
     }
 
-    private IEnumerator LoadMenuSceneAsync()
+    // 👈 این متد رو داینامیک کردم تا نام صحنه رو به عنوان ورودی بگیره
+    private IEnumerator LoadSceneAsync(string targetScene)
     {
-        AsyncOperation operation = SceneManager.LoadSceneAsync(menuSceneName);
+        AsyncOperation operation = SceneManager.LoadSceneAsync(targetScene);
 
         while (!operation.isDone)
         {
@@ -149,5 +176,6 @@ public class LoginManager : MonoBehaviour
     {
         TetraServer.OnConnectToServer -= OnServerConnected;
         TetraServer.OnLoginToServer -= OnLoginSuccess;
+        TetraServer.OnDisconnect -= OnTetraDisconnected;
     }
 }

@@ -17,6 +17,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     private int _myPlayerIndex = -1;
     private int team0MatchScore, team1MatchScore;
     private int lastRoundWinnerTeam = -1;
+    private bool[] hasGivenUp;
 
     private const int PLAYER_COUNT = 4;
     private const int TRICKS_TO_WIN = 7;
