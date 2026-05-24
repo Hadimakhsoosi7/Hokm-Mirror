@@ -11,12 +11,8 @@ public partial class HokmGameSession
 
     public override void NetStart()
     {
-        players = new Player[PLAYER_COUNT];
-        for (int i = 0; i < PLAYER_COUNT; i++)
-        {
-            string name = i < Members.Count ? Members[i].Nickname : $"Player {i}";
-            players[i] = new Player(i, name);
-        }
+        // اینجا فقط مقادیر اولیه و تایمرها رو تنظیم می‌کنیم.
+        // ساخت پلیرها و رندوم‌گیری به OnSessionStart منتقل شد تا اطلاعات سرور کامل رسیده باشه.
 
         team0MatchScore = 0;
         team1MatchScore = 0;
@@ -34,9 +30,30 @@ public partial class HokmGameSession
                 animator.UpdatePlayableState(MyPlayerIndex, playableCards, isMyTurn);
             }
         };
+    }
 
-        roundSeed = RandomRange(0, 999999);
-        hakemIndex = RandomRange(0, PLAYER_COUNT) % PLAYER_COUNT;
+    // این متد توسط تترا زمانی صدا زده میشه که پکت SessionData همراه با Seed اختصاصی سرور دریافت شده
+    public override void OnSessionStart()
+    {
+        base.OnSessionStart();
+
+        // 1. حالا که مطمئنیم اعضا (Members) کانکت شدن، آرایه پلیرها رو می‌سازیم
+        players = new Player[PLAYER_COUNT];
+        for (int i = 0; i < PLAYER_COUNT; i++)
+        {
+            string name = i < Members.Count ? Members[i].Nickname : $"Player {i}";
+            players[i] = new Player(i, name);
+        }
+
+        // 2. تولید یک Seed کاملاً امن و سینک شده با استفاده از State سرور
+        roundSeed = RandomRange(100000, 999999);
+
+        // 3. انتخاب حاکم بر اساس همون State امن
+        hakemIndex = RandomRange(0, PLAYER_COUNT);
+
+        Debug.Log($"<color=green>[MATCH START] SECURE SERVER SEED: {roundSeed} | Hakem: {hakemIndex}</color>");
+
+        // 4. استارت راند
         IECall(IE_StartRound());
     }
 

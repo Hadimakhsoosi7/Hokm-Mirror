@@ -83,19 +83,12 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     // ══ Player Requests ══
     public void RequestSendQuickChat(int messageId)
     {
-        // در صورت نیاز می‌تونی چک کنی که مثلاً تو فاز لابی پیام ندن
-        // if (currentPhase == GamePhase.WaitingForPlayers) return; 
-
         NetCall("Net_SendQuickChat", MyPlayerIndex, messageId);
     }
 
     // ══ Net Receivers ══
     public void Net_SendQuickChat(int senderIndex, int messageId)
     {
-        // به UI خبر می‌دیم که پیام اومد
         OnQuickChatReceived?.Invoke(senderIndex, messageId);
-
-        // پخش صدای پاپام! (اختیاری)
-        // HokmAudioManager.Instance?.PlayChatPopSound();
     }
 }
