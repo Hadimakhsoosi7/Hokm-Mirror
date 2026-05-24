@@ -79,6 +79,7 @@ public class ChatMessageUI : EnhancedScrollerCellView
         if (avatarImage != null)
         {
             avatarImage.gameObject.SetActive(!isMyMessage);
+            avatarContainer.gameObject.SetActive(!isMyMessage);
 
             if (!isMyMessage && avatarDatabase != null && !string.IsNullOrEmpty(msg.User.Avatar))
             {
