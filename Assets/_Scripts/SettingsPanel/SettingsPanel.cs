@@ -72,6 +72,25 @@ public class SettingsPopup : MonoBehaviour
 
         if (musicButton != null) musicButton.onClick.AddListener(ToggleMusic);
         if (sfxButton != null) sfxButton.onClick.AddListener(ToggleSFX);
+
+        if (PlayerPrefs.GetInt("HasCompletedFirstGame", 0) == 1)
+        {
+            PlayerPrefs.SetInt("HasCompletedFirstGame", 0);
+            PlayerPrefs.Save();
+
+            StartCoroutine(ShowNamePanelAfterLoad());
+        }
+    }
+
+    IEnumerator ShowNamePanelAfterLoad()
+    {
+        yield return new WaitForSeconds(0.5f);
+
+        SettingsPopup settings = FindObjectOfType<SettingsPopup>();
+        if (settings != null)
+        {
+            settings.OpenChangeNameForFirstGame();
+        }
     }
 
     private void LoadAudioSettings()
@@ -228,5 +247,11 @@ public class SettingsPopup : MonoBehaviour
         {
             targetPanel.SetActive(false);
         }
+    }
+
+    public void OpenChangeNameForFirstGame()
+    {
+        panel.SetActive(true);
+        OpenChangeNamePanel();
     }
 }

@@ -301,6 +301,9 @@ public partial class HokmGameSession
             finishInfo.SetTeamScore(team.TeamId, teamScore);
         }
 
+        PlayerPrefs.SetInt("HasCompletedFirstGame", 1);
+        PlayerPrefs.Save();
+
         FinishGame(finishInfo);
     }
 
