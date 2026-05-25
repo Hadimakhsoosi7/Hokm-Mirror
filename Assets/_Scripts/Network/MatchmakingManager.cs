@@ -152,7 +152,22 @@ public class MatchmakingManager : MonoBehaviour
         FlexData inputFlexData = new FlexData();
         inputFlexData["ModeName"].asString = selectedMode.modeName;
 
-        TetraServer.Match.Make("main", inputFlexData,
+        // ----------------------------------------------------
+        // تغییر جدید: مشخص کردن کلید مچ‌میکینگ بر اساس اسم میز
+        string matchKey = "main"; // پیش‌فرض برای Table_1 و Table_2
+
+        if (selectedMode.modeName == "Table_3")
+        {
+            matchKey = "match_table_3";
+        }
+        else if (selectedMode.modeName == "Table_4")
+        {
+            matchKey = "match_table_4";
+        }
+        // ----------------------------------------------------
+
+        // ارسال کلید داینامیک به سرور
+        TetraServer.Match.Make(matchKey, inputFlexData,
             (matchResult) =>
             {
                 if (matchResult.Status == Status.Success)
