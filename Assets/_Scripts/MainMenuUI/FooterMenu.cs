@@ -1,9 +1,9 @@
 ﻿using UnityEngine;
 using System.Collections.Generic;
+using UnityEngine.EventSystems; // این بخش برای سیستم استاندارد لمس اضافه شد
 
-public class FooterMenu : MonoBehaviour
+public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
-    // این متغیر تعریف شده بود ولی مقداردهی نمی‌شد!
     public static FooterMenu Instance;
 
     [Header("Panels")]
@@ -17,9 +17,9 @@ public class FooterMenu : MonoBehaviour
     public Animator clanAnimator;
 
     [Header("Settings")]
-    public float slideDuration = 0.3f;
+    public float slideDuration = 0.35f; // زمان کمی بیشتر شد تا نرمی انیمیشن بهتر دیده شود
     public float swipeThreshold = 0.2f;
-    public float dragStartThreshold = 15f;
+    public float fastSwipeVelocity = 800f; // سرعت لازم برای یک سوایپ سریع و کوتاه
     public MainMenuButtons mainMenuButtons;
 
     [Header("Footer Animation")]
@@ -39,13 +39,9 @@ public class FooterMenu : MonoBehaviour
     private float screenWidth;
     private float canvasScaleFactor;
 
-    private Vector2 touchStartPosition;
-    private bool isTrackingTouch = false;
-    private bool isDraggingHorizontal = false;
-    private float currentDragOffset = 0f;
+    private float dragStartTime; // برای محاسبه سرعت سوایپ
+    private bool isDragging = false;
 
-    // ==========================================
-    // این تابع اضافه شد تا متغیر Instance پر شود
     private void Awake()
     {
         if (Instance == null)
@@ -53,7 +49,6 @@ public class FooterMenu : MonoBehaviour
         else
             Destroy(gameObject);
     }
-    // ==========================================
 
     void Start()
     {
@@ -90,68 +85,96 @@ public class FooterMenu : MonoBehaviour
             ShowFooter();
         }
 
-        if (IsAnyBlockingPanelActive())
+        // بخش Input.GetMouseButton کلاً از اینجا حذف شد تا پرفورمنس بالا برود
+    }
+
+    // ==========================================
+    // پیاده‌سازی سیستم رویدادهای UI یونیتی
+    // ==========================================
+
+    public void OnBeginDrag(PointerEventData eventData)
+    {
+        if (IsAnyBlockingPanelActive()) return;
+
+        isDragging = true;
+        dragStartTime = Time.time; // ثبت زمان شروع لمس
+
+        if (!IsAnySubPanelOpen() && !IsAnyAutoClosePanelOpen())
         {
-            if (isDraggingHorizontal) ReleaseDrag();
-            isTrackingTouch = false;
+            LeanTween.cancel(shopPanel);
+            LeanTween.cancel(homePanel);
+            LeanTween.cancel(clanPanel);
+        }
+    }
+
+    public void OnDrag(PointerEventData eventData)
+    {
+        if (!isDragging || IsAnyBlockingPanelActive() || IsAnySubPanelOpen() || IsAnyAutoClosePanelOpen()) return;
+
+        float dragDeltaX = (eventData.position.x - eventData.pressPosition.x) / canvasScaleFactor;
+
+        // ایجاد مقاومت فنری (Rubber-band effect) در لبه‌های منو (تب اول و آخر)
+        if ((currentTab == 0 && dragDeltaX > 0) || (currentTab == 2 && dragDeltaX < 0))
+        {
+            dragDeltaX /= 3f;
+        }
+
+        UpdatePanelsPosition(dragDeltaX);
+    }
+
+    public void OnEndDrag(PointerEventData eventData)
+    {
+        if (!isDragging) return;
+        isDragging = false;
+
+        float dragDeltaX = (eventData.position.x - eventData.pressPosition.x) / canvasScaleFactor;
+        float dragDuration = Time.time - dragStartTime;
+        float swipeVelocity = dragDeltaX / dragDuration; // محاسبه سرعت دست کاربر
+
+        if (IsAnySubPanelOpen() || IsAnyAutoClosePanelOpen())
+        {
+            // اگر کاربر مسافت زیاد یا با سرعت بالایی سوایپ کرد، پنل‌ها بسته شوند
+            if (Mathf.Abs(dragDeltaX) > screenWidth * swipeThreshold || Mathf.Abs(swipeVelocity) > fastSwipeVelocity)
+            {
+                if (IsAnySubPanelOpen()) mainMenuButtons.OnBackClicked();
+                CloseAutoClosePanels();
+            }
             return;
         }
 
-        if (Input.GetMouseButtonDown(0))
-        {
-            touchStartPosition = Input.mousePosition;
-            isTrackingTouch = true;
-            isDraggingHorizontal = false;
-        }
+        int previousTab = currentTab;
+        bool movedToNextTab = false;
 
-        if (Input.GetMouseButton(0))
+        // شرط اصلی: آیا مسافت کافی طی شده؟ **یا** سرعت پرتاب انگشت بالا بوده؟
+        if (dragDeltaX < -screenWidth * swipeThreshold || swipeVelocity < -fastSwipeVelocity)
         {
-            if (isTrackingTouch)
+            if (currentTab < 2)
             {
-                Vector2 delta = (Vector2)Input.mousePosition - touchStartPosition;
-
-                if (delta.magnitude > dragStartThreshold)
-                {
-                    isTrackingTouch = false;
-
-                    if (Mathf.Abs(delta.x) > Mathf.Abs(delta.y))
-                    {
-                        isDraggingHorizontal = true;
-                        touchStartPosition = Input.mousePosition;
-
-                        if (!shouldHideFooter)
-                        {
-                            LeanTween.cancel(shopPanel);
-                            LeanTween.cancel(homePanel);
-                            LeanTween.cancel(clanPanel);
-                        }
-                    }
-                }
+                currentTab++;
+                movedToNextTab = true;
             }
-
-            if (isDraggingHorizontal)
+        }
+        else if (dragDeltaX > screenWidth * swipeThreshold || swipeVelocity > fastSwipeVelocity)
+        {
+            if (currentTab > 0)
             {
-                float dragDeltaX = (Input.mousePosition.x - touchStartPosition.x) / canvasScaleFactor;
-                currentDragOffset = dragDeltaX;
-
-                if (!shouldHideFooter)
-                {
-                    if (currentTab == 0 && dragDeltaX > 0) dragDeltaX /= 3f;
-                    if (currentTab == 2 && dragDeltaX < 0) dragDeltaX /= 3f;
-                    UpdatePanelsPosition(currentDragOffset);
-                }
+                currentTab--;
+                movedToNextTab = true;
             }
         }
 
-        if (Input.GetMouseButtonUp(0))
+        if (movedToNextTab && previousTab != currentTab)
         {
-            isTrackingTouch = false;
-            if (isDraggingHorizontal)
-            {
-                ReleaseDrag();
-            }
+            TriggerAnimators(previousTab, currentTab);
+
+            if (UIAudioManager.Instance != null)
+                UIAudioManager.Instance.PlaySound("Swipe");
         }
+
+        SnapToTab(currentTab);
     }
+
+    // ==========================================
 
     private void HideFooter()
     {
@@ -195,46 +218,6 @@ public class FooterMenu : MonoBehaviour
         return false;
     }
 
-    private void ReleaseDrag()
-    {
-        isDraggingHorizontal = false;
-        float thresholdDistance = screenWidth * swipeThreshold;
-
-        if (IsAnySubPanelOpen() || IsAnyAutoClosePanelOpen())
-        {
-            if (Mathf.Abs(currentDragOffset) > thresholdDistance)
-            {
-                if (IsAnySubPanelOpen()) mainMenuButtons.OnBackClicked();
-                CloseAutoClosePanels();
-            }
-
-            currentDragOffset = 0f;
-            return;
-        }
-
-        int previousTab = currentTab;
-
-        if (currentDragOffset > thresholdDistance && currentTab > 0)
-        {
-            currentTab--;
-        }
-        else if (currentDragOffset < -thresholdDistance && currentTab < 2)
-        {
-            currentTab++;
-        }
-
-        if (previousTab != currentTab)
-        {
-            TriggerAnimators(previousTab, currentTab);
-
-            if (UIAudioManager.Instance != null)
-                UIAudioManager.Instance.PlaySound("Swipe");
-        }
-
-        SnapToTab(currentTab);
-        currentDragOffset = 0f;
-    }
-
     private void UpdatePanelsPosition(float offset)
     {
         shopPanel.anchoredPosition = new Vector2((0 - currentTab) * screenWidth + offset, 0);
@@ -248,9 +231,10 @@ public class FooterMenu : MonoBehaviour
         float targetHomeX = (1 - tabIndex) * screenWidth;
         float targetClanX = (2 - tabIndex) * screenWidth;
 
-        LeanTween.moveX(shopPanel, targetShopX, slideDuration).setEase(LeanTweenType.easeOutCubic);
-        LeanTween.moveX(homePanel, targetHomeX, slideDuration).setEase(LeanTweenType.easeOutCubic);
-        LeanTween.moveX(clanPanel, targetClanX, slideDuration).setEase(LeanTweenType.easeOutCubic);
+        // تغییر نوع Ease به easeOutQuint برای انیمیشن بسیار روان‌تر و طبیعی‌تر
+        LeanTween.moveX(shopPanel, targetShopX, slideDuration).setEase(LeanTweenType.easeOutQuint);
+        LeanTween.moveX(homePanel, targetHomeX, slideDuration).setEase(LeanTweenType.easeOutQuint);
+        LeanTween.moveX(clanPanel, targetClanX, slideDuration).setEase(LeanTweenType.easeOutQuint);
     }
 
     private void TriggerAnimators(int oldIndex, int newIndex)
@@ -273,14 +257,10 @@ public class FooterMenu : MonoBehaviour
 
     private void OpenTab(int tabIndex)
     {
-        // ==========================================
-        // این دو خط رو آوردیم قبل از if تا همیشه اجرا بشن
-        // اینطوری هر پنل مزاحمی که باز باشه سریع بسته میشه
         CloseAutoClosePanels();
         if (mainMenuButtons != null) mainMenuButtons.CloseAllSubPanels();
 
         if (currentTab == tabIndex) return;
-        // ==========================================
 
         TriggerAnimators(currentTab, tabIndex);
         currentTab = tabIndex;
