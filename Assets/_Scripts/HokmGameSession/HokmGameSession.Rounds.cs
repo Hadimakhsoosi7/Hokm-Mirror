@@ -32,12 +32,21 @@ public partial class HokmGameSession
         };
     }
 
+    private bool hasSessionStarted = false;
+
     public override void OnSessionStart()
     {
+        // اگر قبلاً استارت شده، دومی رو مسدود کن
+        if (hasSessionStarted)
+        {
+            Debug.Log("<color=red>Prevented double Session Start!</color>");
+            return;
+        }
+        hasSessionStarted = true;
+
         base.OnSessionStart();
 
         hasGivenUp = new bool[PLAYER_COUNT];
-
         players = new Player[PLAYER_COUNT];
         for (int i = 0; i < PLAYER_COUNT; i++)
         {
@@ -47,7 +56,8 @@ public partial class HokmGameSession
 
         roundSeed = RandomRange(100000, 999999);
         hakemIndex = RandomRange(0, PLAYER_COUNT);
-        //Debug.Log($"<color=green>[MATCH START] SECURE SERVER SEED: {roundSeed} | Hakem: {hakemIndex}</color>");
+
+        // اینجا هم برای اطمینان کوروتین‌های قبلی رو متوقف نمی‌کنیم چون سیستم IE_Manager خودته، اما با همون فلگ مشکل حله
         IECall(IE_StartRound());
     }
 
@@ -196,14 +206,23 @@ public partial class HokmGameSession
         int pIdx = GetPlayerIndexBySessionId(sp.PlayerId);
         if (pIdx != -1)
         {
-            if (hasGivenUp != null && !hasGivenUp[pIdx])
+            // 🟢 فقط در صورتی کنترل رو پس بده که ممبر وارد شده، انسان باشه نه بات
+            if (sp.Type != MemberType.Bot)
             {
-                if (isBot != null) isBot[pIdx] = false;
-                Debug.Log($"<color=green>[Network] Player {pIdx} reconnected! Bot disabled.</color>");
+                if (hasGivenUp != null && !hasGivenUp[pIdx])
+                {
+                    if (isBot != null) isBot[pIdx] = false;
+                    Debug.Log($"<color=green>[Network] Player {pIdx} reconnected! Bot disabled.</color>");
+                }
+                else if (hasGivenUp != null && hasGivenUp[pIdx])
+                {
+                    Debug.Log($"<color=yellow>[Network] Player {pIdx} reconnected, but had already given up. Bot continues.</color>");
+                }
             }
-            else if (hasGivenUp != null && hasGivenUp[pIdx])
+            else
             {
-                Debug.Log($"<color=yellow>[Network] Player {pIdx} reconnected, but had already given up. Bot continues.</color>");
+                // اگر خواستی لاگ بذاری که بدونی بات درست نشست
+                Debug.Log($"<color=orange>[Network] Bot {pIdx} initialized successfully.</color>");
             }
         }
     }
