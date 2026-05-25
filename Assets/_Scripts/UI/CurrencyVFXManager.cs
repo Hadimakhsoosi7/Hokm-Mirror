@@ -12,10 +12,14 @@ public class CurrencyVFXManager : MonoBehaviour
     [Header("Targets")]
     public RectTransform coinUITarget;
     public RectTransform cashUITarget;
+    public RectTransform xpUITarget;       // اضافه شد
+    public RectTransform trophyUITarget;   // اضافه شد
 
     [Header("Sprites")]
     public Sprite coinSprite;
     public Sprite cashSprite;
+    public Sprite xpSprite;       // اضافه شد
+    public Sprite trophySprite;   // اضافه شد
 
     [Header("Animation Settings")]
     [Range(5, 30)] public int maxVisualTokens = 15;
@@ -26,13 +30,18 @@ public class CurrencyVFXManager : MonoBehaviour
     public float punchDuration = 0.2f;
 
     [Header("Audio Settings (UIAudioManager Names)")]
-    public string coinBurstSound = "CoinBurst";       // صدای پخش شدن اولیه سکه‌ها
-    public string coinCollectSound = "CoinCollect";   // صدای رسیدن هر تک‌سکه به نوار
-    public string cashBurstSound = "CashBurst";       // صدای پخش شدن اسکناس
-    public string cashCollectSound = "CashCollect";   // صدای رسیدن هر اسکناس به نوار
+    public string coinBurstSound = "CoinBurst";      
+    public string coinCollectSound = "CoinCollect";  
+    public string cashBurstSound = "CashBurst";     
+    public string cashCollectSound = "CashCollect";  
+    public string xpBurstSound = "XPBurst";          // اضافه شد
+    public string xpCollectSound = "XPCollect";      // اضافه شد
+    public string trophyBurstSound = "TrophyBurst";  // اضافه شد
+    public string trophyCollectSound = "TrophyCollect";// اضافه شد
 
     public enum AnimStyle { Burst, Fountain }
-    public enum CurrencyType { Coin, Cash }
+    // مقادیر جدید به Enum اضافه شدند
+    public enum CurrencyType { Coin, Cash, XP, Trophy } 
 
     [Header("--- Testing ---")]
     public bool enableTesting = true;
@@ -51,6 +60,10 @@ public class CurrencyVFXManager : MonoBehaviour
                 TestCoinBurst();
             if (Input.GetKeyDown(KeyCode.C))
                 TestCashFountain();
+            if (Input.GetKeyDown(KeyCode.X)) // تست XP
+                TestXPFountain();
+            if (Input.GetKeyDown(KeyCode.T)) // تست کاپ
+                TestTrophyBurst();
         }
     }
 
@@ -74,14 +87,68 @@ public class CurrencyVFXManager : MonoBehaviour
         });
     }
 
+    public void TestXPFountain()
+    {
+        if (!enableTesting) return;
+        Vector3 centerPos = new Vector3(Screen.width / 2f, Screen.height / 2f, 0);
+        PlayCurrencyVFX(centerPos, 50, CurrencyType.XP, AnimStyle.Fountain, () =>
+        {
+            Debug.Log("✅ [TEST] All XP tokens reached the target!");
+        });
+    }
+
+    public void TestTrophyBurst()
+    {
+        if (!enableTesting) return;
+        Vector3 centerPos = new Vector3(Screen.width / 2f, Screen.height / 2f, 0);
+        PlayCurrencyVFX(centerPos, 30, CurrencyType.Trophy, AnimStyle.Burst, () =>
+        {
+            Debug.Log("✅ [TEST] All Trophy tokens reached the target!");
+        });
+    }
+
     public void PlayCurrencyVFX(Vector3 startScreenPos, int actualAmount, CurrencyType type, AnimStyle style = AnimStyle.Burst, Action onAllTokensReached = null)
     {
-        Sprite selectedSprite = (type == CurrencyType.Coin) ? coinSprite : cashSprite;
-        RectTransform targetRect = (type == CurrencyType.Coin) ? coinUITarget : cashUITarget;
+        Sprite selectedSprite = null;
+        RectTransform targetRect = null;
+        string burstSound = "";
+        string collectSound = "";
 
-        // تشخیص نام صداها بر اساس نوع پول
-        string burstSound = (type == CurrencyType.Coin) ? coinBurstSound : cashBurstSound;
-        string collectSound = (type == CurrencyType.Coin) ? coinCollectSound : cashCollectSound;
+        // جایگزینی با Switch-Case برای خوانایی بهتر با ۴ نوع مختلف
+        switch (type)
+        {
+            case CurrencyType.Coin:
+                selectedSprite = coinSprite;
+                targetRect = coinUITarget;
+                burstSound = coinBurstSound;
+                collectSound = coinCollectSound;
+                break;
+            case CurrencyType.Cash:
+                selectedSprite = cashSprite;
+                targetRect = cashUITarget;
+                burstSound = cashBurstSound;
+                collectSound = cashCollectSound;
+                break;
+            case CurrencyType.XP:
+                selectedSprite = xpSprite;
+                targetRect = xpUITarget;
+                burstSound = xpBurstSound;
+                collectSound = xpCollectSound;
+                break;
+            case CurrencyType.Trophy:
+                selectedSprite = trophySprite;
+                targetRect = trophyUITarget;
+                burstSound = trophyBurstSound;
+                collectSound = trophyCollectSound;
+                break;
+        }
+
+        // اگر تارگت یا اسپرایت تنظیم نشده بود، خطا بده و خارج شو تا ارور NullReference نگیریم
+        if (targetRect == null || selectedSprite == null)
+        {
+            Debug.LogWarning($"[CurrencyVFXManager] Target RectTransform or Sprite for {type} is not assigned in the inspector!");
+            return;
+        }
 
         int tokensToSpawn = Mathf.Min(actualAmount, maxVisualTokens);
         int tokensReached = 0;
@@ -90,8 +157,7 @@ public class CurrencyVFXManager : MonoBehaviour
         float waitBeforeFly = 0.05f;
         float flyDuration = 0.45f;
 
-        // 🎵 پخش صدای انفجار اولیه (فقط یک بار در شروع انیمیشن) 🎵
-        if (UIAudioManager.Instance != null)
+        if (UIAudioManager.Instance != null && !string.IsNullOrEmpty(burstSound))
         {
             UIAudioManager.Instance.PlaySound(burstSound);
         }
@@ -134,8 +200,7 @@ public class CurrencyVFXManager : MonoBehaviour
                     Destroy(token);
                     tokensReached++;
 
-                    // 🎵 پخش صدای جمع‌آوری برای هر توکنی که به مقصد می‌رسد 🎵
-                    if (UIAudioManager.Instance != null)
+                    if (UIAudioManager.Instance != null && !string.IsNullOrEmpty(collectSound))
                     {
                         UIAudioManager.Instance.PlaySound(collectSound);
                     }

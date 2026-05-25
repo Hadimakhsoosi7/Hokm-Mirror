@@ -118,6 +118,8 @@ public class HokmUIManager : MonoBehaviour
 
     [Header("Network Status UI")]
     [SerializeField] private GameObject reconnectingPanel;
+    
+    private bool isReturningToMenu = false;
 
     private int ToSeatIndex(int playerIndex)
     {
@@ -760,8 +762,26 @@ public class HokmUIManager : MonoBehaviour
         }
     }
 
+
+
     private void OnBackToMenu()
     {
+        if (isReturningToMenu) return;
+        isReturningToMenu = true;
+
+        bool didIWin = winPanel != null && winPanel.activeSelf;
+
+        // ذخیره اطلاعات جوایز برای نمایش در منوی اصلی
+        if (MatchmakingManager.CurrentMode != null)
+        {
+            RewardTransitionData.HasPendingRewards = true;
+            RewardTransitionData.IsWin = didIWin;
+            RewardTransitionData.Coins = didIWin ? MatchmakingManager.CurrentMode.rewardAmount : 0;
+            RewardTransitionData.XP = MatchmakingManager.CurrentMode.xpReward;
+            RewardTransitionData.Trophies = didIWin ? MatchmakingManager.CurrentMode.winTrophy : MatchmakingManager.CurrentMode.loseTrophyPenalty;
+        }
+
+        // لود کردن منوی اصلی بدون معطلی
         UnityEngine.SceneManagement.SceneManager.LoadScene(mainMenuSceneName);
     }
 
