@@ -9,7 +9,7 @@ public class CardDealAnimator : MonoBehaviour
 {
     [Header("=== DEBUG ===")]
     [SerializeField] private bool debugShowAllFaceUp = false;
-
+    
     [Header("References")]
     [SerializeField] private CardSpriteData cardSpriteData;
     [SerializeField] private CardView cardPrefab;
@@ -522,6 +522,9 @@ public class CardDealAnimator : MonoBehaviour
 
     public void ClearAll()
     {
+        _isLocalTurn = false;
+        _playableCardIds.Clear();
+        
         for (int i = 0; i < 4; i++)
         {
             if (_handCards[i] == null) continue;
@@ -659,6 +662,37 @@ public class CardDealAnimator : MonoBehaviour
                 LeanTween.move(cardObj, slot.position, 0.3f).setEaseOutQuad();
                 LeanTween.rotateZ(cardObj, slot.eulerAngles.z, 0.2f).setEaseOutQuad();
                 LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
+            }
+        }
+
+        StartCoroutine(RepositionHand(_localPlayerIndex));
+    }
+
+    public void ResetForNewRound()
+    {
+        _isLocalTurn = false;
+        _playableCardIds.Clear();
+
+        var hand = _handCards[_localPlayerIndex];
+        if (hand != null)
+        {
+            foreach (var cv in hand)
+            {
+                cv.SetPlayable(false);
+
+                var interaction = cv.GetComponent<CardInteraction>();
+                if (interaction != null)
+                {
+                    interaction.SetPlayable(false);
+                    if (interaction.IsSelected)
+                        interaction.Deselect();
+                }
+                else
+                {
+                    var img = cv.GetComponent<UnityEngine.UI.Image>();
+                    if (img != null)
+                        img.color = Color.white;
+                }
             }
         }
 

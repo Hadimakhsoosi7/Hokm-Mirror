@@ -57,7 +57,6 @@ public partial class HokmGameSession
         roundSeed = RandomRange(100000, 999999);
         hakemIndex = RandomRange(0, PLAYER_COUNT);
 
-        // اینجا هم برای اطمینان کوروتین‌های قبلی رو متوقف نمی‌کنیم چون سیستم IE_Manager خودته، اما با همون فلگ مشکل حله
         IECall(IE_StartRound());
     }
 
@@ -68,8 +67,13 @@ public partial class HokmGameSession
 
         deck = new Deck(roundSeed);
 
-        Debug.Log($"[DEAL-DEBUG] MyPlayerIndex={MyPlayerIndex}, hakemIndex={hakemIndex}, roundSeed={roundSeed}, hand={currentHandInRound + 1}/{HokmMatchConfig.I.HandsPerRound}");
+        Debug.Log($"[DEAL-DEBUG] MyPlayerIndex={MyPlayerIndex}, hakemIndex={hakemIndex}...");
 
+        var animator = FindObjectOfType<CardDealAnimator>();
+        if (animator != null)
+        {
+            animator.UpdatePlayableState(MyPlayerIndex, new List<Card>(), false);
+        }
         OnDealClearAll?.Invoke();
         yield return IEWait(0.3f);
 
