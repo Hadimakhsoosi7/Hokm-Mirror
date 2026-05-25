@@ -305,8 +305,12 @@ public partial class HokmGameSession
             finishInfo.SetTeamScore(team.TeamId, teamScore);
         }
 
-        PlayerPrefs.SetInt("HasCompletedFirstGame", 1);
-        PlayerPrefs.Save();
+        if (PlayerPrefs.GetInt("IsFirstMatchEverPlayed", 0) == 0)
+        {
+            PlayerPrefs.SetInt("IsFirstMatchEverPlayed", 1);
+            PlayerPrefs.SetInt("HasCompletedFirstGame", 1);
+            PlayerPrefs.Save();
+        }
 
         FinishGame(finishInfo);
     }

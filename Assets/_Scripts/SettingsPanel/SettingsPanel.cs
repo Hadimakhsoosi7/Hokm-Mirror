@@ -251,7 +251,6 @@ public class SettingsPopup : MonoBehaviour
 
     public void OpenChangeNameForFirstGame()
     {
-        panel.SetActive(true);
         OpenChangeNamePanel();
     }
 }

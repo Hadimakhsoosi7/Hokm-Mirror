@@ -4282,7 +4282,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 54.7
+  m_fontSize: 84.2
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -18970,7 +18970,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 52.1
+  m_fontSize: 72.55
   m_fontSizeBase: 63.2
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -32515,7 +32515,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 44.85
+  m_fontSize: 53.25
   m_fontSizeBase: 54
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -40190,7 +40190,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 22.3
+  m_fontSize: 31.3
   m_fontSizeBase: 84.3
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -49967,7 +49967,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 56.4
+  m_fontSize: 86.75
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -60161,7 +60161,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 62.7
+  m_fontSize: 97
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -80543,7 +80543,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 39.1
+  m_fontSize: 54.05
   m_fontSizeBase: 49.3
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -83775,7 +83775,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 41.1
+  m_fontSize: 57.25
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -93335,6 +93335,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1608684041}
   - component: {fileID: 1608684042}
+  - component: {fileID: 1608684043}
   m_Layer: 5
   m_Name: CurrencyManagerVFX
   m_TagString: Untagged
@@ -93376,12 +93377,12 @@ MonoBehaviour:
   tokenPrefab: {fileID: 3744723390830291128, guid: bfd83086e1e869f4db6d0a1f2b1e5938, type: 3}
   coinUITarget: {fileID: 1228875051}
   cashUITarget: {fileID: 1167166752}
-  xpUITarget: {fileID: 0}
-  trophyUITarget: {fileID: 0}
+  xpUITarget: {fileID: 193151417}
+  trophyUITarget: {fileID: 1108938847}
   coinSprite: {fileID: 21300000, guid: ae57ac7ca063e404db09159e40a91546, type: 3}
   cashSprite: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
-  xpSprite: {fileID: 0}
-  trophySprite: {fileID: 0}
+  xpSprite: {fileID: 3019949324556446873, guid: a5404b48e3fb52149a5ae2197b8f265f, type: 3}
+  trophySprite: {fileID: 21300000, guid: aeb8aeafef85a462da9b175742fb166c, type: 3}
   maxVisualTokens: 7
   spreadRadius: 150
   punchScaleMultiplier: 1.2
@@ -93395,6 +93396,18 @@ MonoBehaviour:
   trophyBurstSound: TrophyBurst
   trophyCollectSound: TrophyCollect
   enableTesting: 0
+--- !u!114 &1608684043
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1608684040}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6a14fecac4b5bc948a5d7ebc4f17bf9d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MainMenuRewardHandler
 --- !u!1 &1609658845
 GameObject:
   m_ObjectHideFlags: 0
@@ -107504,7 +107517,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 35.3
+  m_fontSize: 41.85
   m_fontSizeBase: 32
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -114227,7 +114240,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 70.5
+  m_fontSize: 83.8
   m_fontSizeBase: 72
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -118066,7 +118079,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 56.9
+  m_fontSize: 67.25
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -118518,7 +118531,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 44.7
+  m_fontSize: 53.15
   m_fontSizeBase: 54
   m_fontWeight: 400
   m_enableAutoSizing: 1
