@@ -8928,7 +8928,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: -110.9834}
+  m_AnchoredPosition: {x: 0, y: 3447.8904}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.97}
 --- !u!114 &115735464
@@ -81116,6 +81116,10 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 9013849615749674502, guid: d0f3ad9e9298ce94491b827c3a21fc1f, type: 3}
+      propertyPath: price
+      value: 10000
+      objectReference: {fileID: 0}
     - target: {fileID: 9144492890879296442, guid: d0f3ad9e9298ce94491b827c3a21fc1f, type: 3}
       propertyPath: m_SizeDelta.y
       value: 0
@@ -84689,6 +84693,14 @@ PrefabInstance:
     - target: {fileID: 1249463478412370281, guid: abca63b07c289f344ab93a352fa6b9f4, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2403946835473851798, guid: abca63b07c289f344ab93a352fa6b9f4, type: 3}
+      propertyPath: price
+      value: 20
+      objectReference: {fileID: 0}
+    - target: {fileID: 2403946835473851798, guid: abca63b07c289f344ab93a352fa6b9f4, type: 3}
+      propertyPath: currencyType
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3177693576846110035, guid: abca63b07c289f344ab93a352fa6b9f4, type: 3}
       propertyPath: m_SizeDelta.y
@@ -97500,7 +97512,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1940084146}
   m_HandleRect: {fileID: 1940084145}
   m_Direction: 2
-  m_Value: 1
+  m_Value: 0.038000036
   m_Size: 0.36653242
   m_NumberOfSteps: 0
   m_OnValueChanged:
@@ -103670,6 +103682,10 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 770972991900007122, guid: eb3ba941378e2904ea00ff3916af9cc3, type: 3}
+      propertyPath: price
+      value: 20
+      objectReference: {fileID: 0}
+    - target: {fileID: 770972991900007122, guid: eb3ba941378e2904ea00ff3916af9cc3, type: 3}
       propertyPath: buyButton
       value: 
       objectReference: {fileID: 1791131189}
@@ -103681,6 +103697,10 @@ PrefabInstance:
       propertyPath: chooseButton
       value: 
       objectReference: {fileID: 1791131187}
+    - target: {fileID: 770972991900007122, guid: eb3ba941378e2904ea00ff3916af9cc3, type: 3}
+      propertyPath: currencyType
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 770972991900007122, guid: eb3ba941378e2904ea00ff3916af9cc3, type: 3}
       propertyPath: chooseStateObj
       value: 
@@ -116229,6 +116249,14 @@ PrefabInstance:
     - target: {fileID: 1249463478412370281, guid: 4541a47e32908344184727cc5737ea61, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1539056608373353532, guid: 4541a47e32908344184727cc5737ea61, type: 3}
+      propertyPath: price
+      value: 20
+      objectReference: {fileID: 0}
+    - target: {fileID: 1539056608373353532, guid: 4541a47e32908344184727cc5737ea61, type: 3}
+      propertyPath: currencyType
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2357906915118643010, guid: 4541a47e32908344184727cc5737ea61, type: 3}
       propertyPath: m_fontSize

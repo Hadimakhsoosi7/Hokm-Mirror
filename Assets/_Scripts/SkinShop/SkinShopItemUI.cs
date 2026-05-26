@@ -4,21 +4,26 @@ using System;
 
 public class SkinShopItemUI : MonoBehaviour
 {
-    // این ایونت استاتیک کمک می‌کند وقتی یک اسکین انتخاب شد، بقیه آیتم‌های فروشگاه هم ظاهرشان را آپدیت کنند
     public static event Action OnAnySkinChanged;
+
+    public enum CurrencyType { Coin, Cash }
 
     [Header("Skin Config")]
     [SerializeField] private string targetSkinName;
     [SerializeField] private CardSpriteData cardSpriteData;
 
+    [Header("Price Config")]
+    [SerializeField] private int price;
+    [SerializeField] private CurrencyType currencyType;
+
     [Header("State Objects (From Hierarchy)")]
-    [SerializeField] private GameObject buyStateObj;        // وصل کن به آبجکت BuyButton
-    [SerializeField] private GameObject chooseStateObj;     // وصل کن به آبجکت ChooseImage
-    [SerializeField] private GameObject alreadyChosenObj;   // وصل کن به آبجکت AlreadyChosen
+    [SerializeField] private GameObject buyStateObj;
+    [SerializeField] private GameObject chooseStateObj;
+    [SerializeField] private GameObject alreadyChosenObj;
 
     [Header("Buttons")]
-    [SerializeField] private Button buyButton;      // کامپوننت Button روی آبجکت BuyButton
-    [SerializeField] private Button chooseButton;   // کامپوننت Button روی آبجکت ChooseImage
+    [SerializeField] private Button buyButton;
+    [SerializeField] private Button chooseButton;
 
     private void OnEnable()
     {
@@ -38,21 +43,16 @@ public class SkinShopItemUI : MonoBehaviour
         if (chooseButton != null) chooseButton.onClick.RemoveListener(OnChooseClicked);
     }
 
-    /// <summary>
-    /// یکی از 3 حالت گرافیکی را بر اساس دیتای سرور روشن و بقیه را خاموش می‌کند
-    /// </summary>
     private void UpdateVisualState()
     {
         if (SkinManager.CurrentSkin == targetSkinName)
         {
-            // حالت ۳: داریم و انتخاب شده است
             buyStateObj.SetActive(false);
             chooseStateObj.SetActive(false);
             alreadyChosenObj.SetActive(true);
         }
         else if (SkinManager.HasSkin(targetSkinName))
         {
-            // حالت ۲: داریم ولی انتخاب نشده
             buyStateObj.SetActive(false);
             chooseStateObj.SetActive(true);
             alreadyChosenObj.SetActive(false);
@@ -61,7 +61,6 @@ public class SkinShopItemUI : MonoBehaviour
         }
         else
         {
-            // حالت ۱: نداریم (باید بخریم)
             buyStateObj.SetActive(true);
             chooseStateObj.SetActive(false);
             alreadyChosenObj.SetActive(false);
@@ -72,7 +71,59 @@ public class SkinShopItemUI : MonoBehaviour
 
     private void OnBuyClicked()
     {
-        if (buyButton != null) buyButton.interactable = false; // جلوگیری از اسپم کلیک
+        // بررسی نوع ارز و موجودی قبل از هر اقدامی
+        if (currencyType == CurrencyType.Cash)
+        {
+            if (CurrencyManager.HasEnoughCash(price))
+            {
+                SendBuyRequestToServer();
+            }
+            else
+            {
+                // باز کردن پنل کمبود اسکناس (هدایت به فروشگاه)
+                NotEnoughCurrencyManager.Instance.HandleCashShortage(price, OnGoToStoreClicked);
+            }
+        }
+        else // حالت خرید با کوین (Coin)
+        {
+            if (CurrencyManager.HasEnoughCoin(price))
+            {
+                SendBuyRequestToServer();
+            }
+            else
+            {
+                // باز کردن پنل کمبود کوین و پیشنهاد تبدیل اسکناس به کوین
+                NotEnoughCurrencyManager.Instance.HandleCoinShortage(
+                    requiredCoins: price,
+                    onPayWithCashConfirmed: (cashCost) =>
+                    {
+                        // قفل کردن دکمه برای جلوگیری از اسپم در حین تبادل مالی با سرور
+                        if (buyButton != null) buyButton.interactable = false;
+
+                        // ۱. اول اسکناس را در سرور به کوین تبدیل میکنیم
+                        CurrencyManager.ExchangeCashForCoin(
+                            cashToSpend: cashCost,
+                            onSuccess: () =>
+                            {
+                                // ۲. تبدیل با موفقیت انجام شد، حالا مستقیم اسکین را می‌خریم
+                                SendBuyRequestToServer();
+                            },
+                            onError: (errorMsg) =>
+                            {
+                                Debug.LogWarning($"[SkinShop] Exchange Failed: {errorMsg}");
+                                if (buyButton != null) buyButton.interactable = true;
+                            }
+                        );
+                    },
+                    onGoToStoreClicked: OnGoToStoreClicked
+                );
+            }
+        }
+    }
+
+    private void SendBuyRequestToServer()
+    {
+        if (buyButton != null) buyButton.interactable = false;
 
         SkinManager.BuySkin(targetSkinName,
             onSuccess: () =>
@@ -82,7 +133,7 @@ public class SkinShopItemUI : MonoBehaviour
             onError: (errorMsg) =>
             {
                 Debug.LogWarning($"[SkinShop] Buy Error: {errorMsg}");
-                if (buyButton != null) buyButton.interactable = true; // در صورت خطا، دکمه دوباره فعال شود
+                if (buyButton != null) buyButton.interactable = true;
             });
     }
 
@@ -104,13 +155,16 @@ public class SkinShopItemUI : MonoBehaviour
 
     private void ApplyAndNotify()
     {
-        // اعمال گرافیک جدید در بازی
         if (cardSpriteData != null)
         {
             cardSpriteData.SetSkin(targetSkinName);
         }
 
-        // خبر دادن به تمام آیتم‌های فروشگاه که اسکین عوض شده تا ظاهرشان را آپدیت کنند
         OnAnySkinChanged?.Invoke();
+    }
+
+    private void OnGoToStoreClicked()
+    {
+        Debug.Log("[SkinShop] Player redirected to currency shop.");
     }
 }
