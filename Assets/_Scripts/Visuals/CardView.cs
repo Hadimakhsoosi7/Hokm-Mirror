@@ -6,6 +6,7 @@ public class CardView : MonoBehaviour
 {
     [SerializeField] private Image cardImage;
     [SerializeField] private Image disabledOverlay;
+    [SerializeField] private Image AOImage;
 
     private Card _card;
     private CardSpriteData _spriteData;
@@ -21,6 +22,7 @@ public class CardView : MonoBehaviour
 
         cardImage.sprite = _faceUp ? _spriteData.Get(card) : _spriteData.Back;
         if (disabledOverlay != null) disabledOverlay.sprite = cardImage.sprite;
+        if (AOImage != null) disabledOverlay.sprite = cardImage.sprite;
 
         SetPlayable(true);
     }
