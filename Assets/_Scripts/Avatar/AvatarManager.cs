@@ -30,7 +30,7 @@ public class AvatarManager : MonoBehaviour
         return ownedList.Contains(avatarKey);
     }
 
-    public void BuyAvatar(string avatarKey)
+    public void BuyAvatar(string avatarKey, Action onSuccess = null, Action<string> onError = null)
     {
         if (IsOwned(avatarKey)) return;
 
@@ -50,10 +50,13 @@ public class AvatarManager : MonoBehaviour
 
                 OnAvatarPurchased?.Invoke(avatarKey);
                 CurrencyManager.Refresh();
+
+                onSuccess?.Invoke(); // <--- اعلام موفقیت به دکمه
             }
             else
             {
                 Debug.LogError($"خرید ناموفق: {cb.Value}");
+                onError?.Invoke(cb.Value); // <--- ارسال ارور سرور به دکمه
             }
         }, avatarKey);
     }

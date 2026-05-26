@@ -2,6 +2,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using System.Collections.Generic;
 
 public class NotEnoughCurrencyManager : MonoBehaviour
 {
@@ -18,6 +19,10 @@ public class NotEnoughCurrencyManager : MonoBehaviour
     [Header("Panel 2: Go To Store (Not Enough Cash)")]
     [SerializeField] private GameObject goToStorePanel;
     [SerializeField] private Button openStoreButton;
+
+    [Header("Panels to Close Automatically")]
+    [Tooltip("هر پنلی که این تو بندازی، موقع باز شدن اخطار کمبود پول، خودکار بسته میشه (مثل پنل آواتارها)")]
+    [SerializeField] private List<GameObject> panelsToCloseOnPopup; // <--- این لیست اضافه شد
 
     private void Awake()
     {
@@ -37,6 +42,8 @@ public class NotEnoughCurrencyManager : MonoBehaviour
 
         if (shortage <= 0) return;
 
+        CloseRegisteredPanels(); // <--- پنل‌های ثبت شده (مثل آواتار) رو می‌بندیم
+
         int requiredCash = Mathf.CeilToInt((float)shortage / COIN_PER_CASH);
         int currentCash = CurrencyManager.Cash;
 
@@ -55,7 +62,31 @@ public class NotEnoughCurrencyManager : MonoBehaviour
         int currentCash = CurrencyManager.Cash;
         if (currentCash >= requiredCash) return;
 
+        CloseRegisteredPanels(); // <--- پنل‌های ثبت شده (مثل آواتار) رو می‌بندیم
+
         ShowGoToStorePanel(onGoToStoreClicked);
+    }
+
+    // متد جدید برای بستن پنل‌های مزاحم
+    private void CloseRegisteredPanels()
+    {
+        if (panelsToCloseOnPopup == null || panelsToCloseOnPopup.Count == 0) return;
+
+        foreach (var pnl in panelsToCloseOnPopup)
+        {
+            if (pnl != null && pnl.activeSelf)
+            {
+                AutoPanelAnimator animator = pnl.GetComponent<AutoPanelAnimator>();
+                if (animator != null)
+                {
+                    animator.ClosePanel();
+                }
+                else
+                {
+                    pnl.SetActive(false);
+                }
+            }
+        }
     }
 
     private void ShowPayWithCashPanel(int requiredCash, int coinShortage, Action<int> onConfirm)
@@ -135,6 +166,8 @@ public class NotEnoughCurrencyManager : MonoBehaviour
     public void ShowStoreConfirmation(int coinAmount, int cashCost, Action onConfirm, Action onGoToStoreClicked)
     {
         int currentCash = CurrencyManager.Cash;
+
+        CloseRegisteredPanels(); // <--- اینجا هم پنل‌های مزاحم رو می‌بندیم
 
         if (currentCash >= cashCost)
         {

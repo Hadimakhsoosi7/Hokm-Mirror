@@ -22,6 +22,7 @@ public class HokmUIManager : MonoBehaviour
     [SerializeField] private TextMeshProUGUI[] playerNameTexts;
     [SerializeField] private Image[] playerAvatarImages;
     [SerializeField] private AvatarDatabase avatarDatabase;
+    [SerializeField] private Button[] playerProfileButtons;
 
     [Header("Game Info")]
     [SerializeField] private TextMeshProUGUI scoreText;
@@ -267,6 +268,18 @@ public class HokmUIManager : MonoBehaviour
                 }
             }
         }
+
+        if (playerProfileButtons != null)
+        {
+            for (int i = 0; i < playerProfileButtons.Length; i++)
+            {
+                if (playerProfileButtons[i] != null)
+                {
+                    int seatIndex = i;
+                    playerProfileButtons[i].onClick.AddListener(() => OnAvatarClicked(seatIndex));
+                }
+            }
+        }
     }
 
     private void OnAvatarClicked(int seatIndex)
@@ -288,8 +301,8 @@ public class HokmUIManager : MonoBehaviour
             {
                 string accountId = member.AccountId;
 
-                // مشکل دقیقاً همین خط بود که اصلاح شد:
-                string uniqueId = ""; // <--- به جای member.UniqueId فقط دو تا کوتیشن گذاشتیم
+                // به جای گرفتن از member، مقدار رو کاملاً خالی می‌فرستیم تا بدون ارور رد بشه
+                string uniqueId = "";
 
                 string nickname = member.Nickname ?? "Unknown";
                 FlexData avatarData = member.Avatar;
@@ -316,7 +329,7 @@ public class HokmUIManager : MonoBehaviour
 
                 var friendState = ProfilePanelUI.GetFriendState(accountId);
 
-                // ارسال به پروفایل
+                // ارسال به پروفایل با uniqueId خالی
                 ProfilePanelUI.Instance.ShowLeaderboardProfile(accountId, uniqueId, nickname, avatarData, friendState, level, trophy);
             }
         }
