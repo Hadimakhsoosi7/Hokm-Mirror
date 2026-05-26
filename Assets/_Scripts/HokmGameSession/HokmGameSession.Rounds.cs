@@ -11,6 +11,9 @@ public partial class HokmGameSession
 
     public override void NetStart()
     {
+        // اینجا فقط مقادیر اولیه و تایمرها رو تنظیم می‌کنیم.
+        // ساخت پلیرها و رندوم‌گیری به OnSessionStart منتقل شد تا اطلاعات سرور کامل رسیده باشه.
+
         team0MatchScore = 0;
         team1MatchScore = 0;
         currentHandInRound = 0;
@@ -33,6 +36,7 @@ public partial class HokmGameSession
 
     public override void OnSessionStart()
     {
+        // اگر قبلاً استارت شده، دومی رو مسدود کن
         if (hasSessionStarted)
         {
             Debug.Log("<color=red>Prevented double Session Start!</color>");
@@ -94,6 +98,7 @@ public partial class HokmGameSession
         TryBotAction();
     }
 
+
     private IEnumerator IE_DealAndStartPlay()
     {
         SetPhase(GamePhase.DealingRemaining);
@@ -151,6 +156,7 @@ public partial class HokmGameSession
         SetNextTurn(hakemIndex);
     }
 
+
     private IEnumerator IE_EndRound(int winningTeam)
     {
         TurnTimerManager.I.Stop();
@@ -195,150 +201,34 @@ public partial class HokmGameSession
         return -1;
     }
 
-    private GameStateSnapshot CreateStateSnapshot(int targetPlayerIndex)
-    {
-        var snapshot = new GameStateSnapshot
-        {
-            currentPhase = this.currentPhase,
-            trumpSuit = this.trumpSuit,
-            hakemIndex = this.hakemIndex,
-            currentTurnIndex = this.currentTurnIndex,
-            trickNumber = this.trickNumber,
-            team0Tricks = this.team0Tricks,
-            team1Tricks = this.team1Tricks,
-            team0MatchScore = this.team0MatchScore,
-            team1MatchScore = this.team1MatchScore,
-            lastRoundWinnerTeam = this.lastRoundWinnerTeam,
-            validCutsInCurrentTrick = this.validCutsInCurrentTrick,
-            roundSeed = this.roundSeed
-        };
-
-        snapshot.allPlayerHands = new List<List<int>>();
-        for (int i = 0; i < PLAYER_COUNT; i++)
-        {
-            var hand = new List<int>();
-            foreach (var card in players[i].Hand)
-            {
-                hand.Add(card.Id);
-            }
-            snapshot.allPlayerHands.Add(hand);
-        }
-
-        if (currentTrick != null)
-        {
-            snapshot.currentTrickCards = new List<int>();
-            snapshot.currentTrickPlayers = new List<int>();
-            var trickCards = currentTrick.GetAllPlayedCards();
-            for (int i = 0; i < trickCards.Count; i++)
-            {
-                snapshot.currentTrickCards.Add(trickCards[i].card.Id);
-                snapshot.currentTrickPlayers.Add(trickCards[i].playerIndex);
-            }
-        }
-
-        snapshot.playedCardIds = new List<int>();
-        for (int i = 0; i < PLAYER_COUNT; i++)
-        {
-            foreach (var card in players[i].PlayedCards)
-            {
-                snapshot.playedCardIds.Add(card.Id);
-            }
-        }
-
-        return snapshot;
-    }
-
-    public void Net_ReceiveGameState(GameStateSnapshot snapshot, int reconnectPlayerIndex)
-    {
-        if (reconnectPlayerIndex != MyPlayerIndex) return;
-
-        Debug.Log($"[RECONNECT] Syncing game state for player {reconnectPlayerIndex}");
-
-        currentPhase = snapshot.currentPhase;
-        trumpSuit = snapshot.trumpSuit;
-        hakemIndex = snapshot.hakemIndex;
-        currentTurnIndex = snapshot.currentTurnIndex;
-        trickNumber = snapshot.trickNumber;
-        team0Tricks = snapshot.team0Tricks;
-        team1Tricks = snapshot.team1Tricks;
-        team0MatchScore = snapshot.team0MatchScore;
-        team1MatchScore = snapshot.team1MatchScore;
-        lastRoundWinnerTeam = snapshot.lastRoundWinnerTeam;
-        validCutsInCurrentTrick = snapshot.validCutsInCurrentTrick;
-        roundSeed = snapshot.roundSeed;
-
-        for (int i = 0; i < PLAYER_COUNT; i++)
-        {
-            players[i].ClearHand();
-            foreach (int cardId in snapshot.allPlayerHands[i])
-            {
-                players[i].AddCard(Card.FromId(cardId));
-            }
-        }
-
-        if (snapshot.currentTrickCards != null && snapshot.currentTrickCards.Count > 0)
-        {
-            currentTrick = new TrickManager(trumpSuit);
-            for (int i = 0; i < snapshot.currentTrickCards.Count; i++)
-            {
-                var card = Card.FromId(snapshot.currentTrickCards[i]);
-                players[snapshot.currentTrickPlayers[i]].RemoveCard(card);
-                currentTrick.AddCard(snapshot.currentTrickPlayers[i], card);
-            }
-        }
-
-        for (int i = 0; i < PLAYER_COUNT; i++)
-        {
-            players[i].ClearPlayedCards();
-        }
-
-        OnPhaseChanged?.Invoke(currentPhase);
-
-        if (currentPhase == GamePhase.ChoosingTrump && MyPlayerIndex == hakemIndex)
-        {
-            OnHakemMustChooseTrump?.Invoke(hakemIndex, new List<Card>(players[hakemIndex].Hand));
-            TurnTimerManager.I.StartTimer(TimerType.ChoosingTrump, TurnTimerConfig.I.chooseTrumpDuration, this);
-        }
-        else if (currentPhase == GamePhase.Playing)
-        {
-            OnDealAllDone?.Invoke();
-            OnCardsDealt?.Invoke();
-            OnTurnChanged?.Invoke(currentTurnIndex);
-
-            if (MyPlayerIndex == currentTurnIndex)
-            {
-                TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
-            }
-        }
-    }
-
     public override void OnEnterMember(SessionMember sp)
     {
         base.OnEnterMember(sp);
-
-        int pIdx = GetPlayerIndexBySessionId(sp.PlayerId);
-
-        if (pIdx != -1 && sp.Type != MemberType.Bot)
-        {
-            if (hasGivenUp != null && !hasGivenUp[pIdx])
-            {
-                if (isBot != null) isBot[pIdx] = false;
-                Debug.Log($"<color=green>[Network] Player {pIdx} reconnected! Sending game state...</color>");
-
-                if (players != null && currentPhase != GamePhase.WaitingForPlayers)
-                {
-                    var snapshot = CreateStateSnapshot(pIdx);
-                    NetCall("Net_ReceiveGameState", snapshot, pIdx);
-                }
-            }
-            else if (hasGivenUp != null && hasGivenUp[pIdx])
-            {
-                Debug.Log($"<color=yellow>[Network] Player {pIdx} reconnected, but had already given up. Bot continues.</color>");
-            }
-        }
-
         InitBots();
         Debug.Log($"<color=cyan>[Join] Member joined, re-initializing bots. Members.Count={Members.Count}</color>");
+
+        int pIdx = GetPlayerIndexBySessionId(sp.PlayerId);
+        if (pIdx != -1)
+        {
+            // 🟢 فقط در صورتی کنترل رو پس بده که ممبر وارد شده، انسان باشه نه بات
+            if (sp.Type != MemberType.Bot)
+            {
+                if (hasGivenUp != null && !hasGivenUp[pIdx])
+                {
+                    if (isBot != null) isBot[pIdx] = false;
+                    Debug.Log($"<color=green>[Network] Player {pIdx} reconnected! Bot disabled.</color>");
+                }
+                else if (hasGivenUp != null && hasGivenUp[pIdx])
+                {
+                    Debug.Log($"<color=yellow>[Network] Player {pIdx} reconnected, but had already given up. Bot continues.</color>");
+                }
+            }
+            else
+            {
+                // اگر خواستی لاگ بذاری که بدونی بات درست نشست
+                Debug.Log($"<color=orange>[Network] Bot {pIdx} initialized successfully.</color>");
+            }
+        }
     }
 
     public override void OnExitMember(SessionMember sp)

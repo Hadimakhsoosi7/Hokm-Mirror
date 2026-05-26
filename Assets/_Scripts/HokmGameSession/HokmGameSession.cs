@@ -5,6 +5,7 @@ using Hokm;
 
 public partial class HokmGameSession : GameSessionBase, ITimerCallback
 {
+    // ══ State ══
     private GamePhase currentPhase = GamePhase.WaitingForPlayers;
     private Player[] players;
     private Deck deck;
@@ -17,11 +18,11 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     private int team0MatchScore, team1MatchScore;
     private int lastRoundWinnerTeam = -1;
     private bool[] hasGivenUp;
-    private int validCutsInCurrentTrick = 0;
 
     private const int PLAYER_COUNT = 4;
     private const int TRICKS_TO_WIN = 7;
 
+    // ══ Events ══
     public event System.Action<GamePhase> OnPhaseChanged;
     public event System.Action OnCardsDealt;
     public event System.Action<int> OnTurnChanged;
@@ -33,12 +34,12 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     public event System.Action<int, int, int> OnRoundScored;
     public event System.Action<int> OnMatchOver;
 
+    // ══ NEW: Deal Events ══
     public event System.Action OnDealClearAll;
     public event System.Action<int, List<Card>, bool> OnDealBatch;
     public event System.Action OnDealAllDone;
 
-    public event System.Action<int, int> OnQuickChatReceived;
-
+    // ══ Properties ══
     public GamePhase CurrentPhase => currentPhase;
     public int HakemIndex => hakemIndex;
     public int CurrentTurnIndex => currentTurnIndex;
@@ -50,7 +51,6 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     public TrickManager CurrentTrick => currentTrick;
     public int Team0MatchScore => team0MatchScore;
     public int Team1MatchScore => team1MatchScore;
-    public bool[] HasGivenUp => hasGivenUp;
 
     public int MyPlayerIndex
     {
@@ -78,11 +78,16 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         OnPhaseChanged?.Invoke(phase);
     }
 
+    // ══ Chat Events ══
+    public event System.Action<int, int> OnQuickChatReceived; // senderPlayerIndex, messageId
+
+    // ══ Player Requests ══
     public void RequestSendQuickChat(int messageId)
     {
         NetCall("Net_SendQuickChat", MyPlayerIndex, messageId);
     }
 
+    // ══ Net Receivers ══
     public void Net_SendQuickChat(int senderIndex, int messageId)
     {
         OnQuickChatReceived?.Invoke(senderIndex, messageId);
