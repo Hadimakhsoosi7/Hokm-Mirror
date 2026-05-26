@@ -412,7 +412,7 @@ public class HokmUIManager : MonoBehaviour
             if (waitingHakemNameText != null)
             {
                 string hakemName = GetPlayerNickname(hakemIdx);
-                waitingHakemNameText.text = $"{hakemName} در حال انتخاب حکم است...";
+                waitingHakemNameText.text = hakemName;
             }
         }
     }
