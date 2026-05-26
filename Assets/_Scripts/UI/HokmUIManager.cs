@@ -287,6 +287,10 @@ public class HokmUIManager : MonoBehaviour
             if (ProfilePanelUI.Instance != null)
             {
                 string accountId = member.AccountId;
+
+                // مشکل دقیقاً همین خط بود که اصلاح شد:
+                string uniqueId = ""; // <--- به جای member.UniqueId فقط دو تا کوتیشن گذاشتیم
+
                 string nickname = member.Nickname ?? "Unknown";
                 FlexData avatarData = member.Avatar;
 
@@ -311,7 +315,9 @@ public class HokmUIManager : MonoBehaviour
                 }
 
                 var friendState = ProfilePanelUI.GetFriendState(accountId);
-                ProfilePanelUI.Instance.ShowLeaderboardProfile(accountId, nickname, avatarData, friendState, level, trophy);
+
+                // ارسال به پروفایل
+                ProfilePanelUI.Instance.ShowLeaderboardProfile(accountId, uniqueId, nickname, avatarData, friendState, level, trophy);
             }
         }
     }

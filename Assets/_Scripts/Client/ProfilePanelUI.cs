@@ -1,16 +1,16 @@
-﻿using UnityEngine;
-using UnityEngine.UI;
+﻿using Newtonsoft.Json.Linq;
+using RTLTMPro;
+using System;
+using System.Xml;
 using Tetra;
 using Tetra.Data;
-using Newtonsoft.Json.Linq;
-using System;
-using RTLTMPro;
-
-using FriendState = Tetra.TetraServer.FriendState;
+using UnityEngine;
+using UnityEngine.UI;
 using AccountInfo = Tetra.TetraServer.AccountInfo;
 using FriendEntry = Tetra.TetraServer.Friends.Friend;
-using SearchResult = Tetra.TetraServer.Friends.SearchResult;
 using FriendResult = Tetra.TetraServer.Friends.Result;
+using FriendState = Tetra.TetraServer.FriendState;
+using SearchResult = Tetra.TetraServer.Friends.SearchResult;
 
 public class ProfilePanelUI : MonoBehaviour
 {
@@ -19,6 +19,7 @@ public class ProfilePanelUI : MonoBehaviour
 
     [Header("Profile Info")]
     [SerializeField] private RTLTextMeshPro nicknameText;
+    [SerializeField] private RTLTextMeshPro uniqueIdText;
     [SerializeField] private RTLTextMeshPro levelText;
     [SerializeField] private RTLTextMeshPro trophyText;
     [SerializeField] private Image avatarImage;
@@ -66,6 +67,7 @@ public class ProfilePanelUI : MonoBehaviour
         targetAccountId = TetraServer.AccountId;
 
         SetNickname(TetraServer.Nickname);
+        SetUniqueId(TetraServer.UniqueId);
         SetAvatar(ProfileManager.CurrentAvatarKey);
 
         SetProgress(ProgressManager.CurrentLevel, ProgressManager.Trophy);
@@ -82,6 +84,7 @@ public class ProfilePanelUI : MonoBehaviour
         targetAccountId = friend.Info.AccountId;
 
         SetNickname(friend.Info.Nickname);
+        SetUniqueId(friend.Info.UniqueId);
         SetAvatarFromAccountInfo(friend.Info);
         SetProgressFromAccountInfo(friend.Info);
         RefreshButtons(FriendState.Accepted, false);
@@ -97,6 +100,7 @@ public class ProfilePanelUI : MonoBehaviour
         targetAccountId = row.Info.AccountId;
 
         SetNickname(row.Info.Nickname);
+        SetUniqueId(row.Info.UniqueId);
         SetAvatarFromAccountInfo(row.Info);
         SetProgressFromAccountInfo(row.Info);
         RefreshButtons(row.State, false);
@@ -112,6 +116,7 @@ public class ProfilePanelUI : MonoBehaviour
         targetAccountId = info.AccountId;
 
         SetNickname(info.Nickname);
+        SetUniqueId(info.UniqueId);
         SetAvatarFromAccountInfo(info);
         SetProgressFromAccountInfo(info);
         RefreshButtons(state, isSelfProfile);
@@ -119,7 +124,7 @@ public class ProfilePanelUI : MonoBehaviour
         profilePanel.SetActive(true);
     }
 
-    public void ShowLeaderboardProfile(string accountId, string nickname, FlexData avatarData, FriendState state, int level, int trophy)
+    public void ShowLeaderboardProfile(string accountId, string uniqueId, string nickname, FlexData avatarData, FriendState state, int level, int trophy)
     {
         if (string.IsNullOrEmpty(accountId)) return;
 
@@ -127,6 +132,7 @@ public class ProfilePanelUI : MonoBehaviour
         targetAccountId = accountId;
 
         SetNickname(nickname);
+        SetUniqueId(uniqueId);
         SetAvatarFromFlexData(avatarData);
         SetProgress(level, trophy);
         RefreshButtons(state, false);
@@ -327,5 +333,11 @@ public class ProfilePanelUI : MonoBehaviour
             f.Info != null && f.Info.AccountId == accountId);
 
         return friend != null ? FriendState.Accepted : FriendState.NotRelate;
+    }
+
+    private void SetUniqueId(string uniqueId)
+    {
+        if (uniqueIdText != null)
+            uniqueIdText.text = string.IsNullOrEmpty(uniqueId) ? "---" : "#" + uniqueId;
     }
 }

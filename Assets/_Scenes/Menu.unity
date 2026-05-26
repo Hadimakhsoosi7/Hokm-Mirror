@@ -8928,7 +8928,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 3447.8904}
+  m_AnchoredPosition: {x: 0, y: -0.00024414062}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.97}
 --- !u!114 &115735464
@@ -55818,6 +55818,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProfilePanelUI
   profilePanel: {fileID: 7766339204200598272}
   nicknameText: {fileID: 378631754}
+  uniqueIdText: {fileID: 7766339204200598274}
   levelText: {fileID: 1302300395}
   trophyText: {fileID: 200076872}
   avatarImage: {fileID: 2059397511}
@@ -97512,7 +97513,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1940084146}
   m_HandleRect: {fileID: 1940084145}
   m_Direction: 2
-  m_Value: 0.038000036
+  m_Value: 0.9700002
   m_Size: 0.36653242
   m_NumberOfSteps: 0
   m_OnValueChanged:
@@ -126764,6 +126765,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+--- !u!114 &7766339204200598274 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8992193311201480091, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+  m_PrefabInstance: {fileID: 7766339204200598271}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b9839c2d141529145a431aef4d757ff3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: RTLTMPro::RTLTMPro.RTLTextMeshPro
 --- !u!114 &7766339204200598277
 MonoBehaviour:
   m_ObjectHideFlags: 0

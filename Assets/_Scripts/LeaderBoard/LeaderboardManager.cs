@@ -13,6 +13,7 @@ namespace Tetra
         public int Delta;
         public int Score;
         public string AccountId;
+        public string UniqueId; // <--- جدید: اضافه شدن متغیر
         public string Nickname;
         public string AvatarFlexData;
     }
@@ -30,7 +31,7 @@ namespace Tetra
             Debug.Log("[Leaderboard] Manager initialized");
         }
 
-        public void FetchLeaderboard(string boardType = "monthly") // تغییر مقدار پیش‌فرض از global به monthly
+        public void FetchLeaderboard(string boardType = "monthly")
         {
             Debug.Log($"[Leaderboard] FetchLeaderboard called for type: {boardType}");
 
@@ -47,7 +48,6 @@ namespace Tetra
 
             entity.RPC("Global", (RPCCallBack cb) =>
             {
-                // ... بقیه کد کلاینت بدون تغییر باقی می‌ماند ...
                 Debug.Log($"[Leaderboard] RPC response — Success: {cb.Success}, Error: {cb.Error}");
                 Debug.Log($"[Leaderboard] Raw Value: {cb.Value}");
 
@@ -98,6 +98,7 @@ namespace Tetra
                             Delta = row["Delta"]?.Value<int>() ?? 0,
                             Score = row["Score"]?.Value<int>() ?? 0,
                             AccountId = info["AccountId"]?.ToString() ?? "",
+                            UniqueId = info["UniqueId"]?.ToString() ?? "", // <--- جدید: خواندن آیدی از دیتای دریافتی
                             Nickname = info["Nickname"]?.ToString() ?? "Unknown",
                             AvatarFlexData = info["AvatarFlexData"]?.ToString() ?? "{}"
                         });

@@ -20,6 +20,7 @@ public class ProfileButton : MonoBehaviour
 
     private bool useRawData;
     private string rawAccountId;
+    private string rawUniqueId; // <--- متغیر جدید برای ذخیره UniqueId
     private string rawNickname;
     private FlexData rawAvatar;
     private int rawLevel;
@@ -80,6 +81,7 @@ public class ProfileButton : MonoBehaviour
         if (row == null) return;
 
         rawAccountId = row.AccountId;
+        rawUniqueId = row.UniqueId; // <--- گرفتن UniqueId از ردیف لیدربورد
         rawNickname = row.Nickname;
 
         // تروفی (کاپ) همان Score در ردیف لیدربورد است
@@ -138,8 +140,8 @@ public class ProfileButton : MonoBehaviour
         }
         else if (useRawData)
         {
-            // حالا دیتای تمیز و درست (همراه با لول واقعی) به پروفایل فرستاده می‌شود
-            ProfilePanelUI.Instance.ShowLeaderboardProfile(rawAccountId, rawNickname, rawAvatar, cachedState, rawLevel, rawTrophy);
+            // <--- پاس دادن rawUniqueId به عنوان پارامتر دوم
+            ProfilePanelUI.Instance.ShowLeaderboardProfile(rawAccountId, rawUniqueId, rawNickname, rawAvatar, cachedState, rawLevel, rawTrophy);
         }
         else
         {

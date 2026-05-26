@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Xml;
 using Tetra;
 using Tetra.Data;
 using TMPro;
@@ -118,7 +119,7 @@ public class MessageContextMenuUI : MonoBehaviour
             Tetra.TetraServer.FriendState state = ProfilePanelUI.GetFriendState(accountId);
 
             // ارسال دیتای تمیز و آماده شده به پنل پروفایل
-            ProfilePanelUI.Instance.ShowLeaderboardProfile(accountId, nickname, parsedAvatar, state, level, trophy);
+            ProfilePanelUI.Instance.ShowLeaderboardProfile(accountId, "", nickname, parsedAvatar, state, level, trophy);
         }
 
         CloseMenu();
