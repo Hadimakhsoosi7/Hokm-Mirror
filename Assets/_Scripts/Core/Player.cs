@@ -8,12 +8,14 @@ namespace Hokm
         public int TeamIndex => Index % 2;
         public string DisplayName { get; set; }
         public List<Card> Hand { get; private set; }
+        public List<Card> PlayedCards { get; private set; }
 
         public Player(int index, string displayName = null)
         {
             Index = index;
             DisplayName = displayName ?? $"Player {index}";
             Hand = new List<Card>(13);
+            PlayedCards = new List<Card>(13);
         }
 
         public void AddCards(List<Card> cards) => Hand.AddRange(cards);
@@ -38,7 +40,18 @@ namespace Hokm
         public bool PlayCard(Card card)
         {
             if (card == null) return false;
-            return Hand.Remove(card);  
+            bool removed = Hand.Remove(card);
+            if (removed)
+            {
+                PlayedCards.Add(card);
+            }
+            return removed;
+        }
+
+        public bool RemoveCard(Card card)
+        {
+            if (card == null) return false;
+            return Hand.Remove(card);
         }
 
         public List<Card> GetPlayableCards(Suit? leadSuit)
@@ -67,7 +80,15 @@ namespace Hokm
             });
         }
 
-        public void ClearHand() => Hand.Clear();
+        public void ClearHand()
+        {
+            Hand.Clear();
+        }
+
+        public void ClearPlayedCards()
+        {
+            PlayedCards.Clear();
+        }
 
         public string DebugHand()
         {
