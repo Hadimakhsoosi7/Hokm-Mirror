@@ -5,11 +5,6 @@ using Hokm;
 
 public partial class HokmGameSession
 {
-    // 👇 این متغیر رو اینجا تعریف می‌کنیم تا تعداد برش‌های موفق در یک تریک رو بشمره
-    private int validCutsInCurrentTrick = 0;
-
-    // ══ Player Requests ══
-
     public void RequestChooseTrump(int suitIndex)
     {
         if (currentPhase != GamePhase.ChoosingTrump) return;
