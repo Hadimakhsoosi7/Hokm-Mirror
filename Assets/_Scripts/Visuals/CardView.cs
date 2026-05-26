@@ -20,6 +20,8 @@ public class CardView : MonoBehaviour
         _faceUp = faceUp;
 
         cardImage.sprite = _faceUp ? _spriteData.Get(card) : _spriteData.Back;
+        if (disabledOverlay != null) disabledOverlay.sprite = cardImage.sprite;
+
         SetPlayable(true);
     }
 
