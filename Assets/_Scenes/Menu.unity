@@ -4780,6 +4780,9 @@ MonoBehaviour:
   - {fileID: 1875498106}
   - {fileID: 2013363619}
   - {fileID: 1962487240}
+  - {fileID: 984044801}
+  - {fileID: 1511943383}
+  - {fileID: 2091674045}
   statusText: {fileID: 0}
   loadingOverlay: {fileID: 657670547}
   errorPopup: {fileID: 574432697}
@@ -4787,7 +4790,7 @@ MonoBehaviour:
   closeErrorButton: {fileID: 88108968}
   successPopup: {fileID: 0}
   closeSuccessButton: {fileID: 0}
-  clearStuckPurchasesButton: {fileID: 603260218}
+  clearStuckPurchasesButton: {fileID: 0}
 --- !u!114 &61671192
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8928,7 +8931,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: -65.1497}
+  m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.97}
 --- !u!114 &115735464
@@ -9802,6 +9805,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: StoreBigBundleItem 1
       objectReference: {fileID: 0}
+    - target: {fileID: 2560377935777515474, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 4042966678612582452, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -9882,6 +9889,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4721162916768136498, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
+      propertyPath: extraObjectsToHide.Array.size
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 4721162916768136498, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
+      propertyPath: 'extraObjectsToHide.Array.data[0]'
+      value: 
+      objectReference: {fileID: 608544039}
+    - target: {fileID: 4721162916768136498, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
+      propertyPath: 'extraObjectsToHide.Array.data[1]'
+      value: 
+      objectReference: {fileID: 807393325}
     - target: {fileID: 5630073529417284267, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
       propertyPath: m_fontSize
       value: 95.6
@@ -10825,6 +10844,10 @@ PrefabInstance:
     - target: {fileID: 1249463478412370281, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3873029126186226883, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
+      propertyPath: targetProductId
+      value: gem1
       objectReference: {fileID: 0}
     - target: {fileID: 5987257862199357241, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
       propertyPath: m_Name
@@ -19666,6 +19689,7 @@ Transform:
   - {fileID: 855233131}
   - {fileID: 61671190}
   - {fileID: 1916919632}
+  - {fileID: 1812060169}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &345197473
@@ -34524,19 +34548,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 603260219}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 61671189}
-        m_TargetAssemblyTypeName: MainMenuButtons, Assembly-CSharp
-        m_MethodName: 
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
 --- !u!114 &603260219
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -42992,9 +43004,9 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 0}
-        m_TargetAssemblyTypeName: MainMenuButtons, Assembly-CSharp
-        m_MethodName: OnPrivateTableClicked
+      - m_Target: {fileID: 1812060170}
+        m_TargetAssemblyTypeName: ComingSoonController, Assembly-CSharp
+        m_MethodName: ShowComingSoon
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -55766,6 +55778,7 @@ GameObject:
   - component: {fileID: 968669916}
   - component: {fileID: 968669917}
   - component: {fileID: 968669918}
+  - component: {fileID: 968669919}
   m_Layer: 0
   m_Name: ProfileUI
   m_TagString: Untagged
@@ -55831,6 +55844,19 @@ MonoBehaviour:
   avatarChangeButton: {fileID: 7766339204200598273}
   avatarSelectionPanel: {fileID: 1991453097}
   avatarDatabase: {fileID: 11400000, guid: 2d31dee68edc47b41bf576e1a29d52d1, type: 2}
+--- !u!114 &968669919
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 968669915}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0fae5b7626def1944a92cb01e4066d04, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AvatarManager
+  database: {fileID: 11400000, guid: 2d31dee68edc47b41bf576e1a29d52d1, type: 2}
 --- !u!1 &969191301
 GameObject:
   m_ObjectHideFlags: 0
@@ -56274,19 +56300,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 976457515}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 147319031}
-        m_TargetAssemblyTypeName: NotEnoughCurrencyManager, Assembly-CSharp
-        m_MethodName: CloseGoToStorePanel
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
 --- !u!114 &976457514
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -56571,6 +56585,17 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 983237338}
   m_CullTransparentMesh: 1
+--- !u!114 &984044801 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7543855594433486656, guid: 62d782c880fe0f644b177efe7e7b576e, type: 3}
+  m_PrefabInstance: {fileID: 489746896}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19683515d17f58146a01c5b8d44d6f39, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProductSlotUI
 --- !u!1 &984125470
 GameObject:
   m_ObjectHideFlags: 0
@@ -89141,6 +89166,17 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1509803134}
   m_CullTransparentMesh: 1
+--- !u!114 &1511943383 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7543855594433486656, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
+  m_PrefabInstance: {fileID: 78088483}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19683515d17f58146a01c5b8d44d6f39, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProductSlotUI
 --- !u!1 &1512387050
 GameObject:
   m_ObjectHideFlags: 0
@@ -94657,7 +94693,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1628956142}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1855939915}
+        m_TargetAssemblyTypeName: AutoPanelAnimator, Assembly-CSharp
+        m_MethodName: ClosePanel
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1628956142
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -97515,7 +97563,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1940084146}
   m_HandleRect: {fileID: 1940084145}
   m_Direction: 2
-  m_Value: 0.98761076
+  m_Value: 0.97
   m_Size: 0.36653242
   m_NumberOfSteps: 0
   m_OnValueChanged:
@@ -102167,237 +102215,237 @@ MonoBehaviour:
   contentParent: {fileID: 843928744}
   rewardsList:
   - freeRewardIcon: {fileID: 21300000, guid: b5db1f003b2fe4f40b9f13e2311f2f8d, type: 3}
-    freeRewardText: 150
+    freeRewardText: "150 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 150
     premiumRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
-    premiumRewardText: 300
+    premiumRewardText: "300 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 300
   - freeRewardIcon: {fileID: 21300000, guid: b5db1f003b2fe4f40b9f13e2311f2f8d, type: 3}
-    freeRewardText: 200
+    freeRewardText: "200 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 200
     premiumRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
-    premiumRewardText: 350
+    premiumRewardText: "350 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 350
   - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
-    freeRewardText: 300
+    freeRewardText: "300 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 300
     premiumRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
-    premiumRewardText: 1
+    premiumRewardText: "1 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 1
   - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
-    freeRewardText: 250
+    freeRewardText: "250 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 250
     premiumRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
-    premiumRewardText: 400
+    premiumRewardText: "400 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 400
   - freeRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
-    freeRewardText: 1
+    freeRewardText: "1 \u0627\u0633\u06A9\u0646\u0627\u0633"
     freeIsCurrency: 1
     freeCurrencyType: 1
     freeAmount: 1
     premiumRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
-    premiumRewardText: 600
+    premiumRewardText: "600 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 600
   - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
-    freeRewardText: 300
+    freeRewardText: "300 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 300
     premiumRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
-    premiumRewardText: 1
+    premiumRewardText: "1 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 1
   - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
-    freeRewardText: 350
+    freeRewardText: "350 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 350
     premiumRewardIcon: {fileID: 21300000, guid: 07624239a51ef6d41af285ca0b97f6e1, type: 3}
-    premiumRewardText: 700
+    premiumRewardText: "700 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 700
   - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
-    freeRewardText: 400
+    freeRewardText: "400 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 400
     premiumRewardIcon: {fileID: 21300000, guid: 07624239a51ef6d41af285ca0b97f6e1, type: 3}
-    premiumRewardText: 800
+    premiumRewardText: "800 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 800
   - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
-    freeRewardText: 500
+    freeRewardText: "500 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 500
     premiumRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
-    premiumRewardText: 2
+    premiumRewardText: "2 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 2
   - freeRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
-    freeRewardText: 2
+    freeRewardText: "2 \u0627\u0633\u06A9\u0646\u0627\u0633"
     freeIsCurrency: 1
     freeCurrencyType: 1
     freeAmount: 2
     premiumRewardIcon: {fileID: -4942490523738365824, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
-    premiumRewardText: 3
+    premiumRewardText: "3 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 3
   - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
-    freeRewardText: 400
+    freeRewardText: "400 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 400
     premiumRewardIcon: {fileID: 21300000, guid: 07624239a51ef6d41af285ca0b97f6e1, type: 3}
-    premiumRewardText: 900
+    premiumRewardText: "900 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 900
   - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
-    freeRewardText: 450
+    freeRewardText: "450 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 450
     premiumRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
-    premiumRewardText: 2
+    premiumRewardText: "2 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 2
   - freeRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
-    freeRewardText: 1
+    freeRewardText: "1 \u0627\u0633\u06A9\u0646\u0627\u0633"
     freeIsCurrency: 1
     freeCurrencyType: 1
     freeAmount: 1
     premiumRewardIcon: {fileID: 21300000, guid: 2d8417c4e52b77d4da20eb363c50a704, type: 3}
-    premiumRewardText: 1000
+    premiumRewardText: "1000 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 1000
   - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
-    freeRewardText: 500
+    freeRewardText: "500 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 500
     premiumRewardIcon: {fileID: 21300000, guid: 2d8417c4e52b77d4da20eb363c50a704, type: 3}
-    premiumRewardText: 1100
+    premiumRewardText: "1100 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 1100
   - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
-    freeRewardText: 600
+    freeRewardText: "600 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 600
     premiumRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
-    premiumRewardText: 2
+    premiumRewardText: "2 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 2
   - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
-    freeRewardText: 550
+    freeRewardText: "550 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 550
     premiumRewardIcon: {fileID: 21300000, guid: 2d8417c4e52b77d4da20eb363c50a704, type: 3}
-    premiumRewardText: 1200
+    premiumRewardText: "1200 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 1200
   - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
-    freeRewardText: 500
+    freeRewardText: "500 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 500
     premiumRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
-    premiumRewardText: 2
+    premiumRewardText: "2 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 2
   - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
-    freeRewardText: 600
+    freeRewardText: "600 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 600
     premiumRewardIcon: {fileID: 21300000, guid: 2d8417c4e52b77d4da20eb363c50a704, type: 3}
-    premiumRewardText: 1300
+    premiumRewardText: "1300 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 1300
   - freeRewardIcon: {fileID: 21300000, guid: 07624239a51ef6d41af285ca0b97f6e1, type: 3}
-    freeRewardText: 700
+    freeRewardText: "700 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 700
     premiumRewardIcon: {fileID: 21300000, guid: 2d8417c4e52b77d4da20eb363c50a704, type: 3}
-    premiumRewardText: 1400
+    premiumRewardText: "1400 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 1400
   - freeRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
-    freeRewardText: 2
+    freeRewardText: "2 \u0627\u0633\u06A9\u0646\u0627\u0633"
     freeIsCurrency: 1
     freeCurrencyType: 1
     freeAmount: 2
     premiumRewardIcon: {fileID: 21300000, guid: b7842d6a8b15db747b643ac14d08cd79, type: 3}
-    premiumRewardText: 2000
+    premiumRewardText: "2000 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 2000
   - freeRewardIcon: {fileID: 21300000, guid: 07624239a51ef6d41af285ca0b97f6e1, type: 3}
-    freeRewardText: 750
+    freeRewardText: "750 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 750
     premiumRewardIcon: {fileID: -4942490523738365824, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
-    premiumRewardText: 3
+    premiumRewardText: "3 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 3
   - freeRewardIcon: {fileID: 21300000, guid: 07624239a51ef6d41af285ca0b97f6e1, type: 3}
-    freeRewardText: 800
+    freeRewardText: "800 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 800
     premiumRewardIcon: {fileID: 21300000, guid: 2d8417c4e52b77d4da20eb363c50a704, type: 3}
-    premiumRewardText: 1500
+    premiumRewardText: "1500 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 1500
   - freeRewardIcon: {fileID: 21300000, guid: 2d8417c4e52b77d4da20eb363c50a704, type: 3}
-    freeRewardText: 1000
+    freeRewardText: "1000 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 1000
     premiumRewardIcon: {fileID: 21300000, guid: b7842d6a8b15db747b643ac14d08cd79, type: 3}
-    premiumRewardText: 1700
+    premiumRewardText: "1700 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 1700
   - freeRewardIcon: {fileID: 21300000, guid: 07624239a51ef6d41af285ca0b97f6e1, type: 3}
-    freeRewardText: 900
+    freeRewardText: "900 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 900
@@ -102407,62 +102455,62 @@ MonoBehaviour:
     premiumCurrencyType: 1
     premiumAmount: 3
   - freeRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
-    freeRewardText: 2
+    freeRewardText: "2 \u0627\u0633\u06A9\u0646\u0627\u0633"
     freeIsCurrency: 1
     freeCurrencyType: 1
     freeAmount: 2
     premiumRewardIcon: {fileID: 21300000, guid: b7842d6a8b15db747b643ac14d08cd79, type: 3}
-    premiumRewardText: 2000
+    premiumRewardText: "2000 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 2000
   - freeRewardIcon: {fileID: 21300000, guid: 2d8417c4e52b77d4da20eb363c50a704, type: 3}
-    freeRewardText: 1200
+    freeRewardText: "1200 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 1200
     premiumRewardIcon: {fileID: -4942490523738365824, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
-    premiumRewardText: 3
+    premiumRewardText: "3 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 3
   - freeRewardIcon: {fileID: 21300000, guid: 08c9026d3cd122a428698e2be57516f2, type: 3}
-    freeRewardText: 1500
+    freeRewardText: "1500 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 1500
     premiumRewardIcon: {fileID: 21300000, guid: 08c9026d3cd122a428698e2be57516f2, type: 3}
-    premiumRewardText: 2200
+    premiumRewardText: "2200 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 2200
   - freeRewardIcon: {fileID: 21300000, guid: 08c9026d3cd122a428698e2be57516f2, type: 3}
-    freeRewardText: 2000
+    freeRewardText: "2000 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 2000
     premiumRewardIcon: {fileID: -4942490523738365824, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
-    premiumRewardText: 4
+    premiumRewardText: "4 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 4
   - freeRewardIcon: {fileID: 21300000, guid: 08c9026d3cd122a428698e2be57516f2, type: 3}
-    freeRewardText: 2500
+    freeRewardText: "2500 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 2500
     premiumRewardIcon: {fileID: -4942490523738365824, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
-    premiumRewardText: 4
+    premiumRewardText: "4 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 4
   - freeRewardIcon: {fileID: -4942490523738365824, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
-    freeRewardText: 3
+    freeRewardText: "3 \u0627\u0633\u06A9\u0646\u0627\u0633"
     freeIsCurrency: 1
     freeCurrencyType: 1
     freeAmount: 3
     premiumRewardIcon: {fileID: -4942490523738365824, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
-    premiumRewardText: 7
+    premiumRewardText: "7 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 7
@@ -104935,6 +104983,52 @@ CanvasGroup:
   m_Interactable: 1
   m_BlocksRaycasts: 1
   m_IgnoreParentGroups: 0
+--- !u!1 &1812060168
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1812060169}
+  - component: {fileID: 1812060170}
+  m_Layer: 0
+  m_Name: ComingSoon
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1812060169
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1812060168}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 341329695}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1812060170
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1812060168}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1a651365fcec5804aa4ba3b469d3c31c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ComingSoonController
+  comingSoonPanel: {fileID: 1855939913}
+  preferredAnimation: 2
 --- !u!1 &1813044720
 GameObject:
   m_ObjectHideFlags: 0
@@ -107858,7 +107952,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
-  closeButton: {fileID: 0}
+  closeButton: {fileID: 976457513}
   playSounds: 1
   openSoundName: PanelOpen
   closeSoundName: PanelClose
@@ -115554,7 +115648,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
-  closeButton: {fileID: 0}
+  closeButton: {fileID: 30597183}
   playSounds: 1
   openSoundName: PanelOpen
   closeSoundName: PanelClose
@@ -123078,9 +123172,21 @@ PrefabInstance:
       propertyPath: m_fontSize
       value: 47.3
       objectReference: {fileID: 0}
+    - target: {fileID: 5169628300881909321, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
+      propertyPath: m_RaycastTarget
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 5771824945619082568, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
       propertyPath: m_fontSize
       value: 59.35
+      objectReference: {fileID: 0}
+    - target: {fileID: 7543855594433486656, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
+      propertyPath: buyButton
+      value: 
+      objectReference: {fileID: 2091674044}
+    - target: {fileID: 7543855594433486656, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
+      propertyPath: buyButtonText
+      value: 
       objectReference: {fileID: 0}
     - target: {fileID: 7543855594433486656, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
       propertyPath: targetProductId
@@ -123176,6 +123282,28 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 9035065590077956848, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
   m_PrefabInstance: {fileID: 2091674042}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &2091674044 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4272296154933301779, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
+  m_PrefabInstance: {fileID: 2091674042}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &2091674045 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7543855594433486656, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
+  m_PrefabInstance: {fileID: 2091674042}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19683515d17f58146a01c5b8d44d6f39, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProductSlotUI
 --- !u!1 &2092392491
 GameObject:
   m_ObjectHideFlags: 0

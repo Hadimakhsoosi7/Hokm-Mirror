@@ -18,14 +18,60 @@ public class AvatarManager : MonoBehaviour
 
     private void Awake()
     {
-        if (Instance == null) { Instance = this; DontDestroyOnLoad(gameObject); }
-        else Destroy(gameObject);
+        if (Instance == null)
+        {
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
+        }
+        else
+        {
+            Destroy(gameObject);
+        }
+    }
+
+    private void Start()
+    {
+        if (TetraServer.IsOnline)
+        {
+            CheckAndGiveDefaultAvatars();
+        }
+        else
+        {
+            TetraServer.OnLoginToServer += OnLoginSuccess;
+        }
+    }
+
+    private void OnDestroy()
+    {
+        TetraServer.OnLoginToServer -= OnLoginSuccess;
+    }
+
+    private void OnLoginSuccess()
+    {
+        CheckAndGiveDefaultAvatars();
+    }
+
+    public void CheckAndGiveDefaultAvatars()
+    {
+        string ownedStr = TetraServer.ClientFlexData["Inventory"]["Owned"].asStringDef("");
+
+        if (string.IsNullOrEmpty(ownedStr))
+        {
+            Entity avatarEntity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
+
+            avatarEntity.RPC("InitializeDefaultAvatars", (RPCCallBack cb) =>
+            {
+                if (cb.Success && cb.Value == "Success")
+                {
+                    TetraServer.ClientFlexData["Inventory"]["Owned"].asString = "Avatar01,Avatar02,Avatar03,Avatar04";
+                }
+            });
+        }
     }
 
     public bool IsOwned(string avatarKey)
     {
         string ownedStr = TetraServer.ClientFlexData["Inventory"]["Owned"].asStringDef("");
-        
         var ownedList = ownedStr.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
         return ownedList.Contains(avatarKey);
     }
@@ -41,27 +87,25 @@ public class AvatarManager : MonoBehaviour
             if (cb.Success && cb.Value == "Success")
             {
                 string ownedStr = TetraServer.ClientFlexData["Inventory"]["Owned"].asStringDef("");
+
                 if (string.IsNullOrEmpty(ownedStr))
                     TetraServer.ClientFlexData["Inventory"]["Owned"].asString = avatarKey;
                 else if (!ownedStr.Contains(avatarKey))
                     TetraServer.ClientFlexData["Inventory"]["Owned"].asString += "," + avatarKey;
 
-                Debug.Log($"[AvatarManager] Purchase Success: {avatarKey}");
-
                 OnAvatarPurchased?.Invoke(avatarKey);
                 CurrencyManager.Refresh();
 
-                onSuccess?.Invoke(); // <--- اعلام موفقیت به دکمه
+                onSuccess?.Invoke();
             }
             else
             {
-                Debug.LogError($"خرید ناموفق: {cb.Value}");
-                onError?.Invoke(cb.Value); // <--- ارسال ارور سرور به دکمه
+                onError?.Invoke(cb.Value);
             }
         }, avatarKey);
     }
 
     public Sprite GetAvatarSprite(string key) => database.GetSprite(key);
-    
+
     public List<AvatarDatabase.AvatarEntry> GetAllAvatars() => database.Avatars;
 }

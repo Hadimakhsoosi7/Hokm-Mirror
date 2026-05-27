@@ -6,29 +6,40 @@ using Newtonsoft.Json.Linq;
 
 public static class QuickChatManager
 {
-    // دقیقاً طبق عکسی که فرستادی تنظیم شد
     private const string ENTITY_GROUP = "Manager";
     private const string ENTITY_NAME = "QuickChat";
+    private const string CATEGORY_INVENTORY = "Inventory";
+    private const string SUB_CATEGORY_PACKS = "ChatPacks";
+
+    /// <summary>
+    /// بررسی می‌کند که آیا کاربر در حال حاضر اشتراک طلایی دارد یا خیر
+    /// </summary>
+    public static bool IsUserPremium()
+    {
+        // فقط چک می‌کنیم که کلاً دیتای پروفایل لود شده باشه
+        if (TetraServer.ProfileFlexData == null)
+            return false;
+
+        // مستقیم مقدار رو می‌خونیم. اگر کلید وجود نداشته باشه، asIntDef صفر برمی‌گردونه
+        return TetraServer.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) == 1;
+    }
 
     /// <summary>
     /// بررسی می‌کند که آیا بازیکن حق استفاده از این بسته را دارد یا خیر
     /// </summary>
-    public static bool IsPackActive(string packId, bool isPremium)
+    public static bool IsPackActive(string packId, bool isPremiumPack)
     {
-        // اگر بسته رایگان است، همیشه فعال است
-        if (!isPremium) return true;
+        if (!isPremiumPack) return true;
 
-        // خواندن تاریخ انقضا از فلکس دیتای کاربر
-        string expiryString = TetraServer.ClientFlexData["Inventory"]["ChatPacks"][packId].asStringDef("");
+        if (IsUserPremium()) return true;
+
+        string expiryString = TetraServer.ClientFlexData[CATEGORY_INVENTORY][SUB_CATEGORY_PACKS][packId].asStringDef("");
 
         if (string.IsNullOrEmpty(expiryString)) return false;
 
         try
         {
-            // پارس کردن تاریخ با فرمت ISO 8601
             DateTime expiryDate = DateTime.Parse(expiryString, null, System.Globalization.DateTimeStyles.RoundtripKind);
-
-            // اگر تاریخ انقضا از زمان فعلی سرور بزرگتر باشد، یعنی هنوز فعال است
             return expiryDate > TetraServer.ServerTime_utc;
         }
         catch (Exception e)
@@ -38,12 +49,9 @@ public static class QuickChatManager
         }
     }
 
-    /// <summary>
-    /// دریافت تعداد روزهای باقیمانده از اشتراک (برای نمایش روی دکمه‌های UI)
-    /// </summary>
     public static int GetRemainingDays(string packId)
     {
-        string expiryString = TetraServer.ClientFlexData["Inventory"]["ChatPacks"][packId].asStringDef("");
+        string expiryString = TetraServer.ClientFlexData[CATEGORY_INVENTORY][SUB_CATEGORY_PACKS][packId].asStringDef("");
         if (string.IsNullOrEmpty(expiryString)) return 0;
 
         if (DateTime.TryParse(expiryString, null, System.Globalization.DateTimeStyles.RoundtripKind, out DateTime expiryDate))
@@ -54,16 +62,13 @@ public static class QuickChatManager
         return 0;
     }
 
-    /// <summary>
-    /// ارسال درخواست خرید بسته به سرور
-    /// </summary>
-    public static void BuyChatPack(string packId, Action onSuccess, Action<string> onError)
+    public static void BuyChatPack(string packId, Action onSuccess = null, Action<string> onError = null)
     {
         Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
 
         if (entity == null)
         {
-            Debug.LogError($"[QuickChatManager] Entity '{ENTITY_NAME}' not found!");
+            Debug.LogError($"<color=red>[ENTITY ERROR]</color> Could not find entity '{ENTITY_NAME}'.");
             onError?.Invoke("خطا در ارتباط با سرور.");
             return;
         }
@@ -71,44 +76,50 @@ public static class QuickChatManager
         FlexData request = new FlexData();
         request["PackId"].asString = packId;
 
-        // فراخوانی متد BuyChatPack در سرور (که در پیام قبلی نوشتیم)
-        entity.RPC("BuyChatPack", (cb) =>
+        try
         {
-            if (cb.Success)
+            entity.RPC("BuyChatPack", (Action<RPCCallBack>)((cb) =>
             {
-                try
+                if (cb.Success)
                 {
-                    JObject response = JObject.Parse(cb.Value);
-                    string status = response["Status"]?.ToString();
-
-                    if (status == "Success")
+                    try
                     {
-                        // همگام‌سازی فلکس‌دیتا تا مطمئن شویم تاریخ انقضا و موجودی جدید به کلاینت رسیده است
-                        TetraServer.CheckSyncClientFlexData(() =>
+                        JObject response = JObject.Parse(cb.Value);
+                        string status = response["Status"]?.ToString();
+
+                        if (status == "Success")
                         {
-                            // رفرش کردن UI سکه‌ها (چون پول کسر شده)
-                            CurrencyManager.Refresh();
-
-                            // اجرای عملیات موفقیت‌آمیز (مثل باز کردن قفل دکمه‌ها در UI)
-                            onSuccess?.Invoke();
-                        });
+                            TetraServer.CheckSyncClientFlexData(() =>
+                            {
+                                Debug.Log("<color=lime>[SUCCESS]</color> Chat Pack bought successfully!");
+                                if (CurrencyManager.IsInitialized) CurrencyManager.Refresh();
+                                onSuccess?.Invoke();
+                            });
+                        }
+                        else
+                        {
+                            string errorMsg = response["Message"]?.ToString() ?? "خطای نامشخص از سمت سرور.";
+                            Debug.LogError($"<color=red>[SERVER ERROR]</color> {errorMsg}");
+                            onError?.Invoke(errorMsg);
+                        }
                     }
-                    else
+                    catch (Exception ex)
                     {
-                        string errorMsg = response["Message"]?.ToString() ?? "خطای نامشخص از سمت سرور.";
-                        onError?.Invoke(errorMsg);
+                        Debug.LogError($"<color=red>[CRASH]</color> Parse error: {ex.Message}");
+                        onError?.Invoke("خطا در پردازش اطلاعات سرور.");
                     }
                 }
-                catch (Exception ex)
+                else
                 {
-                    Debug.LogError($"[QuickChatManager] Parse error: {ex.Message}");
-                    onError?.Invoke("خطا در پردازش اطلاعات سرور.");
+                    Debug.LogError($"<color=red>[SERVER ERROR]</color> Connection failed.");
+                    onError?.Invoke("قطعی ارتباط با سرور.");
                 }
-            }
-            else
-            {
-                onError?.Invoke("قطعی ارتباط با سرور.");
-            }
-        }, request);
+            }), request);
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"<color=red>[CRASH]</color> RPC failed: {e.Message}");
+            onError?.Invoke("خطا در ارسال درخواست به سرور.");
+        }
     }
 }

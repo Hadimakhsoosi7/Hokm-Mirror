@@ -60,7 +60,6 @@ public class ProfileUI : MonoBehaviour
         if (initialized) return;
         initialized = true;
 
-        Debug.Log("[ProfileUI] Initializing ProfileManager...");
         ProfileManager.Initialize("Player", avatarKey);
         RefreshAll();
     }
@@ -73,10 +72,6 @@ public class ProfileUI : MonoBehaviour
         if (!string.IsNullOrEmpty(key))
             UpdateAvatarUI(key);
     }
-
-    // ═══════════════════════════════════
-    //  Nickname
-    // ═══════════════════════════════════
 
     private void OnNicknameConfirm()
     {
@@ -91,17 +86,9 @@ public class ProfileUI : MonoBehaviour
             nicknameText.text = nickname;
     }
 
-    // ═══════════════════════════════════
-    //  Avatar
-    // ═══════════════════════════════════
-
     private void UpdateAvatarUI(string key)
     {
-        if (string.IsNullOrEmpty(key))
-        {
-            Debug.LogWarning("[ProfileUI] Avatar key is empty!");
-            return;
-        }
+        if (string.IsNullOrEmpty(key)) return;
 
         if (avatarImage != null && avatarDatabase != null)
         {
@@ -109,11 +96,6 @@ public class ProfileUI : MonoBehaviour
             if (sprite != null)
             {
                 avatarImage.sprite = sprite;
-                Debug.Log($"[ProfileUI] ✅ Avatar displayed → {key}");
-            }
-            else
-            {
-                Debug.LogWarning($"[ProfileUI] ❌ Sprite NOT found for key: {key}");
             }
         }
     }
