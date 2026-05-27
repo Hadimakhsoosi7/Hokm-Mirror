@@ -10,8 +10,9 @@ public static class ProgressManager
 
     public static bool IsInitialized { get; private set; }
 
-    public static int XP => TetraServer.ClientFlexData["Progress"]["XP"].asIntDef(0);
-    public static int Trophy => TetraServer.ClientFlexData["Progress"]["Trophy"].asIntDef(0);
+    // 🟢 تغییر یافت: خواندن از ProfileFlexData
+    public static int XP => TetraServer.ProfileFlexData["Progress"]["XP"].asIntDef(0);
+    public static int Trophy => TetraServer.ProfileFlexData["Progress"]["Trophy"].asIntDef(0);
 
     // اضافه شدن دسترسی سریع به لول فعلی
     public static int CurrentLevel => GetLevelFromTotalXP(XP);
@@ -20,8 +21,9 @@ public static class ProgressManager
     {
         if (IsInitialized) return;
 
-        TetraServer.ClientFlexData["Progress"].OnChange -= HandleProgressChange;
-        TetraServer.ClientFlexData["Progress"].OnChange += HandleProgressChange;
+        // 🟢 تغییر یافت: ثبت رویداد روی ProfileFlexData
+        TetraServer.ProfileFlexData["Progress"].OnChange -= HandleProgressChange;
+        TetraServer.ProfileFlexData["Progress"].OnChange += HandleProgressChange;
 
         IsInitialized = true;
         Debug.Log("[ProgressManager] Initialized and listening to Progress changes.");
@@ -41,7 +43,8 @@ public static class ProgressManager
 
     public static void Refresh(Action onComplete = null)
     {
-        TetraServer.CheckSyncClientFlexData(() =>
+        // 🟢 تغییر یافت: سینک کردن ProfileFlexData
+        TetraServer.CheckSyncProfileFlexData(() =>
         {
             OnXpChanged?.Invoke(XP);
             OnTrophyChanged?.Invoke(Trophy);
@@ -74,6 +77,4 @@ public static class ProgressManager
         }
         return level;
     }
-
-    
 }

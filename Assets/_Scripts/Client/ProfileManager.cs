@@ -12,7 +12,7 @@ public static class ProfileManager
 
     private const string AVATAR_CATEGORY = "Avatar";
     private const string SELECTED_AVATAR_KEY = "SelectedAvatar";
-    
+
     private const string INVENTORY_CATEGORY = "Inventory";
     private const string OWNED_KEY = "Owned";
 
@@ -47,8 +47,24 @@ public static class ProfileManager
             OnNicknameChanged?.Invoke(Nickname);
             OnAvatarChanged?.Invoke(CurrentAvatarKey);
 
+            // 🟢 ۱. ارسال اطلاعات تازه به سرور به محض ورود به بازی
+            SyncPublicProfile();
+
+            // 🟢 ۲. گوش دادن به تغییرات کاپ و اکس‌پی تا بعد از هر بازی پروفایل عمومی آپدیت شود
+            ProgressManager.OnXpChanged -= HandleProgressChanged;
+            ProgressManager.OnXpChanged += HandleProgressChanged;
+
+            ProgressManager.OnTrophyChanged -= HandleProgressChanged;
+            ProgressManager.OnTrophyChanged += HandleProgressChanged;
+
             Debug.Log($"[ProfileManager] Initialized successfully. Current Avatar: {CurrentAvatarKey}");
         });
+    }
+
+    // 🟢 متد جدید برای هندل کردن تغییرات پیشرفت و آپدیت پروفایل عمومی
+    private static void HandleProgressChanged(int newValue)
+    {
+        SyncPublicProfile();
     }
 
     public static void SetNickname(string newName)
@@ -75,7 +91,7 @@ public static class ProfileManager
         // ۱. اول آواتار جدید را در دیتای شخصی (Client) خودمان ذخیره می‌کنیم
         TetraServer.ClientFlexData[AVATAR_CATEGORY][SELECTED_AVATAR_KEY].asString = avatarKey;
 
-        // ۲. حالا پکیج کامل (آواتار جدید + تروفی فعلی + اکس‌پی فعلی) را می‌سازیم و می‌فرستیم
+        // ۲. پکیج کامل را برای شبکه می‌سازیم و می‌فرستیم
         SyncPublicProfile();
 
         OnAvatarChanged?.Invoke(avatarKey);
@@ -91,7 +107,7 @@ public static class ProfileManager
         if (avatarKey == "Avatar01" || avatarKey == "avatar_01") return true;
 
         string ownedAvatars = TetraServer.ClientFlexData[INVENTORY_CATEGORY][OWNED_KEY].asStringDef("");
-        
+
         var ownedList = ownedAvatars.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
         if (ownedList.Any(x => x.Equals(avatarKey, StringComparison.OrdinalIgnoreCase))) return true;
 
@@ -121,14 +137,18 @@ public static class ProfileManager
         {
             FlexData publicData = new FlexData();
 
-            // ۱. دسته‌بندی اطلاعات ظاهری (آواتار)
+            // ۱. دسته‌بندی اطلاعات ظاهری
             publicData["Appearance"]["Selected"].asString = CurrentAvatarKey;
 
-            // ۲. دسته‌بندی اطلاعات پیشرفت و آمار (تروفی و اکس‌پی)
+            // ۲. دسته‌بندی اطلاعات پیشرفت 
             publicData["Stats"]["Trophy"].asInt = ProgressManager.Trophy;
             publicData["Stats"]["XP"].asInt = ProgressManager.XP;
 
-            // کل این پکیجِ ساختاریافته را به عنوان دیتای عمومی می‌فرستیم
+            // 🟢 ۳. اضافه کردن آمار تعداد بازی و برد از روی پروفایل
+            publicData["Stats"]["TotalGames"].asInt = TetraServer.ProfileFlexData["Stats"]["TotalGames"].asIntDef(0);
+            publicData["Stats"]["TotalWins"].asInt = TetraServer.ProfileFlexData["Stats"]["TotalWins"].asIntDef(0);
+
+            // کل این پکیج به عنوان دیتای عمومی فرستاده می‌شود
             TetraServer.SetAvatar(publicData);
         }
         catch (Exception e)

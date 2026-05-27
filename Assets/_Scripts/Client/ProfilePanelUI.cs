@@ -22,6 +22,11 @@ public class ProfilePanelUI : MonoBehaviour
     [SerializeField] private RTLTextMeshPro uniqueIdText;
     [SerializeField] private RTLTextMeshPro levelText;
     [SerializeField] private RTLTextMeshPro trophyText;
+
+    // 🟢 متغیرهای جدید برای آمار بازی‌ها
+    [SerializeField] private RTLTextMeshPro totalGamesText;
+    [SerializeField] private RTLTextMeshPro totalWinsText;
+
     [SerializeField] private Image avatarImage;
 
     [Header("Buttons")]
@@ -71,6 +76,11 @@ public class ProfilePanelUI : MonoBehaviour
         SetAvatar(ProfileManager.CurrentAvatarKey);
 
         SetProgress(ProgressManager.CurrentLevel, ProgressManager.Trophy);
+
+        // 🟢 خواندن آمار خودمان از پروفایل
+        int totalGames = TetraServer.ProfileFlexData["Stats"]["TotalGames"].asIntDef(0);
+        int totalWins = TetraServer.ProfileFlexData["Stats"]["TotalWins"].asIntDef(0);
+        SetStats(totalGames, totalWins);
 
         RefreshButtons(FriendState.NotRelate, true);
         profilePanel.SetActive(true);
@@ -135,6 +145,17 @@ public class ProfilePanelUI : MonoBehaviour
         SetUniqueId(uniqueId);
         SetAvatarFromFlexData(avatarData);
         SetProgress(level, trophy);
+
+        // 🟢 استخراج آمار از دیتای دریافتی لیدربورد
+        int totalGames = 0;
+        int totalWins = 0;
+        if (avatarData != null)
+        {
+            totalGames = avatarData["Stats"]["TotalGames"].asIntDef(0);
+            totalWins = avatarData["Stats"]["TotalWins"].asIntDef(0);
+        }
+        SetStats(totalGames, totalWins);
+
         RefreshButtons(state, false);
 
         profilePanel.SetActive(true);
@@ -284,17 +305,33 @@ public class ProfilePanelUI : MonoBehaviour
             trophyText.text = trophy.ToString("N0");
     }
 
+    // 🟢 متد جدید برای تنظیم متن‌های مربوط به برد و بازی
+    private void SetStats(int totalGames, int totalWins)
+    {
+        if (totalGamesText != null)
+            totalGamesText.text = totalGames.ToString("N0");
+
+        if (totalWinsText != null)
+            totalWinsText.text = totalWins.ToString("N0");
+    }
+
     private void SetProgressFromAccountInfo(AccountInfo info)
     {
         if (info == null || info.Avatar == null) return;
 
         int level = 1;
         int trophy = 0;
+        int totalGames = 0;
+        int totalWins = 0;
 
         try
         {
             trophy = info.Avatar["Stats"]["Trophy"].asIntDef(0);
             int xp = info.Avatar["Stats"]["XP"].asIntDef(0);
+
+            // 🟢 گرفتن اطلاعات آمار
+            totalGames = info.Avatar["Stats"]["TotalGames"].asIntDef(0);
+            totalWins = info.Avatar["Stats"]["TotalWins"].asIntDef(0);
 
             level = ProgressManager.GetLevelFromTotalXP(xp);
         }
@@ -304,6 +341,7 @@ public class ProfilePanelUI : MonoBehaviour
         }
 
         SetProgress(level, trophy);
+        SetStats(totalGames, totalWins);
     }
 
     private void SetAvatarFromAccountInfo(AccountInfo info)

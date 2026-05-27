@@ -20,7 +20,7 @@ public class ProfileButton : MonoBehaviour
 
     private bool useRawData;
     private string rawAccountId;
-    private string rawUniqueId; // <--- متغیر جدید برای ذخیره UniqueId
+    private string rawUniqueId;
     private string rawNickname;
     private FlexData rawAvatar;
     private int rawLevel;
@@ -81,24 +81,20 @@ public class ProfileButton : MonoBehaviour
         if (row == null) return;
 
         rawAccountId = row.AccountId;
-        rawUniqueId = row.UniqueId; // <--- گرفتن UniqueId از ردیف لیدربورد
+        rawUniqueId = row.UniqueId;
         rawNickname = row.Nickname;
 
-        // تروفی (کاپ) همان Score در ردیف لیدربورد است
         rawTrophy = row.Score;
-        rawLevel = 1; // مقدار پیش‌فرض
+        rawLevel = 1;
 
-        // سیستم هوشمند پارس کردن دیتای آواتار و استخراج لول
         if (!string.IsNullOrEmpty(row.AvatarFlexData) && row.AvatarFlexData != "{}" && row.AvatarFlexData != "null")
         {
             try
             {
                 if (row.AvatarFlexData.Trim().StartsWith("{"))
                 {
-                    // 🟢 فرمت جدید: دیتای جیسون را کامل به FlexData تبدیل می‌کنیم
                     rawAvatar = FlexData.Parse(row.AvatarFlexData);
 
-                    // استخراج لول از روی XP
                     int xp = rawAvatar["Stats"]["XP"].asIntDef(0);
                     if (xp > 0)
                     {
@@ -107,7 +103,6 @@ public class ProfileButton : MonoBehaviour
                 }
                 else
                 {
-                    // 🟠 فرمت قدیمی: سرور فقط یک اسم فرستاده است
                     rawAvatar = new FlexData();
                     rawAvatar["Appearance"]["Selected"].asString = row.AvatarFlexData.Trim();
                 }
@@ -140,7 +135,6 @@ public class ProfileButton : MonoBehaviour
         }
         else if (useRawData)
         {
-            // <--- پاس دادن rawUniqueId به عنوان پارامتر دوم
             ProfilePanelUI.Instance.ShowLeaderboardProfile(rawAccountId, rawUniqueId, rawNickname, rawAvatar, cachedState, rawLevel, rawTrophy);
         }
         else

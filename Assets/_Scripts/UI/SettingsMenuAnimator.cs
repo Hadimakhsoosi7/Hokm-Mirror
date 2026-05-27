@@ -29,6 +29,10 @@ public class SettingsMenuAnimator : MonoBehaviour
     private Vector3 surrenderOriginalPos;
     private Vector3 closedPos;
 
+    // کلیدهای اختصاصی برای ذخیره تنظیمات در گیم‌سین (مستقل از سین اصلی)
+    private const string GameMusicPref = "GameScene_MusicMuted";
+    private const string GameSFXPref = "GameScene_SFXMuted";
+
     void Start()
     {
         musicOriginalPos = musicButton.localPosition;
@@ -44,7 +48,10 @@ public class SettingsMenuAnimator : MonoBehaviour
         sfxButton.localScale = Vector3.zero;
         surrenderButton.localScale = Vector3.zero;
 
-        // تنظیم آیکون‌های اولیه در شروع بازی (بر اساس وضعیت منیجر صدا)
+        // لود کردن تنظیمات ذخیره شده برای این سین در ابتدای بازی
+        LoadAudioPreferences();
+
+        // تنظیم آیکون‌های اولیه
         UpdateAudioIcons();
     }
 
@@ -88,6 +95,10 @@ public class SettingsMenuAnimator : MonoBehaviour
         {
             HokmAudioManager.Instance.ToggleMusic();
             UpdateAudioIcons();
+
+            // ذخیره وضعیت جدید موزیک در پلیرپرفز (1 = قطع، 0 = وصل)
+            PlayerPrefs.SetInt(GameMusicPref, HokmAudioManager.Instance.IsMusicMuted ? 1 : 0);
+            PlayerPrefs.Save();
         }
     }
 
@@ -97,6 +108,31 @@ public class SettingsMenuAnimator : MonoBehaviour
         {
             HokmAudioManager.Instance.ToggleSFX();
             UpdateAudioIcons();
+
+            // ذخیره وضعیت جدید افکت صوتی در پلیرپرفز (1 = قطع، 0 = وصل)
+            PlayerPrefs.SetInt(GameSFXPref, HokmAudioManager.Instance.IsSFXMuted ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+    }
+
+    // متد اختصاصی برای لود کردن وضعیت ذخیره‌شده
+    private void LoadAudioPreferences()
+    {
+        if (HokmAudioManager.Instance == null) return;
+
+        // خواندن تنظیمات (اگر ذخیره نشده بود، پیش‌فرض 0 یعنی وصل بودن صدا است)
+        bool isMusicMutedPref = PlayerPrefs.GetInt(GameMusicPref, 0) == 1;
+        bool isSfxMutedPref = PlayerPrefs.GetInt(GameSFXPref, 0) == 1;
+
+        // اگر وضعیت منیجر با وضعیت ذخیره‌شده یکی نبود، آن را تغییر می‌دهیم
+        if (HokmAudioManager.Instance.IsMusicMuted != isMusicMutedPref)
+        {
+            HokmAudioManager.Instance.ToggleMusic();
+        }
+
+        if (HokmAudioManager.Instance.IsSFXMuted != isSfxMutedPref)
+        {
+            HokmAudioManager.Instance.ToggleSFX();
         }
     }
 
