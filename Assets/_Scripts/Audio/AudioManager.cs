@@ -4,7 +4,14 @@ public class HokmAudioManager : MonoBehaviour
 {
     public static HokmAudioManager Instance { get; private set; }
 
-    [Header("Audio Clips")]
+    [Header("Audio Sources")]
+    [SerializeField] private AudioSource sfxSource;
+    [SerializeField] private AudioSource musicSource;
+
+    [Header("Music")]
+    [SerializeField] private AudioClip gameplayBGM;
+
+    [Header("Audio Clips (SFX)")]
     [SerializeField] private AudioClip cardDealSound;
     [SerializeField] private AudioClip cardPlaySound;
     [SerializeField] private AudioClip cardCut1Sound; // برش اول
@@ -17,7 +24,9 @@ public class HokmAudioManager : MonoBehaviour
     [SerializeField] private AudioClip winSound;
     [SerializeField] private AudioClip loseSound;
 
-    private AudioSource audioSource;
+    // متغیرهایی برای ذخیره وضعیت فعلی صدا
+    public bool IsMusicMuted { get; private set; } = false;
+    public bool IsSFXMuted { get; private set; } = false;
 
     private void Awake()
     {
@@ -28,16 +37,52 @@ public class HokmAudioManager : MonoBehaviour
         }
         Instance = this;
 
-        audioSource = GetComponent<AudioSource>();
-        if (audioSource == null)
-        {
-            audioSource = gameObject.AddComponent<AudioSource>();
-        }
+        // ساخت AudioSource ها به صورت خودکار اگر در ادیتور اختصاص داده نشده باشند
+        if (sfxSource == null) sfxSource = gameObject.AddComponent<AudioSource>();
+        if (musicSource == null) musicSource = gameObject.AddComponent<AudioSource>();
 
-        audioSource.playOnAwake = false;
-        audioSource.volume = 1f;
-        audioSource.spatialBlend = 0f;
+        sfxSource.playOnAwake = false;
+
+        musicSource.loop = true;
+        musicSource.playOnAwake = false;
     }
+
+    private void Start()
+    {
+        // پخش موسیقی پس‌زمینه در شروع بازی
+        PlayBGM();
+    }
+
+    private void PlayBGM()
+    {
+        if (gameplayBGM != null && musicSource != null)
+        {
+            musicSource.clip = gameplayBGM;
+            musicSource.Play();
+        }
+    }
+
+    // --- توابع کنترل از طریق دکمه‌های UI ---
+
+    public void ToggleMusic()
+    {
+        IsMusicMuted = !IsMusicMuted;
+        if (musicSource != null)
+        {
+            musicSource.mute = IsMusicMuted;
+        }
+    }
+
+    public void ToggleSFX()
+    {
+        IsSFXMuted = !IsSFXMuted;
+        if (sfxSource != null)
+        {
+            sfxSource.mute = IsSFXMuted;
+        }
+    }
+
+    // --- توابع پخش افکت‌های صوتی ---
 
     public void PlayCardDeal() => PlaySound(cardDealSound);
     public void PlayCardPlay() => PlaySound(cardPlaySound);
@@ -47,7 +92,7 @@ public class HokmAudioManager : MonoBehaviour
         else if (cutLevel == 2) PlaySound(cardCut2Sound);
         else if (cutLevel >= 3) PlaySound(cardCut3Sound);
     }
-    public void PlayTrickEnd() => PlaySound(trickEndSound); 
+    public void PlayTrickEnd() => PlaySound(trickEndSound);
     public void PlayTrumpSelected() => PlaySound(trumpSelectedSound);
     public void PlayRoundStart() => PlaySound(roundStartSound);
     public void PlayRoundEnd() => PlaySound(roundEndSound);
@@ -56,9 +101,10 @@ public class HokmAudioManager : MonoBehaviour
 
     private void PlaySound(AudioClip clip)
     {
-        if (clip != null && audioSource != null)
+        // فقط در صورتی پخش کن که SFX قطع نباشد
+        if (clip != null && sfxSource != null && !IsSFXMuted)
         {
-            audioSource.PlayOneShot(clip, 1f);
+            sfxSource.PlayOneShot(clip, 1f);
         }
     }
 }
