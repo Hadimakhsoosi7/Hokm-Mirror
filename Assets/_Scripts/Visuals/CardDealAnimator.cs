@@ -7,9 +7,12 @@ using UnityEngine.Splines;
 
 public class CardDealAnimator : MonoBehaviour
 {
+    // 🟢 اضافه شدن متغیر برای سیستم تترا
+    public bool IsCatchingUp { get; set; } = false;
+
     [Header("=== DEBUG ===")]
     [SerializeField] private bool debugShowAllFaceUp = false;
-    
+
     [Header("References")]
     [SerializeField] private CardSpriteData cardSpriteData;
     [SerializeField] private CardView cardPrefab;
@@ -63,11 +66,18 @@ public class CardDealAnimator : MonoBehaviour
         target.offsetMax = new Vector2(target.offsetMax.x, 0);
     }
 
+    private void Awake()
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            _handCards[i] = new List<CardView>();
+        }
+    }
+
+    // 🟢 ۲. متد اینیشیالایز رو به این شکل تغییر بده (خط New کردن رو ازش حذف کن)
     public void Initialize(int localPlayerIndex)
     {
         _localPlayerIndex = localPlayerIndex;
-        for (int i = 0; i < 4; i++)
-            _handCards[i] = new List<CardView>();
     }
 
     private int ToSeatIndex(int playerIndex)
@@ -105,11 +115,19 @@ public class CardDealAnimator : MonoBehaviour
         SplineContainer spline = handSplines[seat];
         bool isLocalPlayer = (playerIndex == _localPlayerIndex);
 
+        // 🟢 زمان‌ها در حالت CatchingUp صفر می‌شوند
+        float currentDealDuration = IsCatchingUp ? 0f : dealDuration;
+
         for (int i = 0; i < cards.Count; i++)
         {
             var card = cards[i];
             CardView cv = Instantiate(cardPrefab, parent);
             if (cv == null) continue;
+
+            if (cv.GetComponent<CanvasGroup>() == null)
+            {
+                cv.gameObject.AddComponent<CanvasGroup>();
+            }
 
             RectTransform rt = cv.GetComponent<RectTransform>();
             ResetAnchorsForAnimation(rt);
@@ -133,19 +151,35 @@ public class CardDealAnimator : MonoBehaviour
             float targetRot = GetCardRotation(worldTangent, seat);
             Vector3 localTarget = parent.InverseTransformPoint(worldTarget);
 
-            LeanTween.moveLocal(cv.gameObject, localTarget, dealDuration).setEase(dealEase);
-            LeanTween.scale(cv.gameObject, Vector3.one, dealDuration).setEase(dealEase);
-            LeanTween.rotateZ(cv.gameObject, targetRot, dealDuration).setEase(dealEase);
+            if (IsCatchingUp)
+            {
+                // در فست فوروارد، مستقیماً کارت را در نقطه نهایی قرار می‌دهیم (بدون اشغال ظرفیت Tween)
+                cv.transform.localPosition = localTarget;
+                cv.transform.localScale = Vector3.one;
+                cv.transform.localRotation = Quaternion.Euler(0, 0, targetRot);
+            }
+            else
+            {
+                // انیمیشن نرمال
+                LeanTween.moveLocal(cv.gameObject, localTarget, dealDuration).setEase(dealEase);
+                LeanTween.scale(cv.gameObject, Vector3.one, dealDuration).setEase(dealEase);
+                LeanTween.rotateZ(cv.gameObject, targetRot, dealDuration).setEase(dealEase);
 
-            HokmAudioManager.Instance?.PlayCardDeal();
+                HokmAudioManager.Instance?.PlayCardDeal();
+                yield return new WaitForSeconds(delayBetweenCards);
+            }
 
-            yield return new WaitForSeconds(delayBetweenCards);
+            if (!IsCatchingUp)
+            {
+                HokmAudioManager.Instance?.PlayCardDeal();
+                yield return new WaitForSeconds(delayBetweenCards);
+            }
         }
 
-        float remainingTime = dealDuration - delayBetweenCards;
-        if (remainingTime > 0)
+        if (!IsCatchingUp)
         {
-            yield return new WaitForSeconds(remainingTime);
+            float remainingTime = dealDuration - delayBetweenCards;
+            if (remainingTime > 0) yield return new WaitForSeconds(remainingTime);
         }
 
         yield return RepositionHand(playerIndex);
@@ -160,8 +194,7 @@ public class CardDealAnimator : MonoBehaviour
         SplineContainer spline = handSplines[seat];
         List<CardView> hand = _handCards[playerIndex];
 
-        float animDuration = 0.35f;
-
+        float animDuration = IsCatchingUp ? 0f : 0.35f; // 🟢 بدون تأخیر در فست‌فوروارد
         float[] ts = CalculateSplineTs(playerIndex);
 
         for (int i = 0; i < hand.Count; i++)
@@ -169,7 +202,6 @@ public class CardDealAnimator : MonoBehaviour
             if (hand[i] == null || hand[i].gameObject == null) continue;
 
             LeanTween.cancel(hand[i].gameObject);
-
             hand[i].transform.SetSiblingIndex(i);
 
             float t = ts[i];
@@ -178,12 +210,21 @@ public class CardDealAnimator : MonoBehaviour
 
             float targetRot = GetCardRotation(worldTangent, seat);
 
-            LeanTween.move(hand[i].gameObject, worldTarget, animDuration).setEase(LeanTweenType.easeOutQuint);
-            LeanTween.rotateZ(hand[i].gameObject, targetRot, animDuration).setEase(LeanTweenType.easeOutQuint);
-            LeanTween.scale(hand[i].gameObject, Vector3.one, animDuration).setEase(LeanTweenType.easeOutQuint);
+            if (IsCatchingUp)
+            {
+                hand[i].transform.position = worldTarget;
+                hand[i].transform.rotation = Quaternion.Euler(0, 0, targetRot);
+                hand[i].transform.localScale = Vector3.one;
+            }
+            else
+            {
+                LeanTween.move(hand[i].gameObject, worldTarget, animDuration).setEase(LeanTweenType.easeOutQuint);
+                LeanTween.rotateZ(hand[i].gameObject, targetRot, animDuration).setEase(LeanTweenType.easeOutQuint);
+                LeanTween.scale(hand[i].gameObject, Vector3.one, animDuration).setEase(LeanTweenType.easeOutQuint);
+            }
         }
 
-        yield return new WaitForSeconds(animDuration);
+        if (!IsCatchingUp) yield return new WaitForSeconds(animDuration);
 
         if (playerIndex == _localPlayerIndex)
         {
@@ -196,7 +237,6 @@ public class CardDealAnimator : MonoBehaviour
         int seat = ToSeatIndex(playerIndex);
         SplineContainer spline = handSplines[seat];
         List<CardView> hand = _handCards[playerIndex];
-
         float[] ts = CalculateSplineTs(playerIndex);
 
         for (int i = 0; i < hand.Count; i++)
@@ -228,7 +268,10 @@ public class CardDealAnimator : MonoBehaviour
         _tableCards.Add(interaction.gameObject);
         interaction.transform.SetAsLastSibling();
 
-        interaction.AnimateToTable(slot.position, slot.eulerAngles.z, 0.3f, () =>
+        // 🟢 اگر در فست‌فوروارد بودیم زمان انیمیشن روی میز رفتن هم 0 می‌شود
+        float duration = IsCatchingUp ? 0f : 0.3f;
+
+        interaction.AnimateToTable(slot.position, slot.eulerAngles.z, duration, () =>
         {
             StartCoroutine(RepositionHand(_localPlayerIndex));
         });
@@ -236,7 +279,6 @@ public class CardDealAnimator : MonoBehaviour
         OnLocalCardPlayed?.Invoke(card);
     }
 
-    // 🔴 آپدیت اتصال به UIShakeTest 🔴
     public void PlayRemoteCard(int playerIndex, Card card, bool flipToFaceUp = true, int cutLevel = 0)
     {
         Transform slot = GetTableSlot(playerIndex);
@@ -275,43 +317,51 @@ public class CardDealAnimator : MonoBehaviour
 
         LeanTween.cancel(cardObj);
 
-        if (cutLevel == 0)
+        // 🟢 منطق فست‌فوروارد
+        if (IsCatchingUp)
         {
-            LeanTween.move(cardObj, slot.position, 0.3f).setEaseOutQuad();
-            LeanTween.rotateZ(cardObj, slot.eulerAngles.z, 0.2f).setEaseOutQuad();
-            LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
+            cardObj.transform.position = slot.position;
+            cardObj.transform.eulerAngles = new Vector3(0, 0, slot.eulerAngles.z);
+            cardObj.transform.localScale = Vector3.one;
         }
         else
         {
-            float moveDuration = cutLevel == 1 ? 0.2f : 0.15f;
-            float targetScale = cutLevel == 1 ? 1.3f : 1.5f;
-
-            LeanTween.move(cardObj, slot.position, moveDuration).setEaseOutQuad().setOnComplete(() =>
+            if (cutLevel == 0)
             {
-                LeanTween.scale(cardObj, Vector3.one * targetScale, 0.1f).setEaseOutQuad().setOnComplete(() =>
+                LeanTween.move(cardObj, slot.position, 0.3f).setEaseOutQuad();
+                LeanTween.rotateZ(cardObj, slot.eulerAngles.z, 0.2f).setEaseOutQuad();
+                LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
+            }
+            else
+            {
+                float moveDuration = cutLevel == 1 ? 0.2f : 0.15f;
+                float targetScale = cutLevel == 1 ? 1.3f : 1.5f;
+
+                LeanTween.move(cardObj, slot.position, moveDuration).setEaseOutQuad().setOnComplete(() =>
                 {
-                    LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutBounce();
+                    LeanTween.scale(cardObj, Vector3.one * targetScale, 0.1f).setEaseOutQuad().setOnComplete(() =>
+                    {
+                        LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutBounce();
+                    });
+
+                    if (UIShakeTest.Instance != null)
+                    {
+                        float shakeIntensity = cutLevel == 1 ? 1.0f : (cutLevel == 2 ? 1.5f : 2.0f);
+                        UIShakeTest.Instance.PlayShake(shakeIntensity);
+                    }
                 });
 
-                // 🔴 فراخوانی لرزش از UIShakeTest با شدت متغیر 🔴
-                if (UIShakeTest.Instance != null)
-                {
-                    float shakeIntensity = cutLevel == 1 ? 1.0f : (cutLevel == 2 ? 1.5f : 2.0f);
-                    UIShakeTest.Instance.PlayShake(shakeIntensity);
-                }
-            });
-
-            LeanTween.rotateZ(cardObj, slot.eulerAngles.z, moveDuration).setEaseOutQuad();
-            LeanTween.scale(cardObj, Vector3.one, moveDuration).setEaseOutQuad();
+                LeanTween.rotateZ(cardObj, slot.eulerAngles.z, moveDuration).setEaseOutQuad();
+                LeanTween.scale(cardObj, Vector3.one, moveDuration).setEaseOutQuad();
+            }
         }
 
         StartCoroutine(RepositionHand(playerIndex));
     }
 
-    // 🔴 آپدیت اتصال به UIShakeTest 🔴
     public void ApplyLocalCutImpact(Card card, int cutLevel)
     {
-        if (cutLevel <= 0) return;
+        if (cutLevel <= 0 || IsCatchingUp) return; // 🟢 در فست فوروارد هیچ شیک و افکتی نداریم
 
         GameObject cardObj = null;
         foreach (var tc in _tableCards)
@@ -334,7 +384,6 @@ public class CardDealAnimator : MonoBehaviour
             });
         }
 
-        // 🔴 فراخوانی لرزش از UIShakeTest با شدت متغیر 🔴
         if (UIShakeTest.Instance != null)
         {
             float shakeIntensity = cutLevel == 1 ? 1.0f : (cutLevel == 2 ? 1.5f : 2.0f);
@@ -349,6 +398,15 @@ public class CardDealAnimator : MonoBehaviour
 
     private IEnumerator CollectCardsRoutine(Vector3 targetPosition, Action onComplete, float delay)
     {
+        // 🟢 در حالت فست فوروارد بلافاصله میز پاک می‌شود و به مرحله بعد می‌رویم
+        if (IsCatchingUp)
+        {
+            foreach (var obj in _tableCards) if (obj != null) Destroy(obj);
+            _tableCards.Clear();
+            onComplete?.Invoke();
+            yield break;
+        }
+
         yield return new WaitForSeconds(delay * 0.7f);
 
         int cardsCount = _tableCards.Count;
@@ -415,6 +473,13 @@ public class CardDealAnimator : MonoBehaviour
 
     private IEnumerator ClearTableCardsRoutine(float delay)
     {
+        if (IsCatchingUp)
+        {
+            foreach (var obj in _tableCards) if (obj != null) Destroy(obj);
+            _tableCards.Clear();
+            yield break;
+        }
+
         yield return new WaitForSeconds(delay);
         foreach (var obj in _tableCards)
         {
@@ -524,7 +589,7 @@ public class CardDealAnimator : MonoBehaviour
     {
         _isLocalTurn = false;
         _playableCardIds.Clear();
-        
+
         for (int i = 0; i < 4; i++)
         {
             if (_handCards[i] == null) continue;
@@ -650,7 +715,9 @@ public class CardDealAnimator : MonoBehaviour
                 interaction.SetPlayable(false);
                 interaction.Deselect();
 
-                interaction.AnimateToTable(slot.position, slot.eulerAngles.z, 0.3f, () =>
+                // 🟢 منطق فست‌فوروارد
+                float duration = IsCatchingUp ? 0f : 0.3f;
+                interaction.AnimateToTable(slot.position, slot.eulerAngles.z, duration, () =>
                 {
                     Destroy(interaction);
                 });
@@ -659,9 +726,19 @@ public class CardDealAnimator : MonoBehaviour
             {
                 GameObject cardObj = target.gameObject;
                 LeanTween.cancel(cardObj);
-                LeanTween.move(cardObj, slot.position, 0.3f).setEaseOutQuad();
-                LeanTween.rotateZ(cardObj, slot.eulerAngles.z, 0.2f).setEaseOutQuad();
-                LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
+
+                if (IsCatchingUp)
+                {
+                    cardObj.transform.position = slot.position;
+                    cardObj.transform.eulerAngles = new Vector3(0, 0, slot.eulerAngles.z);
+                    cardObj.transform.localScale = Vector3.one;
+                }
+                else
+                {
+                    LeanTween.move(cardObj, slot.position, 0.3f).setEaseOutQuad();
+                    LeanTween.rotateZ(cardObj, slot.eulerAngles.z, 0.2f).setEaseOutQuad();
+                    LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
+                }
             }
         }
 

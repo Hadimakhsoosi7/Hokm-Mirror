@@ -10,7 +10,19 @@ public class TurnTimerManager : MonoBehaviour
     {
         get
         {
-            if (_i == null) Debug.LogError("[TurnTimerManager] Instance is NULL!");
+            if (_i == null)
+            {
+                // ۱. اول می‌گرده تو صحنه پیداش می‌کنه (حتی اگه Awake هنوز اجرا نشده باشه)
+                _i = FindObjectOfType<TurnTimerManager>();
+
+                // ۲. اگر واقعاً تو صحنه نبود، یکی همون لحظه می‌سازه تا بازی کرش نکنه!
+                if (_i == null)
+                {
+                    GameObject go = new GameObject("[Auto] TurnTimerManager");
+                    _i = go.AddComponent<TurnTimerManager>();
+                    Debug.LogWarning("[TurnTimerManager] Was missing in scene! Auto-created.");
+                }
+            }
             return _i;
         }
     }

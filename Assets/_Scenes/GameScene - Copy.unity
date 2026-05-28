@@ -5686,6 +5686,7 @@ GameObject:
   - component: {fileID: 388587728}
   - component: {fileID: 388587727}
   - component: {fileID: 388587729}
+  - component: {fileID: 388587730}
   m_Layer: 5
   m_Name: HandCard (3)
   m_TagString: Untagged
@@ -5767,6 +5768,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 1
   m_AspectRatio: 0.7514419
+--- !u!225 &388587730
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 388587725}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &390257897
 GameObject:
   m_ObjectHideFlags: 0
@@ -7193,6 +7206,7 @@ GameObject:
   - component: {fileID: 454320709}
   - component: {fileID: 454320708}
   - component: {fileID: 454320710}
+  - component: {fileID: 454320711}
   m_Layer: 5
   m_Name: HandCard (6)
   m_TagString: Untagged
@@ -7274,6 +7288,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 2
   m_AspectRatio: 0.88193953
+--- !u!225 &454320711
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 454320705}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &455609620
 GameObject:
   m_ObjectHideFlags: 0
@@ -8464,6 +8490,7 @@ GameObject:
   - component: {fileID: 524322117}
   - component: {fileID: 524322116}
   - component: {fileID: 524322118}
+  - component: {fileID: 524322119}
   m_Layer: 5
   m_Name: HandCard (4)
   m_TagString: Untagged
@@ -8545,6 +8572,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 1
   m_AspectRatio: 0.7709447
+--- !u!225 &524322119
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 524322114}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &524533304
 GameObject:
   m_ObjectHideFlags: 0
@@ -10764,6 +10803,7 @@ GameObject:
   - component: {fileID: 651195748}
   - component: {fileID: 651195747}
   - component: {fileID: 651195749}
+  - component: {fileID: 651195750}
   m_Layer: 5
   m_Name: HandCard (1)
   m_TagString: Untagged
@@ -10845,6 +10885,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 1
   m_AspectRatio: 0.7638406
+--- !u!225 &651195750
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 651195745}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &651789541
 GameObject:
   m_ObjectHideFlags: 0
@@ -15236,11 +15288,6 @@ MonoBehaviour:
   winPanelLoserNames:
   - {fileID: 23463344}
   - {fileID: 1041719587}
-  winCoinsText: {fileID: 1467067613}
-  winXpText: {fileID: 952525478}
-  winTrophyText: {fileID: 1185975648}
-  winPanelWinnerScoreText: {fileID: 1397034663}
-  winPanelLoserScoreText: {fileID: 2125594107}
   losePanelWinnerAvatars:
   - {fileID: 1781704246}
   - {fileID: 843947757}
@@ -15253,6 +15300,11 @@ MonoBehaviour:
   losePanelLoserNames:
   - {fileID: 1049719184}
   - {fileID: 1579507811}
+  winCoinsText: {fileID: 1467067613}
+  winXpText: {fileID: 952525478}
+  winTrophyText: {fileID: 1185975648}
+  winPanelWinnerScoreText: {fileID: 1397034663}
+  winPanelLoserScoreText: {fileID: 2125594107}
   loseXpText: {fileID: 1434990982}
   loseTrophyText: {fileID: 2091876350}
   losePanelWinnerScoreText: {fileID: 45389309}
@@ -20157,6 +20209,7 @@ GameObject:
   - component: {fileID: 1179457184}
   - component: {fileID: 1179457183}
   - component: {fileID: 1179457185}
+  - component: {fileID: 1179457186}
   m_Layer: 5
   m_Name: HandCard (5)
   m_TagString: Untagged
@@ -20238,6 +20291,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 1
   m_AspectRatio: 0.77094454
+--- !u!225 &1179457186
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1179457181}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &1179804476
 GameObject:
   m_ObjectHideFlags: 0
@@ -20718,6 +20783,7 @@ GameObject:
   - component: {fileID: 1192935988}
   - component: {fileID: 1192935987}
   - component: {fileID: 1192935989}
+  - component: {fileID: 1192935990}
   m_Layer: 5
   m_Name: HandCard (4)
   m_TagString: Untagged
@@ -20799,6 +20865,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 2
   m_AspectRatio: 0.8787327
+--- !u!225 &1192935990
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1192935984}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &1195554679
 GameObject:
   m_ObjectHideFlags: 0
@@ -21713,6 +21791,7 @@ GameObject:
   - component: {fileID: 1225511934}
   - component: {fileID: 1225511933}
   - component: {fileID: 1225511935}
+  - component: {fileID: 1225511936}
   m_Layer: 5
   m_Name: HandCard (2)
   m_TagString: Untagged
@@ -21794,6 +21873,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 1
   m_AspectRatio: 0.7638406
+--- !u!225 &1225511936
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1225511931}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &1228542186
 GameObject:
   m_ObjectHideFlags: 0
@@ -24253,6 +24344,7 @@ GameObject:
   - component: {fileID: 1386234938}
   - component: {fileID: 1386234937}
   - component: {fileID: 1386234939}
+  - component: {fileID: 1386234940}
   m_Layer: 5
   m_Name: HandCard (5)
   m_TagString: Untagged
@@ -24334,6 +24426,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 2
   m_AspectRatio: 0.88007367
+--- !u!225 &1386234940
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1386234934}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &1386974113
 GameObject:
   m_ObjectHideFlags: 0
@@ -26398,6 +26502,7 @@ GameObject:
   - component: {fileID: 1471731970}
   - component: {fileID: 1471731969}
   - component: {fileID: 1471731971}
+  - component: {fileID: 1471731972}
   m_Layer: 5
   m_Name: HandCard (3)
   m_TagString: Untagged
@@ -26479,6 +26584,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 2
   m_AspectRatio: 0.86457694
+--- !u!225 &1471731972
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1471731966}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1001 &1475551171
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -26912,6 +27029,7 @@ GameObject:
   - component: {fileID: 1485258921}
   - component: {fileID: 1485258920}
   - component: {fileID: 1485258922}
+  - component: {fileID: 1485258923}
   m_Layer: 5
   m_Name: HandCard (7)
   m_TagString: Untagged
@@ -26993,6 +27111,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 1
   m_AspectRatio: 0.7709446
+--- !u!225 &1485258923
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1485258918}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &1508353698
 GameObject:
   m_ObjectHideFlags: 0
@@ -29459,6 +29589,7 @@ GameObject:
   - component: {fileID: 1647806430}
   - component: {fileID: 1647806429}
   - component: {fileID: 1647806431}
+  - component: {fileID: 1647806432}
   m_Layer: 5
   m_Name: HandCard (2)
   m_TagString: Untagged
@@ -29540,6 +29671,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 2
   m_AspectRatio: 0.871545
+--- !u!225 &1647806432
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1647806426}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &1653202332
 GameObject:
   m_ObjectHideFlags: 0
@@ -29984,6 +30127,7 @@ GameObject:
   - component: {fileID: 1696735031}
   - component: {fileID: 1696735030}
   - component: {fileID: 1696735032}
+  - component: {fileID: 1696735033}
   m_Layer: 5
   m_Name: HandCard (6)
   m_TagString: Untagged
@@ -30065,6 +30209,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 1
   m_AspectRatio: 0.770945
+--- !u!225 &1696735033
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1696735028}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &1699458041
 GameObject:
   m_ObjectHideFlags: 0
@@ -34332,6 +34488,7 @@ GameObject:
   - component: {fileID: 1967244389}
   - component: {fileID: 1967244388}
   - component: {fileID: 1967244390}
+  - component: {fileID: 1967244391}
   m_Layer: 5
   m_Name: HandCard (1)
   m_TagString: Untagged
@@ -34413,6 +34570,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 2
   m_AspectRatio: 0.8632274
+--- !u!225 &1967244391
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1967244385}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &1970833423
 GameObject:
   m_ObjectHideFlags: 0
@@ -35668,6 +35837,7 @@ GameObject:
   - component: {fileID: 2039600452}
   - component: {fileID: 2039600451}
   - component: {fileID: 2039600453}
+  - component: {fileID: 2039600454}
   m_Layer: 5
   m_Name: HandCard (7)
   m_TagString: Untagged
@@ -35749,6 +35919,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 2
   m_AspectRatio: 0.8696574
+--- !u!225 &2039600454
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2039600448}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &2051277611
 GameObject:
   m_ObjectHideFlags: 0

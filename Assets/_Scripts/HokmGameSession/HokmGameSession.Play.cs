@@ -82,17 +82,23 @@ public partial class HokmGameSession
 
         int currentCutLevel = 0;
 
-        // پخش صدای مناسب
-        if (isOverCut)
+        if (!IsCatchingUp)
         {
-            validCutsInCurrentTrick++;
-            currentCutLevel = validCutsInCurrentTrick; // 👈 این خط باید اضافه بشه!
-
-            HokmAudioManager.Instance?.PlayCardCut(currentCutLevel);
+            if (isOverCut)
+            {
+                validCutsInCurrentTrick++;
+                currentCutLevel = validCutsInCurrentTrick;
+                HokmAudioManager.Instance?.PlayCardCut(currentCutLevel);
+            }
+            else
+            {
+                HokmAudioManager.Instance?.PlayCardPlay();
+            }
         }
         else
         {
-            HokmAudioManager.Instance?.PlayCardPlay();
+            if (isOverCut) validCutsInCurrentTrick++;
+            currentCutLevel = validCutsInCurrentTrick;
         }
 
         // حالا کارت رو به منطق بازی اضافه می‌کنیم
@@ -122,13 +128,14 @@ public partial class HokmGameSession
         trickNumber++;
 
         OnTrickWon?.Invoke(winner, team0Tricks, team1Tricks);
-        yield return IEWait(1.5f);
+
+        yield return SmartWait(1.5f);
 
         if (team0Tricks >= TRICKS_TO_WIN) { IECall(IE_EndRound(0)); yield break; }
         if (team1Tricks >= TRICKS_TO_WIN) { IECall(IE_EndRound(1)); yield break; }
 
         currentTrick = new TrickManager(trumpSuit);
-        validCutsInCurrentTrick = 0; 
+        validCutsInCurrentTrick = 0;
 
         SetNextTurn(winner);
     }

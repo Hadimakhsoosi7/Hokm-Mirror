@@ -1,11 +1,16 @@
-﻿using System.Collections.Generic;
-using UnityEngine;
+﻿using Hokm;
+using System.Collections;
+using System.Collections.Generic;
 using Tetra;
-using Hokm;
+using UnityEngine;
 
 public partial class HokmGameSession : GameSessionBase, ITimerCallback
 {
     // ══ State ══
+    public bool IsCatchingUp { get; private set; } = false;
+    private int netUpdatesInCurrentFrame;
+    private int currentFrameCount;
+    private int netUpdatesThisFrame = 0;
     private GamePhase currentPhase = GamePhase.WaitingForPlayers;
     private Player[] players;
     private Deck deck;
@@ -91,5 +96,17 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     public void Net_SendQuickChat(int senderIndex, int messageId)
     {
         OnQuickChatReceived?.Invoke(senderIndex, messageId);
+    }
+
+    private IEnumerator SmartWait(float seconds)
+    {
+        // اگر در حال فست‌فوروارد برای رسیدن به سرور هستیم، هیچ زمانی صبر نکن
+        if (IsCatchingUp)
+        {
+            yield break;
+        }
+
+        // در غیر این صورت (بازی عادی)، به همون اندازه طبیعی صبر کن
+        yield return IEWait(seconds);
     }
 }

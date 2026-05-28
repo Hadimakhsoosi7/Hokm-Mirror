@@ -101,6 +101,10 @@ public partial class HokmGameSession
 
     public void TryBotAction()
     {
+        // 🟢 فوق حیاتی: در زمان سیمولیت تاریخچه (ریکانکت)، بات‌ها هیچ دیتایی به سرور نمی‌فرستند
+        // تا با تاریخچه‌ی در حال لود تداخل پیدا نکند و سرور فریز نشود.
+        if (IsCatchingUp) return;
+
         if (currentPhase == GamePhase.Playing && !IsBot(currentTurnIndex)) return;
         if (currentPhase == GamePhase.ChoosingTrump && !IsBot(hakemIndex)) return;
 
@@ -119,7 +123,9 @@ public partial class HokmGameSession
     private IEnumerator IE_BotChooseTrump()
     {
         float delay = Random.Range(botMinDelay, botMaxDelay);
-        yield return IEWait(delay);
+
+        // 🟢 تغییر: اینجا هم باید از SmartWait استفاده کنی تا اگر وسط تعیین حکم ریکانکت شدی، گیر نکند
+        yield return SmartWait(delay);
 
         if (currentPhase != GamePhase.ChoosingTrump) yield break;
 
@@ -127,33 +133,30 @@ public partial class HokmGameSession
         BotDifficulty difficulty = botDifficulties[hakemIndex];
         int bestSuitIndex = 0;
 
+        // ... بقیه کدهای سوییچ کیس (Switch Case) دقیقاً مثل قبل باقی می‌مونه ...
         switch (difficulty)
         {
             case BotDifficulty.Easy:
-                // آسان: انتخاب کاملا رندوم از بین ۴ خال
                 bestSuitIndex = Random.Range(0, 4);
                 break;
 
             case BotDifficulty.Medium:
-                // متوسط: همان منطق قبلی خودت (فقط تعداد کارت‌ها)
                 int[] countScores = new int[4];
                 foreach (var card in hand) countScores[(int)card.Suit]++;
                 bestSuitIndex = GetMaxIndex(countScores);
                 break;
 
             case BotDifficulty.Hard:
-                // سخت: محاسبه ارزش خال بر اساس تعداد و کارت‌های بالا (آس، شاه، بی‌بی)
                 float[] weightedScores = new float[4];
                 foreach (var card in hand)
                 {
                     int suitIdx = (int)card.Suit;
-                    weightedScores[suitIdx] += 1f; // هر کارت 1 امتیاز
+                    weightedScores[suitIdx] += 1f;
 
-                    // فرض بر این است که متدی برای گرفتن ارزش کارت داری (مثلا آس=14)
                     int val = GetCardValue(card);
-                    if (val == 14) weightedScores[suitIdx] += 2.0f; // آس
-                    if (val == 13) weightedScores[suitIdx] += 1.5f; // شاه
-                    if (val == 12) weightedScores[suitIdx] += 1.0f; // بی‌بی
+                    if (val == 14) weightedScores[suitIdx] += 2.0f;
+                    if (val == 13) weightedScores[suitIdx] += 1.5f;
+                    if (val == 12) weightedScores[suitIdx] += 1.0f;
                 }
                 bestSuitIndex = GetMaxIndex(weightedScores);
                 break;
@@ -168,7 +171,9 @@ public partial class HokmGameSession
     private IEnumerator IE_BotPlayCard()
     {
         float delay = Random.Range(botMinDelay, botMaxDelay);
-        yield return IEWait(delay);
+
+        // 🟢 تغییر: بات هم در حالت Catch-up نباید مکث کند
+        yield return SmartWait(delay);
 
         if (currentPhase != GamePhase.Playing) yield break;
         if (currentTurnIndex < 0 || currentTurnIndex >= PLAYER_COUNT) yield break;

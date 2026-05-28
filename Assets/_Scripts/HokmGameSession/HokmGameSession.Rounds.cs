@@ -32,6 +32,52 @@ public partial class HokmGameSession
         };
     }
 
+    public override void NetUpdate()
+    {
+        base.NetUpdate();
+
+        netUpdatesThisFrame++;
+
+        // 🟢 روشن شدن فست‌فوروارد: اگر تو یک فریم تترا بیش از ۵ بار آپدیت فرستاد
+        if (netUpdatesThisFrame > 5 && !IsCatchingUp)
+        {
+            IsCatchingUp = true;
+        }
+    }
+
+    private void LateUpdate()
+    {
+        // خاموش شدن فست‌فوروارد: اگر داشتیم تاریخچه می‌خوندیم، اما تو این فریم تعداد آپدیت‌ها نرمال شد
+        if (IsCatchingUp && netUpdatesThisFrame <= 5)
+        {
+            IsCatchingUp = false;
+            OnCatchupFinished();
+        }
+
+        // ریست کردن شمارنده برای فریم بعدی
+        netUpdatesThisFrame = 0;
+    }
+
+    private void OnCatchupFinished()
+    {
+        Debug.Log("<color=magenta>[Client] Catch-Up Done! Resuming Game...</color>");
+
+        // آپدیت نهایی UI و بیدار کردن بازی
+        OnPhaseChanged?.Invoke(currentPhase);
+        OnTurnChanged?.Invoke(currentTurnIndex);
+
+        if (currentPhase == GamePhase.ChoosingTrump)
+        {
+            TurnTimerManager.I.StartTimer(TimerType.ChoosingTrump, TurnTimerConfig.I.chooseTrumpDuration, this);
+        }
+        else if (currentPhase == GamePhase.Playing)
+        {
+            TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
+        }
+
+        TryBotAction();
+    }
+
     private bool hasSessionStarted = false;
 
     public override void OnSessionStart()
@@ -204,29 +250,28 @@ public partial class HokmGameSession
     public override void OnEnterMember(SessionMember sp)
     {
         base.OnEnterMember(sp);
-        InitBots();
-        Debug.Log($"<color=cyan>[Join] Member joined, re-initializing bots. Members.Count={Members.Count}</color>");
+
+        // 🟢 فقط در صورتی بات‌ها رو مقداردهی کن که بازی هنوز شروع نشده باشه
+        if (!hasSessionStarted)
+        {
+            InitBots();
+        }
 
         int pIdx = GetPlayerIndexBySessionId(sp.PlayerId);
         if (pIdx != -1)
         {
-            // 🟢 فقط در صورتی کنترل رو پس بده که ممبر وارد شده، انسان باشه نه بات
             if (sp.Type != MemberType.Bot)
             {
                 if (hasGivenUp != null && !hasGivenUp[pIdx])
                 {
                     if (isBot != null) isBot[pIdx] = false;
-                    Debug.Log($"<color=green>[Network] Player {pIdx} reconnected! Bot disabled.</color>");
+
+                    // فقط اگه بازی قبلاً شروع شده بود بگو ریکانکت شده
+                    if (hasSessionStarted)
+                    {
+                        Debug.Log($"<color=green>[Network] Player {pIdx} reconnected! Bot disabled.</color>");
+                    }
                 }
-                else if (hasGivenUp != null && hasGivenUp[pIdx])
-                {
-                    Debug.Log($"<color=yellow>[Network] Player {pIdx} reconnected, but had already given up. Bot continues.</color>");
-                }
-            }
-            else
-            {
-                // اگر خواستی لاگ بذاری که بدونی بات درست نشست
-                Debug.Log($"<color=orange>[Network] Bot {pIdx} initialized successfully.</color>");
             }
         }
     }
