@@ -17,7 +17,7 @@ public class MatchmakingManager : MonoBehaviour
     [Header("Available Game Modes")]
     [SerializeField] private GameModeConfig[] gameModes;
 
-    [Header("Matchmaking UI Panel")]
+    [Header("Matchmaking UI Panel (Regular)")]
     public GameObject matchmakingPanel;
 
     [Header("Timer Display")]
@@ -33,10 +33,13 @@ public class MatchmakingManager : MonoBehaviour
     [SerializeField] private Button cancelButton;
 
     private TetraServer.Lobby currentLobby;
-    private bool isMatching = false;
+    public bool isMatching { get; private set; } = false;
     private float matchTimer = 0f;
     private bool timerStarted = false;
     private GameModeConfig selectedMode;
+
+    // کالبک برای آپدیت UI بازی دوستانه
+    private Action<TetraServer.Lobby> onLobbyUpdatedCallback;
 
     void Start()
     {
@@ -57,6 +60,46 @@ public class MatchmakingManager : MonoBehaviour
             timerText.text = Mathf.FloorToInt(matchTimer).ToString();
     }
 
+    // ==========================================
+    // بخش جدید: بازی دوستانه (ارتباط با کدهای سرور اختصاصی)
+    // ==========================================
+    public void StartFriendlyMatchNetwork(string roomCode, int handsCount, bool isHost, Action<TetraServer.Lobby> uiCallback)
+    {
+        if (!TetraServer.IsConnected || isMatching) return;
+
+        isMatching = true;
+        onLobbyUpdatedCallback = uiCallback;
+
+        HokmMatchConfig.I.WinsNeeded = handsCount;
+
+        FlexData inputFlexData = new FlexData();
+        inputFlexData["ModeName"].asString = "Friendly";
+        inputFlexData["RoomCode"].asString = roomCode;
+        inputFlexData["HandsCount"].asInt = handsCount;
+
+        // استفاده از اسم میزی که در سرور برای بازی دوستانه ساختی
+        TetraServer.Match.Make("FriendlyMatch", inputFlexData,
+            (matchResult) =>
+            {
+                if (matchResult.Status == Status.Success)
+                {
+                    StartCoroutine(WaitForGameSession());
+                }
+                else
+                {
+                    Debug.LogError($"[Matchmaking] Friendly Match Failed! Status: {matchResult.Status}");
+                    CancelMatchmaking();
+                }
+            },
+            (lobby) =>
+            {
+                HandleActiveLobby(lobby);
+            });
+    }
+
+    // ==========================================
+    // بخش قبلی: میزهای عادی و پولی شما
+    // ==========================================
     public void StartMatchmaking(int gameModeIndex)
     {
         if (gameModes == null || gameModeIndex >= gameModes.Length)
@@ -67,13 +110,7 @@ public class MatchmakingManager : MonoBehaviour
 
         selectedMode = gameModes[gameModeIndex];
 
-        if (!TetraServer.IsConnected)
-        {
-            Debug.LogError("[Matchmaking] Not connected!");
-            return;
-        }
-
-        if (isMatching) return;
+        if (!TetraServer.IsConnected || isMatching) return;
 
         if (selectedMode.entryType == CurrencyType.Coin)
         {
@@ -83,56 +120,16 @@ public class MatchmakingManager : MonoBehaviour
             }
             else
             {
-                NotEnoughCurrencyManager.Instance.HandleCoinShortage(
-                    selectedMode.entryCost,
-                    (requiredCash) =>
-                    {
-                        Debug.Log($"[Matchmaking] User confirmed to pay {requiredCash} cash. Requesting exchange...");
-
-                        CurrencyManager.ExchangeCashForCoin(
-                            requiredCash,
-                            () =>
-                            {
-                                Debug.Log("[Matchmaking] Exchange successful. Starting match...");
-                                StartActualMatch();
-                            },
-                            (errorMsg) =>
-                            {
-                                Debug.LogError($"[Matchmaking] Exchange failed: {errorMsg}");
-                            }
-                        );
-                    },
-                    () =>
-                    {
-                        Debug.Log("[Matchmaking] Opening store tab...");
-                        if (FooterMenu.Instance != null)
-                        {
-                            FooterMenu.Instance.OnShopClicked();
-                        }
-                    }
-                );
+                // لاجیک کسر سکه شما ...
+                NotEnoughCurrencyManager.Instance.HandleCoinShortage(selectedMode.entryCost,
+                    (requiredCash) => { CurrencyManager.ExchangeCashForCoin(requiredCash, StartActualMatch, (err) => Debug.LogError(err)); },
+                    () => { if (FooterMenu.Instance != null) FooterMenu.Instance.OnShopClicked(); });
             }
         }
         else if (selectedMode.entryType == CurrencyType.Cash)
         {
-            if (CurrencyManager.HasEnoughCash(selectedMode.entryCost))
-            {
-                StartActualMatch();
-            }
-            else
-            {
-                NotEnoughCurrencyManager.Instance.HandleCashShortage(
-                    selectedMode.entryCost,
-                    () =>
-                    {
-                        Debug.Log("[Matchmaking] Opening store tab...");
-                        if (FooterMenu.Instance != null)
-                        {
-                            FooterMenu.Instance.OnShopClicked();
-                        }
-                    }
-                );
-            }
+            if (CurrencyManager.HasEnoughCash(selectedMode.entryCost)) StartActualMatch();
+            else NotEnoughCurrencyManager.Instance.HandleCashShortage(selectedMode.entryCost, () => { if (FooterMenu.Instance != null) FooterMenu.Instance.OnShopClicked(); });
         }
     }
 
@@ -141,32 +138,18 @@ public class MatchmakingManager : MonoBehaviour
         isMatching = true;
         matchmakingPanel.SetActive(true);
         UpdateUISlots(0);
-
         matchTimer = 0f;
         timerStarted = true;
-
         CurrentMode = selectedMode;
-
         HokmMatchConfig.I.WinsNeeded = selectedMode.handsPerRound;
 
         FlexData inputFlexData = new FlexData();
         inputFlexData["ModeName"].asString = selectedMode.modeName;
 
-        // ----------------------------------------------------
-        // تغییر جدید: مشخص کردن کلید مچ‌میکینگ بر اساس اسم میز
-        string matchKey = "main"; // پیش‌فرض برای Table_1 و Table_2
+        string matchKey = "main";
+        if (selectedMode.modeName == "Table_3") matchKey = "match_table_3";
+        else if (selectedMode.modeName == "Table_4") matchKey = "match_table_4";
 
-        if (selectedMode.modeName == "Table_3")
-        {
-            matchKey = "match_table_3";
-        }
-        else if (selectedMode.modeName == "Table_4")
-        {
-            matchKey = "match_table_4";
-        }
-        // ----------------------------------------------------
-
-        // ارسال کلید داینامیک به سرور
         TetraServer.Match.Make(matchKey, inputFlexData,
             (matchResult) =>
             {
@@ -177,17 +160,16 @@ public class MatchmakingManager : MonoBehaviour
                 }
                 else
                 {
-                    Debug.LogError($"[Matchmaking] Failed! Status: {matchResult.Status}");
                     ResetMatchmaking();
                 }
                 CurrencyManager.Refresh();
             },
-            (lobby) =>
-            {
-                HandleActiveLobby(lobby);
-            });
+            (lobby) => { HandleActiveLobby(lobby); });
     }
 
+    // ==========================================
+    // متدهای مشترک لابی (لابی آپدیت شود، هم UI عادی و هم UI دوستانه آپدیت می‌شود)
+    // ==========================================
     private void HandleActiveLobby(TetraServer.Lobby lobby)
     {
         if (currentLobby != null)
@@ -201,18 +183,22 @@ public class MatchmakingManager : MonoBehaviour
         currentLobby.OnExitMember += OnPlayerLeft;
 
         UpdateUISlots(currentLobby.Members.Count);
+        onLobbyUpdatedCallback?.Invoke(currentLobby); // آپدیت صفحه دوستانه
     }
 
     private void OnPlayerJoined(TetraServer.Lobby.Member member)
     {
         UpdateUISlots(currentLobby.Members.Count);
+        onLobbyUpdatedCallback?.Invoke(currentLobby);
     }
 
     private void OnPlayerLeft(TetraServer.Lobby.Member member)
     {
         UpdateUISlots(currentLobby.Members.Count);
+        onLobbyUpdatedCallback?.Invoke(currentLobby);
     }
 
+    // آپدیت گرافیک میزهای عادی
     private void UpdateUISlots(int playerCount)
     {
         List<TetraServer.Lobby.Member> members = currentLobby?.Members;
@@ -257,18 +243,10 @@ public class MatchmakingManager : MonoBehaviour
 
     private Sprite GetAvatarSprite(FlexData avatarData)
     {
-        if (avatarData == null || avatarDatabase == null)
-            return defaultAvatarSprite;
-
+        if (avatarData == null || avatarDatabase == null) return defaultAvatarSprite;
         string avatarKey = avatarData["Appearance"]["Selected"].asString;
-
-        if (string.IsNullOrEmpty(avatarKey))
-        {
-            avatarKey = "Avatar01";
-        }
-
+        if (string.IsNullOrEmpty(avatarKey)) avatarKey = "Avatar01";
         Sprite sprite = avatarDatabase.GetSprite(avatarKey);
-
         return sprite != null ? sprite : defaultAvatarSprite;
     }
 
@@ -317,18 +295,11 @@ public class MatchmakingManager : MonoBehaviour
         if (matchmakingPanel != null)
         {
             AutoPanelAnimator animator = matchmakingPanel.GetComponent<AutoPanelAnimator>();
-            if (animator != null)
-            {
-                animator.ClosePanel();
-            }
-            else
-            {
-                matchmakingPanel.SetActive(false);
-            }
+            if (animator != null) animator.ClosePanel();
+            else matchmakingPanel.SetActive(false);
         }
 
         CleanupLobby();
-
         CurrencyManager.Refresh();
     }
 
