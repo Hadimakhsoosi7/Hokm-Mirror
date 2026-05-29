@@ -677,10 +677,97 @@ public class CardDealAnimator : MonoBehaviour
                 }
             }
         }
-        sorted.AddRange(hand);
+
+        // 🔴 رفع باگ اصلی: کارت‌های اضافه‌ای که در دست سرور نیستند باید حذف شوند
+        foreach (var extraCard in hand)
+        {
+            if (extraCard != null && extraCard.gameObject != null)
+            {
+                Destroy(extraCard.gameObject);
+            }
+        }
+
         _handCards[playerIndex] = sorted;
 
-        StartCoroutine(RepositionHand(playerIndex));
+        // استفاده از متد آنی در حالت CatchingUp
+        if (IsCatchingUp)
+            RepositionHandInstantly(playerIndex);
+        else
+            StartCoroutine(RepositionHand(playerIndex));
+    }
+
+    // 🟢 متد جدید برای دیل کردن آنی و بدون فریم‌ریت در حالت CatchingUp
+    public void DealCardsInstantly(int playerIndex, List<Card> cards, bool faceUp)
+    {
+        if (cards == null || cards.Count == 0) return;
+        if (deckSpawnPoint == null || cardPrefab == null || cardSpriteData == null) return;
+
+        int seat = ToSeatIndex(playerIndex);
+        if (handSplines == null || seat < 0 || seat >= handSplines.Length || handSplines[seat] == null) return;
+
+        Transform parent = cardParent != null ? cardParent : deckSpawnPoint.parent;
+        SplineContainer spline = handSplines[seat];
+        bool isLocalPlayer = (playerIndex == _localPlayerIndex);
+
+        for (int i = 0; i < cards.Count; i++)
+        {
+            var card = cards[i];
+            CardView cv = Instantiate(cardPrefab, parent);
+            if (cv == null) continue;
+
+            if (cv.GetComponent<CanvasGroup>() == null)
+            {
+                cv.gameObject.AddComponent<CanvasGroup>();
+            }
+
+            RectTransform rt = cv.GetComponent<RectTransform>();
+            ResetAnchorsForAnimation(rt);
+
+            cv.Init(card, cardSpriteData, faceUp || debugShowAllFaceUp);
+            _handCards[playerIndex].Add(cv);
+
+            if (isLocalPlayer)
+            {
+                var interaction = cv.gameObject.AddComponent<CardInteraction>();
+                interaction.Setup(cv, tableDropZone, canvas);
+                interaction.OnCardPlayed += HandleCardPlayed;
+            }
+        }
+
+        RepositionHandInstantly(playerIndex);
+    }
+
+    // 🟢 متد جدید برای چیدمان آنی کارت‌ها بدون کوروتین
+    public void RepositionHandInstantly(int playerIndex)
+    {
+        int seat = ToSeatIndex(playerIndex);
+        SplineContainer spline = handSplines[seat];
+        List<CardView> hand = _handCards[playerIndex];
+
+        float[] ts = CalculateSplineTs(playerIndex);
+
+        for (int i = 0; i < hand.Count; i++)
+        {
+            if (hand[i] == null || hand[i].gameObject == null) continue;
+
+            LeanTween.cancel(hand[i].gameObject);
+            hand[i].transform.SetSiblingIndex(i);
+
+            float t = ts[i];
+            Vector3 worldTarget, worldTangent;
+            EvaluateSplineWorld(spline, t, out worldTarget, out worldTangent);
+
+            float targetRot = GetCardRotation(worldTangent, seat);
+
+            hand[i].transform.position = worldTarget;
+            hand[i].transform.rotation = Quaternion.Euler(0, 0, targetRot);
+            hand[i].transform.localScale = Vector3.one;
+        }
+
+        if (playerIndex == _localPlayerIndex)
+        {
+            SyncInteractionRestPositions(playerIndex);
+        }
     }
 
     public void ForcePlayLocalCardVisual(Card card)

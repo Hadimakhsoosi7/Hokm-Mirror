@@ -62,10 +62,18 @@ public class DealAndTurnUILogic
     {
         if (ui.dealAnimator != null)
         {
-            // 🟢 این خط تضمین می‌کنه که انیماتور، ایندکسِ تو رو حتی تو فریم اول به درستی بشناسه
             ui.dealAnimator.Initialize(session.MyPlayerIndex);
 
-            ui.StartCoroutine(ui.dealAnimator.DealCardsToPlayer(playerIndex, cards, faceUp));
+            if (session.IsCatchingUp)
+            {
+                // 🟢 استفاده از متد جدید همزمان برای جلوگیری از اختلال در فست‌فوروارد
+                ui.dealAnimator.DealCardsInstantly(playerIndex, cards, faceUp);
+            }
+            else
+            {
+                // حالت عادی بازی همراه با انیمیشن و تاخیر
+                ui.StartCoroutine(ui.dealAnimator.DealCardsToPlayer(playerIndex, cards, faceUp));
+            }
         }
     }
 
