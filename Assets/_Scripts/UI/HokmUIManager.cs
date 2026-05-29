@@ -139,7 +139,14 @@ public class HokmUIManager : MonoBehaviour
         if (winPanel != null) winPanel.SetActive(false);
         if (losePanel != null) losePanel.SetActive(false);
         if (giveUpConfirmPanel != null) giveUpConfirmPanel.SetActive(false);
-        if (reconnectingPanel != null) reconnectingPanel.SetActive(false);
+
+        // 🟢 مدیریت پنل برای ورود جدید به بازی نیمه‌کاره
+        if (reconnectingPanel != null)
+        {
+            // اگر از لاگین‌منیجر مستقیماً به خاطر سشن فعال به اینجا آمده‌ایم و بازی در حال فست‌فوروارد است، پنل روشن بماند.
+            // اگر یک بازی عادی و جدید را استارت زده‌ایم، پنل همینجا خاموش شود.
+            reconnectingPanel.SetActive(session.IsCatchingUp);
+        }
     }
 
     private void OnDestroy()

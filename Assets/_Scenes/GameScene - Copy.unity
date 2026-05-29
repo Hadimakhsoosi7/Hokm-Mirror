@@ -23827,6 +23827,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1345720355}
   - component: {fileID: 1345720356}
+  - component: {fileID: 1345720357}
   m_Layer: 0
   m_Name: TurnTimerManager
   m_TagString: Untagged
@@ -23861,6 +23862,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e5c035eff1faff34b9cbb57b64cfc92f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TurnTimerManager
+--- !u!114 &1345720357
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1345720354}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed98a58a80b3fe8428e43f96aba72f1c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HokmGameplayLifecycleHandler
+  loginSceneName: LoginScene
 --- !u!1 &1354151319
 GameObject:
   m_ObjectHideFlags: 0

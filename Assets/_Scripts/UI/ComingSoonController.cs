@@ -1,11 +1,18 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
+using TMPro; // اگر از Text معمولی استفاده می‌کنی، این خط را حذف و نوع متغیرها را Text بذار
 
 public class ComingSoonController : MonoBehaviour
 {
     [Header("UI References")]
     [Tooltip("آبجکت پنل به زودی که اسکریپت AutoPanelAnimator را دارد")]
     public GameObject comingSoonPanel;
+
+    [Tooltip("کامپوننت متن عنوان (تایتل) پنل")]
+    public TMP_Text dynamicTitleText;
+
+    [Tooltip("کامپوننت متن توضیحات داخل پنل")]
+    public TMP_Text dynamicStatusText;
 
     [Header("Optional settings")]
     [Tooltip("اگر می‌خواهی انیمیشن خاصی به پنل بدهی، اینجا انتخاب کن (مثلا PopBounce)")]
@@ -19,32 +26,76 @@ public class ComingSoonController : MonoBehaviour
         if (comingSoonPanel != null)
         {
             comingSoonPanel.SetActive(false);
-
-            // گرفتن کامپوننت انیماتور پنل
             panelAnimator = comingSoonPanel.GetComponent<AutoPanelAnimator>();
         }
     }
 
     /// <summary>
-    /// این متد را به OnClick دکمه‌هایی که هنوز آماده نیستند متصل کن
+    /// بررسی سطح کاربر و نمایش پیام و تایتل مناسب
+    /// </summary>
+    /// <param name="requiredLevel">سطح مورد نیاز برای این بخش</param>
+    public void CheckFeatureAccess(int requiredLevel)
+    {
+        if (comingSoonPanel == null)
+        {
+            Debug.LogWarning("Coming Soon Panel is not assigned in the inspector!");
+            return;
+        }
+
+        if (panelAnimator != null)
+        {
+            panelAnimator.animType = preferredAnimation;
+        }
+
+        // بررسی لول بازیکن
+        if (ProgressManager.CurrentLevel < requiredLevel)
+        {
+            // ۱- سناریو سطح ناکافی
+            UpdateUI(
+                "نیازمند سطح بیشتر",
+                $"این بخش در سطح {requiredLevel} باز می‌ شود."
+            );
+        }
+        else
+        {
+            // ۲- سناریو سطح کافی اما بخش آماده نیست
+            UpdateUI(
+                "به‌زودی ...",
+                "این بخش به زودی در آپدیت‌ های بعدی فعال خواهد شد!"
+            );
+        }
+
+        comingSoonPanel.SetActive(true);
+    }
+
+    /// <summary>
+    /// متد عمومی صرفاً برای بخش‌هایی که اصلاً لول نمی‌خواهند و کلاً قفل هستند
     /// </summary>
     public void ShowComingSoon()
     {
         if (comingSoonPanel != null)
         {
-            // اگر می‌خواهی انیمیشن را از طریق کد تغییر دهی (اختیاری)
-            if (panelAnimator != null)
-            {
-                panelAnimator.animType = preferredAnimation;
-            }
+            if (panelAnimator != null) panelAnimator.animType = preferredAnimation;
 
-            // روشن کردن پنل باعث اجرای متد OnEnable در AutoPanelAnimator می‌شود
-            // و انیمیشن باز شدن به صورت خودکار پخش خواهد شد.
+            UpdateUI("به‌زودی ...", "این بخش به زودی اضافه خواهد شد!");
+
             comingSoonPanel.SetActive(true);
         }
-        else
+    }
+
+    /// <summary>
+    /// متد کمکی برای آپدیت همزمان تایتل و توضیحات
+    /// </summary>
+    private void UpdateUI(string title, string body)
+    {
+        if (dynamicTitleText != null)
         {
-            Debug.LogWarning("Coming Soon Panel is not assigned in the inspector!");
+            dynamicTitleText.text = title;
+        }
+
+        if (dynamicStatusText != null)
+        {
+            dynamicStatusText.text = body;
         }
     }
 }
