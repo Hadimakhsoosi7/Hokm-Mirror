@@ -49,7 +49,6 @@ public class TrumpUILogic
 
     private void HandleHakemMustChooseTrump(int hakemIdx, List<Card> firstFive)
     {
-        // 🟢 ۱. ست کردن آواتارها و اسم‌ها در هر شرایطی (حتی ریکانکت) انجام می‌شود
         for (int playerIdx = 0; playerIdx < 4; playerIdx++)
         {
             int seat = ui.ToSeatIndex(playerIdx);
@@ -66,8 +65,32 @@ public class TrumpUILogic
             }
         }
 
-        // 🟢 ۲. حالا اگر در حال فست‌فوروارد بودیم، انیمیشن تاج رو اسکیپ کن
-        if (session.IsCatchingUp) return;
+        bool iAmHakem = (session.MyPlayerIndex == hakemIdx);
+
+        if (session.IsCatchingUp)
+        {
+            // 🟢 در حالت ریکانکت: پنل‌ها فوراً باز می‌شن (بدون کوروتین)
+            if (iAmHakem)
+            {
+                if (ui.trumpSelectionPanel != null) ui.trumpSelectionPanel.SetActive(true);
+            }
+            else
+            {
+                if (ui.waitingForHakemPanel != null) ui.waitingForHakemPanel.SetActive(true);
+                if (ui.waitingHakemNameText != null) ui.waitingHakemNameText.text = ui.GetPlayerNickname(hakemIdx);
+            }
+
+            // 🟢 تریک یونیتی: بردن تاج مستقیماً به فریم آخرِ انیمیشن (بدون حرکت کردن)
+            if (ui.crownAnimator != null && ui.centerCrownObject != null)
+            {
+                ui.centerCrownObject.SetActive(true);
+                ui.crownAnimator.enabled = true;
+                int seat = ui.ToSeatIndex(hakemIdx);
+                string animName = seat == 0 ? "CrownToMyPanelHakem" : seat == 1 ? "CrownToHakemRight" : seat == 2 ? "CrownToHakemTeammate" : "CrownToHakemLeft";
+                ui.crownAnimator.Play(animName, -1, 1f); // عدد 1f یعنی انیمیشن در ثانیه آخرش متوقف بشه
+            }
+            return;
+        }
 
         if (ui.trumpSelectionPanel != null) ui.trumpSelectionPanel.SetActive(false);
         if (ui.waitingForHakemPanel != null) ui.waitingForHakemPanel.SetActive(false);
@@ -110,16 +133,18 @@ public class TrumpUILogic
         if (ui.trumpSelectionPanel != null) ui.trumpSelectionPanel.SetActive(false);
         if (ui.waitingForHakemPanel != null) ui.waitingForHakemPanel.SetActive(false);
 
-        // 🟢 ۱. نشان‌گر حکم را در هر شرایطی آپدیت کن
-        if (ui.trumpAnimatorController != null && ui.cardSpriteData != null)
+        if (session.IsCatchingUp)
         {
-            Sprite trumpSprite = GetTrumpSprite(suit);
-            ui.trumpAnimatorController.PlayTrumpAnimation(trumpSprite); // نمایش آنی حکم
+            // 🟢 فقط در حالت کچ‌آپ فوراً نشانگر حکم رو سینک کن و خارج شو
+            if (ui.trumpAnimatorController != null && ui.cardSpriteData != null)
+            {
+                Sprite trumpSprite = GetTrumpSprite(suit);
+                ui.trumpAnimatorController.PlayTrumpAnimation(trumpSprite);
+            }
+            return;
         }
 
-        // 🟢 ۲. اسکیپ کردن وقفه و انیمیشن اضافی
-        if (session.IsCatchingUp) return;
-
+        // 🟢 در حالت عادی فقط به کوروتین بسپار تا با تاخیر شیک خودش اجرا بشه
         ui.StartCoroutine(TrumpChosenRoutine(suit));
     }
 

@@ -273,7 +273,8 @@ public class CardDealAnimator : MonoBehaviour
 
         interaction.AnimateToTable(slot.position, slot.eulerAngles.z, duration, () =>
         {
-            StartCoroutine(RepositionHand(_localPlayerIndex));
+            if (IsCatchingUp) RepositionHandInstantly(_localPlayerIndex);
+            else StartCoroutine(RepositionHand(_localPlayerIndex));
         });
 
         OnLocalCardPlayed?.Invoke(card);
@@ -356,7 +357,14 @@ public class CardDealAnimator : MonoBehaviour
             }
         }
 
-        StartCoroutine(RepositionHand(playerIndex));
+        if (IsCatchingUp)
+        {
+            RepositionHandInstantly(playerIndex);
+        }
+        else
+        {
+            StartCoroutine(RepositionHand(playerIndex));
+        }
     }
 
     public void ApplyLocalCutImpact(Card card, int cutLevel)
@@ -481,11 +489,18 @@ public class CardDealAnimator : MonoBehaviour
         }
 
         yield return new WaitForSeconds(delay);
-        foreach (var obj in _tableCards)
+        if (IsCatchingUp)
         {
-            if (obj == null) continue;
-            LeanTween.cancel(obj);
-            LeanTween.scale(obj, Vector3.zero, 0.2f).setEaseInQuad().setOnComplete(() => { Destroy(obj); });
+            foreach (var obj in _tableCards)
+            {
+                if (obj != null)
+                {
+                    LeanTween.cancel(obj); // 🟢 حتماً قبل از نابودی باید کنسل بشه
+                    Destroy(obj);
+                }
+            }
+            _tableCards.Clear();
+            yield break;
         }
         _tableCards.Clear();
     }
@@ -737,7 +752,6 @@ public class CardDealAnimator : MonoBehaviour
         RepositionHandInstantly(playerIndex);
     }
 
-    // 🟢 متد جدید برای چیدمان آنی کارت‌ها بدون کوروتین
     public void RepositionHandInstantly(int playerIndex)
     {
         int seat = ToSeatIndex(playerIndex);
@@ -751,6 +765,13 @@ public class CardDealAnimator : MonoBehaviour
             if (hand[i] == null || hand[i].gameObject == null) continue;
 
             LeanTween.cancel(hand[i].gameObject);
+
+            var interaction = hand[i].GetComponent<CardInteraction>();
+            if (interaction != null && interaction.IsSelected)
+            {
+                interaction.Deselect();
+            }
+
             hand[i].transform.SetSiblingIndex(i);
 
             float t = ts[i];
@@ -829,7 +850,8 @@ public class CardDealAnimator : MonoBehaviour
             }
         }
 
-        StartCoroutine(RepositionHand(_localPlayerIndex));
+        if (IsCatchingUp) RepositionHandInstantly(_localPlayerIndex);
+        else StartCoroutine(RepositionHand(_localPlayerIndex));
     }
 
     public void ResetForNewRound()
@@ -860,6 +882,7 @@ public class CardDealAnimator : MonoBehaviour
             }
         }
 
-        StartCoroutine(RepositionHand(_localPlayerIndex));
+        if (IsCatchingUp) RepositionHandInstantly(_localPlayerIndex);
+        else StartCoroutine(RepositionHand(_localPlayerIndex));
     }
 }

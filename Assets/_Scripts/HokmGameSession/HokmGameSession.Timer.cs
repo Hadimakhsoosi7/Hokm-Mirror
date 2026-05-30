@@ -17,6 +17,7 @@ public partial class HokmGameSession
 
     private void HandleTrumpTimeout()
     {
+        if (IsCatchingUp) return;
         if (currentPhase != GamePhase.ChoosingTrump) return;
         if (MyPlayerIndex != hakemIndex) return;
 
@@ -27,6 +28,8 @@ public partial class HokmGameSession
 
     private void HandlePlayCardTimeout()
     {
+        if (IsCatchingUp) return;
+
         if (currentPhase != GamePhase.Playing) return;
         if (MyPlayerIndex != currentTurnIndex) return;
 
@@ -38,7 +41,6 @@ public partial class HokmGameSession
 
         NetCall("Net_PlayCard", MyPlayerIndex, card.Id);
 
-        //Net_PlayCard(MyPlayerIndex, card.Id);
     }
 
     // ══ Helpers ══

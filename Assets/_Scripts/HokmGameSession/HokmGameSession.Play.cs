@@ -5,13 +5,12 @@ using Hokm;
 
 public partial class HokmGameSession
 {
-    // 👇 این متغیر رو اینجا تعریف می‌کنیم تا تعداد برش‌های موفق در یک تریک رو بشمره
     private int validCutsInCurrentTrick = 0;
 
     // ══ Player Requests ══
-
     public void RequestChooseTrump(int suitIndex)
     {
+        if (IsCatchingUp) return;
         if (currentPhase != GamePhase.ChoosingTrump) return;
         if (MyPlayerIndex != hakemIndex) return;
         NetCall("Net_ChooseTrump", suitIndex);
@@ -19,6 +18,7 @@ public partial class HokmGameSession
 
     public void RequestPlayCard(int cardId)
     {
+        if (IsCatchingUp) return;
         if (currentPhase != GamePhase.Playing) return;
         if (MyPlayerIndex != currentTurnIndex) return;
         if (currentTrick == null) return;
@@ -33,14 +33,13 @@ public partial class HokmGameSession
     }
 
     // ══ Net Receivers ══
-
     public void Net_ChooseTrump(int suitIndex)
     {
         if (currentPhase != GamePhase.ChoosingTrump) return;
 
         TurnTimerManager.I.Stop();
         trumpSuit = (Suit)suitIndex;
-        HokmAudioManager.Instance?.PlayTrumpSelected();
+        if (!IsCatchingUp) HokmAudioManager.Instance?.PlayTrumpSelected();
         OnTrumpChosen?.Invoke(trumpSuit);
         IECall(IE_DealAndStartPlay());
         TryBotAction();
@@ -48,6 +47,8 @@ public partial class HokmGameSession
 
     public void Net_PlayCard(int playerIndex, int cardId)
     {
+        if (currentTrick == null || currentTrick.IsComplete) return;
+
         if (currentPhase != GamePhase.Playing) return;
         if (playerIndex != currentTurnIndex) return;
 
@@ -55,28 +56,22 @@ public partial class HokmGameSession
         var player = players[playerIndex];
         if (!player.HasCard(card)) return;
 
-        // 🟢 بررسی منطق "رو دست بریدن" قبل از اضافه شدن کارت به میز 🟢
         bool isOverCut = false;
 
-        // اگر خال زمینه مشخص شده (نفر اول نیستیم) و زمینه حکم نیست
         if (currentTrick.LeadSuit.HasValue && currentTrick.LeadSuit.Value != trumpSuit)
         {
-            // اگر کارتی که بازیکن انداخته حکم است
             if (card.Suit == trumpSuit)
             {
                 Card currentWinningCard = currentTrick.GetCurrentWinningCard();
 
-                // حالت اول: هنوز هیچ‌کس نبریده (این اولین برش است)
                 if (currentWinningCard.Suit != trumpSuit)
                 {
                     isOverCut = true;
                 }
-                // حالت دوم: یک نفر قبلاً بریده، آیا کارت ما از کارت برش اون بالاتره؟
                 else if (currentWinningCard.Suit == trumpSuit && card.Rank > currentWinningCard.Rank)
                 {
                     isOverCut = true;
                 }
-                // اگر ارزش کارتمون کمتر باشه (isOverCut همون false میمونه و صدای عادی پخش میشه)
             }
         }
 
@@ -101,17 +96,27 @@ public partial class HokmGameSession
             currentCutLevel = validCutsInCurrentTrick;
         }
 
-        // حالا کارت رو به منطق بازی اضافه می‌کنیم
         player.PlayCard(card);
         currentTrick.AddCard(playerIndex, card);
         TurnTimerManager.I.Stop();
 
-        // الان عدد ۱ یا ۲ یا ۳ به درستی به UI ارسال میشه
         OnCardPlayed?.Invoke(playerIndex, card, currentCutLevel);
 
         if (currentTrick.IsComplete)
         {
-            IECall(IE_CompleteTrick());
+            // 🟢 جادوی سینک: محاسبات تترا سرور باید دقیقاً همینجا (بدون کوروتین) انجام بشه
+            int winner = currentTrick.DetermineWinner();
+            int winnerTeam = players[winner].TeamIndex;
+
+            if (winnerTeam == 0) team0Tricks++; else team1Tricks++;
+            trickNumber++;
+
+            // 🟢 تریک رو درجا ریست کن تا اگر سرور در همین میلی‌ثانیه کارت بعدی رو فرستاد، تریک خالی باشه
+            currentTrick = new TrickManager(trumpSuit);
+            validCutsInCurrentTrick = 0;
+
+            // حالا کارهای بصری و تاخیرها رو می‌سپاریم به کوروتین جدید
+            IECall(IE_CompleteTrick_VisualsOnly(winner));
         }
         else
         {
@@ -119,23 +124,15 @@ public partial class HokmGameSession
         }
     }
 
-    private IEnumerator IE_CompleteTrick()
+    private IEnumerator IE_CompleteTrick_VisualsOnly(int winner)
     {
-        int winner = currentTrick.DetermineWinner();
-        int winnerTeam = players[winner].TeamIndex;
-
-        if (winnerTeam == 0) team0Tricks++; else team1Tricks++;
-        trickNumber++;
-
+        // امتیازها و تریک‌ها در متد قبلی دقیقاً حساب شدن، اینجا فقط به UI خبر می‌دیم
         OnTrickWon?.Invoke(winner, team0Tricks, team1Tricks);
 
-        yield return SmartWait(1.5f);
+        if (!IsCatchingUp) yield return IEWait(1.5f);
 
         if (team0Tricks >= TRICKS_TO_WIN) { IECall(IE_EndRound(0)); yield break; }
         if (team1Tricks >= TRICKS_TO_WIN) { IECall(IE_EndRound(1)); yield break; }
-
-        currentTrick = new TrickManager(trumpSuit);
-        validCutsInCurrentTrick = 0;
 
         SetNextTurn(winner);
     }

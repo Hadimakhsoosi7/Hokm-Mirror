@@ -11,9 +11,6 @@ public partial class HokmGameSession
 
     public override void NetStart()
     {
-        // اینجا فقط مقادیر اولیه و تایمرها رو تنظیم می‌کنیم.
-        // ساخت پلیرها و رندوم‌گیری به OnSessionStart منتقل شد تا اطلاعات سرور کامل رسیده باشه.
-
         team0MatchScore = 0;
         team1MatchScore = 0;
         currentHandInRound = 0;
@@ -38,7 +35,6 @@ public partial class HokmGameSession
 
         netUpdatesThisFrame++;
 
-        // 🟢 روشن شدن فست‌فوروارد: اگر تو یک فریم تترا بیش از ۵ بار آپدیت فرستاد
         if (netUpdatesThisFrame > 5 && !IsCatchingUp)
         {
             IsCatchingUp = true;
@@ -47,14 +43,12 @@ public partial class HokmGameSession
 
     private void LateUpdate()
     {
-        // خاموش شدن فست‌فوروارد: اگر داشتیم تاریخچه می‌خوندیم، اما تو این فریم تعداد آپدیت‌ها نرمال شد
         if (IsCatchingUp && netUpdatesThisFrame <= 5)
         {
             IsCatchingUp = false;
             OnCatchupFinished();
         }
 
-        // ریست کردن شمارنده برای فریم بعدی
         netUpdatesThisFrame = 0;
     }
 
@@ -62,7 +56,6 @@ public partial class HokmGameSession
     {
         Debug.Log("<color=magenta>[Client] Catch-Up Done! Resuming Game...</color>");
 
-        // آپدیت نهایی UI و بیدار کردن بازی
         OnPhaseChanged?.Invoke(currentPhase);
         OnTurnChanged?.Invoke(currentTurnIndex);
 
@@ -75,6 +68,9 @@ public partial class HokmGameSession
             TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
         }
 
+        // 🟢 به UI خبر می‌دهیم که تاریخچه تمام شد و باید یک‌بار سینک نهایی انجام شود
+        OnCatchupCompletedEvent?.Invoke();
+
         TryBotAction();
     }
 
@@ -82,7 +78,6 @@ public partial class HokmGameSession
 
     public override void OnSessionStart()
     {
-        // اگر قبلاً استارت شده، دومی رو مسدود کن
         if (hasSessionStarted)
         {
             Debug.Log("<color=red>Prevented double Session Start!</color>");
@@ -121,7 +116,7 @@ public partial class HokmGameSession
             animator.UpdatePlayableState(MyPlayerIndex, new List<Card>(), false);
         }
         OnDealClearAll?.Invoke();
-        yield return IEWait(0.3f);
+        if (!IsCatchingUp) yield return IEWait(0.3f);
 
         SetPhase(GamePhase.DealingFirstFive);
 
@@ -136,7 +131,7 @@ public partial class HokmGameSession
         bool hakemIsLocal = (hakemIndex == MyPlayerIndex);
         OnDealBatch?.Invoke(hakemIndex, new List<Card>(firstFive), hakemIsLocal);
 
-        yield return IEWait(firstFive.Count * 0.15f + 0.5f);
+        if (!IsCatchingUp) yield return IEWait(firstFive.Count * 0.15f + 0.5f);
 
         SetPhase(GamePhase.ChoosingTrump);
         OnHakemMustChooseTrump?.Invoke(hakemIndex, new List<Card>(firstFive));
@@ -161,7 +156,7 @@ public partial class HokmGameSession
 
             bool isLocal = (pIdx == MyPlayerIndex);
             OnDealBatch?.Invoke(pIdx, new List<Card>(cards), isLocal);
-            yield return IEWait(cards.Count * 0.15f + 0.2f);
+            if (!IsCatchingUp) yield return IEWait(cards.Count * 0.15f + 0.2f);
         }
 
         for (int round = 0; round < 2; round++)
@@ -179,7 +174,7 @@ public partial class HokmGameSession
                 bool isLocal = (pIdx == MyPlayerIndex);
                 OnDealBatch?.Invoke(pIdx, new List<Card>(cards), isLocal);
 
-                yield return IEWait(cards.Count * 0.15f + 0.2f);
+                if (!IsCatchingUp) yield return IEWait(cards.Count * 0.15f + 0.2f);
             }
         }
 
@@ -196,7 +191,7 @@ public partial class HokmGameSession
         OnDealAllDone?.Invoke();
         OnCardsDealt?.Invoke();
         SetPhase(GamePhase.Playing);
-        HokmAudioManager.Instance?.PlayRoundStart();
+        if (!IsCatchingUp) HokmAudioManager.Instance?.PlayRoundStart();
 
         currentTrick = new TrickManager(trumpSuit);
         SetNextTurn(hakemIndex);
@@ -217,11 +212,11 @@ public partial class HokmGameSession
         Debug.Log($"[ROUND] Score: T0={team0MatchScore} T1={team1MatchScore}, Need={HokmMatchConfig.I.WinsNeeded} wins");
 
         SetPhase(GamePhase.RoundOver);
-        HokmAudioManager.Instance?.PlayRoundEnd();
+        if (!IsCatchingUp) HokmAudioManager.Instance?.PlayRoundEnd();
         OnRoundOver?.Invoke(winningTeam);
         OnRoundScored?.Invoke(winningTeam, points, winningTeam == 0 ? team0MatchScore : team1MatchScore);
 
-        yield return IEWait(HokmMatchConfig.I.RoundEndDelay);
+        if (!IsCatchingUp) yield return IEWait(HokmMatchConfig.I.RoundEndDelay);
 
         if (team0MatchScore >= HokmMatchConfig.I.WinsNeeded || team1MatchScore >= HokmMatchConfig.I.WinsNeeded)
         {
@@ -321,13 +316,10 @@ public partial class HokmGameSession
 
         int myPoints = (myTeam == 0) ? team0MatchScore : team1MatchScore;
 
-        if (isWinner)
+        if (!IsCatchingUp)
         {
-            HokmAudioManager.Instance?.PlayWin();
-        }
-        else
-        {
-            HokmAudioManager.Instance?.PlayLose();
+            if (isWinner) HokmAudioManager.Instance?.PlayWin();
+            else HokmAudioManager.Instance?.PlayLose();
         }
 
         if (MatchmakingManager.CurrentMode != null)

@@ -47,6 +47,7 @@ public class SystemAndChatUILogic
 
     private void HandleQuickChatReceived(int senderPlayerIndex, int messageId)
     {
+        if (session.IsCatchingUp) return;
         int seatIndex = ui.ToSeatIndex(senderPlayerIndex);
         if (ui.chatDatabase != null && ui.chatBubbles != null && seatIndex >= 0 && seatIndex < ui.chatBubbles.Length)
         {

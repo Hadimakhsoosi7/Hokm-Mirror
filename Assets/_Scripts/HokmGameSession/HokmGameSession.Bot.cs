@@ -20,7 +20,7 @@ public partial class HokmGameSession
     [SerializeField] private BotDifficulty defaultBotDifficulty = BotDifficulty.Medium;
 
     private bool[] isBot;
-    private BotDifficulty[] botDifficulties; // ذخیره سطح سختی هر بات
+    private BotDifficulty[] botDifficulties;
 
     private void InitBots()
     {
@@ -29,25 +29,21 @@ public partial class HokmGameSession
 
         Debug.Log($"<color=yellow>[Bot Debug] Members.Count = {Members.Count}</color>");
 
-        // ۱. خواندن تنظیمات میز از MatchmakingManager
         GameModeConfig currentMode = MatchmakingManager.CurrentMode;
         List<BotDifficulty> botPool = new List<BotDifficulty>();
 
         if (currentMode != null)
         {
-            // پر کردن استخر بات‌ها بر اساس تنظیمات اینسبکتور
             for (int i = 0; i < currentMode.easyBotCount; i++) botPool.Add(BotDifficulty.Easy);
             for (int i = 0; i < currentMode.mediumBotCount; i++) botPool.Add(BotDifficulty.Medium);
             for (int i = 0; i < currentMode.hardBotCount; i++) botPool.Add(BotDifficulty.Hard);
         }
 
-        // اگر طراح در اینسپکتور تعداد بات‌ها را کمتر از ۳ تنظیم کرده بود، بقیه را با پیش‌فرض پر کن
         while (botPool.Count < 3)
         {
             botPool.Add(defaultBotDifficulty);
         }
 
-        // بُر زدن لیست بات‌ها (تا بازیکن نداند بات سخت در کدام صندلی می‌نشیند)
         ShuffleList(botPool);
 
         int botAssignIndex = 0;
@@ -66,7 +62,6 @@ public partial class HokmGameSession
 
             if (isBot[i])
             {
-                // اختصاص دادن سطح سختی از استخری که ساختیم
                 if (botAssignIndex < botPool.Count)
                 {
                     botDifficulties[i] = botPool[botAssignIndex];
@@ -74,7 +69,7 @@ public partial class HokmGameSession
                 }
                 else
                 {
-                    botDifficulties[i] = defaultBotDifficulty; // محض اطمینان
+                    botDifficulties[i] = defaultBotDifficulty;
                 }
 
                 Debug.Log($"<color=orange>[Bot] Slot {i} assigned as a {botDifficulties[i]} bot</color>");
@@ -82,7 +77,6 @@ public partial class HokmGameSession
         }
     }
 
-    // متد کمکی برای بُر زدن (Shuffle) لیست بات‌ها
     private void ShuffleList<T>(List<T> list)
     {
         for (int i = 0; i < list.Count; i++)
@@ -101,31 +95,34 @@ public partial class HokmGameSession
 
     public void TryBotAction()
     {
-        // 🟢 فوق حیاتی: در زمان سیمولیت تاریخچه (ریکانکت)، بات‌ها هیچ دیتایی به سرور نمی‌فرستند
-        // تا با تاریخچه‌ی در حال لود تداخل پیدا نکند و سرور فریز نشود.
         if (IsCatchingUp) return;
 
         if (currentPhase == GamePhase.Playing && !IsBot(currentTurnIndex)) return;
         if (currentPhase == GamePhase.ChoosingTrump && !IsBot(hakemIndex)) return;
 
+        // 🟢 جلوگیری از اجرای چند کوروتینِ همزمان برای بات (رفع باگ دو کارت انداختن)
+        if (activeBotCoroutine != null)
+        {
+            StopCoroutine(activeBotCoroutine);
+            activeBotCoroutine = null;
+        }
+
         if (currentPhase == GamePhase.ChoosingTrump)
         {
-            IECall(IE_BotChooseTrump());
+            activeBotCoroutine = StartCoroutine(IE_BotChooseTrump());
         }
         else if (currentPhase == GamePhase.Playing)
         {
-            IECall(IE_BotPlayCard());
+            activeBotCoroutine = StartCoroutine(IE_BotPlayCard());
         }
     }
 
-    // ─── منطق تعیین حکم ──────────────────────────────────────────────────────────
 
     private IEnumerator IE_BotChooseTrump()
     {
         float delay = Random.Range(botMinDelay, botMaxDelay);
 
-        // 🟢 تغییر: اینجا هم باید از SmartWait استفاده کنی تا اگر وسط تعیین حکم ریکانکت شدی، گیر نکند
-        yield return SmartWait(delay);
+        if (!IsCatchingUp) yield return IEWait(delay);
 
         if (currentPhase != GamePhase.ChoosingTrump) yield break;
 
@@ -133,7 +130,6 @@ public partial class HokmGameSession
         BotDifficulty difficulty = botDifficulties[hakemIndex];
         int bestSuitIndex = 0;
 
-        // ... بقیه کدهای سوییچ کیس (Switch Case) دقیقاً مثل قبل باقی می‌مونه ...
         switch (difficulty)
         {
             case BotDifficulty.Easy:
@@ -166,14 +162,12 @@ public partial class HokmGameSession
         NetCall("Net_ChooseTrump", bestSuitIndex);
     }
 
-    // ─── منطق بازی کردن کارت ──────────────────────────────────────────────────────
 
     private IEnumerator IE_BotPlayCard()
     {
         float delay = Random.Range(botMinDelay, botMaxDelay);
 
-        // 🟢 تغییر: بات هم در حالت Catch-up نباید مکث کند
-        yield return SmartWait(delay);
+        if (!IsCatchingUp) yield return IEWait(delay);
 
         if (currentPhase != GamePhase.Playing) yield break;
         if (currentTurnIndex < 0 || currentTurnIndex >= PLAYER_COUNT) yield break;
@@ -183,17 +177,15 @@ public partial class HokmGameSession
         if (playable.Count == 0) yield break;
 
         BotDifficulty difficulty = botDifficulties[currentTurnIndex];
-        Card cardToPlay = playable[0]; // Fallback
+        Card cardToPlay = playable[0];
 
         switch (difficulty)
         {
             case BotDifficulty.Easy:
-                // آسان: انتخاب کارت کاملا تصادفی از بین کارت‌های مجاز
                 cardToPlay = playable[Random.Range(0, playable.Count)];
                 break;
 
             case BotDifficulty.Medium:
-                // متوسط: همیشه سعی می‌کند بالاترین کارت مجازش را بازی کند تا دست را بگیرد
                 cardToPlay = playable.OrderByDescending(c => GetCardValue(c)).First();
                 break;
 
@@ -208,44 +200,35 @@ public partial class HokmGameSession
 
     private Card GetHardBotCard(List<Card> playable, int botIndex)
     {
-        // 1. اگر بات شروع کننده تریک است (PlayedCards خالی است)
         if (CurrentTrick.PlayedCards.Count == 0)
         {
             return playable.OrderByDescending(c => (int)c.Rank).First();
         }
 
-        // 2. وضعیت فعلی دست را بررسی می‌کنیم
         int partnerIndex = (botIndex + 2) % 4;
         bool isPartnerWinning = CurrentTrick.GetCurrentWinningPlayerIndex() == partnerIndex;
 
         if (isPartnerWinning)
         {
-            // هم‌تیمی در حال بردن است، پایین‌ترین کارت را می‌اندازیم
             return playable.OrderBy(c => (int)c.Rank).First();
         }
         else
         {
-            // هم‌تیمی برنده نیست، باید سعی کنیم دست را بگیریم
             Card currentWinningCard = CurrentTrick.GetCurrentWinningCard();
 
-            // پیدا کردن کارت‌هایی که می‌توانند کارت برنده فعلی را شکست دهند
-            // (اینجا از متد Beats خودت در TrickManager ایده گرفتیم)
             var winningCards = playable.Where(c => CanBeatCard(c, currentWinningCard, TrumpSuit)).ToList();
 
             if (winningCards.Count > 0)
             {
-                // پایین‌ترین کارتی که می‌تواند دست را بگیرد
                 return winningCards.OrderBy(c => (int)c.Rank).First();
             }
             else
             {
-                // هیچ کارتی برای بردن نداریم، کم‌ارزش‌ترین کارت را رد می‌دهیم
                 return playable.OrderBy(c => (int)c.Rank).First();
             }
         }
     }
 
-    // ─── Helper Methods ─────────────────────────────────────────────────────────
 
     private int GetMaxIndex(int[] array)
     {
@@ -261,18 +244,15 @@ public partial class HokmGameSession
         return maxIdx;
     }
 
-    // فرض: کارت‌ها دارای فیلد Rank هستند یا از Enum استفاده می‌کنند. 
-    // این متد را بر اساس کلاس Card خودت تنظیم کن.
     private int GetCardValue(Card card)
     {
         return (int)card.Rank;
     }
 
-    // این منطق بررسی می‌کند که آیا کارت A می‌تواند کارت B را ببرد؟
     private bool CanBeatCard(Card a, Card b, Suit trump)
     {
         if (a.Suit == b.Suit) return GetCardValue(a) > GetCardValue(b);
-        if (a.Suit == trump) return true; // کارت ما حکم است و کارت برنده روی زمین حکم نیست (چون شرط بالا رد شده)
+        if (a.Suit == trump) return true;
         return false;
     }
 }

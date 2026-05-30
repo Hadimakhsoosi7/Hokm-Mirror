@@ -7,6 +7,7 @@ using UnityEngine;
 public partial class HokmGameSession : GameSessionBase, ITimerCallback
 {
     // ══ State ══
+    private Coroutine activeBotCoroutine;
     public bool IsCatchingUp { get; private set; } = false;
     private int netUpdatesInCurrentFrame;
     private int currentFrameCount;
@@ -38,6 +39,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     public event System.Action<Suit> OnTrumpChosen;
     public event System.Action<int, int, int> OnRoundScored;
     public event System.Action<int> OnMatchOver;
+    public event System.Action OnCatchupCompletedEvent;
 
     // ══ NEW: Deal Events ══
     public event System.Action OnDealClearAll;
@@ -96,17 +98,5 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     public void Net_SendQuickChat(int senderIndex, int messageId)
     {
         OnQuickChatReceived?.Invoke(senderIndex, messageId);
-    }
-
-    private IEnumerator SmartWait(float seconds)
-    {
-        // اگر در حال فست‌فوروارد برای رسیدن به سرور هستیم، هیچ زمانی صبر نکن
-        if (IsCatchingUp)
-        {
-            yield break;
-        }
-
-        // در غیر این صورت (بازی عادی)، به همون اندازه طبیعی صبر کن
-        yield return IEWait(seconds);
     }
 }

@@ -26,6 +26,9 @@ public class DealAndTurnUILogic
         session.OnCardsDealt += HandleCardsDealt;
         session.OnPhaseChanged += HandlePhaseChanged;
 
+        // 🟢 این خط رو اضافه کن تا زنگ پایان فست‌فوروارد رو بشنوه
+        session.OnCatchupCompletedEvent += HandleCatchupCompleted;
+
         if (ui.dealAnimator != null && session.MyPlayerIndex >= 0)
             ui.dealAnimator.Initialize(session.MyPlayerIndex);
     }
@@ -42,6 +45,9 @@ public class DealAndTurnUILogic
         session.OnCardsDealt -= HandleCardsDealt;
         session.OnPhaseChanged -= HandlePhaseChanged;
 
+        // 🟢 این خط رو هم برای جلوگیری از نشت حافظه اضافه کن
+        session.OnCatchupCompletedEvent -= HandleCatchupCompleted;
+
         if (ui.dealAnimator != null)
             ui.dealAnimator.OnLocalCardPlayed -= OnLocalCardPlayed;
     }
@@ -56,6 +62,13 @@ public class DealAndTurnUILogic
             ui.dealAnimator.OnLocalCardPlayed -= OnLocalCardPlayed;
             ui.dealAnimator.ClearAll();
         }
+    }
+
+    private void HandleCatchupCompleted()
+    {
+        UpdateScore();
+        ReorderInstantly();
+        RefreshPlayableHighlights();
     }
 
     private void HandleDealBatch(int playerIndex, List<Card> cards, bool faceUp)
@@ -126,15 +139,20 @@ public class DealAndTurnUILogic
         int seat = ui.ToSeatIndex(playerIndex);
         RefreshPlayableHighlights();
 
-        if (ui.turnTimerUI != null) ui.turnTimerUI.SetCurrentPlayer(seat);
-        if (ui.trickInfoText != null)
+        if (!session.IsCatchingUp)
         {
-            string[] seatNames = { "South (You)", "East", "North", "West" };
-            ui.trickInfoText.text = $"Trick {session.TrickNumber + 1}/13 | Turn: {seatNames[seat]}";
+            if (ui.turnTimerUI != null) ui.turnTimerUI.SetCurrentPlayer(seat);
+            if (ui.trickInfoText != null)
+            {
+                string[] seatNames = { "South (You)", "East", "North", "West" };
+                ui.trickInfoText.text = $"Trick {session.TrickNumber + 1}/13 | Turn: {seatNames[seat]}";
+            }
         }
 
-        if (playerIndex == session.MyPlayerIndex && !session.IsCatchingUp) ShowYourTurnMessage();
-        else HideYourTurnMessage();
+        if (playerIndex == session.MyPlayerIndex && !session.IsCatchingUp)
+            ShowYourTurnMessage();
+        else
+            HideYourTurnMessage();
     }
 
     private void HandleCardPlayed(int playerIndex, Card card, int cutLevel)
@@ -168,23 +186,37 @@ public class DealAndTurnUILogic
     {
         if (ui.dealAnimator != null) ui.dealAnimator.IsCatchingUp = session.IsCatchingUp;
 
-        UpdateScore(); // شامل آپدیت متن اسکور و تریک‌دات‌هاست
+        // 🟢 در حالت ریکانکت، فقط استیت رو آپدیت کن و میز رو درجا تمیز کن (بدون انیمیشن)
+        if (session.IsCatchingUp)
+        {
+            UpdateScore();
+            if (ui.dealAnimator != null) ui.dealAnimator.ClearTableCards(0f);
+            return;
+        }
+
+        // 🟢 حالت عادی بازی:
+        // فقط متن اسکور رو دستی آپدیت می‌کنیم تا دات‌ها زودهنگام روشن نشن
+        if (ui.scoreText != null)
+            ui.scoreText.text = $"T0: {t0} | T1: {t1}  [Match: {session.Team0MatchScore}-{session.Team1MatchScore}]";
 
         int myTeam = session.MyPlayerIndex % 2;
         int winnerTeam = winnerIndex % 2;
         int targetTricks = (winnerTeam == myTeam) ? t0 : t1;
 
         GameObject targetTrickDot = null;
-        if (winnerTeam == myTeam && targetTricks > 0 && ui.myTeamTrickDots != null)
-            targetTrickDot = ui.myTeamTrickDots[targetTricks - 1];
-        else if (winnerTeam != myTeam && targetTricks > 0 && ui.opponentTeamTrickDots != null)
-            targetTrickDot = ui.opponentTeamTrickDots[targetTricks - 1];
 
-        if (ui.dealAnimator != null && targetTrickDot != null && !session.IsCatchingUp)
+        // 🟢 پیدا کردن داتِ صحیح با جلوگیری از خطای Out of Bounds
+        int dotIndex = Mathf.Clamp(targetTricks - 1, 0, 6);
+        if (winnerTeam == myTeam && targetTricks > 0 && ui.myTeamTrickDots != null)
+            targetTrickDot = ui.myTeamTrickDots[dotIndex];
+        else if (winnerTeam != myTeam && targetTricks > 0 && ui.opponentTeamTrickDots != null)
+            targetTrickDot = ui.opponentTeamTrickDots[dotIndex];
+
+        if (ui.dealAnimator != null && targetTrickDot != null)
         {
             targetTrickDot.SetActive(true);
             CanvasGroup cg = targetTrickDot.GetComponent<CanvasGroup>() ?? targetTrickDot.AddComponent<CanvasGroup>();
-            cg.alpha = 0f;
+            cg.alpha = 0f; // آماده‌سازی ایمن برای انیمیشن
 
             if (targetTrickDot.transform.parent != null)
                 UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(targetTrickDot.transform.parent.GetComponent<RectTransform>());
@@ -192,14 +224,8 @@ public class DealAndTurnUILogic
             ui.dealAnimator.CollectCardsToPoint(targetTrickDot.transform.position, () =>
             {
                 AnimateTrickDot(targetTrickDot);
-                UpdateTrickDotsState();
-            }, 1.0f);
-        }
-        else
-        {
-            // فست‌فوروارد: میز آنی تمیز شود و دات‌ها آپدیت شوند
-            UpdateTrickDotsState();
-            if (ui.dealAnimator != null) ui.dealAnimator.ClearTableCards(0f);
+                UpdateTrickDotsState(); // حالا که کارت‌ها رسیدن، استیت رو رسمی کن
+            }, 0.5f); // زمان تاخیر رو هم ایمن کردیم
         }
     }
 
@@ -234,17 +260,27 @@ public class DealAndTurnUILogic
             if (ui.myTeamTrickDots != null && i < ui.myTeamTrickDots.Length && ui.myTeamTrickDots[i] != null)
             {
                 var dot = ui.myTeamTrickDots[i];
-                // 🟢 فقط در صورتی روشن می‌شود که واقعاً آن تریک را برده باشیم
                 dot.SetActive(i < myTeamTricks);
-                if (i < myTeamTricks) dot.transform.localScale = Vector3.one;
+                if (i < myTeamTricks)
+                {
+                    dot.transform.localScale = Vector3.one;
+                    // 🟢 رفع باگ نامرئی ماندن: مطمئن می‌شویم آلفا پس از فست‌فوروارد روی ۱ است
+                    CanvasGroup cg = dot.GetComponent<CanvasGroup>();
+                    if (cg != null) cg.alpha = 1f;
+                }
             }
 
             if (ui.opponentTeamTrickDots != null && i < ui.opponentTeamTrickDots.Length && ui.opponentTeamTrickDots[i] != null)
             {
                 var dot = ui.opponentTeamTrickDots[i];
-                // 🟢 فقط در صورتی روشن می‌شود که حریف برده باشد
                 dot.SetActive(i < opponentTeamTricks);
-                if (i < opponentTeamTricks) dot.transform.localScale = Vector3.one;
+                if (i < opponentTeamTricks)
+                {
+                    dot.transform.localScale = Vector3.one;
+                    // 🟢 رفع باگ نامرئی ماندن
+                    CanvasGroup cg = dot.GetComponent<CanvasGroup>();
+                    if (cg != null) cg.alpha = 1f;
+                }
             }
         }
     }
@@ -262,6 +298,8 @@ public class DealAndTurnUILogic
 
     private void RefreshPlayableHighlights()
     {
+        if (session.IsCatchingUp) return;
+
         if (session.CurrentPhase != GamePhase.Playing || ui.dealAnimator == null) return;
         int myIdx = session.MyPlayerIndex;
         List<Card> playable = (myIdx == session.CurrentTurnIndex) ? session.GetPlayableCardsForPlayer(myIdx) : new List<Card>();
@@ -284,8 +322,17 @@ public class DealAndTurnUILogic
     private void HideYourTurnMessage()
     {
         if (ui.yourTurnCanvasGroup == null || !ui.yourTurnCanvasGroup.gameObject.activeSelf) return;
+
         LeanTween.cancel(ui.yourTurnCanvasGroup.gameObject);
-        LeanTween.alphaCanvas(ui.yourTurnCanvasGroup, 0f, 0.15f).setEase(LeanTweenType.easeOutQuint)
-            .setOnComplete(() => ui.yourTurnCanvasGroup.gameObject.SetActive(false));
+
+        if (session.IsCatchingUp)
+        {
+            ui.yourTurnCanvasGroup.gameObject.SetActive(false);
+        }
+        else
+        {
+            LeanTween.alphaCanvas(ui.yourTurnCanvasGroup, 0f, 0.15f).setEase(LeanTweenType.easeOutQuint)
+                .setOnComplete(() => ui.yourTurnCanvasGroup.gameObject.SetActive(false));
+        }
     }
 }
