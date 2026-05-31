@@ -33,6 +33,11 @@ public class SystemAndChatUILogic
         session.OnQuickChatReceived -= HandleQuickChatReceived;
         TetraServer.OnDisconnect -= HandleDisconnect;
         TetraServer.OnConnectToServer -= HandleReconnect;
+
+        // 🟢 پاکسازی کامل دکمه‌ها
+        if (ui.btnGiveUp != null) ui.btnGiveUp.onClick.RemoveAllListeners();
+        if (ui.btnCancelGiveUp != null) ui.btnCancelGiveUp.onClick.RemoveAllListeners();
+        if (ui.btnConfirmGiveUp != null) ui.btnConfirmGiveUp.onClick.RemoveAllListeners();
     }
 
     private void HandleDisconnect(Tetra.Core.DisconnectReason reason)
@@ -63,7 +68,6 @@ public class SystemAndChatUILogic
     {
         if (ui.giveUpConfirmPanel != null) ui.giveUpConfirmPanel.SetActive(false);
         session?.Giveup();
-        // بازگشت به منو رو می‌تونیم مستقیم به SceneManager پاس بدیم
         UnityEngine.SceneManagement.SceneManager.LoadScene(ui.mainMenuSceneName);
     }
 }

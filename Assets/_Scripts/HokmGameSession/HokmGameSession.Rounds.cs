@@ -21,11 +21,8 @@ public partial class HokmGameSession
             bool isMyTurn = (MyPlayerIndex == nextPlayerIndex);
             var playableCards = GetPlayableCardsForPlayer(MyPlayerIndex);
 
-            var animator = FindObjectOfType<CardDealAnimator>();
-            if (animator != null)
-            {
-                animator.UpdatePlayableState(MyPlayerIndex, playableCards, isMyTurn);
-            }
+            // 🟢 لاجیک فقط داد می‌زند که وضعیت کارت‌های قابل بازی تغییر کرد!
+            OnPlayableCardsUpdated?.Invoke(MyPlayerIndex, playableCards, isMyTurn);
         };
     }
 
@@ -110,11 +107,7 @@ public partial class HokmGameSession
 
         Debug.Log($"[DEAL-DEBUG] MyPlayerIndex={MyPlayerIndex}, hakemIndex={hakemIndex}...");
 
-        var animator = FindObjectOfType<CardDealAnimator>();
-        if (animator != null)
-        {
-            animator.UpdatePlayableState(MyPlayerIndex, new List<Card>(), false);
-        }
+        OnPlayableCardsUpdated?.Invoke(MyPlayerIndex, new List<Card>(), false);
         OnDealClearAll?.Invoke();
         if (!IsCatchingUp) yield return IEWait(0.3f);
 

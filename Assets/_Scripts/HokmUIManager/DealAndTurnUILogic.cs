@@ -25,9 +25,9 @@ public class DealAndTurnUILogic
         session.OnRoundScored += HandleRoundScored;
         session.OnCardsDealt += HandleCardsDealt;
         session.OnPhaseChanged += HandlePhaseChanged;
-
-        // 🟢 این خط رو اضافه کن تا زنگ پایان فست‌فوروارد رو بشنوه
         session.OnCatchupCompletedEvent += HandleCatchupCompleted;
+
+        session.OnPlayableCardsUpdated += HandlePlayableCardsUpdated;
 
         if (ui.dealAnimator != null && session.MyPlayerIndex >= 0)
             ui.dealAnimator.Initialize(session.MyPlayerIndex);
@@ -44,22 +44,18 @@ public class DealAndTurnUILogic
         session.OnRoundScored -= HandleRoundScored;
         session.OnCardsDealt -= HandleCardsDealt;
         session.OnPhaseChanged -= HandlePhaseChanged;
-
-        // 🟢 این خط رو هم برای جلوگیری از نشت حافظه اضافه کن
         session.OnCatchupCompletedEvent -= HandleCatchupCompleted;
+        session.OnPlayableCardsUpdated -= HandlePlayableCardsUpdated;
 
-        if (ui.dealAnimator != null)
-            ui.dealAnimator.OnLocalCardPlayed -= OnLocalCardPlayed;
+        // 🟢 خطوط مربوط به OnLocalCardPlayed از اینجا حذف شدند
     }
 
     private void HandleDealClearAll()
     {
         if (ui.dealAnimator != null)
         {
-            // 🟢 این خط رو اضافه کن تا همیشه با ایندکسِ قطعی سرور آپدیت بشه
             ui.dealAnimator.Initialize(session.MyPlayerIndex);
-
-            ui.dealAnimator.OnLocalCardPlayed -= OnLocalCardPlayed;
+            // 🟢 خطوط مربوط به OnLocalCardPlayed از اینجا حذف شدند
             ui.dealAnimator.ClearAll();
         }
     }
@@ -68,7 +64,6 @@ public class DealAndTurnUILogic
     {
         UpdateScore();
         ReorderInstantly();
-        RefreshPlayableHighlights();
     }
 
     private void HandleDealBatch(int playerIndex, List<Card> cards, bool faceUp)
@@ -76,28 +71,13 @@ public class DealAndTurnUILogic
         if (ui.dealAnimator != null)
         {
             ui.dealAnimator.Initialize(session.MyPlayerIndex);
-
-            if (session.IsCatchingUp)
-            {
-                // 🟢 استفاده از متد جدید همزمان برای جلوگیری از اختلال در فست‌فوروارد
-                ui.dealAnimator.DealCardsInstantly(playerIndex, cards, faceUp);
-            }
-            else
-            {
-                // حالت عادی بازی همراه با انیمیشن و تاخیر
-                ui.StartCoroutine(ui.dealAnimator.DealCardsToPlayer(playerIndex, cards, faceUp));
-            }
+            ui.StartCoroutine(ui.dealAnimator.DealCardsToPlayer(playerIndex, cards, faceUp, session.IsCatchingUp));
         }
     }
 
     private void HandleDealAllDone()
     {
-        // 🟢 سینک کردن وضعیت فست‌فوروارد با انیماتور
-        if (ui.dealAnimator != null) ui.dealAnimator.IsCatchingUp = session.IsCatchingUp;
-
-        if (ui.dealAnimator != null)
-            ui.dealAnimator.OnLocalCardPlayed += OnLocalCardPlayed;
-
+        // 🟢 خطوط مربوط به OnLocalCardPlayed از اینجا حذف شدند
         UpdateScore();
 
         if (session.IsCatchingUp)
@@ -111,9 +91,8 @@ public class DealAndTurnUILogic
         if (ui.dealAnimator != null && session.Players != null)
         {
             for (int i = 0; i < 4; i++)
-                ui.dealAnimator.ReorderHand(i, new List<Card>(session.Players[i].Hand));
+                ui.dealAnimator.ReorderHand(i, new List<Card>(session.Players[i].Hand), session.IsCatchingUp);
         }
-        RefreshPlayableHighlights();
     }
 
     private IEnumerator ReorderAfterDelay()
@@ -121,12 +100,6 @@ public class DealAndTurnUILogic
         yield return new WaitForSeconds(0.6f);
         if (session.IsCatchingUp) yield break;
         ReorderInstantly();
-    }
-
-    private void OnLocalCardPlayed(Card card)
-    {
-        session.RequestPlayCard(card.Id);
-        HideYourTurnMessage();
     }
 
     private void HandlePhaseChanged(GamePhase phase)
@@ -137,7 +110,6 @@ public class DealAndTurnUILogic
     private void HandleTurnChanged(int playerIndex)
     {
         int seat = ui.ToSeatIndex(playerIndex);
-        RefreshPlayableHighlights();
 
         if (!session.IsCatchingUp)
         {
@@ -155,47 +127,37 @@ public class DealAndTurnUILogic
             HideYourTurnMessage();
     }
 
+    private void HandlePlayableCardsUpdated(int playerIndex, List<Card> playableCards, bool isMyTurn)
+    {
+        if (session.IsCatchingUp) return;
+        if (ui.dealAnimator != null)
+            ui.dealAnimator.UpdatePlayableState(playerIndex, playableCards, isMyTurn);
+    }
+
     private void HandleCardPlayed(int playerIndex, Card card, int cutLevel)
     {
-        if (ui.dealAnimator != null) ui.dealAnimator.IsCatchingUp = session.IsCatchingUp;
-
         bool isLocal = (playerIndex == session.MyPlayerIndex);
         if (ui.dealAnimator != null)
         {
-            if (session.IsCatchingUp)
-            {
-                // 🟢 اصلاح باگ کارت‌ها: در حالت فست‌فوروارد کارت‌های بات‌ها باید با متد Remote مدیریت بشه!
-                if (isLocal) ui.dealAnimator.ForcePlayLocalCardVisual(card);
-                else ui.dealAnimator.PlayRemoteCard(playerIndex, card, true, 0);
-            }
+            if (!isLocal)
+                ui.dealAnimator.PlayRemoteCard(playerIndex, card, true, cutLevel, session.IsCatchingUp);
             else
             {
-                // حالت عادی بازی
-                if (!isLocal) ui.dealAnimator.PlayRemoteCard(playerIndex, card, true, cutLevel);
-                else
-                {
-                    ui.dealAnimator.ForcePlayLocalCardVisual(card);
-                    ui.dealAnimator.ApplyLocalCutImpact(card, cutLevel);
-                }
+                ui.dealAnimator.ForcePlayLocalCardVisual(card, session.IsCatchingUp);
+                ui.dealAnimator.ApplyLocalCutImpact(card, cutLevel, session.IsCatchingUp);
             }
         }
-        RefreshPlayableHighlights();
     }
 
     private void HandleTrickWon(int winnerIndex, int t0, int t1)
     {
-        if (ui.dealAnimator != null) ui.dealAnimator.IsCatchingUp = session.IsCatchingUp;
-
-        // 🟢 در حالت ریکانکت، فقط استیت رو آپدیت کن و میز رو درجا تمیز کن (بدون انیمیشن)
         if (session.IsCatchingUp)
         {
             UpdateScore();
-            if (ui.dealAnimator != null) ui.dealAnimator.ClearTableCards(0f);
+            if (ui.dealAnimator != null) ui.dealAnimator.ClearTableCards(0f, true);
             return;
         }
 
-        // 🟢 حالت عادی بازی:
-        // فقط متن اسکور رو دستی آپدیت می‌کنیم تا دات‌ها زودهنگام روشن نشن
         if (ui.scoreText != null)
             ui.scoreText.text = $"T0: {t0} | T1: {t1}  [Match: {session.Team0MatchScore}-{session.Team1MatchScore}]";
 
@@ -205,7 +167,6 @@ public class DealAndTurnUILogic
 
         GameObject targetTrickDot = null;
 
-        // 🟢 پیدا کردن داتِ صحیح با جلوگیری از خطای Out of Bounds
         int dotIndex = Mathf.Clamp(targetTricks - 1, 0, 6);
         if (winnerTeam == myTeam && targetTricks > 0 && ui.myTeamTrickDots != null)
             targetTrickDot = ui.myTeamTrickDots[dotIndex];
@@ -216,7 +177,7 @@ public class DealAndTurnUILogic
         {
             targetTrickDot.SetActive(true);
             CanvasGroup cg = targetTrickDot.GetComponent<CanvasGroup>() ?? targetTrickDot.AddComponent<CanvasGroup>();
-            cg.alpha = 0f; // آماده‌سازی ایمن برای انیمیشن
+            cg.alpha = 0f;
 
             if (targetTrickDot.transform.parent != null)
                 UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(targetTrickDot.transform.parent.GetComponent<RectTransform>());
@@ -224,8 +185,8 @@ public class DealAndTurnUILogic
             ui.dealAnimator.CollectCardsToPoint(targetTrickDot.transform.position, () =>
             {
                 AnimateTrickDot(targetTrickDot);
-                UpdateTrickDotsState(); // حالا که کارت‌ها رسیدن، استیت رو رسمی کن
-            }, 0.5f); // زمان تاخیر رو هم ایمن کردیم
+                UpdateTrickDotsState();
+            }, 0.5f, session.IsCatchingUp);
         }
     }
 
@@ -264,7 +225,6 @@ public class DealAndTurnUILogic
                 if (i < myTeamTricks)
                 {
                     dot.transform.localScale = Vector3.one;
-                    // 🟢 رفع باگ نامرئی ماندن: مطمئن می‌شویم آلفا پس از فست‌فوروارد روی ۱ است
                     CanvasGroup cg = dot.GetComponent<CanvasGroup>();
                     if (cg != null) cg.alpha = 1f;
                 }
@@ -277,7 +237,6 @@ public class DealAndTurnUILogic
                 if (i < opponentTeamTricks)
                 {
                     dot.transform.localScale = Vector3.one;
-                    // 🟢 رفع باگ نامرئی ماندن
                     CanvasGroup cg = dot.GetComponent<CanvasGroup>();
                     if (cg != null) cg.alpha = 1f;
                 }
@@ -294,16 +253,6 @@ public class DealAndTurnUILogic
 
         LeanTween.alphaCanvas(cg, 1f, 0.35f).setEase(LeanTweenType.easeOutBack);
         LeanTween.scale(dotObject, Vector3.one, 0.35f).setEase(LeanTweenType.easeOutBack).setOvershoot(1.5f);
-    }
-
-    private void RefreshPlayableHighlights()
-    {
-        if (session.IsCatchingUp) return;
-
-        if (session.CurrentPhase != GamePhase.Playing || ui.dealAnimator == null) return;
-        int myIdx = session.MyPlayerIndex;
-        List<Card> playable = (myIdx == session.CurrentTurnIndex) ? session.GetPlayableCardsForPlayer(myIdx) : new List<Card>();
-        ui.dealAnimator.UpdatePlayableState(myIdx, playable, (myIdx == session.CurrentTurnIndex));
     }
 
     private void ShowYourTurnMessage()

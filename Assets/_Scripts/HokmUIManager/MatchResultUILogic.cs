@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using Hokm;
 
 public class MatchResultUILogic
@@ -27,6 +27,13 @@ public class MatchResultUILogic
     public void Dispose()
     {
         session.OnMatchOver -= HandleMatchOver;
+
+        // 🟢 پاک کردن لیسنرِ دکمه‌های برگشت به منو
+        if (ui.backToMenuButtons != null)
+        {
+            foreach (var btn in ui.backToMenuButtons)
+                if (btn != null) btn.onClick.RemoveListener(OnBackToMenu);
+        }
     }
 
     private void HandleMatchOver(int winningTeam)

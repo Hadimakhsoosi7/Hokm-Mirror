@@ -40,6 +40,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     public event System.Action<int, int, int> OnRoundScored;
     public event System.Action<int> OnMatchOver;
     public event System.Action OnCatchupCompletedEvent;
+    public event System.Action<int, List<Card>, bool> OnPlayableCardsUpdated;
 
     // ══ NEW: Deal Events ══
     public event System.Action OnDealClearAll;

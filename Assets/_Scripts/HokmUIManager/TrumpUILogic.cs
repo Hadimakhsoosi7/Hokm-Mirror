@@ -24,15 +24,18 @@ public class TrumpUILogic
 
         session.OnHakemMustChooseTrump += HandleHakemMustChooseTrump;
         session.OnTrumpChosen += HandleTrumpChosen;
-
         session.OnPhaseChanged += HandlePhaseChanged;
 
-        // 🟢 سینک کردن آنیِ UI در همون لحظه تولد کلاس
         HandlePhaseChanged(session.CurrentPhase);
     }
 
     public void Dispose()
     {
+        if (ui.btnClubs != null) ui.btnClubs.onClick.RemoveAllListeners();
+        if (ui.btnDiamonds != null) ui.btnDiamonds.onClick.RemoveAllListeners();
+        if (ui.btnHearts != null) ui.btnHearts.onClick.RemoveAllListeners();
+        if (ui.btnSpades != null) ui.btnSpades.onClick.RemoveAllListeners();
+
         session.OnHakemMustChooseTrump -= HandleHakemMustChooseTrump;
         session.OnTrumpChosen -= HandleTrumpChosen;
         session.OnPhaseChanged -= HandlePhaseChanged;
@@ -69,7 +72,6 @@ public class TrumpUILogic
 
         if (session.IsCatchingUp)
         {
-            // 🟢 در حالت ریکانکت: پنل‌ها فوراً باز می‌شن (بدون کوروتین)
             if (iAmHakem)
             {
                 if (ui.trumpSelectionPanel != null) ui.trumpSelectionPanel.SetActive(true);
@@ -80,14 +82,13 @@ public class TrumpUILogic
                 if (ui.waitingHakemNameText != null) ui.waitingHakemNameText.text = ui.GetPlayerNickname(hakemIdx);
             }
 
-            // 🟢 تریک یونیتی: بردن تاج مستقیماً به فریم آخرِ انیمیشن (بدون حرکت کردن)
             if (ui.crownAnimator != null && ui.centerCrownObject != null)
             {
                 ui.centerCrownObject.SetActive(true);
                 ui.crownAnimator.enabled = true;
                 int seat = ui.ToSeatIndex(hakemIdx);
                 string animName = seat == 0 ? "CrownToMyPanelHakem" : seat == 1 ? "CrownToHakemRight" : seat == 2 ? "CrownToHakemTeammate" : "CrownToHakemLeft";
-                ui.crownAnimator.Play(animName, -1, 1f); // عدد 1f یعنی انیمیشن در ثانیه آخرش متوقف بشه
+                ui.crownAnimator.Play(animName, -1, 1f);
             }
             return;
         }
@@ -103,11 +104,9 @@ public class TrumpUILogic
 
     private IEnumerator ShowHakemPanelsAfterCrown(int hakemIdx)
     {
-        yield return new WaitForSeconds(1.2f); // صبر برای انیمیشن تاج
+        yield return new WaitForSeconds(1.2f);
 
         if (session.IsCatchingUp) yield break;
-
-        // 🟢 کمربند ایمنی ضدگلوله: اگر تو این 1.2 ثانیه، فاز بازی عوض شده بود، اصلاً پنل رو باز نکن!
         if (session.CurrentPhase != GamePhase.ChoosingTrump) yield break;
 
         bool iAmHakem = (session.MyPlayerIndex == hakemIdx);
@@ -135,7 +134,6 @@ public class TrumpUILogic
 
         if (session.IsCatchingUp)
         {
-            // 🟢 فقط در حالت کچ‌آپ فوراً نشانگر حکم رو سینک کن و خارج شو
             if (ui.trumpAnimatorController != null && ui.cardSpriteData != null)
             {
                 Sprite trumpSprite = GetTrumpSprite(suit);
@@ -144,7 +142,6 @@ public class TrumpUILogic
             return;
         }
 
-        // 🟢 در حالت عادی فقط به کوروتین بسپار تا با تاخیر شیک خودش اجرا بشه
         ui.StartCoroutine(TrumpChosenRoutine(suit));
     }
 
