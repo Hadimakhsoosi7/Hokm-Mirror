@@ -61,7 +61,6 @@ public class DealAndTurnUILogic
         UpdateScore();
         ReorderInstantly();
 
-        // 🟢 اطمینان از اینکه وضعیت دست و رنگ کارت‌ها پس از ریکانکت کاملاً درست است
         if (session.CurrentPhase == GamePhase.Playing)
         {
             var playable = session.GetPlayableCardsForPlayer(session.MyPlayerIndex);
@@ -85,7 +84,6 @@ public class DealAndTurnUILogic
 
         if (session.IsCatchingUp)
         {
-            // 🟢 جلوگیری از فریز شدن Layout یونیتی با یک فریم تاخیر
             ui.StartCoroutine(DelayReorderInstantly());
         }
         else
@@ -99,7 +97,7 @@ public class DealAndTurnUILogic
 
     private IEnumerator DelayReorderInstantly()
     {
-        yield return null; // Wait 1 frame for Instantiates to settle
+        yield return null;
         ReorderInstantly();
     }
 
@@ -161,11 +159,9 @@ public class DealAndTurnUILogic
 
     private void HandleTrickWon(int winnerIndex, int t0, int t1)
     {
-        // 🟢 امتیازات و Dotها حتی در حالت ریکانکت هم باید آپدیت بشن
-        UpdateScore();
-
         if (session.IsCatchingUp)
         {
+            UpdateScore();
             if (ui.dealAnimator != null) ui.dealAnimator.ClearTableCards(0f, true);
             return;
         }
@@ -175,30 +171,35 @@ public class DealAndTurnUILogic
 
         int myTeam = session.MyPlayerIndex % 2;
         int winnerTeam = winnerIndex % 2;
-        int targetTricks = (winnerTeam == myTeam) ? t0 : t1;
+        int targetTricks = (winnerTeam == 0) ? t0 : t1;
 
         GameObject targetTrickDot = null;
         int dotIndex = Mathf.Clamp(targetTricks - 1, 0, 6);
 
-        if (winnerTeam == myTeam && targetTricks > 0 && ui.myTeamTrickDots != null)
+        if (winnerTeam == myTeam && ui.myTeamTrickDots != null && dotIndex < ui.myTeamTrickDots.Length)
             targetTrickDot = ui.myTeamTrickDots[dotIndex];
-        else if (winnerTeam != myTeam && targetTricks > 0 && ui.opponentTeamTrickDots != null)
+        else if (winnerTeam != myTeam && ui.opponentTeamTrickDots != null && dotIndex < ui.opponentTeamTrickDots.Length)
             targetTrickDot = ui.opponentTeamTrickDots[dotIndex];
 
-        if (ui.dealAnimator != null && targetTrickDot != null)
+        if (ui.dealAnimator != null)
         {
-            targetTrickDot.SetActive(true);
-            CanvasGroup cg = targetTrickDot.GetComponent<CanvasGroup>() ?? targetTrickDot.AddComponent<CanvasGroup>();
-            cg.alpha = 0f;
-
-            if (targetTrickDot.transform.parent != null)
-                UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(targetTrickDot.transform.parent.GetComponent<RectTransform>());
-
-            ui.dealAnimator.CollectCardsToPoint(targetTrickDot.transform.position, () =>
+            Vector3 targetPos = Vector3.zero;
+            if (targetTrickDot != null)
             {
-                AnimateTrickDot(targetTrickDot);
-                UpdateTrickDotsState();
-            }, 0.5f, false); // 🟢 آرگومان CatchUp فالس شد چون این بلاک فقط در حالت عادی اجرا میشه
+                if (targetTrickDot.transform.parent != null)
+                    UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(targetTrickDot.transform.parent.GetComponent<RectTransform>());
+
+                targetPos = targetTrickDot.transform.position;
+            }
+
+            ui.dealAnimator.CollectCardsToPoint(targetPos, () =>
+            {
+                UpdateScore();
+                if (targetTrickDot != null)
+                {
+                    AnimateTrickDot(targetTrickDot);
+                }
+            }, 0.5f, false);
         }
     }
 

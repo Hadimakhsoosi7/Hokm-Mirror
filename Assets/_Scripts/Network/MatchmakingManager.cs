@@ -71,6 +71,8 @@ public class MatchmakingManager : MonoBehaviour
         onLobbyUpdatedCallback = uiCallback;
 
         HokmMatchConfig.I.WinsNeeded = handsCount;
+        PlayerPrefs.SetString("ActiveTableModeName", "Friendly");
+        PlayerPrefs.Save();
 
         FlexData inputFlexData = new FlexData();
         inputFlexData["ModeName"].asString = "Friendly";
@@ -141,6 +143,8 @@ public class MatchmakingManager : MonoBehaviour
         matchTimer = 0f;
         timerStarted = true;
         CurrentMode = selectedMode;
+        PlayerPrefs.SetString("ActiveTableModeName", selectedMode.modeName);
+        PlayerPrefs.Save();
         HokmMatchConfig.I.WinsNeeded = selectedMode.handsPerRound;
 
         FlexData inputFlexData = new FlexData();

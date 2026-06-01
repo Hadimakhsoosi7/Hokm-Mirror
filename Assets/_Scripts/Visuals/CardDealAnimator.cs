@@ -233,8 +233,15 @@ public class CardDealAnimator : MonoBehaviour
         var hand = _handCards[playerIndex];
         int targetIdx = hand.FindLastIndex(cv => cv.Card.Id == card.Id);
 
-        // Fallback if not found exact card ID (e.g. hidden cards)
-        if (targetIdx == -1 && hand.Count > 0) targetIdx = hand.Count - 1;
+        if (targetIdx == -1)
+        {
+            if (_tableCards.Any(tc => tc.GetComponent<CardView>()?.Card.Id == card.Id))
+                return;
+
+            if (playerIndex != _localPlayerIndex && hand.Count > 0)
+                targetIdx = hand.Count - 1;
+        }
+
         if (targetIdx == -1) return;
 
         CardView target = hand[targetIdx];
@@ -248,7 +255,6 @@ public class CardDealAnimator : MonoBehaviour
 
         LeanTween.cancel(cardObj);
 
-        // Handle CardInteraction if local player
         var interaction = target.GetComponent<CardInteraction>();
         if (interaction != null)
         {
@@ -257,7 +263,7 @@ public class CardDealAnimator : MonoBehaviour
             if (!isCatchingUp)
             {
                 interaction.AnimateToTable(slot.position, slot.eulerAngles.z, 0.3f, () => Destroy(interaction));
-                goto SkipStandardTween; // Skip standard tween since interaction handles it
+                goto SkipStandardTween;
             }
             Destroy(interaction);
         }
@@ -295,7 +301,14 @@ public class CardDealAnimator : MonoBehaviour
     private void HandleCardPlayed(CardInteraction interaction)
     {
         if (interaction?.CardView?.Card == null) return;
-        FindObjectOfType<HokmGameSession>()?.RequestPlayCard(interaction.CardView.Card.Id);
+
+        Card card = interaction.CardView.Card;
+
+        PlayCardVisualCore(_localPlayerIndex, card, false, 0, false);
+
+        UpdatePlayableState(_localPlayerIndex, null, false);
+
+        FindObjectOfType<HokmGameSession>()?.RequestPlayCard(card.Id);
     }
 
     public void ApplyLocalCutImpact(Card card, int cutLevel, bool isCatchingUp = false)
@@ -332,12 +345,25 @@ public class CardDealAnimator : MonoBehaviour
     {
         yield return new WaitForSeconds(delay * 0.7f);
 
-        Vector3 centerPos = _tableCards.Where(c => c != null).Aggregate(Vector3.zero, (acc, obj) => acc + obj.transform.position) / _tableCards.Count;
+        var validCards = _tableCards.Where(c => c != null && c.gameObject != null).ToList();
+
+        if (validCards.Count == 0)
+        {
+            ClearTableInstant();
+            onComplete?.Invoke();
+            yield break;
+        }
+
+        Vector3 centerPos = validCards.Aggregate(Vector3.zero, (acc, obj) => acc + obj.transform.position) / validCards.Count;
         float stackDuration = 0.25f;
 
-        foreach (var obj in _tableCards.Where(o => o != null))
+        foreach (var obj in validCards)
         {
             LeanTween.cancel(obj);
+
+            var interaction = obj.GetComponent<CardInteraction>();
+            if (interaction != null) Destroy(interaction);
+
             obj.transform.SetAsLastSibling();
             LeanTween.move(obj, centerPos, stackDuration).setEaseOutBack();
             LeanTween.rotateZ(obj, UnityEngine.Random.Range(-5f, 5f), stackDuration).setEaseOutBack();
@@ -346,18 +372,30 @@ public class CardDealAnimator : MonoBehaviour
 
         yield return new WaitForSeconds(stackDuration + 0.1f);
 
-        HokmAudioManager.Instance?.PlayTrickEnd();
+        try { HokmAudioManager.Instance?.PlayTrickEnd(); } catch { }
+
         float flyDuration = 0.3f;
 
-        foreach (var obj in _tableCards.Where(o => o != null))
+        foreach (var obj in validCards)
         {
+            if (obj == null) continue;
             LeanTween.move(obj, targetPosition, flyDuration).setEaseInBack();
             LeanTween.scale(obj, Vector3.zero, flyDuration).setEaseInBack();
             LeanTween.rotateZ(obj, obj.transform.localEulerAngles.z + UnityEngine.Random.Range(-20f, 20f), flyDuration).setEaseInBack();
         }
 
         yield return new WaitForSeconds(flyDuration);
-        ClearTableInstant();
+
+        foreach (var obj in validCards)
+        {
+            if (obj != null)
+            {
+                LeanTween.cancel(obj);
+                _tableCards.Remove(obj);
+                Destroy(obj);
+            }
+        }
+
         onComplete?.Invoke();
     }
 
@@ -437,13 +475,29 @@ public class CardDealAnimator : MonoBehaviour
         var sorted = sortedCards.Select(card =>
         {
             int idx = hand.FindIndex(cv => cv.Card.Id == card.Id);
-            if (idx == -1) return null;
-            var cv = hand[idx];
-            hand.RemoveAt(idx);
-            return cv;
+            if (idx != -1)
+            {
+                var cv = hand[idx];
+                hand.RemoveAt(idx);
+                return cv;
+            }
+
+            var tableObj = _tableCards.FirstOrDefault(tc => tc.GetComponent<CardView>()?.Card.Id == card.Id);
+            if (tableObj != null)
+            {
+                _tableCards.Remove(tableObj);
+                var cv = tableObj.GetComponent<CardView>();
+                if (playerIndex == _localPlayerIndex && cv.GetComponent<CardInteraction>() == null)
+                {
+                    var interaction = cv.gameObject.AddComponent<CardInteraction>();
+                    interaction.Setup(cv, tableDropZone, canvas);
+                    interaction.OnCardPlayed += HandleCardPlayed;
+                }
+                return cv;
+            }
+            return null;
         }).Where(cv => cv != null).ToList();
 
-        // Cleanup any phantom leftover cards
         foreach (var extraCard in hand.Where(c => c != null && c.gameObject != null))
             Destroy(extraCard.gameObject);
 

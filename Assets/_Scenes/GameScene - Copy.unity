@@ -242,6 +242,7 @@ GameObject:
   - component: {fileID: 14935752}
   - component: {fileID: 14935751}
   - component: {fileID: 14935753}
+  - component: {fileID: 14935754}
   m_Layer: 0
   m_Name: GameManager
   m_TagString: Untagged
@@ -310,6 +311,29 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TableVisualManager
   tableBackgroundImage: {fileID: 727116014}
+--- !u!114 &14935754
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 14935749}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0db7cb4122941c8478456cce722c2935, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TableBackgroundManager
+  tableBackgroundImage: {fileID: 727116014}
+  availableTableVisuals:
+  - modeName: Table_1
+    backgroundSprite: {fileID: 21300000, guid: 0238b9323f90ed3429888a4d9b2c7257, type: 3}
+  - modeName: Table_2
+    backgroundSprite: {fileID: 21300000, guid: b499319c7763811458290ec5f30760dc, type: 3}
+  - modeName: Table_3
+    backgroundSprite: {fileID: 21300000, guid: 593bf942b11a3fc429a447b594ac054d, type: 3}
+  - modeName: Table_4
+    backgroundSprite: {fileID: 21300000, guid: c7790d4e0187daf4eb04ba20a5a369c1, type: 3}
+  defaultBackgroundSprite: {fileID: 21300000, guid: 0238b9323f90ed3429888a4d9b2c7257, type: 3}
 --- !u!1 &21777524
 GameObject:
   m_ObjectHideFlags: 0
@@ -1819,7 +1843,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &149094516
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9496,9 +9520,6 @@ MonoBehaviour:
   - {fileID: 889550426}
   - {fileID: 1213431255}
   - {fileID: 919533485}
-  dealDuration: 0.3
-  delayBetweenCards: 0.1
-  dealEase: 37
   tableDropZone: {fileID: 2009218285}
   canvas: {fileID: 1925791174}
   tableSlots:
@@ -9507,6 +9528,9 @@ MonoBehaviour:
   - {fileID: 579336584}
   - {fileID: 1077353969}
   anchorReference: {fileID: 1475551172}
+  dealDuration: 0.3
+  delayBetweenCards: 0.1
+  dealEase: 37
 --- !u!224 &577087220
 RectTransform:
   m_ObjectHideFlags: 0

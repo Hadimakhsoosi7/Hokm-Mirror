@@ -7,7 +7,6 @@ public partial class HokmGameSession
 {
     private int validCutsInCurrentTrick = 0;
 
-    // ══ Player Requests ══
     public void RequestChooseTrump(int suitIndex)
     {
         if (IsCatchingUp) return;
@@ -32,7 +31,6 @@ public partial class HokmGameSession
         NetCall("Net_PlayCard", MyPlayerIndex, cardId);
     }
 
-    // ══ Net Receivers ══
     public void Net_ChooseTrump(int suitIndex)
     {
         if (currentPhase != GamePhase.ChoosingTrump) return;
@@ -110,6 +108,9 @@ public partial class HokmGameSession
             if (winnerTeam == 0) team0Tricks++; else team1Tricks++;
             trickNumber++;
 
+            currentTurnIndex = -1;
+            OnTurnChanged?.Invoke(-1);
+
             currentTrick = new TrickManager(trumpSuit);
             validCutsInCurrentTrick = 0;
 
@@ -125,7 +126,14 @@ public partial class HokmGameSession
     {
         OnTrickWon?.Invoke(winner, team0Tricks, team1Tricks);
 
-        yield return IEWait(1.5f);
+        if (!IsCatchingUp)
+        {
+            yield return IEWait(1.5f);
+        }
+        else
+        {
+            yield return null;
+        }
 
         if (team0Tricks >= TRICKS_TO_WIN) { IECall(IE_EndRound(0)); yield break; }
         if (team1Tricks >= TRICKS_TO_WIN) { IECall(IE_EndRound(1)); yield break; }

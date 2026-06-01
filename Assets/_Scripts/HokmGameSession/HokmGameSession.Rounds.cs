@@ -7,9 +7,8 @@ using Tetra.Data;
 
 public partial class HokmGameSession
 {
+    private const int CATCHUP_THRESHOLD = 25;
     private int currentHandInRound = 0;
-
-    // 🟢 متغیر ذخیره Seed اولیه برای جلوگیری از دی‌سینک
     private int initialBaseSeed = -1;
 
     public override void NetStart()
@@ -25,7 +24,6 @@ public partial class HokmGameSession
             bool isMyTurn = (MyPlayerIndex == nextPlayerIndex);
             var playableCards = GetPlayableCardsForPlayer(MyPlayerIndex);
 
-            // لاجیک فقط داد می‌زند که وضعیت کارت‌های قابل بازی تغییر کرد!
             OnPlayableCardsUpdated?.Invoke(MyPlayerIndex, playableCards, isMyTurn);
         };
     }
@@ -36,7 +34,7 @@ public partial class HokmGameSession
 
         netUpdatesThisFrame++;
 
-        if (netUpdatesThisFrame > 5 && !IsCatchingUp)
+        if (netUpdatesThisFrame > CATCHUP_THRESHOLD && !IsCatchingUp)
         {
             IsCatchingUp = true;
         }
@@ -44,7 +42,7 @@ public partial class HokmGameSession
 
     private void LateUpdate()
     {
-        if (IsCatchingUp && netUpdatesThisFrame <= 5)
+        if (IsCatchingUp && netUpdatesThisFrame <= CATCHUP_THRESHOLD)
         {
             IsCatchingUp = false;
             OnCatchupFinished();
