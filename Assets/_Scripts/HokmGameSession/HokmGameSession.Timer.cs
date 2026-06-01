@@ -21,7 +21,8 @@ public partial class HokmGameSession
         if (currentPhase != GamePhase.ChoosingTrump) return;
         if (MyPlayerIndex != hakemIndex) return;
 
-        int suit = UnityEngine.Random.Range(0, 4);
+        // 🟢 انتخاب استاتیک و بدون رندوم برای جلوگیری از تداخل RNG
+        int suit = 0; // همیشه پیک (یا اولین سویت) رو انتخاب کن به عنوان جریمه
         Debug.Log($"[Timer] Trump timeout → auto: {(Suit)suit}");
         NetCall("Net_ChooseTrump", suit);
     }
@@ -36,11 +37,11 @@ public partial class HokmGameSession
         var playable = GetPlayableCardsForPlayer(MyPlayerIndex);
         if (playable.Count == 0) return;
 
-        var card = playable[UnityEngine.Random.Range(0, playable.Count)];
+        // 🟢 انتخاب استاتیک (اولین کارت مجاز در دست) به جای استفاده از رندوم
+        var card = playable[0];
         Debug.Log($"[Timer] Play timeout → auto: {card.ToEmojiString()}");
 
         NetCall("Net_PlayCard", MyPlayerIndex, card.Id);
-
     }
 
     // ══ Helpers ══

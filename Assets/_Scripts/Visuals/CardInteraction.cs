@@ -217,7 +217,7 @@ public class CardInteraction : MonoBehaviour,
 
         _isInteractable = false;
 
-        ReturnToHand();
+        LeanTween.cancel(gameObject);
 
         OnCardPlayed?.Invoke(this);
     }

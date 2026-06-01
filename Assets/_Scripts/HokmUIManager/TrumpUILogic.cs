@@ -39,6 +39,9 @@ public class TrumpUILogic
         session.OnHakemMustChooseTrump -= HandleHakemMustChooseTrump;
         session.OnTrumpChosen -= HandleTrumpChosen;
         session.OnPhaseChanged -= HandlePhaseChanged;
+
+        // 🟢 جلوگیری از نشت کوروتین و خطای NullReference
+        StopTrumpTimer();
     }
 
     private void HandlePhaseChanged(GamePhase phase)
@@ -47,6 +50,7 @@ public class TrumpUILogic
         {
             if (ui.trumpSelectionPanel != null) ui.trumpSelectionPanel.SetActive(false);
             if (ui.waitingForHakemPanel != null) ui.waitingForHakemPanel.SetActive(false);
+            StopTrumpTimer(); // 🟢 با خروج از فاز، تایمر باید فوراً قطع شود
         }
     }
 
@@ -75,6 +79,8 @@ public class TrumpUILogic
             if (iAmHakem)
             {
                 if (ui.trumpSelectionPanel != null) ui.trumpSelectionPanel.SetActive(true);
+                // 🟢 رفع باگ UX: استارت تایمر در صورت ریکانکت شدن در نوبت خود
+                StartTrumpTimer();
             }
             else
             {
@@ -177,12 +183,16 @@ public class TrumpUILogic
         while (timer > 0)
         {
             timer -= Time.deltaTime;
+
+            // 🟢 جلوگیری از خطای نابود شدن آبجکت در اواسط شمارش
+            if (ui == null) yield break;
+
             if (ui.trumpTimerFillImage != null) ui.trumpTimerFillImage.fillAmount = timer / ui.trumpSelectionTime;
             if (ui.trumpTimerText != null) ui.trumpTimerText.text = Mathf.CeilToInt(timer).ToString();
             yield return null;
         }
-        if (ui.trumpTimerFillImage != null) ui.trumpTimerFillImage.fillAmount = 0;
-        if (ui.trumpTimerText != null) ui.trumpTimerText.text = "0";
+        if (ui != null && ui.trumpTimerFillImage != null) ui.trumpTimerFillImage.fillAmount = 0;
+        if (ui != null && ui.trumpTimerText != null) ui.trumpTimerText.text = "0";
     }
 
     private void PlayCrownAnimation(int seatIndex)

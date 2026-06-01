@@ -26,7 +26,6 @@ public class DealAndTurnUILogic
         session.OnCardsDealt += HandleCardsDealt;
         session.OnPhaseChanged += HandlePhaseChanged;
         session.OnCatchupCompletedEvent += HandleCatchupCompleted;
-
         session.OnPlayableCardsUpdated += HandlePlayableCardsUpdated;
 
         if (ui.dealAnimator != null && session.MyPlayerIndex >= 0)
@@ -46,8 +45,6 @@ public class DealAndTurnUILogic
         session.OnPhaseChanged -= HandlePhaseChanged;
         session.OnCatchupCompletedEvent -= HandleCatchupCompleted;
         session.OnPlayableCardsUpdated -= HandlePlayableCardsUpdated;
-
-        // 🟢 خطوط مربوط به OnLocalCardPlayed از اینجا حذف شدند
     }
 
     private void HandleDealClearAll()
@@ -55,7 +52,6 @@ public class DealAndTurnUILogic
         if (ui.dealAnimator != null)
         {
             ui.dealAnimator.Initialize(session.MyPlayerIndex);
-            // 🟢 خطوط مربوط به OnLocalCardPlayed از اینجا حذف شدند
             ui.dealAnimator.ClearAll();
         }
     }
@@ -64,6 +60,14 @@ public class DealAndTurnUILogic
     {
         UpdateScore();
         ReorderInstantly();
+
+        // 🟢 اطمینان از اینکه وضعیت دست و رنگ کارت‌ها پس از ریکانکت کاملاً درست است
+        if (session.CurrentPhase == GamePhase.Playing)
+        {
+            var playable = session.GetPlayableCardsForPlayer(session.MyPlayerIndex);
+            bool isMyTurn = session.CurrentTurnIndex == session.MyPlayerIndex;
+            HandlePlayableCardsUpdated(session.MyPlayerIndex, playable, isMyTurn);
+        }
     }
 
     private void HandleDealBatch(int playerIndex, List<Card> cards, bool faceUp)
@@ -77,13 +81,26 @@ public class DealAndTurnUILogic
 
     private void HandleDealAllDone()
     {
-        // 🟢 خطوط مربوط به OnLocalCardPlayed از اینجا حذف شدند
         UpdateScore();
 
         if (session.IsCatchingUp)
-            ReorderInstantly();
+        {
+            // 🟢 جلوگیری از فریز شدن Layout یونیتی با یک فریم تاخیر
+            ui.StartCoroutine(DelayReorderInstantly());
+        }
         else
-            ui.StartCoroutine(ReorderAfterDelay());
+        {
+            LeanTween.delayedCall(ui.gameObject, 0.6f, () =>
+            {
+                if (!session.IsCatchingUp) ReorderInstantly();
+            });
+        }
+    }
+
+    private IEnumerator DelayReorderInstantly()
+    {
+        yield return null; // Wait 1 frame for Instantiates to settle
+        ReorderInstantly();
     }
 
     private void ReorderInstantly()
@@ -93,13 +110,6 @@ public class DealAndTurnUILogic
             for (int i = 0; i < 4; i++)
                 ui.dealAnimator.ReorderHand(i, new List<Card>(session.Players[i].Hand), session.IsCatchingUp);
         }
-    }
-
-    private IEnumerator ReorderAfterDelay()
-    {
-        yield return new WaitForSeconds(0.6f);
-        if (session.IsCatchingUp) yield break;
-        ReorderInstantly();
     }
 
     private void HandlePhaseChanged(GamePhase phase)
@@ -151,9 +161,11 @@ public class DealAndTurnUILogic
 
     private void HandleTrickWon(int winnerIndex, int t0, int t1)
     {
+        // 🟢 امتیازات و Dotها حتی در حالت ریکانکت هم باید آپدیت بشن
+        UpdateScore();
+
         if (session.IsCatchingUp)
         {
-            UpdateScore();
             if (ui.dealAnimator != null) ui.dealAnimator.ClearTableCards(0f, true);
             return;
         }
@@ -166,8 +178,8 @@ public class DealAndTurnUILogic
         int targetTricks = (winnerTeam == myTeam) ? t0 : t1;
 
         GameObject targetTrickDot = null;
-
         int dotIndex = Mathf.Clamp(targetTricks - 1, 0, 6);
+
         if (winnerTeam == myTeam && targetTricks > 0 && ui.myTeamTrickDots != null)
             targetTrickDot = ui.myTeamTrickDots[dotIndex];
         else if (winnerTeam != myTeam && targetTricks > 0 && ui.opponentTeamTrickDots != null)
@@ -186,7 +198,7 @@ public class DealAndTurnUILogic
             {
                 AnimateTrickDot(targetTrickDot);
                 UpdateTrickDotsState();
-            }, 0.5f, session.IsCatchingUp);
+            }, 0.5f, false); // 🟢 آرگومان CatchUp فالس شد چون این بلاک فقط در حالت عادی اجرا میشه
         }
     }
 
@@ -216,25 +228,23 @@ public class DealAndTurnUILogic
         int myTeamTricks = (myTeam == 0) ? session.Team0Tricks : session.Team1Tricks;
         int opponentTeamTricks = (myTeam == 0) ? session.Team1Tricks : session.Team0Tricks;
 
+        UpdateDotsArray(ui.myTeamTrickDots, myTeamTricks);
+        UpdateDotsArray(ui.opponentTeamTrickDots, opponentTeamTricks);
+    }
+
+    private void UpdateDotsArray(GameObject[] dotsArray, int tricksWon)
+    {
+        if (dotsArray == null) return;
+
         for (int i = 0; i < 7; i++)
         {
-            if (ui.myTeamTrickDots != null && i < ui.myTeamTrickDots.Length && ui.myTeamTrickDots[i] != null)
+            if (i < dotsArray.Length && dotsArray[i] != null)
             {
-                var dot = ui.myTeamTrickDots[i];
-                dot.SetActive(i < myTeamTricks);
-                if (i < myTeamTricks)
-                {
-                    dot.transform.localScale = Vector3.one;
-                    CanvasGroup cg = dot.GetComponent<CanvasGroup>();
-                    if (cg != null) cg.alpha = 1f;
-                }
-            }
+                var dot = dotsArray[i];
+                bool isActive = i < tricksWon;
+                dot.SetActive(isActive);
 
-            if (ui.opponentTeamTrickDots != null && i < ui.opponentTeamTrickDots.Length && ui.opponentTeamTrickDots[i] != null)
-            {
-                var dot = ui.opponentTeamTrickDots[i];
-                dot.SetActive(i < opponentTeamTricks);
-                if (i < opponentTeamTricks)
+                if (isActive)
                 {
                     dot.transform.localScale = Vector3.one;
                     CanvasGroup cg = dot.GetComponent<CanvasGroup>();
@@ -251,8 +261,8 @@ public class DealAndTurnUILogic
         cg.alpha = 0f;
         dotObject.transform.localScale = Vector3.zero;
 
-        LeanTween.alphaCanvas(cg, 1f, 0.35f).setEase(LeanTweenType.easeOutBack);
-        LeanTween.scale(dotObject, Vector3.one, 0.35f).setEase(LeanTweenType.easeOutBack).setOvershoot(1.5f);
+        LeanTween.alphaCanvas(cg, 1f, 0.35f).setEaseOutBack();
+        LeanTween.scale(dotObject, Vector3.one, 0.35f).setEaseOutBack().setOvershoot(1.5f);
     }
 
     private void ShowYourTurnMessage()
@@ -261,11 +271,12 @@ public class DealAndTurnUILogic
         LeanTween.cancel(ui.yourTurnCanvasGroup.gameObject);
         ui.yourTurnCanvasGroup.gameObject.SetActive(true);
         ui.yourTurnCanvasGroup.alpha = 0f;
+
         RectTransform rect = ui.yourTurnCanvasGroup.GetComponent<RectTransform>();
         rect.localScale = Vector3.one * 0.9f;
 
-        LeanTween.alphaCanvas(ui.yourTurnCanvasGroup, 1f, 0.4f).setEase(LeanTweenType.easeOutQuint);
-        LeanTween.scale(rect, Vector3.one, 0.4f).setEase(LeanTweenType.easeOutQuint);
+        LeanTween.alphaCanvas(ui.yourTurnCanvasGroup, 1f, 0.4f).setEaseOutQuint();
+        LeanTween.scale(rect, Vector3.one, 0.4f).setEaseOutQuint();
     }
 
     private void HideYourTurnMessage()
@@ -280,7 +291,7 @@ public class DealAndTurnUILogic
         }
         else
         {
-            LeanTween.alphaCanvas(ui.yourTurnCanvasGroup, 0f, 0.15f).setEase(LeanTweenType.easeOutQuint)
+            LeanTween.alphaCanvas(ui.yourTurnCanvasGroup, 0f, 0.15f).setEaseOutQuint()
                 .setOnComplete(() => ui.yourTurnCanvasGroup.gameObject.SetActive(false));
         }
     }

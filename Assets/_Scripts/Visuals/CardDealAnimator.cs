@@ -2,38 +2,46 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Splines;
 
 public class CardDealAnimator : MonoBehaviour
 {
+    [Header("=== References ===")]
     [SerializeField] private bool debugShowAllFaceUp = false;
     [SerializeField] private CardSpriteData cardSpriteData;
     [SerializeField] private CardView cardPrefab;
     [SerializeField] private RectTransform deckSpawnPoint;
     [SerializeField] private RectTransform cardParent;
     [SerializeField] private SplineContainer[] handSplines;
-    [SerializeField] private float dealDuration = 0.3f;
-    [SerializeField] private float delayBetweenCards = 0.1f;
-    [SerializeField] private LeanTweenType dealEase = LeanTweenType.easeOutQuad;
     [SerializeField] private RectTransform tableDropZone;
     [SerializeField] private Canvas canvas;
     [SerializeField] private Transform[] tableSlots = new Transform[4];
     [SerializeField] private RectTransform anchorReference;
 
-    private List<CardView>[] _handCards = new List<CardView>[4];
-    private int _localPlayerIndex;
-    private List<GameObject> _tableCards = new List<GameObject>();
-    private bool _isLocalTurn = false;
-    private HashSet<int> _playableCardIds = new HashSet<int>();
+    [Header("=== Animation Settings ===")]
+    [SerializeField] private float dealDuration = 0.3f;
+    [SerializeField] private float delayBetweenCards = 0.1f;
+    [SerializeField] private LeanTweenType dealEase = LeanTweenType.easeOutQuad;
 
-    private void ApplyAnchorPreset(RectTransform target)
+    // State
+    private readonly List<CardView>[] _handCards = new List<CardView>[4];
+    private readonly List<GameObject> _tableCards = new List<GameObject>();
+    private int _localPlayerIndex;
+    private bool _isLocalTurn = false;
+    private readonly HashSet<int> _playableCardIds = new HashSet<int>();
+
+    private void Awake()
     {
-        if (anchorReference == null) return;
-        target.anchorMin = anchorReference.anchorMin;
-        target.anchorMax = anchorReference.anchorMax;
-        target.pivot = anchorReference.pivot;
+        for (int i = 0; i < 4; i++) _handCards[i] = new List<CardView>();
     }
+
+    public void Initialize(int localPlayerIndex) => _localPlayerIndex = localPlayerIndex;
+
+    private int ToSeatIndex(int playerIndex) => (playerIndex - _localPlayerIndex + 4) % 4;
+
+    #region Helpers
 
     private void ResetAnchorsForAnimation(RectTransform target)
     {
@@ -45,30 +53,9 @@ public class CardDealAnimator : MonoBehaviour
         target.offsetMax = new Vector2(target.offsetMax.x, 0);
     }
 
-    private void Awake()
-    {
-        for (int i = 0; i < 4; i++)
-        {
-            _handCards[i] = new List<CardView>();
-        }
-    }
-
-    public void Initialize(int localPlayerIndex)
-    {
-        _localPlayerIndex = localPlayerIndex;
-    }
-
-    private int ToSeatIndex(int playerIndex)
-    {
-        return (playerIndex - _localPlayerIndex + 4) % 4;
-    }
-
     private void EvaluateSplineWorld(SplineContainer container, float t, out Vector3 worldPos, out Vector3 worldTangent)
     {
-        var spline = container.Spline;
-        Unity.Mathematics.float3 pos, tan, up;
-        SplineUtility.Evaluate(spline, t, out pos, out tan, out up);
-
+        SplineUtility.Evaluate(container.Spline, t, out var pos, out var tan, out var up);
         worldPos = container.transform.TransformPoint(new Vector3(pos.x, pos.y, pos.z));
         worldTangent = container.transform.TransformDirection(new Vector3(tan.x, tan.y, tan.z)).normalized;
     }
@@ -76,42 +63,35 @@ public class CardDealAnimator : MonoBehaviour
     private Transform GetTableSlot(int playerIndex)
     {
         int seat = ToSeatIndex(playerIndex);
-        if (tableSlots == null || seat < 0 || seat >= tableSlots.Length || tableSlots[seat] == null)
-            return null;
-        return tableSlots[seat];
+        return (tableSlots != null && seat >= 0 && seat < tableSlots.Length) ? tableSlots[seat] : null;
     }
+
+    private float GetCardRotation(Vector3 tangent) => tangent.sqrMagnitude < 0.001f ? 0f : Mathf.Atan2(tangent.y, tangent.x) * Mathf.Rad2Deg;
+
+    #endregion
+
+    #region Dealing & Hand Management
 
     public IEnumerator DealCardsToPlayer(int playerIndex, List<Card> cards, bool faceUp, bool isCatchingUp = false)
     {
-        if (cards == null || cards.Count == 0) yield break;
-        if (deckSpawnPoint == null || cardPrefab == null || cardSpriteData == null) yield break;
+        if (cards == null || cards.Count == 0 || deckSpawnPoint == null || handSplines == null) yield break;
 
         int seat = ToSeatIndex(playerIndex);
-        if (handSplines == null || seat < 0 || seat >= handSplines.Length || handSplines[seat] == null) yield break;
-
-        Transform parent = cardParent != null ? cardParent : deckSpawnPoint.parent;
         SplineContainer spline = handSplines[seat];
+        Transform parent = cardParent != null ? cardParent : deckSpawnPoint.parent;
         bool isLocalPlayer = (playerIndex == _localPlayerIndex);
-
-        float currentDealDuration = isCatchingUp ? 0f : dealDuration;
 
         for (int i = 0; i < cards.Count; i++)
         {
-            var card = cards[i];
             CardView cv = Instantiate(cardPrefab, parent);
-            if (cv == null) continue;
-
-            if (cv.GetComponent<CanvasGroup>() == null)
-            {
-                cv.gameObject.AddComponent<CanvasGroup>();
-            }
+            if (cv.GetComponent<CanvasGroup>() == null) cv.gameObject.AddComponent<CanvasGroup>();
 
             RectTransform rt = cv.GetComponent<RectTransform>();
             ResetAnchorsForAnimation(rt);
             rt.position = deckSpawnPoint.position;
             rt.localScale = Vector3.one * 0.5f;
 
-            cv.Init(card, cardSpriteData, faceUp || debugShowAllFaceUp);
+            cv.Init(cards[i], cardSpriteData, faceUp || debugShowAllFaceUp);
             _handCards[playerIndex].Add(cv);
 
             if (isLocalPlayer)
@@ -122,17 +102,15 @@ public class CardDealAnimator : MonoBehaviour
             }
 
             float t = GetSplineT(playerIndex, _handCards[playerIndex].Count - 1);
-            Vector3 worldTarget, worldTangent;
-            EvaluateSplineWorld(spline, t, out worldTarget, out worldTangent);
+            EvaluateSplineWorld(spline, t, out var worldTarget, out var worldTangent);
 
-            float targetRot = GetCardRotation(worldTangent, seat);
             Vector3 localTarget = parent.InverseTransformPoint(worldTarget);
+            float targetRot = GetCardRotation(worldTangent);
 
             if (isCatchingUp)
             {
-                cv.transform.localPosition = localTarget;
+                cv.transform.SetLocalPositionAndRotation(localTarget, Quaternion.Euler(0, 0, targetRot));
                 cv.transform.localScale = Vector3.one;
-                cv.transform.localRotation = Quaternion.Euler(0, 0, targetRot);
             }
             else
             {
@@ -151,10 +129,10 @@ public class CardDealAnimator : MonoBehaviour
             if (remainingTime > 0) yield return new WaitForSeconds(remainingTime);
         }
 
-        yield return RepositionHand(playerIndex, isCatchingUp);
+        RepositionHand(playerIndex, isCatchingUp);
     }
 
-    public IEnumerator RepositionHand(int playerIndex, bool isCatchingUp = false)
+    public void RepositionHand(int playerIndex, bool isCatchingUp = false)
     {
         int seat = ToSeatIndex(playerIndex);
         SplineContainer spline = handSplines[seat];
@@ -165,383 +143,238 @@ public class CardDealAnimator : MonoBehaviour
 
         for (int i = 0; i < hand.Count; i++)
         {
-            if (hand[i] == null || hand[i].gameObject == null) continue;
+            if (hand[i] == null) continue;
 
-            LeanTween.cancel(hand[i].gameObject);
-            hand[i].transform.SetSiblingIndex(i);
+            GameObject cardObj = hand[i].gameObject;
+            LeanTween.cancel(cardObj);
+            cardObj.transform.SetSiblingIndex(i);
 
-            float t = ts[i];
-            Vector3 worldTarget, worldTangent;
-            EvaluateSplineWorld(spline, t, out worldTarget, out worldTangent);
-
-            float targetRot = GetCardRotation(worldTangent, seat);
+            EvaluateSplineWorld(spline, ts[i], out var worldTarget, out var worldTangent);
+            float targetRot = GetCardRotation(worldTangent);
 
             if (isCatchingUp)
             {
-                hand[i].transform.position = worldTarget;
-                hand[i].transform.rotation = Quaternion.Euler(0, 0, targetRot);
-                hand[i].transform.localScale = Vector3.one;
+                cardObj.transform.SetPositionAndRotation(worldTarget, Quaternion.Euler(0, 0, targetRot));
+                cardObj.transform.localScale = Vector3.one;
             }
             else
             {
-                LeanTween.move(hand[i].gameObject, worldTarget, animDuration).setEase(LeanTweenType.easeOutQuint);
-                LeanTween.rotateZ(hand[i].gameObject, targetRot, animDuration).setEase(LeanTweenType.easeOutQuint);
-                LeanTween.scale(hand[i].gameObject, Vector3.one, animDuration).setEase(LeanTweenType.easeOutQuint);
+                LeanTween.move(cardObj, worldTarget, animDuration).setEaseOutQuint();
+                LeanTween.rotateZ(cardObj, targetRot, animDuration).setEaseOutQuint();
+                LeanTween.scale(cardObj, Vector3.one, animDuration).setEaseOutQuint();
             }
-        }
 
-        if (!isCatchingUp) yield return new WaitForSeconds(animDuration);
-
-        if (playerIndex == _localPlayerIndex)
-        {
-            SyncInteractionRestPositions(playerIndex);
-        }
-    }
-
-    private void SyncInteractionRestPositions(int playerIndex)
-    {
-        int seat = ToSeatIndex(playerIndex);
-        SplineContainer spline = handSplines[seat];
-        List<CardView> hand = _handCards[playerIndex];
-        float[] ts = CalculateSplineTs(playerIndex);
-
-        for (int i = 0; i < hand.Count; i++)
-        {
-            var interaction = hand[i].GetComponent<CardInteraction>();
-            if (interaction == null) continue;
-
-            float t = ts[i];
-            Vector3 worldTarget, worldTangent;
-            EvaluateSplineWorld(spline, t, out worldTarget, out worldTangent);
-
-            Transform cardParentTransform = hand[i].transform.parent;
-            Vector3 localTarget = cardParentTransform.InverseTransformPoint(worldTarget);
-
-            interaction.UpdateRestPosition(localTarget);
-        }
-    }
-
-    private void HandleCardPlayed(CardInteraction interaction)
-    {
-        if (interaction?.CardView?.Card == null) return;
-
-        var session = FindObjectOfType<HokmGameSession>();
-        if (session != null)
-        {
-            session.RequestPlayCard(interaction.CardView.Card.Id);
-        }
-    }
-
-    public void PlayRemoteCard(int playerIndex, Card card, bool flipToFaceUp = true, int cutLevel = 0, bool isCatchingUp = false)
-    {
-        Transform slot = GetTableSlot(playerIndex);
-        if (slot == null) return;
-
-        var hand = _handCards[playerIndex];
-        CardView target = null;
-        int targetIdx = -1;
-
-        for (int i = hand.Count - 1; i >= 0; i--)
-        {
-            if (hand[i].Card.Id == card.Id)
+            // Sync interaction rest positions instantly (no need to wait for animation)
+            if (playerIndex == _localPlayerIndex)
             {
-                target = hand[i];
-                targetIdx = i;
-                break;
-            }
-        }
-
-        if (target == null && hand.Count > 0)
-        {
-            targetIdx = hand.Count - 1;
-            target = hand[targetIdx];
-        }
-
-        if (target == null) return;
-
-        hand.RemoveAt(targetIdx);
-
-        if (flipToFaceUp || debugShowAllFaceUp)
-            target.SetFaceUp(true);
-
-        _tableCards.Add(target.gameObject);
-        GameObject cardObj = target.gameObject;
-        cardObj.transform.SetAsLastSibling();
-
-        LeanTween.cancel(cardObj);
-
-        if (isCatchingUp)
-        {
-            cardObj.transform.position = slot.position;
-            cardObj.transform.eulerAngles = new Vector3(0, 0, slot.eulerAngles.z);
-            cardObj.transform.localScale = Vector3.one;
-        }
-        else
-        {
-            if (cutLevel == 0)
-            {
-                LeanTween.move(cardObj, slot.position, 0.3f).setEaseOutQuad();
-                LeanTween.rotateZ(cardObj, slot.eulerAngles.z, 0.2f).setEaseOutQuad();
-                LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
-            }
-            else
-            {
-                float moveDuration = cutLevel == 1 ? 0.2f : 0.15f;
-                float targetScale = cutLevel == 1 ? 1.3f : 1.5f;
-
-                LeanTween.move(cardObj, slot.position, moveDuration).setEaseOutQuad().setOnComplete(() =>
+                var interaction = hand[i].GetComponent<CardInteraction>();
+                if (interaction != null)
                 {
-                    LeanTween.scale(cardObj, Vector3.one * targetScale, 0.1f).setEaseOutQuad().setOnComplete(() =>
-                    {
-                        LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutBounce();
-                    });
-
-                    if (UIShakeTest.Instance != null)
-                    {
-                        float shakeIntensity = cutLevel == 1 ? 1.0f : (cutLevel == 2 ? 1.5f : 2.0f);
-                        UIShakeTest.Instance.PlayShake(shakeIntensity);
-                    }
-                });
-
-                LeanTween.rotateZ(cardObj, slot.eulerAngles.z, moveDuration).setEaseOutQuad();
-                LeanTween.scale(cardObj, Vector3.one, moveDuration).setEaseOutQuad();
-            }
-        }
-
-        StartCoroutine(RepositionHand(playerIndex, isCatchingUp));
-    }
-
-    public void ApplyLocalCutImpact(Card card, int cutLevel, bool isCatchingUp = false)
-    {
-        if (cutLevel <= 0 || isCatchingUp) return;
-
-        GameObject cardObj = null;
-        foreach (var tc in _tableCards)
-        {
-            var cv = tc.GetComponent<CardView>();
-            if (cv != null && cv.Card.Id == card.Id)
-            {
-                cardObj = tc;
-                break;
-            }
-        }
-
-        if (cardObj != null)
-        {
-            float targetScale = cutLevel == 1 ? 1.3f : 1.5f;
-
-            LeanTween.scale(cardObj, Vector3.one * targetScale, 0.1f).setEaseOutQuad().setOnComplete(() =>
-            {
-                LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutBounce();
-            });
-        }
-
-        if (UIShakeTest.Instance != null)
-        {
-            float shakeIntensity = cutLevel == 1 ? 1.0f : (cutLevel == 2 ? 1.5f : 2.0f);
-            UIShakeTest.Instance.PlayShake(shakeIntensity);
-        }
-    }
-
-    public void CollectCardsToPoint(Vector3 targetPosition, Action onComplete, float delay = 0.5f, bool isCatchingUp = false)
-    {
-        StartCoroutine(CollectCardsRoutine(targetPosition, onComplete, delay, isCatchingUp));
-    }
-
-    private IEnumerator CollectCardsRoutine(Vector3 targetPosition, Action onComplete, float delay, bool isCatchingUp)
-    {
-        if (isCatchingUp)
-        {
-            foreach (var obj in _tableCards) if (obj != null) Destroy(obj);
-            _tableCards.Clear();
-            onComplete?.Invoke();
-            yield break;
-        }
-
-        yield return new WaitForSeconds(delay * 0.7f);
-
-        int cardsCount = _tableCards.Count;
-        if (cardsCount == 0)
-        {
-            onComplete?.Invoke();
-            yield break;
-        }
-
-        Vector3 centerPos = Vector3.zero;
-        foreach (var obj in _tableCards)
-        {
-            if (obj != null) centerPos += obj.transform.position;
-        }
-        centerPos /= cardsCount;
-
-        float stackDuration = 0.25f;
-
-        for (int i = 0; i < cardsCount; i++)
-        {
-            var obj = _tableCards[i];
-            if (obj == null) continue;
-
-            LeanTween.cancel(obj);
-            obj.transform.SetAsLastSibling();
-
-            LeanTween.move(obj, centerPos, stackDuration).setEase(LeanTweenType.easeOutBack);
-            float randomZ = UnityEngine.Random.Range(-5f, 5f);
-            LeanTween.rotateZ(obj, randomZ, stackDuration).setEase(LeanTweenType.easeOutBack);
-            LeanTween.scale(obj, Vector3.one * 0.8f, stackDuration).setEase(LeanTweenType.easeOutBack);
-        }
-
-        yield return new WaitForSeconds(stackDuration + 0.1f);
-
-        float flyDuration = 0.3f;
-        HokmAudioManager.Instance?.PlayTrickEnd();
-
-        for (int i = 0; i < cardsCount; i++)
-        {
-            var obj = _tableCards[i];
-            if (obj == null) continue;
-
-            LeanTween.move(obj, targetPosition, flyDuration).setEase(LeanTweenType.easeInBack);
-            LeanTween.scale(obj, Vector3.zero, flyDuration).setEase(LeanTweenType.easeInBack);
-            float targetZ = obj.transform.localEulerAngles.z + UnityEngine.Random.Range(-20f, 20f);
-            LeanTween.rotateZ(obj, targetZ, flyDuration).setEase(LeanTweenType.easeInBack);
-        }
-
-        yield return new WaitForSeconds(flyDuration);
-
-        foreach (var obj in _tableCards)
-        {
-            if (obj != null) Destroy(obj);
-        }
-        _tableCards.Clear();
-
-        onComplete?.Invoke();
-    }
-
-    public void ClearTableCards(float delay = 0.5f, bool isCatchingUp = false)
-    {
-        StartCoroutine(ClearTableCardsRoutine(delay, isCatchingUp));
-    }
-
-    private IEnumerator ClearTableCardsRoutine(float delay, bool isCatchingUp)
-    {
-        if (isCatchingUp)
-        {
-            foreach (var obj in _tableCards) if (obj != null) Destroy(obj);
-            _tableCards.Clear();
-            yield break;
-        }
-
-        yield return new WaitForSeconds(delay);
-
-        if (isCatchingUp)
-        {
-            foreach (var obj in _tableCards)
-            {
-                if (obj != null)
-                {
-                    LeanTween.cancel(obj);
-                    Destroy(obj);
+                    interaction.UpdateRestPosition(cardObj.transform.parent.InverseTransformPoint(worldTarget));
                 }
             }
-            _tableCards.Clear();
-            yield break;
         }
-        _tableCards.Clear();
     }
 
     private float[] CalculateSplineTs(int playerIndex)
     {
         var hand = _handCards[playerIndex];
         int count = hand.Count;
-        float[] ts = new float[count];
+        if (count == 0) return Array.Empty<float>();
+        if (count == 1) return new float[] { 0.5f };
 
-        if (count == 0) return ts;
-        if (count == 1) { ts[0] = 0.5f; return ts; }
-
-        bool doDynamicSpacing = (playerIndex == _localPlayerIndex && _isLocalTurn && _playableCardIds.Count > 0 && _playableCardIds.Count < count);
-
+        bool doDynamicSpacing = playerIndex == _localPlayerIndex && _isLocalTurn && _playableCardIds.Count > 0 && _playableCardIds.Count < count;
         float[] intervals = new float[count - 1];
         float totalIntervals = 0f;
 
         for (int i = 0; i < count - 1; i++)
         {
-            if (!doDynamicSpacing)
-            {
-                intervals[i] = 1.0f;
-            }
+            if (doDynamicSpacing && (_playableCardIds.Contains(hand[i].Card.Id) || _playableCardIds.Contains(hand[i + 1].Card.Id)))
+                intervals[i] = 1.6f;
             else
-            {
-                bool currentPlayable = _playableCardIds.Contains(hand[i].Card.Id);
-                bool nextPlayable = _playableCardIds.Contains(hand[i + 1].Card.Id);
+                intervals[i] = doDynamicSpacing ? 0.45f : 1.0f;
 
-                if (currentPlayable || nextPlayable)
-                    intervals[i] = 1.6f;
-                else
-                    intervals[i] = 0.45f;
-            }
             totalIntervals += intervals[i];
         }
 
-        float baseStep = 0.075f;
-        float maxSpan = 0.9f;
+        float actualStepMultiplier = Mathf.Min(0.075f, 0.9f / totalIntervals);
+        float currentT = 0.5f - ((totalIntervals * actualStepMultiplier) / 2f);
 
-        float requestedSpan = totalIntervals * baseStep;
-        float actualStepMultiplier = baseStep;
-
-        if (requestedSpan > maxSpan)
-        {
-            actualStepMultiplier = maxSpan / totalIntervals;
-            requestedSpan = maxSpan;
-        }
-
-        float currentT = 0.5f - (requestedSpan / 2f);
-
+        float[] ts = new float[count];
         for (int i = 0; i < count; i++)
         {
             ts[i] = currentT;
-            if (i < count - 1)
-            {
-                currentT += intervals[i] * actualStepMultiplier;
-            }
+            if (i < count - 1) currentT += intervals[i] * actualStepMultiplier;
         }
-
         return ts;
     }
 
     private float GetSplineT(int playerIndex, int cardIndex)
     {
         float[] ts = CalculateSplineTs(playerIndex);
-        if (cardIndex >= 0 && cardIndex < ts.Length) return ts[cardIndex];
-        return 0.5f;
+        return (cardIndex >= 0 && cardIndex < ts.Length) ? ts[cardIndex] : 0.5f;
     }
 
-    private float GetCardRotation(Vector3 tangent, int seat)
-    {
-        if (tangent.sqrMagnitude < 0.001f) return 0f;
-        return Mathf.Atan2(tangent.y, tangent.x) * Mathf.Rad2Deg;
-    }
+    #endregion
 
-    public CardView RemoveCard(int playerIndex, Card card)
+    #region Playing Cards (Core Consolidation)
+
+    public void PlayRemoteCard(int playerIndex, Card card, bool flipToFaceUp = true, int cutLevel = 0, bool isCatchingUp = false)
+        => PlayCardVisualCore(playerIndex, card, flipToFaceUp, cutLevel, isCatchingUp);
+
+    public void ForcePlayLocalCardVisual(Card card, bool isCatchingUp = false)
+        => PlayCardVisualCore(_localPlayerIndex, card, false, 0, isCatchingUp);
+
+    private void PlayCardVisualCore(int playerIndex, Card card, bool flipToFaceUp, int cutLevel, bool isCatchingUp)
     {
+        Transform slot = GetTableSlot(playerIndex);
+        if (slot == null) return;
+
         var hand = _handCards[playerIndex];
-        for (int i = 0; i < hand.Count; i++)
+        int targetIdx = hand.FindLastIndex(cv => cv.Card.Id == card.Id);
+
+        // Fallback if not found exact card ID (e.g. hidden cards)
+        if (targetIdx == -1 && hand.Count > 0) targetIdx = hand.Count - 1;
+        if (targetIdx == -1) return;
+
+        CardView target = hand[targetIdx];
+        hand.RemoveAt(targetIdx);
+
+        if (flipToFaceUp || debugShowAllFaceUp) target.SetFaceUp(true);
+
+        GameObject cardObj = target.gameObject;
+        _tableCards.Add(cardObj);
+        cardObj.transform.SetAsLastSibling();
+
+        LeanTween.cancel(cardObj);
+
+        // Handle CardInteraction if local player
+        var interaction = target.GetComponent<CardInteraction>();
+        if (interaction != null)
         {
-            if (hand[i].Card.Id == card.Id)
+            interaction.SetPlayable(false);
+            interaction.Deselect();
+            if (!isCatchingUp)
             {
-                CardView cv = hand[i];
-                hand.RemoveAt(i);
-                return cv;
+                interaction.AnimateToTable(slot.position, slot.eulerAngles.z, 0.3f, () => Destroy(interaction));
+                goto SkipStandardTween; // Skip standard tween since interaction handles it
+            }
+            Destroy(interaction);
+        }
+
+        if (isCatchingUp)
+        {
+            cardObj.transform.SetPositionAndRotation(slot.position, Quaternion.Euler(0, 0, slot.eulerAngles.z));
+            cardObj.transform.localScale = Vector3.one;
+        }
+        else
+        {
+            float moveDur = cutLevel > 0 ? (cutLevel == 1 ? 0.2f : 0.15f) : 0.3f;
+            LeanTween.move(cardObj, slot.position, moveDur).setEaseOutQuad();
+            LeanTween.rotateZ(cardObj, slot.eulerAngles.z, moveDur).setEaseOutQuad();
+
+            if (cutLevel == 0)
+            {
+                LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
+            }
+            else
+            {
+                float targetScale = cutLevel == 1 ? 1.3f : 1.5f;
+                LeanTween.scale(cardObj, Vector3.one * targetScale, 0.1f).setEaseOutQuad().setDelay(moveDur).setOnComplete(() =>
+                {
+                    LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutBounce();
+                    UIShakeTest.Instance?.PlayShake(cutLevel == 1 ? 1.0f : (cutLevel == 2 ? 1.5f : 2.0f));
+                });
             }
         }
-        return null;
+
+    SkipStandardTween:
+        RepositionHand(playerIndex, isCatchingUp);
     }
 
-    public CardView GetCardView(int playerIndex, Card card)
+    private void HandleCardPlayed(CardInteraction interaction)
     {
-        var hand = _handCards[playerIndex];
-        foreach (var cv in hand)
-            if (cv.Card.Id == card.Id) return cv;
-        return null;
+        if (interaction?.CardView?.Card == null) return;
+        FindObjectOfType<HokmGameSession>()?.RequestPlayCard(interaction.CardView.Card.Id);
+    }
+
+    public void ApplyLocalCutImpact(Card card, int cutLevel, bool isCatchingUp = false)
+    {
+        if (cutLevel <= 0 || isCatchingUp) return;
+
+        var targetCard = _tableCards.FirstOrDefault(tc => tc.GetComponent<CardView>()?.Card.Id == card.Id);
+        if (targetCard != null)
+        {
+            float targetScale = cutLevel == 1 ? 1.3f : 1.5f;
+            LeanTween.scale(targetCard, Vector3.one * targetScale, 0.1f).setEaseOutQuad().setOnComplete(() =>
+                LeanTween.scale(targetCard, Vector3.one, 0.2f).setEaseOutBounce());
+        }
+
+        UIShakeTest.Instance?.PlayShake(cutLevel == 1 ? 1.0f : (cutLevel == 2 ? 1.5f : 2.0f));
+    }
+
+    #endregion
+
+    #region Table Cleanup & State
+
+    public void CollectCardsToPoint(Vector3 targetPosition, Action onComplete, float delay = 0.5f, bool isCatchingUp = false)
+    {
+        if (isCatchingUp || _tableCards.Count == 0)
+        {
+            ClearTableInstant();
+            onComplete?.Invoke();
+            return;
+        }
+        StartCoroutine(CollectCardsRoutine(targetPosition, onComplete, delay));
+    }
+
+    private IEnumerator CollectCardsRoutine(Vector3 targetPosition, Action onComplete, float delay)
+    {
+        yield return new WaitForSeconds(delay * 0.7f);
+
+        Vector3 centerPos = _tableCards.Where(c => c != null).Aggregate(Vector3.zero, (acc, obj) => acc + obj.transform.position) / _tableCards.Count;
+        float stackDuration = 0.25f;
+
+        foreach (var obj in _tableCards.Where(o => o != null))
+        {
+            LeanTween.cancel(obj);
+            obj.transform.SetAsLastSibling();
+            LeanTween.move(obj, centerPos, stackDuration).setEaseOutBack();
+            LeanTween.rotateZ(obj, UnityEngine.Random.Range(-5f, 5f), stackDuration).setEaseOutBack();
+            LeanTween.scale(obj, Vector3.one * 0.8f, stackDuration).setEaseOutBack();
+        }
+
+        yield return new WaitForSeconds(stackDuration + 0.1f);
+
+        HokmAudioManager.Instance?.PlayTrickEnd();
+        float flyDuration = 0.3f;
+
+        foreach (var obj in _tableCards.Where(o => o != null))
+        {
+            LeanTween.move(obj, targetPosition, flyDuration).setEaseInBack();
+            LeanTween.scale(obj, Vector3.zero, flyDuration).setEaseInBack();
+            LeanTween.rotateZ(obj, obj.transform.localEulerAngles.z + UnityEngine.Random.Range(-20f, 20f), flyDuration).setEaseInBack();
+        }
+
+        yield return new WaitForSeconds(flyDuration);
+        ClearTableInstant();
+        onComplete?.Invoke();
+    }
+
+    public void ClearTableCards(float delay = 0.5f, bool isCatchingUp = false)
+    {
+        if (isCatchingUp) ClearTableInstant();
+        else LeanTween.delayedCall(gameObject, delay, ClearTableInstant);
+    }
+
+    private void ClearTableInstant()
+    {
+        foreach (var obj in _tableCards.Where(o => o != null))
+        {
+            LeanTween.cancel(obj);
+            Destroy(obj);
+        }
+        _tableCards.Clear();
     }
 
     public void ClearAll()
@@ -551,24 +384,15 @@ public class CardDealAnimator : MonoBehaviour
 
         for (int i = 0; i < 4; i++)
         {
-            if (_handCards[i] == null) continue;
-            foreach (var cv in _handCards[i])
+            foreach (var cv in _handCards[i].Where(c => c != null))
             {
-                if (cv != null)
-                {
-                    LeanTween.cancel(cv.gameObject);
-                    Destroy(cv.gameObject);
-                }
+                LeanTween.cancel(cv.gameObject);
+                Destroy(cv.gameObject);
             }
             _handCards[i].Clear();
         }
-
-        foreach (var obj in _tableCards)
-            if (obj != null) Destroy(obj);
-        _tableCards.Clear();
+        ClearTableInstant();
     }
-
-    public List<CardView> GetHand(int playerIndex) => _handCards[playerIndex];
 
     public void UpdatePlayableState(int playerIndex, List<Card> playableCards, bool isMyTurn)
     {
@@ -576,16 +400,11 @@ public class CardDealAnimator : MonoBehaviour
 
         _isLocalTurn = isMyTurn;
         _playableCardIds.Clear();
+
         if (isMyTurn && playableCards != null)
-        {
-            foreach (var c in playableCards)
-                _playableCardIds.Add(c.Id);
-        }
+            _playableCardIds.UnionWith(playableCards.Select(c => c.Id));
 
-        var hand = _handCards[playerIndex];
-        if (hand == null) return;
-
-        foreach (var cv in hand)
+        foreach (var cv in _handCards[playerIndex].Where(c => c != null))
         {
             bool canPlay = isMyTurn && _playableCardIds.Contains(cv.Card.Id);
             cv.SetPlayable(canPlay);
@@ -594,121 +413,42 @@ public class CardDealAnimator : MonoBehaviour
             if (interaction != null)
             {
                 interaction.SetPlayable(canPlay);
-                if (!isMyTurn && interaction.IsSelected)
-                {
-                    interaction.Deselect();
-                }
+                if (!isMyTurn && interaction.IsSelected) interaction.Deselect();
             }
             else
             {
                 var img = cv.GetComponent<UnityEngine.UI.Image>();
-                if (img != null)
-                    img.color = canPlay ? Color.white : new Color(0.6f, 0.6f, 0.6f, 1f);
+                if (img != null) img.color = canPlay ? Color.white : new Color(0.6f, 0.6f, 0.6f, 1f);
             }
         }
-
-        StartCoroutine(RepositionHand(playerIndex, false));
+        RepositionHand(playerIndex, false);
     }
 
     public void ReorderHand(int playerIndex, List<Card> sortedCards, bool isCatchingUp = false)
     {
         var hand = _handCards[playerIndex];
-        var sorted = new List<CardView>(hand.Count);
 
         if (playerIndex == _localPlayerIndex)
         {
-            foreach (var cv in hand)
-            {
-                var inter = cv.GetComponent<CardInteraction>();
-                if (inter != null && inter.IsSelected) inter.Deselect();
-            }
+            foreach (var inter in hand.Select(cv => cv.GetComponent<CardInteraction>()).Where(i => i != null && i.IsSelected))
+                inter.Deselect();
         }
 
-        foreach (var card in sortedCards)
+        var sorted = sortedCards.Select(card =>
         {
-            for (int i = 0; i < hand.Count; i++)
-            {
-                if (hand[i].Card.Id == card.Id)
-                {
-                    sorted.Add(hand[i]);
-                    hand.RemoveAt(i);
-                    break;
-                }
-            }
-        }
+            int idx = hand.FindIndex(cv => cv.Card.Id == card.Id);
+            if (idx == -1) return null;
+            var cv = hand[idx];
+            hand.RemoveAt(idx);
+            return cv;
+        }).Where(cv => cv != null).ToList();
 
-        foreach (var extraCard in hand)
-        {
-            if (extraCard != null && extraCard.gameObject != null)
-            {
-                Destroy(extraCard.gameObject);
-            }
-        }
+        // Cleanup any phantom leftover cards
+        foreach (var extraCard in hand.Where(c => c != null && c.gameObject != null))
+            Destroy(extraCard.gameObject);
 
         _handCards[playerIndex] = sorted;
-
-        StartCoroutine(RepositionHand(playerIndex, isCatchingUp));
-    }
-
-    public void ForcePlayLocalCardVisual(Card card, bool isCatchingUp = false)
-    {
-        var hand = _handCards[_localPlayerIndex];
-        CardView target = null;
-        int targetIdx = -1;
-
-        for (int i = hand.Count - 1; i >= 0; i--)
-        {
-            if (hand[i].Card.Id == card.Id)
-            {
-                target = hand[i];
-                targetIdx = i;
-                break;
-            }
-        }
-
-        if (target == null) return;
-
-        hand.RemoveAt(targetIdx);
-        _tableCards.Add(target.gameObject);
-
-        target.transform.SetAsLastSibling();
-
-        Transform slot = GetTableSlot(_localPlayerIndex);
-        if (slot != null)
-        {
-            var interaction = target.GetComponent<CardInteraction>();
-            if (interaction != null)
-            {
-                interaction.SetPlayable(false);
-                interaction.Deselect();
-
-                float duration = isCatchingUp ? 0f : 0.3f;
-                interaction.AnimateToTable(slot.position, slot.eulerAngles.z, duration, () =>
-                {
-                    Destroy(interaction);
-                });
-            }
-            else
-            {
-                GameObject cardObj = target.gameObject;
-                LeanTween.cancel(cardObj);
-
-                if (isCatchingUp)
-                {
-                    cardObj.transform.position = slot.position;
-                    cardObj.transform.eulerAngles = new Vector3(0, 0, slot.eulerAngles.z);
-                    cardObj.transform.localScale = Vector3.one;
-                }
-                else
-                {
-                    LeanTween.move(cardObj, slot.position, 0.3f).setEaseOutQuad();
-                    LeanTween.rotateZ(cardObj, slot.eulerAngles.z, 0.2f).setEaseOutQuad();
-                    LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
-                }
-            }
-        }
-
-        StartCoroutine(RepositionHand(_localPlayerIndex, isCatchingUp));
+        RepositionHand(playerIndex, isCatchingUp);
     }
 
     public void ResetForNewRound(bool isCatchingUp = false)
@@ -716,29 +456,37 @@ public class CardDealAnimator : MonoBehaviour
         _isLocalTurn = false;
         _playableCardIds.Clear();
 
-        var hand = _handCards[_localPlayerIndex];
-        if (hand != null)
+        foreach (var cv in _handCards[_localPlayerIndex].Where(c => c != null))
         {
-            foreach (var cv in hand)
+            cv.SetPlayable(false);
+            var interaction = cv.GetComponent<CardInteraction>();
+            if (interaction != null)
             {
-                cv.SetPlayable(false);
-
-                var interaction = cv.GetComponent<CardInteraction>();
-                if (interaction != null)
-                {
-                    interaction.SetPlayable(false);
-                    if (interaction.IsSelected)
-                        interaction.Deselect();
-                }
-                else
-                {
-                    var img = cv.GetComponent<UnityEngine.UI.Image>();
-                    if (img != null)
-                        img.color = Color.white;
-                }
+                interaction.SetPlayable(false);
+                if (interaction.IsSelected) interaction.Deselect();
+            }
+            else
+            {
+                var img = cv.GetComponent<UnityEngine.UI.Image>();
+                if (img != null) img.color = Color.white;
             }
         }
-
-        StartCoroutine(RepositionHand(_localPlayerIndex, isCatchingUp));
+        RepositionHand(_localPlayerIndex, isCatchingUp);
     }
+
+    public CardView RemoveCard(int playerIndex, Card card)
+    {
+        var hand = _handCards[playerIndex];
+        int idx = hand.FindIndex(cv => cv.Card.Id == card.Id);
+        if (idx == -1) return null;
+
+        var target = hand[idx];
+        hand.RemoveAt(idx);
+        return target;
+    }
+
+    public CardView GetCardView(int playerIndex, Card card) => _handCards[playerIndex].FirstOrDefault(cv => cv.Card.Id == card.Id);
+    public List<CardView> GetHand(int playerIndex) => _handCards[playerIndex];
+
+    #endregion
 }

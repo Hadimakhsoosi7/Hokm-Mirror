@@ -9,11 +9,15 @@ public partial class HokmGameSession
 {
     private int currentHandInRound = 0;
 
+    // 🟢 متغیر ذخیره Seed اولیه برای جلوگیری از دی‌سینک
+    private int initialBaseSeed = -1;
+
     public override void NetStart()
     {
         team0MatchScore = 0;
         team1MatchScore = 0;
         currentHandInRound = 0;
+        initialBaseSeed = -1; // ریست کردن مقدار در شروع سشن
 
         TurnTimerManager.I.Initialize(this);
 
@@ -21,7 +25,7 @@ public partial class HokmGameSession
             bool isMyTurn = (MyPlayerIndex == nextPlayerIndex);
             var playableCards = GetPlayableCardsForPlayer(MyPlayerIndex);
 
-            // 🟢 لاجیک فقط داد می‌زند که وضعیت کارت‌های قابل بازی تغییر کرد!
+            // لاجیک فقط داد می‌زند که وضعیت کارت‌های قابل بازی تغییر کرد!
             OnPlayableCardsUpdated?.Invoke(MyPlayerIndex, playableCards, isMyTurn);
         };
     }
@@ -65,7 +69,7 @@ public partial class HokmGameSession
             TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
         }
 
-        // 🟢 به UI خبر می‌دهیم که تاریخچه تمام شد و باید یک‌بار سینک نهایی انجام شود
+        // به UI خبر می‌دهیم که تاریخچه تمام شد و باید یک‌بار سینک نهایی انجام شود
         OnCatchupCompletedEvent?.Invoke();
 
         TryBotAction();
@@ -92,8 +96,12 @@ public partial class HokmGameSession
             players[i] = new Player(i, name);
         }
 
+        // 🟢 ذخیره Seed اولیه که در زمان سینک بودن کلاینت‌ها تولید شده
         roundSeed = RandomRange(100000, 999999);
+        initialBaseSeed = roundSeed;
+
         hakemIndex = RandomRange(0, PLAYER_COUNT);
+        currentHandInRound = 1; // شروع راند اول
 
         IECall(IE_StartRound());
     }
@@ -103,13 +111,16 @@ public partial class HokmGameSession
         team0Tricks = team1Tricks = trickNumber = 0;
         for (int i = 0; i < PLAYER_COUNT; i++) players[i].ClearHand();
 
+        // محافظت ثانویه در صورتی که به هر دلیلی مقدار دیفالت منفی بود
+        if (initialBaseSeed == -1) initialBaseSeed = roundSeed;
+
         deck = new Deck(roundSeed);
 
-        Debug.Log($"[DEAL-DEBUG] MyPlayerIndex={MyPlayerIndex}, hakemIndex={hakemIndex}...");
+        Debug.Log($"[DEAL-DEBUG] Round={currentHandInRound}, Seed={roundSeed}, Hakem=P{hakemIndex}, MyPlayerIndex={MyPlayerIndex}");
 
         OnPlayableCardsUpdated?.Invoke(MyPlayerIndex, new List<Card>(), false);
         OnDealClearAll?.Invoke();
-        if (!IsCatchingUp) yield return IEWait(0.3f);
+        yield return IEWait(0.3f);
 
         SetPhase(GamePhase.DealingFirstFive);
 
@@ -124,7 +135,7 @@ public partial class HokmGameSession
         bool hakemIsLocal = (hakemIndex == MyPlayerIndex);
         OnDealBatch?.Invoke(hakemIndex, new List<Card>(firstFive), hakemIsLocal);
 
-        if (!IsCatchingUp) yield return IEWait(firstFive.Count * 0.15f + 0.5f);
+        yield return IEWait(firstFive.Count * 0.15f + 0.5f);
 
         SetPhase(GamePhase.ChoosingTrump);
         OnHakemMustChooseTrump?.Invoke(hakemIndex, new List<Card>(firstFive));
@@ -149,7 +160,7 @@ public partial class HokmGameSession
 
             bool isLocal = (pIdx == MyPlayerIndex);
             OnDealBatch?.Invoke(pIdx, new List<Card>(cards), isLocal);
-            if (!IsCatchingUp) yield return IEWait(cards.Count * 0.15f + 0.2f);
+            yield return IEWait(cards.Count * 0.15f + 0.2f);
         }
 
         for (int round = 0; round < 2; round++)
@@ -167,7 +178,7 @@ public partial class HokmGameSession
                 bool isLocal = (pIdx == MyPlayerIndex);
                 OnDealBatch?.Invoke(pIdx, new List<Card>(cards), isLocal);
 
-                if (!IsCatchingUp) yield return IEWait(cards.Count * 0.15f + 0.2f);
+                yield return IEWait(cards.Count * 0.15f + 0.2f);
             }
         }
 
@@ -200,6 +211,14 @@ public partial class HokmGameSession
 
         if (winningTeam == 0) team0MatchScore += points;
         else team1MatchScore += points;
+
+        // 🟢 تغییر حاکم بر اساس استیت قبل از تغییر متغیرها
+        int currentHakemTeam = players[hakemIndex].TeamIndex;
+        if (winningTeam != currentHakemTeam)
+        {
+            hakemIndex = (hakemIndex + 1) % PLAYER_COUNT;
+        }
+
         lastRoundWinnerTeam = winningTeam;
 
         Debug.Log($"[ROUND] Score: T0={team0MatchScore} T1={team1MatchScore}, Need={HokmMatchConfig.I.WinsNeeded} wins");
@@ -209,7 +228,7 @@ public partial class HokmGameSession
         OnRoundOver?.Invoke(winningTeam);
         OnRoundScored?.Invoke(winningTeam, points, winningTeam == 0 ? team0MatchScore : team1MatchScore);
 
-        if (!IsCatchingUp) yield return IEWait(HokmMatchConfig.I.RoundEndDelay);
+        yield return IEWait(HokmMatchConfig.I.RoundEndDelay);
 
         if (team0MatchScore >= HokmMatchConfig.I.WinsNeeded || team1MatchScore >= HokmMatchConfig.I.WinsNeeded)
         {
@@ -218,10 +237,15 @@ public partial class HokmGameSession
             yield break;
         }
 
-        if (lastRoundWinnerTeam != players[hakemIndex].TeamIndex)
-            hakemIndex = (hakemIndex + 1) % PLAYER_COUNT;
+        // 🟢 ارتقای شماره راند
+        currentHandInRound++;
 
-        roundSeed = RandomRange(0, 999999);
+        // 🟢 فرمول ریاضی قطعی و قفل‌شده در سقف 999999
+        // استفاده از عملگر % (Modulo) باعث می‌شود عدد هرگز از یک میلیون عبور نکند.
+        // Mathf.Abs اطمینان می‌دهد که حتی در صورت سرریز (Overflow)، عدد منفی نمی‌شود.
+        if (initialBaseSeed == -1) initialBaseSeed = 123456;
+        roundSeed = Mathf.Abs((initialBaseSeed + (currentHandInRound * 789101)) % 1000000);
+
         IECall(IE_StartRound());
     }
 
@@ -239,7 +263,7 @@ public partial class HokmGameSession
     {
         base.OnEnterMember(sp);
 
-        // 🟢 فقط در صورتی بات‌ها رو مقداردهی کن که بازی هنوز شروع نشده باشه
+        // فقط در صورتی بات‌ها رو مقداردهی کن که بازی هنوز شروع نشده باشه
         if (!hasSessionStarted)
         {
             InitBots();

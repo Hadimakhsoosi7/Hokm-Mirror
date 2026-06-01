@@ -104,18 +104,15 @@ public partial class HokmGameSession
 
         if (currentTrick.IsComplete)
         {
-            // 🟢 جادوی سینک: محاسبات تترا سرور باید دقیقاً همینجا (بدون کوروتین) انجام بشه
             int winner = currentTrick.DetermineWinner();
             int winnerTeam = players[winner].TeamIndex;
 
             if (winnerTeam == 0) team0Tricks++; else team1Tricks++;
             trickNumber++;
 
-            // 🟢 تریک رو درجا ریست کن تا اگر سرور در همین میلی‌ثانیه کارت بعدی رو فرستاد، تریک خالی باشه
             currentTrick = new TrickManager(trumpSuit);
             validCutsInCurrentTrick = 0;
 
-            // حالا کارهای بصری و تاخیرها رو می‌سپاریم به کوروتین جدید
             IECall(IE_CompleteTrick_VisualsOnly(winner));
         }
         else
@@ -126,10 +123,9 @@ public partial class HokmGameSession
 
     private IEnumerator IE_CompleteTrick_VisualsOnly(int winner)
     {
-        // امتیازها و تریک‌ها در متد قبلی دقیقاً حساب شدن، اینجا فقط به UI خبر می‌دیم
         OnTrickWon?.Invoke(winner, team0Tricks, team1Tricks);
 
-        if (!IsCatchingUp) yield return IEWait(1.5f);
+        yield return IEWait(1.5f);
 
         if (team0Tricks >= TRICKS_TO_WIN) { IECall(IE_EndRound(0)); yield break; }
         if (team1Tricks >= TRICKS_TO_WIN) { IECall(IE_EndRound(1)); yield break; }

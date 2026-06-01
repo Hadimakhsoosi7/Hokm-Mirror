@@ -21,13 +21,12 @@ public partial class HokmGameSession
 
     private bool[] isBot;
     private BotDifficulty[] botDifficulties;
+    private int currentBotActionToken = 0;
 
     private void InitBots()
     {
         isBot = new bool[PLAYER_COUNT];
         botDifficulties = new BotDifficulty[PLAYER_COUNT];
-
-        Debug.Log($"<color=yellow>[Bot Debug] Members.Count = {Members.Count}</color>");
 
         GameModeConfig currentMode = MatchmakingManager.CurrentMode;
         List<BotDifficulty> botPool = new List<BotDifficulty>();
@@ -39,12 +38,9 @@ public partial class HokmGameSession
             for (int i = 0; i < currentMode.hardBotCount; i++) botPool.Add(BotDifficulty.Hard);
         }
 
-        while (botPool.Count < 3)
-        {
-            botPool.Add(defaultBotDifficulty);
-        }
+        while (botPool.Count < 3) botPool.Add(defaultBotDifficulty);
 
-        ShuffleList(botPool);
+        ShuffleListNonDeterministic(botPool);
 
         int botAssignIndex = 0;
 
@@ -62,22 +58,13 @@ public partial class HokmGameSession
 
             if (isBot[i])
             {
-                if (botAssignIndex < botPool.Count)
-                {
-                    botDifficulties[i] = botPool[botAssignIndex];
-                    botAssignIndex++;
-                }
-                else
-                {
-                    botDifficulties[i] = defaultBotDifficulty;
-                }
-
-                Debug.Log($"<color=orange>[Bot] Slot {i} assigned as a {botDifficulties[i]} bot</color>");
+                botDifficulties[i] = botAssignIndex < botPool.Count ? botPool[botAssignIndex++] : defaultBotDifficulty;
             }
         }
     }
 
-    private void ShuffleList<T>(List<T> list)
+    // 🟢 حل باگ ۲: از رندوم یونیتی استفاده می‌کنیم تا RandomState تترا برای بُر زدن کارت‌ها خراب نشود
+    private void ShuffleListNonDeterministic<T>(List<T> list)
     {
         for (int i = 0; i < list.Count; i++)
         {
@@ -95,45 +82,47 @@ public partial class HokmGameSession
 
     public void TryBotAction()
     {
+        // 🟢 حل باگ ۱: توکن همیشه آپدیت می‌شود تا کوروتین‌های قبلی را (حتی اگر نوبت پلیر واقعی شده) بکشد
+        currentBotActionToken++;
+        int myToken = currentBotActionToken;
+
         if (IsCatchingUp) return;
 
         if (currentPhase == GamePhase.Playing && !IsBot(currentTurnIndex)) return;
         if (currentPhase == GamePhase.ChoosingTrump && !IsBot(hakemIndex)) return;
 
-        // 🟢 جلوگیری از اجرای چند کوروتینِ همزمان برای بات (رفع باگ دو کارت انداختن)
-        if (activeBotCoroutine != null)
-        {
-            StopCoroutine(activeBotCoroutine);
-            activeBotCoroutine = null;
-        }
-
         if (currentPhase == GamePhase.ChoosingTrump)
         {
-            activeBotCoroutine = StartCoroutine(IE_BotChooseTrump());
+            // 🟢 ایندکس حاکم را مستقیم به کوروتین می‌دهیم تا گیج نشود
+            IECall(IE_BotChooseTrump(myToken, hakemIndex));
         }
         else if (currentPhase == GamePhase.Playing)
         {
-            activeBotCoroutine = StartCoroutine(IE_BotPlayCard());
+            // 🟢 ایندکس بازیکن فعلی را مستقیم به کوروتین می‌دهیم
+            IECall(IE_BotPlayCard(myToken, currentTurnIndex));
         }
     }
 
-
-    private IEnumerator IE_BotChooseTrump()
+    private IEnumerator IE_BotChooseTrump(int actionToken, int botIndex)
     {
-        float delay = Random.Range(botMinDelay, botMaxDelay);
+        // 🟢 حل باگ ۲: رندوم یونیتی برای بات‌ها
+        float delay = UnityEngine.Random.Range(botMinDelay, botMaxDelay);
 
-        if (!IsCatchingUp) yield return IEWait(delay);
+        yield return IEWait(delay);
 
+        // 🟢 تایید امنیتی سه‌گانه
+        if (actionToken != currentBotActionToken) yield break;
         if (currentPhase != GamePhase.ChoosingTrump) yield break;
+        if (hakemIndex != botIndex) yield break; // مطمئن می‌شویم نوبت هنوز مال همین بات است
 
-        var hand = players[hakemIndex].Hand;
-        BotDifficulty difficulty = botDifficulties[hakemIndex];
+        var hand = players[botIndex].Hand;
+        BotDifficulty difficulty = botDifficulties[botIndex];
         int bestSuitIndex = 0;
 
         switch (difficulty)
         {
             case BotDifficulty.Easy:
-                bestSuitIndex = Random.Range(0, 4);
+                bestSuitIndex = UnityEngine.Random.Range(0, 4); // 🟢 رندوم یونیتی
                 break;
 
             case BotDifficulty.Medium:
@@ -158,31 +147,31 @@ public partial class HokmGameSession
                 break;
         }
 
-        Debug.Log($"<color=orange>[Bot] Hakem bot {hakemIndex} ({difficulty}) chose trump: {(Suit)bestSuitIndex}</color>");
         NetCall("Net_ChooseTrump", bestSuitIndex);
     }
 
-
-    private IEnumerator IE_BotPlayCard()
+    private IEnumerator IE_BotPlayCard(int actionToken, int botIndex)
     {
-        float delay = Random.Range(botMinDelay, botMaxDelay);
+        // 🟢 حل باگ ۲: رندوم یونیتی برای بات‌ها
+        float delay = UnityEngine.Random.Range(botMinDelay, botMaxDelay);
 
-        if (!IsCatchingUp) yield return IEWait(delay);
+        yield return IEWait(delay);
 
+        // 🟢 تایید امنیتی سه‌گانه برای جلوگیری از پرتاب کارت اشتباه
+        if (actionToken != currentBotActionToken) yield break;
         if (currentPhase != GamePhase.Playing) yield break;
-        if (currentTurnIndex < 0 || currentTurnIndex >= PLAYER_COUNT) yield break;
-        if (!IsBot(currentTurnIndex)) yield break;
+        if (currentTurnIndex != botIndex) yield break;
 
-        var playable = GetPlayableCardsForPlayer(currentTurnIndex);
+        var playable = GetPlayableCardsForPlayer(botIndex);
         if (playable.Count == 0) yield break;
 
-        BotDifficulty difficulty = botDifficulties[currentTurnIndex];
+        BotDifficulty difficulty = botDifficulties[botIndex];
         Card cardToPlay = playable[0];
 
         switch (difficulty)
         {
             case BotDifficulty.Easy:
-                cardToPlay = playable[Random.Range(0, playable.Count)];
+                cardToPlay = playable[UnityEngine.Random.Range(0, playable.Count)]; // 🟢 رندوم یونیتی
                 break;
 
             case BotDifficulty.Medium:
@@ -190,12 +179,11 @@ public partial class HokmGameSession
                 break;
 
             case BotDifficulty.Hard:
-                cardToPlay = GetHardBotCard(playable, currentTurnIndex);
+                cardToPlay = GetHardBotCard(playable, botIndex);
                 break;
         }
 
-        Debug.Log($"<color=orange>[Bot] Bot {currentTurnIndex} ({difficulty}) plays: {cardToPlay.ToEmojiString()}</color>");
-        NetCall("Net_PlayCard", currentTurnIndex, cardToPlay.Id);
+        NetCall("Net_PlayCard", botIndex, cardToPlay.Id);
     }
 
     private Card GetHardBotCard(List<Card> playable, int botIndex)
@@ -215,7 +203,6 @@ public partial class HokmGameSession
         else
         {
             Card currentWinningCard = CurrentTrick.GetCurrentWinningCard();
-
             var winningCards = playable.Where(c => CanBeatCard(c, currentWinningCard, TrumpSuit)).ToList();
 
             if (winningCards.Count > 0)
@@ -228,7 +215,6 @@ public partial class HokmGameSession
             }
         }
     }
-
 
     private int GetMaxIndex(int[] array)
     {
