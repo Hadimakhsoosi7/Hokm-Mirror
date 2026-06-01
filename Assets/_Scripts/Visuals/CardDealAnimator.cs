@@ -89,7 +89,7 @@ public class CardDealAnimator : MonoBehaviour
             RectTransform rt = cv.GetComponent<RectTransform>();
             ResetAnchorsForAnimation(rt);
             rt.position = deckSpawnPoint.position;
-            rt.localScale = Vector3.one * 0.5f;
+            rt.localScale = Vector3.one;
 
             cv.Init(cards[i], cardSpriteData, faceUp || debugShowAllFaceUp);
             _handCards[playerIndex].Add(cv);
@@ -115,7 +115,7 @@ public class CardDealAnimator : MonoBehaviour
             else
             {
                 LeanTween.moveLocal(cv.gameObject, localTarget, dealDuration).setEase(dealEase);
-                LeanTween.scale(cv.gameObject, Vector3.one, dealDuration).setEase(dealEase);
+                //LeanTween.scale(cv.gameObject, Vector3.one, dealDuration).setEase(dealEase);
                 LeanTween.rotateZ(cv.gameObject, targetRot, dealDuration).setEase(dealEase);
 
                 HokmAudioManager.Instance?.PlayCardDeal();
@@ -138,7 +138,8 @@ public class CardDealAnimator : MonoBehaviour
         SplineContainer spline = handSplines[seat];
         List<CardView> hand = _handCards[playerIndex];
 
-        float animDuration = isCatchingUp ? 0f : 0.35f;
+        // ۱. زمان انیمیشن رو پایین آوردیم تا شدیداً سریع و اسنپی بشه
+        float animDuration = isCatchingUp ? 0f : 0.25f;
         float[] ts = CalculateSplineTs(playerIndex);
 
         for (int i = 0; i < hand.Count; i++)
@@ -147,6 +148,8 @@ public class CardDealAnimator : MonoBehaviour
 
             GameObject cardObj = hand[i].gameObject;
             LeanTween.cancel(cardObj);
+
+            // تنظیم لایه نمایش تا کارتی که جلوتره روی بقیه قرار بگیره
             cardObj.transform.SetSiblingIndex(i);
 
             EvaluateSplineWorld(spline, ts[i], out var worldTarget, out var worldTangent);
@@ -159,12 +162,12 @@ public class CardDealAnimator : MonoBehaviour
             }
             else
             {
-                LeanTween.move(cardObj, worldTarget, animDuration).setEaseOutQuint();
-                LeanTween.rotateZ(cardObj, targetRot, animDuration).setEaseOutQuint();
-                LeanTween.scale(cardObj, Vector3.one, animDuration).setEaseOutQuint();
+                // ۲. حذف Delay و استفاده از easeInOutQuad برای یک حرکت تعویضی (Swap) کاملاً نرم و همزمان
+                LeanTween.move(cardObj, worldTarget, animDuration).setEase(LeanTweenType.easeInOutQuad);
+                LeanTween.rotateZ(cardObj, targetRot, animDuration).setEase(LeanTweenType.easeInOutQuad);
+                LeanTween.scale(cardObj, Vector3.one, animDuration).setEase(LeanTweenType.easeInOutQuad);
             }
 
-            // Sync interaction rest positions instantly (no need to wait for animation)
             if (playerIndex == _localPlayerIndex)
             {
                 var interaction = hand[i].GetComponent<CardInteraction>();
@@ -464,7 +467,8 @@ public class CardDealAnimator : MonoBehaviour
 
     public void ReorderHand(int playerIndex, List<Card> sortedCards, bool isCatchingUp = false)
     {
-        var hand = _handCards[playerIndex];
+        // ۱. فیلتر کردن قطعی ارجاعات مرده و نال برای جلوگیری از کرش خطوط بعدی
+        var hand = _handCards[playerIndex].Where(cv => cv != null && cv.gameObject != null && cv.Card != null).ToList();
 
         if (playerIndex == _localPlayerIndex)
         {
@@ -474,7 +478,8 @@ public class CardDealAnimator : MonoBehaviour
 
         var sorted = sortedCards.Select(card =>
         {
-            int idx = hand.FindIndex(cv => cv.Card.Id == card.Id);
+            // جستجوی امن با چک کردن نال بودن کامپوننت‌ها
+            int idx = hand.FindIndex(cv => cv != null && cv.Card != null && cv.Card.Id == card.Id);
             if (idx != -1)
             {
                 var cv = hand[idx];
@@ -482,7 +487,8 @@ public class CardDealAnimator : MonoBehaviour
                 return cv;
             }
 
-            var tableObj = _tableCards.FirstOrDefault(tc => tc.GetComponent<CardView>()?.Card.Id == card.Id);
+            // جستجوی امن روی میز با استفاده از عملگر null-conditional برای جلوگیری از کرش کچ‌آپ
+            var tableObj = _tableCards.FirstOrDefault(tc => tc != null && tc.GetComponent<CardView>()?.Card?.Id == card.Id);
             if (tableObj != null)
             {
                 _tableCards.Remove(tableObj);
@@ -495,11 +501,16 @@ public class CardDealAnimator : MonoBehaviour
                 }
                 return cv;
             }
+
             return null;
         }).Where(cv => cv != null).ToList();
 
+        // ۲. حالا که متد کرش نمی‌کند، این بخش با موفقیت تمام کارت‌های اضافی دست‌های قبل را نابود می‌کند
         foreach (var extraCard in hand.Where(c => c != null && c.gameObject != null))
+        {
+            LeanTween.cancel(extraCard.gameObject);
             Destroy(extraCard.gameObject);
+        }
 
         _handCards[playerIndex] = sorted;
         RepositionHand(playerIndex, isCatchingUp);
@@ -541,6 +552,54 @@ public class CardDealAnimator : MonoBehaviour
 
     public CardView GetCardView(int playerIndex, Card card) => _handCards[playerIndex].FirstOrDefault(cv => cv.Card.Id == card.Id);
     public List<CardView> GetHand(int playerIndex) => _handCards[playerIndex];
+
+    #endregion
+
+    #region UI Testing & Debugging
+
+    [Header("=== Debug & Testing ===")]
+    [SerializeField] private bool enableTestMode = true;
+
+    public void UI_TestDealCards()
+    {
+        if (!enableTestMode) return;
+
+        StopAllCoroutines();
+        StartCoroutine(TestDealRoutine());
+    }
+
+    public void UI_ClearAllCards()
+    {
+        if (!enableTestMode) return;
+
+        StopAllCoroutines();
+        ClearAll();
+    }
+
+    private IEnumerator TestDealRoutine()
+    {
+        ClearAll();
+        Initialize(0);
+
+        int dummyCardId = 1;
+
+        for (int p = 0; p < 4; p++)
+        {
+            List<Card> fakeCards = new List<Card>();
+            for (int i = 0; i < 5; i++)
+            {
+                fakeCards.Add(Card.FromId(dummyCardId));
+                dummyCardId = (dummyCardId % 52) + 1;
+            }
+
+            bool isFaceUp = (p == 0);
+            StartCoroutine(DealCardsToPlayer(p, fakeCards, isFaceUp));
+
+            yield return new WaitForSeconds(dealDuration + (5 * delayBetweenCards));
+        }
+
+        Debug.Log("<color=cyan>[CardDealAnimator] Test Deal Complete!</color>");
+    }
 
     #endregion
 }
