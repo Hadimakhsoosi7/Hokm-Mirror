@@ -72,13 +72,15 @@ public class LeaderboardRowUI : MonoBehaviour
             {
                 FlexData fd = FlexData.Parse(avatarDataStr);
 
-                string parsedAvatar = fd["Avatar"]["SelectedAvatar"].asString;
+                // 🟢 اصلاح شد: خواندن آواتار از ساختار جدید و اصولی
+                string parsedAvatar = fd["Appearance"]["Selected"].asString;
                 if (!string.IsNullOrEmpty(parsedAvatar))
                 {
                     avatarKey = parsedAvatar;
                 }
 
-                int xp = fd["Progress"]["XP"].asIntDef(0);
+                // 🟢 اصلاح شد: خواندن تجربه (XP) از ساختار جدید و اصولی
+                int xp = fd["Stats"]["XP"].asIntDef(0);
                 if (xp > 0)
                 {
                     level = ProgressManager.GetLevelFromTotalXP(xp);
