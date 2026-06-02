@@ -24,7 +24,7 @@ public class MatchmakingManager : MonoBehaviour
     [SerializeField] private TMP_Text timerText;
 
     [Header("Player Info in Slots")]
-    [SerializeField] private Image[] playerAvatarImages;
+    [SerializeField] private UVRoulette[] playerAvatarRoulettes;
     [SerializeField] private TMP_Text[] playerNameTexts;
     [SerializeField] private AvatarDatabase avatarDatabase;
     [SerializeField] private Sprite defaultAvatarSprite;
@@ -222,24 +222,35 @@ public class MatchmakingManager : MonoBehaviour
                     playerNameTexts[i].gameObject.SetActive(true);
                 }
 
-                if (playerAvatarImages != null && i < playerAvatarImages.Length && playerAvatarImages[i] != null)
+                // --- ترمز گرفتن رولت و نمایش عکس حریف ---
+                if (playerAvatarRoulettes != null && i < playerAvatarRoulettes.Length && playerAvatarRoulettes[i] != null)
                 {
-                    playerAvatarImages[i].sprite = GetAvatarSprite(info?.Avatar);
-                    playerAvatarImages[i].gameObject.SetActive(true);
+                    Sprite finalSprite = GetAvatarSprite(info?.Avatar);
+                    playerAvatarRoulettes[i].StopAtAvatar(finalSprite);
                 }
             }
             else
             {
                 if (playerNameTexts != null && i < playerNameTexts.Length && playerNameTexts[i] != null)
                 {
-                    playerNameTexts[i].text = "";
+                    // اگر در حال سرچ هستیم، متن جستجو نشان بده
+                    playerNameTexts[i].text = isMatching ? "در حال جستجو..." : "";
                     playerNameTexts[i].gameObject.SetActive(true);
                 }
 
-                if (playerAvatarImages != null && i < playerAvatarImages.Length && playerAvatarImages[i] != null)
+                // --- تصمیم‌گیری برای چرخش یا ریست شدن ---
+                if (playerAvatarRoulettes != null && i < playerAvatarRoulettes.Length && playerAvatarRoulettes[i] != null)
                 {
-                    playerAvatarImages[i].sprite = defaultAvatarSprite;
-                    playerAvatarImages[i].gameObject.SetActive(true);
+                    if (isMatching)
+                    {
+                        // اگر دکمه پلی زده شده و اسلات خالیه، بچرخ!
+                        playerAvatarRoulettes[i].StartSpinning();
+                    }
+                    else
+                    {
+                        // اگر در لابی نیستیم، عکس پیش‌فرض رو نشون بده
+                        playerAvatarRoulettes[i].ResetSlot(defaultAvatarSprite);
+                    }
                 }
             }
         }
@@ -295,6 +306,17 @@ public class MatchmakingManager : MonoBehaviour
         isMatching = false;
         timerStarted = false;
         matchTimer = 0f;
+
+        // --- توقف و ریست رولت‌ها هنگام لغو کردن مچ‌میکینگ ---
+        if (playerAvatarRoulettes != null)
+        {
+            for (int i = 0; i < playerAvatarRoulettes.Length; i++)
+            {
+                if (playerAvatarRoulettes[i] != null)
+                    playerAvatarRoulettes[i].ResetSlot(defaultAvatarSprite);
+            }
+        }
+        // -------------------------------------------------
 
         if (matchmakingPanel != null)
         {
