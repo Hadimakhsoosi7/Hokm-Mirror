@@ -12,7 +12,7 @@ namespace Hokm.UI
     {
         [SerializeField] private Image avatarImage;
         [SerializeField] private RTLTextMeshPro nameText;
-        [SerializeField] private RTLTextMeshPro levelText; // اضافه شدن فیلد لول
+        [SerializeField] private RTLTextMeshPro levelText;
         [SerializeField] private Button acceptButton;
         [SerializeField] private Button rejectButton;
         [SerializeField] private ProfileButton profileButton;
@@ -32,7 +32,6 @@ namespace Hokm.UI
             requestRow = row;
             onHandled = onHandledCallback;
 
-            // بررسی امن برای نام
             if (nameText != null)
             {
                 nameText.text = row.Info.Nickname;
@@ -42,18 +41,12 @@ namespace Hokm.UI
                 Debug.LogError("🛑 [UI Error] 'nameText' is NOT assigned in the Inspector!");
             }
 
-            // لود آواتار با سیستم جدید
             SetAvatarFromAccountInfo(row.Info);
-
-            // محاسبه و نمایش لول
             SetLevelFromAccountInfo(row.Info);
 
-            // ProfileButton
             if (profileButton != null)
                 profileButton.SetSearchResult(row);
         }
-
-        // ======================== Avatar & Level ========================
 
         private void SetAvatarFromAccountInfo(TetraServer.AccountInfo info)
         {
@@ -65,10 +58,8 @@ namespace Hokm.UI
         {
             if (avatarData == null) return;
 
-            // خواندن کلید آواتار با فرمت جدید و استانداردی که ساختیم
             string avatarKey = avatarData["Appearance"]["Selected"].asString;
 
-            // سیستم جایگزین (Fallback) برای کسانی که دیتای قدیمی دارند
             if (string.IsNullOrEmpty(avatarKey))
             {
                 avatarKey = "Avatar01";
@@ -94,9 +85,7 @@ namespace Hokm.UI
 
             try
             {
-                // خواندن XP از گروه Stats 
                 int xp = info.Avatar["Stats"]["XP"].asIntDef(0);
-
                 level = ProgressManager.GetLevelFromTotalXP(xp);
             }
             catch (Exception e)
@@ -107,8 +96,6 @@ namespace Hokm.UI
             levelText.text = level.ToString();
         }
 
-        // ======================== Accept / Reject ========================
-
         private void OnAcceptClicked()
         {
             if (acceptButton != null) acceptButton.interactable = false;
@@ -118,6 +105,7 @@ namespace Hokm.UI
             {
                 if (result.status == TetraServer.Friends.Result.Status.Successful)
                 {
+                    FriendsButtonUI.OnForceUpdateBadges?.Invoke();
                     onHandled?.Invoke();
                 }
                 else
@@ -137,6 +125,7 @@ namespace Hokm.UI
             {
                 if (result.status == TetraServer.Friends.Result.Status.Successful)
                 {
+                    FriendsButtonUI.OnForceUpdateBadges?.Invoke();
                     onHandled?.Invoke();
                 }
                 else

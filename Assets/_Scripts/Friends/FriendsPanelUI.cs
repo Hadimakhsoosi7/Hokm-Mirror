@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 
@@ -33,6 +33,9 @@ namespace Hokm.UI
         private void OnEnable()
         {
             Tetra.TetraServer.Friends.OnFriendRequest += OnFriendRequest;
+            // 🟢 گوش دادن به رویداد سراسری
+            FriendsButtonUI.OnForceUpdateBadges += UpdateBadge;
+
             SwitchTab(0);
             UpdateBadge();
         }
@@ -40,6 +43,8 @@ namespace Hokm.UI
         private void OnDisable()
         {
             Tetra.TetraServer.Friends.OnFriendRequest -= OnFriendRequest;
+            // 🟢 قطع گوش دادن
+            FriendsButtonUI.OnForceUpdateBadges -= UpdateBadge;
         }
 
         public void Open() => gameObject.SetActive(true);
@@ -58,12 +63,14 @@ namespace Hokm.UI
             searchTabBtn.gameObject.SetActive(index != 2);
         }
 
-
         private void UpdateBadge()
         {
             int count = Tetra.TetraServer.Friends.InBoxFriendRequestCount;
             requestsBadge.SetActive(count > 0);
-            requestsBadgeText.text = count > 99 ? "99+" : count.ToString();
+            if (requestsBadgeText != null)
+            {
+                requestsBadgeText.text = count > 99 ? "99+" : count.ToString();
+            }
         }
     }
 }

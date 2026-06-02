@@ -6,6 +6,9 @@ namespace Hokm.UI
 {
     public class FriendsButtonUI : MonoBehaviour
     {
+        // 🟢 ساخت یک رویداد سراسری برای آپدیت دستی بج‌ها
+        public static System.Action OnForceUpdateBadges;
+
         [Header("References")]
         [SerializeField] private Button friendsButton;
         [SerializeField] private Button closeButton;
@@ -18,48 +21,47 @@ namespace Hokm.UI
         private void Awake()
         {
             friendsButton.onClick.AddListener(OnFriendsButtonClicked);
-
-            // به جای SetActive(false)، متد جدیدی که نوشتیم رو صدا می‌زنیم
             closeButton.onClick.AddListener(CloseFriendsPanel);
         }
 
         private void OnEnable()
         {
             Tetra.TetraServer.Friends.OnFriendRequest += OnNewFriendRequest;
+            // 🟢 گوش دادن به رویداد آپدیت دستی
+            OnForceUpdateBadges += UpdateBadge;
+
             UpdateBadge();
         }
 
         private void OnDisable()
         {
             Tetra.TetraServer.Friends.OnFriendRequest -= OnNewFriendRequest;
+            // 🟢 قطع گوش دادن
+            OnForceUpdateBadges -= UpdateBadge;
         }
 
         private void OnFriendsButtonClicked()
         {
-            // اگر پنل خاموشه، روشنش کن (اسکریپت AutoPanelAnimator خودش انیمیشن باز شدن رو اجرا می‌کنه)
             if (!friendsPanel.activeSelf)
             {
                 friendsPanel.SetActive(true);
             }
-            else // اگر پنل روشنه، با انیمیشن ببندش
+            else
             {
                 CloseFriendsPanel();
             }
         }
 
-        // این متد رو اضافه کردیم تا انیمیشن رو تشخیص بده
         private void CloseFriendsPanel()
         {
             AutoPanelAnimator animator = friendsPanel.GetComponent<AutoPanelAnimator>();
 
             if (animator != null)
             {
-                // اگر پنل اسکریپت انیمیشن رو داشت، با انیمیشن ببند
                 animator.ClosePanel();
             }
             else
             {
-                // اگر نداشت (یا یادت رفته بود اسکریپت رو به پنل بدی)، همون درجا خاموشش کن
                 friendsPanel.SetActive(false);
             }
         }
