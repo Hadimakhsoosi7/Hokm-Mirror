@@ -1,4 +1,5 @@
 ﻿using Hokm;
+using System.Collections;
 using System.Collections.Generic;
 using Tetra.Data;
 using TMPro;
@@ -104,7 +105,11 @@ public class HokmUIManager : MonoBehaviour
     [Header("Network Status UI")]
     public GameObject reconnectingPanel;
 
-    // ══ کلاس‌های لاجیک مستقل ══
+    [Header("Friend System")]
+    public Button[] addFriendButtons;
+    public GameObject toastMessagePanel;
+    public TextMeshProUGUI toastMessageText;
+
     private TrumpUILogic trumpLogic;
     private MatchResultUILogic matchResultLogic;
     private PlayerProfileUILogic profileLogic;
@@ -113,14 +118,13 @@ public class HokmUIManager : MonoBehaviour
 
     private void Awake()
     {
-        // 🟢 افزایش ظرفیت LeanTween برای جلوگیری از خطای Out of tween spaces در زمان ریکانکت
         LeanTween.init(2000);
     }
+
     private void Start()
     {
         if (session == null) return;
 
-        // ساخت و مقداردهی لاجیک‌ها
         trumpLogic = new TrumpUILogic(this, session);
         matchResultLogic = new MatchResultUILogic(this, session);
         profileLogic = new PlayerProfileUILogic(this, session);
@@ -133,20 +137,18 @@ public class HokmUIManager : MonoBehaviour
         dealTurnLogic.Initialize();
         systemChatLogic.Initialize();
 
-        // وضعیت‌های اولیه
         if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(false);
         if (waitingForHakemPanel != null) waitingForHakemPanel.SetActive(false);
         if (winPanel != null) winPanel.SetActive(false);
         if (losePanel != null) losePanel.SetActive(false);
         if (giveUpConfirmPanel != null) giveUpConfirmPanel.SetActive(false);
 
-        // 🟢 مدیریت پنل برای ورود جدید به بازی نیمه‌کاره
         if (reconnectingPanel != null)
         {
-            // اگر از لاگین‌منیجر مستقیماً به خاطر سشن فعال به اینجا آمده‌ایم و بازی در حال فست‌فوروارد است، پنل روشن بماند.
-            // اگر یک بازی عادی و جدید را استارت زده‌ایم، پنل همینجا خاموش شود.
             reconnectingPanel.SetActive(session.IsCatchingUp);
         }
+
+        StartCoroutine(WaitAndSetupFriends());
     }
 
     private void OnDestroy()
@@ -158,7 +160,6 @@ public class HokmUIManager : MonoBehaviour
         systemChatLogic?.Dispose();
     }
 
-    // ─── Helpers (مورد استفاده بقیه کلاس‌ها) ───
     public int ToSeatIndex(int playerIndex) => (playerIndex - session.MyPlayerIndex + 4) % 4;
     public int ToPlayerIndex(int seatIndex) => (seatIndex + session.MyPlayerIndex) % 4;
 
@@ -183,5 +184,100 @@ public class HokmUIManager : MonoBehaviour
         if (session.Members != null && playerIndex < session.Members.Count)
             return GetAvatarSprite(session.Members[playerIndex].Avatar);
         return null;
+    }
+
+    public string GetPlayerAccountId(int playerIndex)
+    {
+        if (session.Members != null && playerIndex < session.Members.Count)
+            return session.Members[playerIndex].AccountId;
+        return null;
+    }
+
+    private IEnumerator WaitAndSetupFriends()
+    {
+        while (session == null || session.Members == null || session.Members.Count == 0)
+        {
+            yield return new WaitForSeconds(0.5f);
+        }
+
+        yield return new WaitForSeconds(1f);
+        SetupFriendButtons();
+    }
+
+    public void SetupFriendButtons()
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            int seatIndex = i;
+            int playerIndex = ToPlayerIndex(seatIndex);
+
+            if (addFriendButtons[seatIndex] == null) continue;
+
+            if (playerIndex == session.MyPlayerIndex)
+            {
+                addFriendButtons[seatIndex].gameObject.SetActive(false);
+                continue;
+            }
+
+            string accountId = GetPlayerAccountId(playerIndex);
+            var friendState = ProfilePanelUI.GetFriendState(accountId);
+
+            if (friendState != Tetra.TetraServer.FriendState.NotRelate)
+            {
+                addFriendButtons[seatIndex].gameObject.SetActive(false);
+            }
+            else
+            {
+                addFriendButtons[seatIndex].gameObject.SetActive(true);
+                addFriendButtons[seatIndex].onClick.RemoveAllListeners();
+                addFriendButtons[seatIndex].onClick.AddListener(() =>
+                {
+                    string currentAccountId = GetPlayerAccountId(playerIndex);
+                    OnClick_AddFriendInGame(seatIndex, currentAccountId);
+                });
+            }
+        }
+    }
+
+    private void OnClick_AddFriendInGame(int seatIndex, string accountId)
+    {
+        addFriendButtons[seatIndex].interactable = false;
+
+        if (string.IsNullOrEmpty(accountId))
+        {
+            addFriendButtons[seatIndex].gameObject.SetActive(false);
+            ShowToastMessage("درخواست دوستی با موفقیت ارسال شد");
+            return;
+        }
+
+        Tetra.TetraServer.Friends.SendFriendRequest(accountId, (result) =>
+        {
+            if (result.status == Tetra.TetraServer.Friends.Result.Status.Successful)
+            {
+                addFriendButtons[seatIndex].gameObject.SetActive(false);
+                ShowToastMessage("درخواست دوستی با موفقیت ارسال شد");
+            }
+            else
+            {
+                addFriendButtons[seatIndex].interactable = true;
+                ShowToastMessage("خطا در ارسال درخواست!");
+            }
+        }, this);
+    }
+
+    public void ShowToastMessage(string message)
+    {
+        if (toastMessagePanel == null || toastMessageText == null) return;
+
+        toastMessageText.text = message;
+        toastMessagePanel.SetActive(true);
+
+        LeanTween.cancel(toastMessagePanel);
+
+        LeanTween.delayedCall(toastMessagePanel, 3f, () =>
+        {
+            if (toastMessagePanel != null)
+                toastMessagePanel.SetActive(false);
+        });
     }
 }
