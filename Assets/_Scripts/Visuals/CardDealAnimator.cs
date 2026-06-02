@@ -31,6 +31,8 @@ public class CardDealAnimator : MonoBehaviour
     private int _localPlayerIndex;
     private bool _isLocalTurn = false;
     private readonly HashSet<int> _playableCardIds = new HashSet<int>();
+    private CardView _dynamicDeckVisual;
+    private int _dealtCardsCounter = 0;
 
     private void Awake()
     {
@@ -81,18 +83,66 @@ public class CardDealAnimator : MonoBehaviour
         Transform parent = cardParent != null ? cardParent : deckSpawnPoint.parent;
         bool isLocalPlayer = (playerIndex == _localPlayerIndex);
 
+        // ==========================================
+        // کنترل امنیتی برای حالت CatchUp (ریکانکت)
+        // ==========================================
+        if (isCatchingUp)
+        {
+            if (_dynamicDeckVisual != null)
+            {
+                LeanTween.cancel(_dynamicDeckVisual.gameObject);
+                Destroy(_dynamicDeckVisual.gameObject);
+                _dynamicDeckVisual = null;
+            }
+            _dealtCardsCounter = 0;
+        }
+        else if (_dynamicDeckVisual == null)
+        {
+            _dynamicDeckVisual = Instantiate(cardPrefab, parent);
+            RectTransform rtDeck = _dynamicDeckVisual.GetComponent<RectTransform>();
+            ResetAnchorsForAnimation(rtDeck);
+            rtDeck.position = deckSpawnPoint.position;
+            rtDeck.localScale = Vector3.one;
+
+            _dynamicDeckVisual.Init(Card.FromId(1), cardSpriteData, false);
+            _dynamicDeckVisual.transform.SetAsLastSibling();
+        }
+
+        List<CardView> newlySpawnedCards = new List<CardView>();
+
         for (int i = 0; i < cards.Count; i++)
         {
-            CardView cv = Instantiate(cardPrefab, parent);
-            if (cv.GetComponent<CanvasGroup>() == null) cv.gameObject.AddComponent<CanvasGroup>();
+            CardView cv;
 
-            RectTransform rt = cv.GetComponent<RectTransform>();
-            ResetAnchorsForAnimation(rt);
-            rt.position = deckSpawnPoint.position;
-            rt.localScale = Vector3.one;
+            // ==========================================
+            // ترفند اصلی: آیا این کارت ۵۲ام (آخرین کارت کل بازی) است؟
+            // ==========================================
+            bool isVeryLastCardOfDeck = (!isCatchingUp && _dealtCardsCounter + i + 1 == 52);
 
-            cv.Init(cards[i], cardSpriteData, faceUp || debugShowAllFaceUp);
+            if (isVeryLastCardOfDeck && _dynamicDeckVisual != null)
+            {
+                // آبجکتِ فیکِ روی میز، خودش رو به عنوان آخرین کارت جا می‌زنه و آماده پرتاب میشه!
+                cv = _dynamicDeckVisual;
+                _dynamicDeckVisual = null; // رفرنس رو خالی می‌کنیم تا دیگه به عنوان دک نمایشی نشناسیمش
+            }
+            else
+            {
+                cv = Instantiate(cardPrefab, parent);
+                if (cv.GetComponent<CanvasGroup>() == null) cv.gameObject.AddComponent<CanvasGroup>();
+                RectTransform rt = cv.GetComponent<RectTransform>();
+                ResetAnchorsForAnimation(rt);
+                rt.position = deckSpawnPoint.position;
+                rt.localScale = Vector3.one;
+            }
+
+            // مقداردهی کارت (چه آبجکت جدید باشه، چه همون دک وسط میز، اینجا دیتای واقعی رو می‌گیره)
+            cv.Init(cards[i], cardSpriteData, false);
+
+            if (_dynamicDeckVisual != null && !isCatchingUp)
+                cv.transform.SetSiblingIndex(_dynamicDeckVisual.transform.GetSiblingIndex());
+
             _handCards[playerIndex].Add(cv);
+            newlySpawnedCards.Add(cv);
 
             if (isLocalPlayer)
             {
@@ -100,8 +150,21 @@ public class CardDealAnimator : MonoBehaviour
                 interaction.Setup(cv, tableDropZone, canvas);
                 interaction.OnCardPlayed += HandleCardPlayed;
             }
+        }
 
-            float t = GetSplineT(playerIndex, _handCards[playerIndex].Count - 1);
+        // ==========================================
+        // پرتاب کارت‌ها به سمت دست بازیکن
+        // (اینجا آخرین کارت، در واقع همون آبجکت وسط میزه که کنده میشه میره تو دست)
+        // ==========================================
+        for (int i = 0; i < newlySpawnedCards.Count; i++)
+        {
+            CardView cv = newlySpawnedCards[i];
+
+            if (faceUp || debugShowAllFaceUp)
+                cv.SetFaceUp(true);
+
+            int indexOfCard = _handCards[playerIndex].IndexOf(cv);
+            float t = GetSplineT(playerIndex, indexOfCard);
             EvaluateSplineWorld(spline, t, out var worldTarget, out var worldTangent);
 
             Vector3 localTarget = parent.InverseTransformPoint(worldTarget);
@@ -115,7 +178,6 @@ public class CardDealAnimator : MonoBehaviour
             else
             {
                 LeanTween.moveLocal(cv.gameObject, localTarget, dealDuration).setEase(dealEase);
-                //LeanTween.scale(cv.gameObject, Vector3.one, dealDuration).setEase(dealEase);
                 LeanTween.rotateZ(cv.gameObject, targetRot, dealDuration).setEase(dealEase);
 
                 HokmAudioManager.Instance?.PlayCardDeal();
@@ -127,6 +189,15 @@ public class CardDealAnimator : MonoBehaviour
         {
             float remainingTime = dealDuration - delayBetweenCards;
             if (remainingTime > 0) yield return new WaitForSeconds(remainingTime);
+
+            // اضافه کردن به شمارنده برای دسته‌های بعدی
+            _dealtCardsCounter += cards.Count;
+            if (_dealtCardsCounter >= 52)
+            {
+                // دیگه نیازی به فید اوت (Fade Out) نیست! خودش رفته تو دست بازیکن.
+                // فقط شمارنده رو ریست می‌کنیم برای راندِ بعدی بازی.
+                _dealtCardsCounter = 0;
+            }
         }
 
         RepositionHand(playerIndex, isCatchingUp);
@@ -422,6 +493,15 @@ public class CardDealAnimator : MonoBehaviour
     {
         _isLocalTurn = false;
         _playableCardIds.Clear();
+
+        // پاکسازی بی‌رحمانه دسته کارت نمایشی در زمان دیسکانکت/ریست
+        _dealtCardsCounter = 0;
+        if (_dynamicDeckVisual != null)
+        {
+            LeanTween.cancel(_dynamicDeckVisual.gameObject);
+            Destroy(_dynamicDeckVisual.gameObject);
+            _dynamicDeckVisual = null;
+        }
 
         for (int i = 0; i < 4; i++)
         {
