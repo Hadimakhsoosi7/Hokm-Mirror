@@ -14,11 +14,24 @@ public class AutoScrollReset : MonoBehaviour
 
     private void OnEnable()
     {
-        ResetScrollToTop();
+        // اجرای کوروتین به جای فراخوانی مستقیم
+        StartCoroutine(ResetScrollCoroutine());
     }
 
     public void ResetScrollToTop()
     {
+        // چک می‌کنیم که گیم‌ابجکت فعال باشه تا کوروتین بتونه اجرا بشه
+        if (scrollRect != null && gameObject.activeInHierarchy)
+        {
+            StartCoroutine(ResetScrollCoroutine());
+        }
+    }
+
+    private IEnumerator ResetScrollCoroutine()
+    {
+        // یک فریم صبر می‌کنیم تا یونیتی چیدمان (Layout) را آپدیت کند
+        yield return new WaitForEndOfFrame();
+
         if (scrollRect != null)
         {
             scrollRect.verticalNormalizedPosition = 1f;
