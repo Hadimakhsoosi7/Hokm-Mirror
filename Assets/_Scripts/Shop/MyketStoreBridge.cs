@@ -10,6 +10,8 @@ using Tetra.Data;
 
 public class MyketStoreBridge : MonoBehaviour, IStoreBridge
 {
+    public static MyketStoreBridge Instance { get; private set; } // اضافه شدن سینگلتون
+
     private static string logPath;
 
     static MyketStoreBridge()
@@ -80,6 +82,38 @@ public class MyketStoreBridge : MonoBehaviour, IStoreBridge
         public RestorePurchasesCallback callback;
     }
 
+    // 🔥 تغییر مهم: حذف آبجکت‌های تکراری هنگام لود مجدد سین
+    void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            LogToFile("Duplicate MyketStoreBridge detected! Destroying it.");
+            Destroy(this.gameObject);
+            return;
+        }
+
+        Instance = this;
+        this.gameObject.name = "MyketIABEventListener"; // نامگذاری دقیق برای دریافت پیام‌های مایکت
+        DontDestroyOnLoad(this.gameObject);
+    }
+
+    // 🔥 تغییر مهم: بررسی خودکار خریدهای گیر کرده وقتی بازیکن به بازی برمی‌گردد
+    void OnApplicationPause(bool pauseStatus)
+    {
+        if (!pauseStatus && _isInitialized)
+        {
+            LogToFile("App resumed. Triggering ForceClearStuckPurchases to catch missed rewards...");
+            try
+            {
+                ShopManager.ForceClearStuckPurchases();
+            }
+            catch (Exception e)
+            {
+                LogToFile($"Failed to ForceClearStuckPurchases on resume: {e.Message}");
+            }
+        }
+    }
+
     public void Init()
     {
         LogToFile("=== Init Started ===");
@@ -94,12 +128,6 @@ public class MyketStoreBridge : MonoBehaviour, IStoreBridge
         _isInitialized = false;
         _isAvailable = false;
 
-        // اصلاح ۱: جلوگیری از ساخت نمونه‌های تکراری. از همین گیم‌ابجکتی که اسکریپت رویش است استفاده می‌کنیم.
-        this.gameObject.name = "MyketIABEventListener";
-        DontDestroyOnLoad(this.gameObject);
-        LogToFile("Configured existing GameObject as MyketIABEventListener");
-
-        // اصلاح ۲: ثبت امن ایونت‌ها برای جلوگیری از اجرای چندباره (اول کم می‌کنیم، بعد اضافه می‌کنیم)
         IABEventManager.billingNotSupportedEvent -= Myket_billingNotSupportedEvent;
         IABEventManager.billingNotSupportedEvent += Myket_billingNotSupportedEvent;
 
@@ -194,6 +222,13 @@ public class MyketStoreBridge : MonoBehaviour, IStoreBridge
         {
             LogToFile("Purchase cancelled by user");
             purchaseCallback?.Invoke(new PurchaseTransaction() { status = PurchaseStatus.Cancelled });
+        }
+        // 🔥 تغییر مهم: تشخیص آیتم‌های گیر کرده و اجرای ریکاور
+        else if (obj != null && (obj.ToLower().Contains("already owned") || obj.Contains("7")))
+        {
+            LogToFile("Item already owned detected! Triggering ForceClear...");
+            try { ShopManager.ForceClearStuckPurchases(); } catch { }
+            purchaseCallback?.Invoke(new PurchaseTransaction() { errorMessage = "در حال بازگردانی خرید قبلی... لطفا چند ثانیه دیگر صبر کنید.", status = PurchaseStatus.Failed });
         }
         else
         {

@@ -32,7 +32,7 @@ public static class ShopManager
     public class ShopProduct
     {
         public string productId;
-        public int coinAmount; 
+        public int coinAmount;
         public int cashAmount;
         public bool isPurchased;
         public string localizedPrice;
@@ -69,10 +69,13 @@ public static class ShopManager
             Products.Clear();
             foreach (var tetraProduct in TetraServer.Market.ShopProducts)
             {
+                double priceInHezarToman = tetraProduct.IRR_Price / 10000;
+
                 Products.Add(new ShopProduct
                 {
                     productId = tetraProduct.ProductId,
-                    isPurchased = false 
+                    isPurchased = false,
+                    localizedPrice = priceInHezarToman.ToString("0.##") + " هزار تومان"
                 });
             }
 
@@ -110,9 +113,9 @@ public static class ShopManager
 
         LogToFile("1. Calling TetraServer PreOrder...");
 
-        FlexData emptyFlexData = new FlexData(); 
-        
-        TetraServer.Market.PreOrder(tetraProduct, emptyFlexData, 
+        FlexData emptyFlexData = new FlexData();
+
+        TetraServer.Market.PreOrder(tetraProduct, emptyFlexData,
             (TetraServer.Market.Purchase preOrderPurchase) =>
             {
                 LogToFile($"PreOrder Success. OrderId: {preOrderPurchase.OrderId}. Opening Myket...");
@@ -124,7 +127,7 @@ public static class ShopManager
                     if (transaction.status == PurchaseStatus.Purchased)
                     {
                         LogToFile("Myket Purchase successful. Validating with server...");
-                        
+
                         ValidateOnServer(preOrderPurchase.OrderId, transaction.receipt, productId, onComplete);
                     }
                     else
@@ -168,13 +171,10 @@ public static class ShopManager
                         });
                     }
 
-                    // 🔥 === این سه خط را اینجا اضافه کنید === 🔥
-                    // سرور پول را داده، حالا کلاینت را مجبور می‌کنیم آخرین موجودی را دانلود و UI را آپدیت کند
                     if (CurrencyManager.IsInitialized)
                     {
                         CurrencyManager.Refresh();
                     }
-                    // ===========================================
 
                     var purchaseResult = new PurchaseResult
                     {
@@ -203,8 +203,8 @@ public static class ShopManager
 
     public static string GetLocalizedPrice(string productId)
     {
-        MyketStoreBridge bridge = GetMyketBridge();
-        return bridge?.GetLocalizedPrice(productId) ?? "???";
+        ShopProduct product = Products.Find(p => p.productId == productId);
+        return product?.localizedPrice ?? "???";
     }
 
     public static bool IsProductPurchased(string productId)
@@ -213,20 +213,17 @@ public static class ShopManager
         return product?.isPurchased ?? false;
     }
 
-    // این متد تمام خریدهای معلق مایکت را پیدا کرده و پاک (Consume) می‌کند
     public static void ForceClearStuckPurchases()
     {
         LogToFile("=== Force Clearing Stuck Purchases ===");
         MyketStoreBridge bridge = GetMyketBridge();
         if (bridge != null)
         {
-            // ۱. لیست خریدهای قبلی را از مایکت می‌گیریم
             bridge.RestorePurchases((transactions, error) =>
             {
                 if (transactions != null && transactions.Count > 0)
                 {
                     LogToFile($"Found {transactions.Count} stuck items. Consuming them now...");
-                    // ۲. دونه دونه پاکشون می‌کنیم
                     foreach (var tx in transactions)
                     {
                         bridge.ConsumeProduct(tx.productId, tx.transactionId, (result) =>

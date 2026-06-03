@@ -1,6 +1,7 @@
 ﻿using System;
 using UnityEngine;
 using Unity.Notifications.Android;
+using UnityEngine.Android; // اضافه شده برای مدیریت دسترسی‌ها
 using Random = UnityEngine.Random;
 
 public class NotificationManager : MonoBehaviour
@@ -11,7 +12,7 @@ public class NotificationManager : MonoBehaviour
     private readonly string[] competitiveTexts = new string[]
     {
         "حاکم، میز منتظرته! 🃏 بیا یه دست بزنیم حریفا رو کوت کنیم.",
-        "حریفا دارن پررو میشن! 😠 وقتشه بیای سر میز و سورشون کنی.",
+        "حریفا دارن پررو میشن! 😠 وقتشه بیای سر میز و پودرشون کنی.",
         "دست‌ها بُر خورده حاکم! ♠️ فقط جای تو سر میز خالیه.",
         "دلت برای یه حکم آنلاینِ مشتی تنگ نشده؟ بساطش حاضره!"
     };
@@ -27,7 +28,6 @@ public class NotificationManager : MonoBehaviour
 
     private void Awake()
     {
-        // Singleton implementation for easy access across the project
         if (Instance == null)
         {
             Instance = this;
@@ -37,6 +37,23 @@ public class NotificationManager : MonoBehaviour
         else
         {
             Destroy(gameObject);
+        }
+    }
+
+    private void Start()
+    {
+        // در شروع بازی دسترسی نوتیفیکیشن را چک می‌کنیم
+        RequestNotificationPermission();
+    }
+
+    private void RequestNotificationPermission()
+    {
+        // این پرمیشن مخصوص اندروید 13 به بالا است
+        string permissionName = "android.permission.POST_NOTIFICATIONS";
+
+        if (!Permission.HasUserAuthorizedPermission(permissionName))
+        {
+            Permission.RequestUserPermission(permissionName);
         }
     }
 
@@ -52,17 +69,14 @@ public class NotificationManager : MonoBehaviour
         AndroidNotificationCenter.RegisterNotificationChannel(channel);
     }
 
-    // This method is called when the user opens or minimizes the game
     private void OnApplicationPause(bool isPaused)
     {
         if (isPaused)
         {
-            // User closed or minimized the game -> Schedule notifications
             ScheduleAllNotifications();
         }
         else
         {
-            // User entered the game -> Cancel all previous notifications
             AndroidNotificationCenter.CancelAllNotifications();
         }
     }
@@ -74,15 +88,12 @@ public class NotificationManager : MonoBehaviour
 
     private void ScheduleAllNotifications()
     {
-        AndroidNotificationCenter.CancelAllNotifications(); // Failsafe / Double check
+        AndroidNotificationCenter.CancelAllNotifications();
 
         ScheduleCompetitiveLoop();
         ScheduleWeekendNotification();
     }
 
-    /// <summary>
-    /// Schedule 48-hour loop for the next 10 days (5 notifications)
-    /// </summary>
     private void ScheduleCompetitiveLoop()
     {
         for (int i = 1; i <= 5; i++)
@@ -94,15 +105,11 @@ public class NotificationManager : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Find the nearest Thursday evening (19:00)
-    /// </summary>
     private void ScheduleWeekendNotification()
     {
         DateTime now = DateTime.Now;
         int daysUntilThursday = ((int)DayOfWeek.Thursday - (int)now.DayOfWeek + 7) % 7;
 
-        // If today is Thursday but past 19:00, schedule for next week
         if (daysUntilThursday == 0 && now.Hour >= 19)
         {
             daysUntilThursday = 7;
@@ -114,29 +121,25 @@ public class NotificationManager : MonoBehaviour
         SendNotification("بساط آخر هفته", randomWeekendText, nextThursday);
     }
 
-    /// <summary>
-    /// Core method to create and send Android notifications
-    /// </summary>
     private void SendNotification(string title, string text, DateTime fireTime)
     {
+        // اگر کاربر دسترسی نداده باشد، ارسال نوتیفیکیشن را متوقف می‌کنیم تا ارور ندهد
+        if (!Permission.HasUserAuthorizedPermission("android.permission.POST_NOTIFICATIONS")) return;
+
         var notification = new AndroidNotification
         {
             Title = title,
             Text = text,
             FireTime = fireTime,
-            SmallIcon = "icon_small", // Small icon name set in Mobile Notifications Settings
-            LargeIcon = "icon_large"  // Large icon name
+            SmallIcon = "icon_small",
+            LargeIcon = "icon_large"
         };
 
         AndroidNotificationCenter.SendNotification(notification, CHANNEL_ID);
     }
 
-    /// <summary>
-    /// Dedicated method to connect to a UI Button for system testing
-    /// </summary>
     public void UIButton_TestNotification()
     {
-        // A test notification sent 10 seconds after pressing the UI button
         string testText = competitiveTexts[Random.Range(0, competitiveTexts.Length)];
         SendNotification("System Test", testText, DateTime.Now.AddSeconds(10));
         Debug.Log("Test notification scheduled for 10 seconds from now. Close the game to see it.");
