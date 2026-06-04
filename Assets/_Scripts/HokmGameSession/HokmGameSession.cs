@@ -87,7 +87,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     }
 
     // ══ Chat Events ══
-    public event System.Action<int, int> OnQuickChatReceived; // senderPlayerIndex, messageId
+    public event System.Action<int, int> OnQuickChatReceived; 
 
     // ══ Player Requests ══
     public void RequestSendQuickChat(int messageId)
@@ -99,5 +99,37 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     public void Net_SendQuickChat(int senderIndex, int messageId)
     {
         OnQuickChatReceived?.Invoke(senderIndex, messageId);
+    }
+
+    public void SendSuspendState(bool isSuspended)
+    {
+        if (!hasSessionStarted || MyPlayerIndex == -1) return;
+
+        NetCall("Net_PlayerSuspended", MyPlayerIndex, isSuspended);
+    }
+
+    public void Net_PlayerSuspended(int playerIndex, bool isSuspended)
+    {
+        if (playerIndex < 0 || playerIndex >= PLAYER_COUNT) return;
+        if (hasGivenUp != null && hasGivenUp[playerIndex]) return;
+
+        if (isBot != null)
+        {
+            isBot[playerIndex] = isSuspended;
+        }
+
+        if (isSuspended)
+        {
+            Debug.Log($"<color=orange>[Network] Player {playerIndex} suspended. Bot taking over.</color>");
+
+            if (currentPhase == GamePhase.Playing && currentTurnIndex == playerIndex)
+                TryBotAction();
+            else if (currentPhase == GamePhase.ChoosingTrump && hakemIndex == playerIndex)
+                TryBotAction();
+        }
+        else
+        {
+            Debug.Log($"<color=green>[Network] Player {playerIndex} resumed. Bot disabled.</color>");
+        }
     }
 }

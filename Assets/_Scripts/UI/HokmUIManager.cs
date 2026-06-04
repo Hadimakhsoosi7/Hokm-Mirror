@@ -166,15 +166,55 @@ public class HokmUIManager : MonoBehaviour
         StartCoroutine(WaitAndSetupFriends());
     }
 
+    private float reconnectHideCooldown = 0f;
+
+    // 🟢 متغیر جدید: فرض می‌کنیم در لود اولیه بازی هستیم
+    private bool isFirstInitialSync = true;
+
     private void Update()
     {
         if (reconnectingPanel != null && session != null)
         {
-            bool needsReconnectUI = !Tetra.TetraServer.IsConnected || session.IsCatchingUp;
+            // ۱. بررسی وضعیت‌های شبکه و سینکِ خود سشن
+            bool isNetworkBad = !Tetra.TetraServer.IsConnected || session.IsCatchingUp;
 
-            if (reconnectingPanel.activeSelf != needsReconnectUI)
+            // ۲. بررسی وضعیت اسم‌ها
+            bool areNamesUnsynced = false;
+            if (playerNameTexts != null && playerNameTexts.Length > 0 && playerNameTexts[0] != null)
             {
-                reconnectingPanel.SetActive(needsReconnectUI);
+                if (playerNameTexts[0].text == "..." || string.IsNullOrEmpty(playerNameTexts[0].text))
+                {
+                    areNamesUnsynced = true;
+                }
+                else
+                {
+                    // 🟢 به محض اینکه اسم‌ها حتی برای یک فریم سینک شدند، لود اولیه تمام شده است
+                    isFirstInitialSync = false;
+                }
+            }
+
+            // ۳. شرط جدید: پنل رو نشون بده اگه اینترنت خراب بود، 
+            // یا (اسم‌ها سه نقطه بودن + لود اولیه بازی هم نبودیم)
+            if (isNetworkBad || (areNamesUnsynced && !isFirstInitialSync))
+            {
+                reconnectHideCooldown = 1.0f;
+
+                if (!reconnectingPanel.activeSelf)
+                {
+                    reconnectingPanel.SetActive(true);
+                }
+            }
+            else
+            {
+                // وقتی مشکل حل شد، تایمر کم می‌شود تا پنل بسته شود
+                if (reconnectHideCooldown > 0)
+                {
+                    reconnectHideCooldown -= Time.deltaTime;
+                    if (reconnectHideCooldown <= 0)
+                    {
+                        reconnectingPanel.SetActive(false);
+                    }
+                }
             }
         }
     }
