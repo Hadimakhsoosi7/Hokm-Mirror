@@ -154,7 +154,6 @@ public class CardDealAnimator : MonoBehaviour
 
         // ==========================================
         // پرتاب کارت‌ها به سمت دست بازیکن
-        // (اینجا آخرین کارت، در واقع همون آبجکت وسط میزه که کنده میشه میره تو دست)
         // ==========================================
         for (int i = 0; i < newlySpawnedCards.Count; i++)
         {
@@ -192,11 +191,21 @@ public class CardDealAnimator : MonoBehaviour
 
             // اضافه کردن به شمارنده برای دسته‌های بعدی
             _dealtCardsCounter += cards.Count;
+
+            // 🔥 تغییر جدید: پاکسازی هوشمند و قطعی
+            // اگر پخش ۵۲ کارت تمام شد یا به هر دلیلی کانتر از حد مجاز گذشت، میز را تمیز کن
             if (_dealtCardsCounter >= 52)
             {
-                // دیگه نیازی به فید اوت (Fade Out) نیست! خودش رفته تو دست بازیکن.
-                // فقط شمارنده رو ریست می‌کنیم برای راندِ بعدی بازی.
                 _dealtCardsCounter = 0;
+
+                // در شرایط خاص (مثل دیسکانکت و وصل شدن مجدد وسط دیل)، ممکنه کانتر به 52 برسه 
+                // ولی اون ترفند `isVeryLastCardOfDeck` اجرا نشده باشه. پس دستی پاکش می‌کنیم.
+                if (_dynamicDeckVisual != null)
+                {
+                    LeanTween.cancel(_dynamicDeckVisual.gameObject);
+                    Destroy(_dynamicDeckVisual.gameObject);
+                    _dynamicDeckVisual = null;
+                }
             }
         }
 
@@ -547,6 +556,13 @@ public class CardDealAnimator : MonoBehaviour
 
     public void ReorderHand(int playerIndex, List<Card> sortedCards, bool isCatchingUp = false)
     {
+        if (isCatchingUp && _dynamicDeckVisual != null)
+        {
+            LeanTween.cancel(_dynamicDeckVisual.gameObject);
+            Destroy(_dynamicDeckVisual.gameObject);
+            _dynamicDeckVisual = null;
+            _dealtCardsCounter = 0;
+        }
         // ۱. فیلتر کردن قطعی ارجاعات مرده و نال برای جلوگیری از کرش خطوط بعدی
         var hand = _handCards[playerIndex].Where(cv => cv != null && cv.gameObject != null && cv.Card != null).ToList();
 

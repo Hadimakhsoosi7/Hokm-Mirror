@@ -159,7 +159,8 @@ public class HokmUIManager : MonoBehaviour
 
         if (reconnectingPanel != null)
         {
-            reconnectingPanel.SetActive(session.IsCatchingUp);
+            bool needsReconnectUI = !Tetra.TetraServer.IsConnected || session.IsCatchingUp;
+            reconnectingPanel.SetActive(needsReconnectUI);
         }
 
         StartCoroutine(WaitAndSetupFriends());
@@ -169,9 +170,11 @@ public class HokmUIManager : MonoBehaviour
     {
         if (reconnectingPanel != null && session != null)
         {
-            if (reconnectingPanel.activeSelf != session.IsCatchingUp)
+            bool needsReconnectUI = !Tetra.TetraServer.IsConnected || session.IsCatchingUp;
+
+            if (reconnectingPanel.activeSelf != needsReconnectUI)
             {
-                reconnectingPanel.SetActive(session.IsCatchingUp);
+                reconnectingPanel.SetActive(needsReconnectUI);
             }
         }
     }

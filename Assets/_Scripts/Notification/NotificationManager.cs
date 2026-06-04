@@ -1,7 +1,7 @@
 ﻿using System;
 using UnityEngine;
 using Unity.Notifications.Android;
-using UnityEngine.Android; // اضافه شده برای مدیریت دسترسی‌ها
+using UnityEngine.Android;
 using Random = UnityEngine.Random;
 
 public class NotificationManager : MonoBehaviour
@@ -24,6 +24,14 @@ public class NotificationManager : MonoBehaviour
         "پنجشنبه‌ست حاکم! وقتشه یه دست حکم جانانه بزنیم. 🃏"
     };
 
+    [Header("First 7 Days Texts")]
+    private readonly string[] onboardingTexts = new string[]
+    {
+        "حاکم، دستگرمیِ دیروز چطور بود؟ بیا امروز یه دست جدی‌تر بزنیم! 🃏",
+        "میزها شلوغ شده و جای تو خالیه! حریفا دارن امتیاز جمع می‌کنن، جا نمونی. 🏃‍♂️",
+        "یک هفته گذشت و هنوز خیلی‌ها حریف تو نمیشن! 👑 بیا سر میز و نشون بده رئیس کیه."
+    };
+
     private const string CHANNEL_ID = "game_notifications";
 
     private void Awake()
@@ -32,6 +40,14 @@ public class NotificationManager : MonoBehaviour
         {
             Instance = this;
             DontDestroyOnLoad(gameObject);
+
+            // ذخیره تاریخ نصب اگر وجود نداشت
+            if (!PlayerPrefs.HasKey("InstallDate"))
+            {
+                PlayerPrefs.SetString("InstallDate", DateTime.Now.ToString("o"));
+                PlayerPrefs.Save();
+            }
+
             InitializeNotifications();
         }
         else
@@ -90,8 +106,31 @@ public class NotificationManager : MonoBehaviour
     {
         AndroidNotificationCenter.CancelAllNotifications();
 
-        ScheduleCompetitiveLoop();
+        DateTime installDate = DateTime.Parse(PlayerPrefs.GetString("InstallDate", DateTime.Now.ToString("o")));
+        TimeSpan timeSinceInstall = DateTime.Now - installDate;
+
+        if (timeSinceInstall.TotalDays <= 7)
+        {
+            ScheduleOnboardingLoop();
+        }
+        else
+        {
+            ScheduleCompetitiveLoop();
+        }
+
         ScheduleWeekendNotification();
+    }
+
+    private void ScheduleOnboardingLoop()
+    {
+        // روز اول (24 ساعت)
+        SendNotification("حکم باز", onboardingTexts[0], DateTime.Now.AddHours(24));
+
+        // روز سوم (72 ساعت)
+        SendNotification("حکم باز", onboardingTexts[1], DateTime.Now.AddHours(72));
+
+        // روز هفتم (168 ساعت)
+        SendNotification("حکم باز", onboardingTexts[2], DateTime.Now.AddHours(168));
     }
 
     private void ScheduleCompetitiveLoop()
