@@ -116,13 +116,28 @@ public class HokmUIManager : MonoBehaviour
     private DealAndTurnUILogic dealTurnLogic;
     private SystemAndChatUILogic systemChatLogic;
 
+    [Header("Friend Request Confirm Panel")]
+    public GameObject friendRequestConfirmPanel;
+    public Button btnConfirmFriendRequest;
+    public Button btnCancelFriendRequest;
+
+    [Header("Incoming Friend Request Panel")]
+    public GameObject incomingFriendRequestPanel;
+    public TextMeshProUGUI incomingFriendRequestText;
+    public Button btnAcceptFriendRequest;
+    public Button btnDeclineFriendRequest;
+
     private void Awake()
     {
         LeanTween.init(2000);
+        Input.multiTouchEnabled = false;
     }
 
     private void Start()
     {
+        if (friendRequestConfirmPanel != null) friendRequestConfirmPanel.SetActive(false);
+        if (incomingFriendRequestPanel != null) incomingFriendRequestPanel.SetActive(false);
+
         if (session == null) return;
 
         trumpLogic = new TrumpUILogic(this, session);
@@ -149,6 +164,17 @@ public class HokmUIManager : MonoBehaviour
         }
 
         StartCoroutine(WaitAndSetupFriends());
+    }
+
+    private void Update()
+    {
+        if (reconnectingPanel != null && session != null)
+        {
+            if (reconnectingPanel.activeSelf != session.IsCatchingUp)
+            {
+                reconnectingPanel.SetActive(session.IsCatchingUp);
+            }
+        }
     }
 
     private void OnDestroy()
@@ -239,7 +265,26 @@ public class HokmUIManager : MonoBehaviour
         }
     }
 
+
     private void OnClick_AddFriendInGame(int seatIndex, string accountId)
+    {
+        btnConfirmFriendRequest.onClick.RemoveAllListeners();
+        btnConfirmFriendRequest.onClick.AddListener(() =>
+        {
+            friendRequestConfirmPanel.SetActive(false);
+            ExecuteSendFriendRequest(seatIndex, accountId);
+        });
+
+        btnCancelFriendRequest.onClick.RemoveAllListeners();
+        btnCancelFriendRequest.onClick.AddListener(() =>
+        {
+            friendRequestConfirmPanel.SetActive(false);
+        });
+
+        friendRequestConfirmPanel.SetActive(true);
+    }
+
+    private void ExecuteSendFriendRequest(int seatIndex, string accountId)
     {
         addFriendButtons[seatIndex].interactable = false;
 
@@ -279,5 +324,100 @@ public class HokmUIManager : MonoBehaviour
             if (toastMessagePanel != null)
                 toastMessagePanel.SetActive(false);
         });
+    }
+
+    public void ShowIncomingFriendRequest(string senderAccountId, string senderName)
+    {
+        incomingFriendRequestText.text = senderName;
+
+        btnAcceptFriendRequest.onClick.RemoveAllListeners();
+        btnAcceptFriendRequest.onClick.AddListener(() =>
+        {
+            incomingFriendRequestPanel.SetActive(false);
+            AcceptFriendRequest(senderAccountId);
+        });
+
+        btnDeclineFriendRequest.onClick.RemoveAllListeners();
+        btnDeclineFriendRequest.onClick.AddListener(() =>
+        {
+            incomingFriendRequestPanel.SetActive(false);
+            DeclineFriendRequest(senderAccountId);
+        });
+
+        incomingFriendRequestPanel.SetActive(true);
+    }
+
+    private void AcceptFriendRequest(string senderAccountId)
+    {
+        Tetra.TetraServer.Friends.AcceptFriendRequest(senderAccountId, (result) =>
+        {
+            if (result.status == Tetra.TetraServer.Friends.Result.Status.Successful)
+            {
+                ShowToastMessage("درخواست دوستی قبول شد");
+            }
+            else
+            {
+                ShowToastMessage("خطا در قبول درخواست دوستی!");
+            }
+        }, this);
+    }
+
+    private void DeclineFriendRequest(string senderAccountId)
+    {
+        Tetra.TetraServer.Friends.RejectFriendRequest(senderAccountId, (result) =>
+        {
+            if (result.status == Tetra.TetraServer.Friends.Result.Status.Successful)
+            {
+                ShowToastMessage("درخواست دوستی رد شد");
+            }
+            else
+            {
+                ShowToastMessage("خطا در رد درخواست دوستی!");
+            }
+        }, this);
+    }
+
+    private void OnEnable()
+    {
+        Tetra.TetraServer.Friends.OnFriendRequest += HandleIncomingFriendRequest;
+    }
+
+    private void OnDisable()
+    {
+        Tetra.TetraServer.Friends.OnFriendRequest -= HandleIncomingFriendRequest;
+    }
+
+    private void HandleIncomingFriendRequest(Tetra.TetraServer.Friends.Friend friend)
+    {
+        Tetra.TetraServer.Friends.GetInBoxFriendRequests((result) =>
+        {
+            if (result != null && result.Items != null && result.Items.Count > 0)
+            {
+                string senderAccountId = result.Items[0].Info.AccountId;
+                string senderName = result.Items[0].Info.Nickname;
+
+                if (session != null && session.Members != null)
+                {
+                    for (int i = 0; i < session.Members.Count; i++)
+                    {
+                        if (session.Members[i].AccountId == senderAccountId)
+                        {
+                            if (!string.IsNullOrEmpty(session.Members[i].Nickname))
+                            {
+                                senderName = session.Members[i].Nickname;
+                            }
+                            break;
+                        }
+                    }
+                }
+
+                if (string.IsNullOrEmpty(senderName))
+                {
+                    senderName = "یک بازیکن";
+                }
+
+                ShowIncomingFriendRequest(senderAccountId, senderName);
+            }
+        }, 1, 10, this);
     }
 }

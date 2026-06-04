@@ -54,6 +54,8 @@ public class DealAndTurnUILogic
             ui.dealAnimator.Initialize(session.MyPlayerIndex);
             ui.dealAnimator.ClearAll();
         }
+        UpdateDotsArray(ui.myTeamTrickDots, 0);
+        UpdateDotsArray(ui.opponentTeamTrickDots, 0);
     }
 
     private void HandleCatchupCompleted()
@@ -75,6 +77,18 @@ public class DealAndTurnUILogic
         {
             ui.dealAnimator.Initialize(session.MyPlayerIndex);
             ui.StartCoroutine(ui.dealAnimator.DealCardsToPlayer(playerIndex, cards, faceUp, session.IsCatchingUp));
+
+            if (session.IsCatchingUp)
+            {
+                ReorderInstantly();
+            }
+            else
+            {
+                LeanTween.delayedCall(ui.gameObject, 0.6f, () =>
+                {
+                    if (!session.IsCatchingUp) ReorderInstantly();
+                });
+            }
         }
     }
 
