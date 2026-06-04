@@ -39,6 +39,9 @@ public class CardInteraction : MonoBehaviour,
     private bool _dragConfirmed;
     private static CardInteraction _currentSelected;
 
+    private int? _trackedPointerId = null;
+    public static bool CanAllCardsInteract = true;
+
     public CardView CardView => _cardView;
     public bool IsSelected => _isSelected;
     public bool IsPlayable => _isPlayable;
@@ -91,28 +94,36 @@ public class CardInteraction : MonoBehaviour,
     {
         if (!CanInteract()) return;
 
+        // اگر انگشت دیگه‌ای روی کارت هست، این لمس رو ایگنور کن
+        if (_trackedPointerId.HasValue) return;
+
+        _trackedPointerId = eventData.pointerId;
         _dragStartScreenPos = eventData.position;
         _dragConfirmed = false;
     }
 
     public void OnPointerUp(PointerEventData eventData)
     {
-        if (!CanInteract()) return;
+        // حتما چک می‌کنیم که این همون انگشت اصلی باشه
+        if (_trackedPointerId != eventData.pointerId) return;
 
-        if (_dragConfirmed) return;
+        // چه بتونیم تعامل کنیم چه نه، انگشت برداشته شده و باید قفل باز بشه!
+        _trackedPointerId = null;
 
-        _isDragging = false;
-
-        float dist = Vector2.Distance(_dragStartScreenPos, eventData.position);
-        if (dist > dragThreshold) return;
-
-        if (_isSelected)
+        if (_dragConfirmed)
         {
-            PlayCard();
+            // اگر کاربر در حال کشیدن کارت بود و ولش کرد
+            EndDragRoutine(eventData);
         }
-        else
+        else if (CanInteract())
         {
-            Select();
+            // اگر فقط یک کلیک ساده بود
+            float dist = Vector2.Distance(_dragStartScreenPos, eventData.position);
+            if (dist <= dragThreshold)
+            {
+                if (_isSelected) PlayCard();
+                else Select();
+            }
         }
     }
 
@@ -149,11 +160,13 @@ public class CardInteraction : MonoBehaviour,
     public void OnBeginDrag(PointerEventData eventData)
     {
         if (!CanInteract()) return;
+        if (_trackedPointerId != eventData.pointerId) return;
     }
 
     public void OnDrag(PointerEventData eventData)
     {
         if (!CanInteract()) return;
+        if (_trackedPointerId != eventData.pointerId) return;
 
         float dist = Vector2.Distance(_dragStartScreenPos, eventData.position);
 
@@ -182,13 +195,24 @@ public class CardInteraction : MonoBehaviour,
 
     public void OnEndDrag(PointerEventData eventData)
     {
+        // در صورت باگ سیستم چند-لمسی یونیتی، اگر درگ تایید شده بود ولی OnPointerUp نتونست ببندتش، اینجا کار رو تموم می‌کنیم
+        if (_dragConfirmed)
+        {
+            EndDragRoutine(eventData);
+        }
+    }
+
+    // متد جدید برای اطمینان از بسته شدن تمام استیت‌های درگ
+    private void EndDragRoutine(PointerEventData eventData)
+    {
         if (!_dragConfirmed) return;
 
+        _trackedPointerId = null; // تضمین باز شدن قفل
         _isDragging = false;
         _dragConfirmed = false;
         _canvasGroup.blocksRaycasts = true;
 
-        if (IsOverDropZone(eventData))
+        if (CanInteract() && IsOverDropZone(eventData))
         {
             PlayCard();
         }
@@ -269,6 +293,6 @@ public class CardInteraction : MonoBehaviour,
 
     private bool CanInteract()
     {
-        return _isInteractable;
+        return _isInteractable && CanAllCardsInteract;
     }
 }

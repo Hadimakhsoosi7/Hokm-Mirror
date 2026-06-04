@@ -69,6 +69,7 @@ public partial class HokmGameSession
 
         // به UI خبر می‌دهیم که تاریخچه تمام شد و باید یک‌بار سینک نهایی انجام شود
         OnCatchupCompletedEvent?.Invoke();
+        CardInteraction.CanAllCardsInteract = true;
 
         TryBotAction();
     }
@@ -118,6 +119,7 @@ public partial class HokmGameSession
 
         OnPlayableCardsUpdated?.Invoke(MyPlayerIndex, new List<Card>(), false);
         OnDealClearAll?.Invoke();
+        CardInteraction.CanAllCardsInteract = false;
         yield return IEWait(0.3f);
 
         SetPhase(GamePhase.DealingFirstFive);
@@ -192,6 +194,7 @@ public partial class HokmGameSession
 
         OnDealAllDone?.Invoke();
         OnCardsDealt?.Invoke();
+        CardInteraction.CanAllCardsInteract = true;
         SetPhase(GamePhase.Playing);
         if (!IsCatchingUp) HokmAudioManager.Instance?.PlayRoundStart();
 
