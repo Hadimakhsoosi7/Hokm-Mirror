@@ -38,7 +38,6 @@ public class CardInteraction : MonoBehaviour,
     private RectTransform _dropZone;
     private bool _dragConfirmed;
     private static CardInteraction _currentSelected;
-    public static bool GlobalIsDragging { get; private set; }
 
     public CardView CardView => _cardView;
     public bool IsSelected => _isSelected;
@@ -164,9 +163,6 @@ public class CardInteraction : MonoBehaviour,
 
             _dragConfirmed = true;
             _isDragging = true;
-
-            GlobalIsDragging = true;
-
             _dragStartLocalPos = _isSelected ? _selectedLocalPos : _originalLocalPos;
 
             _originalSiblingIndex = _rt.GetSiblingIndex();
@@ -190,9 +186,6 @@ public class CardInteraction : MonoBehaviour,
 
         _isDragging = false;
         _dragConfirmed = false;
-
-        GlobalIsDragging = false;
-
         _canvasGroup.blocksRaycasts = true;
 
         if (IsOverDropZone(eventData))
@@ -265,9 +258,6 @@ public class CardInteraction : MonoBehaviour,
         if (_currentSelected == this)
             _currentSelected = null;
 
-        if (_isDragging)
-            GlobalIsDragging = false;
-
         LeanTween.cancel(gameObject);
     }
 
@@ -279,10 +269,6 @@ public class CardInteraction : MonoBehaviour,
 
     private bool CanInteract()
     {
-        if (!_isInteractable) return false;
-
-        if (GlobalIsDragging && !_isDragging) return false;
-
-        return true;
+        return _isInteractable;
     }
 }

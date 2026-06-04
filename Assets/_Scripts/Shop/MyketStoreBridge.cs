@@ -101,16 +101,21 @@ public class MyketStoreBridge : MonoBehaviour, IStoreBridge
     {
         if (!pauseStatus && _isInitialized)
         {
-            LogToFile("App resumed. Triggering RecoverPendingPurchases to catch missed rewards...");
-            try
-            {
-                // فراخوانی متد جدید و امن
-                ShopManager.RecoverPendingPurchases();
-            }
-            catch (Exception e)
-            {
-                LogToFile($"Failed to RecoverPendingPurchases on resume: {e.Message}");
-            }
+            LogToFile("App resumed. Waiting 2 seconds before recovering pending purchases...");
+            StartCoroutine(DelayedRecoveryRoutine());
+        }
+    }
+
+    private IEnumerator DelayedRecoveryRoutine()
+    {
+        yield return new WaitForSeconds(2f);
+        try
+        {
+            ShopManager.RecoverPendingPurchases();
+        }
+        catch (Exception e)
+        {
+            LogToFile($"Failed to RecoverPendingPurchases on resume: {e.Message}");
         }
     }
 

@@ -28,6 +28,8 @@ public class ShopUIManager : MonoBehaviour
     void Start()
     {
         ShopManager.OnProductsLoaded += OnProductsLoaded;
+        // 🔥 اضافه شدن لیسنر برای شنیدن خبر خریدهای موفق از همه جا (حتی پس‌زمینه)
+        ShopManager.OnPurchaseCompleted += HandleGlobalPurchaseSuccess;
 
         if (clearStuckPurchasesButton != null)
             clearStuckPurchasesButton.onClick.AddListener(OnClearStuckPurchasesClicked);
@@ -46,6 +48,9 @@ public class ShopUIManager : MonoBehaviour
     void OnDestroy()
     {
         ShopManager.OnProductsLoaded -= OnProductsLoaded;
+        // 🔥 حذف لیسنر برای جلوگیری از نشت حافظه (Memory Leak)
+        ShopManager.OnPurchaseCompleted -= HandleGlobalPurchaseSuccess;
+
         if (clearStuckPurchasesButton != null) clearStuckPurchasesButton.onClick.RemoveListener(OnClearStuckPurchasesClicked);
         if (closeErrorButton != null) closeErrorButton.onClick.RemoveListener(CloseErrorPopup);
         if (closeSuccessButton != null) closeSuccessButton.onClick.RemoveListener(CloseSuccessPopup);
@@ -93,50 +98,58 @@ public class ShopUIManager : MonoBehaviour
         }
     }
 
+    // 🔥 متد اصلی برای دادن جایزه بصری. چه دکمه رو زده باشه، چه بازی از پس‌زمینه ریکاور کرده باشه، این متد اجرا میشه
+    private void HandleGlobalPurchaseSuccess(ShopManager.PurchaseResult result)
+    {
+        if (result.success)
+        {
+            HideLoading();
+
+            var clickedSlot = productSlots.Find(slot => slot.TargetProductId == result.productId);
+            Vector3 spawnPosition = clickedSlot != null ? clickedSlot.transform.position : new Vector3(Screen.width / 2f, Screen.height / 2f, 0);
+
+            int cashReward = GetCashRewardAmount(result.productId);
+            int coinReward = GetCoinRewardAmount(result.productId);
+            bool hasVfxPlayed = false;
+
+            if (cashReward > 0)
+            {
+                hasVfxPlayed = true;
+                CurrencyVFXManager.Instance.PlayCurrencyVFX(
+                    startScreenPos: spawnPosition,
+                    actualAmount: cashReward,
+                    type: CurrencyVFXManager.CurrencyType.Cash,
+                    style: CurrencyVFXManager.AnimStyle.Burst,
+                    onAllTokensReached: () => RefreshShop()
+                );
+            }
+
+            if (coinReward > 0)
+            {
+                hasVfxPlayed = true;
+                CurrencyVFXManager.Instance.PlayCurrencyVFX(
+                    startScreenPos: spawnPosition,
+                    actualAmount: coinReward,
+                    type: CurrencyVFXManager.CurrencyType.Coin,
+                    style: CurrencyVFXManager.AnimStyle.Burst,
+                    onAllTokensReached: () => RefreshShop()
+                );
+            }
+
+            if (!hasVfxPlayed) RefreshShop();
+        }
+    }
+
     private void OnBuyClicked(string productId)
     {
         ShowLoading();
-
-        var clickedSlot = productSlots.Find(slot => slot.TargetProductId == productId);
-        Vector3 spawnPosition = clickedSlot != null ? clickedSlot.transform.position : new Vector3(Screen.width / 2f, Screen.height / 2f, 0);
 
         ShopManager.PurchaseProduct(productId, "", (result) =>
         {
             HideLoading();
 
-            if (result.success)
-            {
-                int cashReward = GetCashRewardAmount(productId);
-                int coinReward = GetCoinRewardAmount(productId);
-                bool hasVfxPlayed = false;
-
-                if (cashReward > 0)
-                {
-                    hasVfxPlayed = true;
-                    CurrencyVFXManager.Instance.PlayCurrencyVFX(
-                        startScreenPos: spawnPosition,
-                        actualAmount: cashReward,
-                        type: CurrencyVFXManager.CurrencyType.Cash,
-                        style: CurrencyVFXManager.AnimStyle.Burst,
-                        onAllTokensReached: () => RefreshShop()
-                    );
-                }
-
-                if (coinReward > 0)
-                {
-                    hasVfxPlayed = true;
-                    CurrencyVFXManager.Instance.PlayCurrencyVFX(
-                        startScreenPos: spawnPosition,
-                        actualAmount: coinReward,
-                        type: CurrencyVFXManager.CurrencyType.Coin,
-                        style: CurrencyVFXManager.AnimStyle.Burst,
-                        onAllTokensReached: () => RefreshShop()
-                    );
-                }
-
-                if (!hasVfxPlayed) RefreshShop();
-            }
-            else
+            // 🔥 اینجا فقط ارورها رو هندل می‌کنیم، چون موفقیت‌ها در HandleGlobalPurchaseSuccess پخش میشن
+            if (!result.success)
             {
                 string userFriendlyError = GetUserFriendlyError(result.errorMessage);
                 ShowErrorPopup(userFriendlyError);
@@ -161,7 +174,6 @@ public class ShopUIManager : MonoBehaviour
         errorMessageText.text = message;
         errorPopup.SetActive(true);
 
-        // مقیاس اولیه نزدیک‌تر به ۱ و انیمیشن نرم‌تر (بدون پرش فنری)
         errorPopup.transform.localScale = Vector3.one * 0.95f;
         LeanTween.scale(errorPopup, Vector3.one, 0.2f).setEaseOutQuart();
     }

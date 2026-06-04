@@ -115,11 +115,19 @@ public class LoginManager : MonoBehaviour
 
     private void OnLoginSuccess()
     {
-        isConnecting = false; // پروسه با موفقیت تمام شد
+        isConnecting = false;
         Debug.Log("<color=green>[LoginManager] Login Successful!</color>");
         progressBar.value = 0.7f;
 
-        // 🟢 بررسی بازی ناتمام 🟢
+        try
+        {
+            ShopManager.RecoverPendingPurchases();
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"[LoginManager] Error recovering purchases: {e.Message}");
+        }
+
         if (TetraServer.HasGameSession)
         {
             Debug.Log("<color=green>[LoginManager] Active session found! Loading Game Scene...</color>");

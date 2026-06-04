@@ -50,6 +50,17 @@ public static class ShopManager
         if (_cachedBridge != null) return _cachedBridge;
 
         _cachedBridge = GameObject.FindObjectOfType<MyketStoreBridge>();
+
+        if (_cachedBridge == null)
+        {
+            LogToFile("MyketStoreBridge not found in scene. Creating a new one automatically...");
+
+            GameObject bridgeObj = new GameObject("MyketIABEventListener");
+            _cachedBridge = bridgeObj.AddComponent<MyketStoreBridge>();
+
+            GameObject.DontDestroyOnLoad(bridgeObj);
+        }
+
         return _cachedBridge;
     }
 
@@ -122,7 +133,7 @@ public static class ShopManager
             {
                 LogToFile($"PreOrder Success. OrderId: {preOrderPurchase.OrderId}. Opening Myket...");
 
-                bridge.PurchaseProduct(productId, payload, (transaction) =>
+                bridge.PurchaseProduct(productId, preOrderPurchase.OrderId, (transaction) =>
                 {
                     LogToFile($"Myket callback - Status: {transaction.status}");
 
@@ -230,10 +241,11 @@ public static class ShopManager
 
                     foreach (var tx in transactions)
                     {
-                        LogToFile($"Recovering Product: {tx.productId}, OrderId: {tx.transactionId}");
+                        LogToFile($"Recovering Product: {tx.productId}, Payload: {tx.payload}");
 
-                        // 🔥 به جای Consume مستقیم، اول با سرور چک می‌کنیم تا پاداش رو بگیره
-                        ValidateOnServer(tx.transactionId, tx.receipt, tx.productId, (result) =>
+                        string serverOrderId = string.IsNullOrEmpty(tx.payload) ? tx.transactionId : tx.payload;
+
+                        ValidateOnServer(serverOrderId, tx.receipt, tx.productId, (result) =>
                         {
                             if (result.success)
                             {
