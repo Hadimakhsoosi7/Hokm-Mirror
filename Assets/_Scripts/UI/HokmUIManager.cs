@@ -130,7 +130,6 @@ public class HokmUIManager : MonoBehaviour
     private void Awake()
     {
         LeanTween.init(2000);
-        Input.multiTouchEnabled = false;
     }
 
     private void Start()

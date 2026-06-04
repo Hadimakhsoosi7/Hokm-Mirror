@@ -83,6 +83,8 @@ public static class ShopManager
             OnProductsLoaded?.Invoke(Products);
             LogToFile($"SUCCESS: Loaded {Products.Count} products from TetraServer.Market");
             onComplete?.Invoke(true, null);
+
+            RecoverPendingPurchases();
         }
         else
         {
@@ -213,28 +215,40 @@ public static class ShopManager
         return product?.isPurchased ?? false;
     }
 
-    public static void ForceClearStuckPurchases()
+    public static void RecoverPendingPurchases()
     {
-        LogToFile("=== Force Clearing Stuck Purchases ===");
+        LogToFile("=== Checking for Pending/Stuck Purchases ===");
         MyketStoreBridge bridge = GetMyketBridge();
+
         if (bridge != null)
         {
             bridge.RestorePurchases((transactions, error) =>
             {
                 if (transactions != null && transactions.Count > 0)
                 {
-                    LogToFile($"Found {transactions.Count} stuck items. Consuming them now...");
+                    LogToFile($"Found {transactions.Count} stuck items. Validating them with server...");
+
                     foreach (var tx in transactions)
                     {
-                        bridge.ConsumeProduct(tx.productId, tx.transactionId, (result) =>
+                        LogToFile($"Recovering Product: {tx.productId}, OrderId: {tx.transactionId}");
+
+                        // 🔥 به جای Consume مستقیم، اول با سرور چک می‌کنیم تا پاداش رو بگیره
+                        ValidateOnServer(tx.transactionId, tx.receipt, tx.productId, (result) =>
                         {
-                            LogToFile($"Force consumed: {tx.productId}");
+                            if (result.success)
+                            {
+                                LogToFile($"Successfully recovered and rewarded stuck item: {tx.productId}");
+                            }
+                            else
+                            {
+                                LogToFile($"Failed to recover stuck item {tx.productId} on server: {result.errorMessage}");
+                            }
                         });
                     }
                 }
                 else
                 {
-                    LogToFile("No stuck purchases found or restore failed.");
+                    LogToFile("No pending purchases found to recover.");
                 }
             });
         }

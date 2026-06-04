@@ -97,19 +97,19 @@ public class MyketStoreBridge : MonoBehaviour, IStoreBridge
         DontDestroyOnLoad(this.gameObject);
     }
 
-    // 🔥 تغییر مهم: بررسی خودکار خریدهای گیر کرده وقتی بازیکن به بازی برمی‌گردد
     void OnApplicationPause(bool pauseStatus)
     {
         if (!pauseStatus && _isInitialized)
         {
-            LogToFile("App resumed. Triggering ForceClearStuckPurchases to catch missed rewards...");
+            LogToFile("App resumed. Triggering RecoverPendingPurchases to catch missed rewards...");
             try
             {
-                ShopManager.ForceClearStuckPurchases();
+                // فراخوانی متد جدید و امن
+                ShopManager.RecoverPendingPurchases();
             }
             catch (Exception e)
             {
-                LogToFile($"Failed to ForceClearStuckPurchases on resume: {e.Message}");
+                LogToFile($"Failed to RecoverPendingPurchases on resume: {e.Message}");
             }
         }
     }
@@ -223,11 +223,10 @@ public class MyketStoreBridge : MonoBehaviour, IStoreBridge
             LogToFile("Purchase cancelled by user");
             purchaseCallback?.Invoke(new PurchaseTransaction() { status = PurchaseStatus.Cancelled });
         }
-        // 🔥 تغییر مهم: تشخیص آیتم‌های گیر کرده و اجرای ریکاور
         else if (obj != null && (obj.ToLower().Contains("already owned") || obj.Contains("7")))
         {
-            LogToFile("Item already owned detected! Triggering ForceClear...");
-            try { ShopManager.ForceClearStuckPurchases(); } catch { }
+            LogToFile("Item already owned detected! Triggering RecoverPendingPurchases...");
+            try { ShopManager.RecoverPendingPurchases(); } catch { }
             purchaseCallback?.Invoke(new PurchaseTransaction() { errorMessage = "در حال بازگردانی خرید قبلی... لطفا چند ثانیه دیگر صبر کنید.", status = PurchaseStatus.Failed });
         }
         else

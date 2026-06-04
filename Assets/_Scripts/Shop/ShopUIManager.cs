@@ -161,13 +161,14 @@ public class ShopUIManager : MonoBehaviour
         errorMessageText.text = message;
         errorPopup.SetActive(true);
 
-        errorPopup.transform.localScale = Vector3.one * 0.8f;
-        LeanTween.scale(errorPopup, Vector3.one, 0.3f).setEaseOutBack();
+        // مقیاس اولیه نزدیک‌تر به ۱ و انیمیشن نرم‌تر (بدون پرش فنری)
+        errorPopup.transform.localScale = Vector3.one * 0.95f;
+        LeanTween.scale(errorPopup, Vector3.one, 0.2f).setEaseOutQuart();
     }
 
     private void CloseErrorPopup()
     {
-        LeanTween.scale(errorPopup, Vector3.zero, 0.2f).setEaseInBack().setOnComplete(() =>
+        LeanTween.scale(errorPopup, Vector3.one * 0.95f, 0.15f).setEaseInQuart().setOnComplete(() =>
         {
             errorPopup.SetActive(false);
         });
@@ -178,16 +179,22 @@ public class ShopUIManager : MonoBehaviour
         if (successPopup == null) return;
 
         successPopup.SetActive(true);
-        successPopup.transform.localScale = Vector3.one * 0.8f;
-        LeanTween.scale(successPopup, Vector3.one, 0.3f).setEaseOutBack();
+        successPopup.transform.localScale = Vector3.one * 0.95f;
+        LeanTween.scale(successPopup, Vector3.one, 0.2f).setEaseOutQuart();
     }
 
     private void CloseSuccessPopup()
     {
-        LeanTween.scale(successPopup, Vector3.zero, 0.2f).setEaseInBack().setOnComplete(() =>
+        LeanTween.scale(successPopup, Vector3.one * 0.95f, 0.15f).setEaseInQuart().setOnComplete(() =>
         {
             successPopup.SetActive(false);
         });
+    }
+
+    private void OnClearStuckPurchasesClicked()
+    {
+        SetStatus("در حال بررسی و بازیابی خریدهای معلق...");
+        ShopManager.RecoverPendingPurchases();
     }
 
     private string GetUserFriendlyError(string rawError)
@@ -223,12 +230,6 @@ public class ShopUIManager : MonoBehaviour
         if (productId == "bundle3") return 1500;
 
         return 0;
-    }
-
-    private void OnClearStuckPurchasesClicked()
-    {
-        SetStatus("Clearing stuck purchases in background...");
-        ShopManager.ForceClearStuckPurchases();
     }
 
     private void SetStatus(string message)
