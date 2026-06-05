@@ -24,7 +24,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     private int team0MatchScore, team1MatchScore;
     private int lastRoundWinnerTeam = -1;
     private bool[] hasGivenUp;
-    private int[] consecutiveTimeouts = new int[PLAYER_COUNT];
+    private Coroutine[] suspendTimers = new Coroutine[PLAYER_COUNT];
     private const int PLAYER_COUNT = 4;
     private const int TRICKS_TO_WIN = 7;
 
@@ -113,14 +113,15 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         if (playerIndex < 0 || playerIndex >= PLAYER_COUNT) return;
         if (hasGivenUp != null && hasGivenUp[playerIndex]) return;
 
-        if (isBot != null)
-        {
-            isBot[playerIndex] = isSuspended;
-        }
+        if (isBot != null) isBot[playerIndex] = isSuspended;
 
         if (isSuspended)
         {
-            Debug.Log($"<color=orange>[Network] Player {playerIndex} suspended. Bot taking over.</color>");
+            Debug.Log($"<color=orange>[Network] Player {playerIndex} suspended. Bot taking over. Starting 1-min kick timer.</color>");
+
+            // 🟢 شروع تایمر ۱ دقیقه‌ای برای اخراج کامل
+            if (suspendTimers[playerIndex] != null) StopCoroutine(suspendTimers[playerIndex]);
+            suspendTimers[playerIndex] = StartCoroutine(IE_GiveUpTimer(playerIndex));
 
             if (currentPhase == GamePhase.Playing && currentTurnIndex == playerIndex)
                 TryBotAction();
@@ -130,26 +131,44 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         else
         {
             Debug.Log($"<color=green>[Network] Player {playerIndex} resumed. Bot disabled.</color>");
+
+            // 🟢 اگر کاربر قبل از ۱ دقیقه برگشت، تایمر اخراج رو متوقف می‌کنیم
+            if (suspendTimers[playerIndex] != null)
+            {
+                StopCoroutine(suspendTimers[playerIndex]);
+                suspendTimers[playerIndex] = null;
+            }
         }
     }
 
-    private void ForcePlayerGiveUp(int pIdx)
+    private IEnumerator IE_GiveUpTimer(int afkPlayerIndex)
     {
-        if (hasGivenUp != null) hasGivenUp[pIdx] = true;
-        if (isBot != null) isBot[pIdx] = true;
+        // منتظر ماندن به مدت ۶۰ ثانیه
+        yield return new WaitForSeconds(60f);
 
-        Debug.Log($"<color=red>[Network] Player {pIdx} missed 3 turns in a row. Treated as Give Up. Bot taking over.</color>");
-
-        // اگر بازیکنی که ۳ بار خطا کرده خودِ ما (کلاینت فعلی) هستیم:
-        if (pIdx == MyPlayerIndex)
+        // فقط نماینده (Proxy) پیام را به سرور می‌فرستد تا جلوی اسپم شدن شبکه گرفته شود
+        if (AmIProxyForPlayer(afkPlayerIndex))
         {
-            Debug.Log("<color=red>Kicking myself out due to 3 consecutive timeouts!</color>");
+            Debug.Log($"[Timer] Player {afkPlayerIndex} has been suspended for 60s. Forcing Give Up!");
+            NetCall("Net_ForceGiveUp", afkPlayerIndex);
+        }
+    }
 
-            // ۱. قطع اتصال از روم تترا
+    // 🟢 گیرنده پیام اخراج از سرور
+    public void Net_ForceGiveUp(int playerIndex)
+    {
+        if (hasGivenUp != null) hasGivenUp[playerIndex] = true;
+        if (isBot != null) isBot[playerIndex] = true;
+
+        Debug.Log($"<color=red>[Network] Player {playerIndex} PERMANENTLY KICKED for 1 min inactivity.</color>");
+
+        if (playerIndex == MyPlayerIndex)
+        {
             Giveup();
 
-            // ۲. بازگشت به منوی اصلی 
-            // (نام دقیق سین منوی اصلی خودت را اینجا بنویس، مثلاً "MainMenu")
+            // 🔴 خط TetraServer.Disconnect اینجا هم حذف شد
+
+            // هدایت مستقیم به منوی اصلی (از پرش به لاگین جلوگیری می‌کند)
             UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
         }
     }

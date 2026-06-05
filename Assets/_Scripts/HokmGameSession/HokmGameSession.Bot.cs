@@ -147,7 +147,7 @@ public partial class HokmGameSession
                 break;
         }
 
-        NetCall("Net_ChooseTrump", bestSuitIndex, false);
+        NetCall("Net_ChooseTrump", bestSuitIndex);
     }
 
     private IEnumerator IE_BotPlayCard(int actionToken, int botIndex)
@@ -183,7 +183,7 @@ public partial class HokmGameSession
                 break;
         }
 
-        NetCall("Net_PlayCard", botIndex, cardToPlay.Id, false);
+        NetCall("Net_PlayCard", botIndex, cardToPlay.Id);
     }
 
     private Card GetHardBotCard(List<Card> playable, int botIndex)

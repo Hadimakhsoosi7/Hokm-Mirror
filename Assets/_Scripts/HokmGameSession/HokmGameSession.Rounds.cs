@@ -78,7 +78,6 @@ public partial class HokmGameSession
 
     public override void OnSessionStart()
     {
-        consecutiveTimeouts = new int[PLAYER_COUNT];
         if (hasSessionStarted)
         {
             Debug.Log("<color=red>Prevented double Session Start!</color>");
@@ -274,7 +273,6 @@ public partial class HokmGameSession
         int pIdx = GetPlayerIndexBySessionId(sp.PlayerId);
         if (pIdx != -1)
         {
-            consecutiveTimeouts[pIdx] = 0;
             if (sp.Type != MemberType.Bot)
             {
                 if (hasGivenUp != null && !hasGivenUp[pIdx])

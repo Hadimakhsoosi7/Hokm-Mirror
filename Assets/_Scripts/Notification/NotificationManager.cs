@@ -8,7 +8,7 @@ public class NotificationManager : MonoBehaviour
 {
     public static NotificationManager Instance { get; private set; }
 
-    [Header("48-Hour Competitive Texts")]
+    [Header("12-Hour Competitive Texts")]
     private readonly string[] competitiveTexts = new string[]
     {
         "حاکم، میز منتظرته! 🃏 بیا یه دست بزنیم حریفا رو کوت کنیم.",
@@ -41,7 +41,6 @@ public class NotificationManager : MonoBehaviour
             Instance = this;
             DontDestroyOnLoad(gameObject);
 
-            // ذخیره تاریخ نصب اگر وجود نداشت
             if (!PlayerPrefs.HasKey("InstallDate"))
             {
                 PlayerPrefs.SetString("InstallDate", DateTime.Now.ToString("o"));
@@ -58,13 +57,11 @@ public class NotificationManager : MonoBehaviour
 
     private void Start()
     {
-        // در شروع بازی دسترسی نوتیفیکیشن را چک می‌کنیم
         RequestNotificationPermission();
     }
 
     private void RequestNotificationPermission()
     {
-        // این پرمیشن مخصوص اندروید 13 به بالا است
         string permissionName = "android.permission.POST_NOTIFICATIONS";
 
         if (!Permission.HasUserAuthorizedPermission(permissionName))
@@ -123,13 +120,8 @@ public class NotificationManager : MonoBehaviour
 
     private void ScheduleOnboardingLoop()
     {
-        // روز اول (24 ساعت)
         SendNotification("حکم باز", onboardingTexts[0], DateTime.Now.AddHours(24));
-
-        // روز سوم (72 ساعت)
         SendNotification("حکم باز", onboardingTexts[1], DateTime.Now.AddHours(72));
-
-        // روز هفتم (168 ساعت)
         SendNotification("حکم باز", onboardingTexts[2], DateTime.Now.AddHours(168));
     }
 
@@ -137,7 +129,7 @@ public class NotificationManager : MonoBehaviour
     {
         for (int i = 1; i <= 5; i++)
         {
-            int hoursDelay = i * 48;
+            int hoursDelay = i * 12;
             string randomText = competitiveTexts[Random.Range(0, competitiveTexts.Length)];
 
             SendNotification("حکم باز", randomText, DateTime.Now.AddHours(hoursDelay));
@@ -162,7 +154,6 @@ public class NotificationManager : MonoBehaviour
 
     private void SendNotification(string title, string text, DateTime fireTime)
     {
-        // اگر کاربر دسترسی نداده باشد، ارسال نوتیفیکیشن را متوقف می‌کنیم تا ارور ندهد
         if (!Permission.HasUserAuthorizedPermission("android.permission.POST_NOTIFICATIONS")) return;
 
         var notification = new AndroidNotification

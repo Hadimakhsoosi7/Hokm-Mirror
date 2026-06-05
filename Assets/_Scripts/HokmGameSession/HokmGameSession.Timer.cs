@@ -21,22 +21,20 @@ public partial class HokmGameSession
         if (currentPhase != GamePhase.ChoosingTrump) return;
 
         int afkPlayer = hakemIndex;
-        int suit = 0; // همیشه پیک (یا اولین سویت) رو انتخاب کن
 
-        // ۱. اگر ما خودمون حاکمیم و فقط خیلی کند بودیم (فریز نبودیم):
+        // اگر خودمون کند بودیم، کارت می‌ندازیم (هنوز ساسپند نمی‌شیم)
         if (MyPlayerIndex == afkPlayer)
         {
-            Debug.Log($"[Timer] Trump timeout (Self) → auto: {(Suit)suit}");
-            NetCall("Net_ChooseTrump", suit, true); // 🟢 اضافه شدن true
+            NetCall("Net_ChooseTrump", 0);
             return;
         }
 
-        // ۲. اگر حاکم فریز شده و ما روی گوشی بقیه بازیکن‌ها هستیم:
+        // 🟢 اگر ما پراکسی هستیم، بازیکنی که خوابش برده رو رسماً ساسپند می‌کنیم
         if (AmIProxyForPlayer(afkPlayer))
         {
-            Debug.Log($"[Timer] Hakem {afkPlayer} is AFK/Frozen. Proxying auto-trump!");
-            // ما از طرف حاکمِ غایب، پیام انتخاب حکم رو به سرور می‌فرستیم
-            NetCall("Net_ChooseTrump", suit, true); // 🟢 اضافه شدن true
+            Debug.Log($"[Timer] Hakem {afkPlayer} timed out. Proxying SUSPEND state!");
+            // با این کار بقیه گوشی‌ها بات رو فعال می‌کنن و تایمر ۶۰ ثانیه رو روشن می‌کنن
+            NetCall("Net_PlayerSuspended", afkPlayer, true);
         }
     }
 
@@ -46,25 +44,22 @@ public partial class HokmGameSession
         if (currentPhase != GamePhase.Playing) return;
 
         int afkPlayer = currentTurnIndex;
-        var playable = GetPlayableCardsForPlayer(afkPlayer);
-        if (playable.Count == 0) return;
 
-        var card = playable[0]; // اولین کارت مجاز
-
-        // ۱. اگر نوبت خودمون بوده و فقط کند بودیم (فریز نبودیم):
+        // اگر خودمون کند بودیم، فقط اولین کارت مجاز رو می‌ندازیم
         if (MyPlayerIndex == afkPlayer)
         {
-            Debug.Log($"[Timer] Play timeout (Self) → auto: {card.ToEmojiString()}");
-            NetCall("Net_PlayCard", afkPlayer, card.Id, true); // 🟢 اضافه شدن true
+            var playable = GetPlayableCardsForPlayer(afkPlayer);
+            if (playable.Count > 0)
+                NetCall("Net_PlayCard", afkPlayer, playable[0].Id);
             return;
         }
 
-        // ۲. اگر بازیکن فریز شده و ما روی گوشی بقیه بازیکن‌ها هستیم:
+        // 🟢 اگر ما پراکسی هستیم، به بقیه اعلام می‌کنیم این بازیکن AFK شده
         if (AmIProxyForPlayer(afkPlayer))
         {
-            Debug.Log($"[Timer] Player {afkPlayer} is AFK/Frozen. Proxying auto-play!");
-            // ما از طرف بازیکن غایب، پیام انداختن کارت رو به سرور می‌فرستیم
-            NetCall("Net_PlayCard", afkPlayer, card.Id, true); // 🟢 اضافه شدن true
+            Debug.Log($"[Timer] Player {afkPlayer} timed out. Proxying SUSPEND state!");
+            // این پیام به همه (از جمله Net_PlayerSuspended) می‌رسد، بات کنترل را می‌گیرد و خودش کارت می‌اندازد
+            NetCall("Net_PlayerSuspended", afkPlayer, true);
         }
     }
 

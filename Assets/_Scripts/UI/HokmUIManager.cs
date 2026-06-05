@@ -66,7 +66,7 @@ public class HokmUIManager : MonoBehaviour
     public GameObject winPanel;
     public GameObject losePanel;
     public Button[] backToMenuButtons;
-    public string mainMenuSceneName = "MainMenu";
+    public string mainMenuSceneName = "Menu";
 
     [Header("Win/Lose Avatars & Names")]
     public Image[] winPanelWinnerAvatars;

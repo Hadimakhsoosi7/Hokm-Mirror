@@ -3,13 +3,16 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using Tetra;
+using Newtonsoft.Json.Linq; // 🟢 مورد نیاز برای ساخت پکت جیسون
+using System.IO;
+using System.Text;
 
 public class LoginManager : MonoBehaviour
 {
     [Header("UI Elements")]
     [SerializeField] private Slider progressBar;
 
-    [Tooltip("پنلی که در صورت خطا نمایش داده می‌شود")]
+    [Tooltip("Panel displayed in case of an error")]
     [SerializeField] private GameObject retryPanel;
 
     [Header("Terms & Conditions")]
@@ -18,21 +21,19 @@ public class LoginManager : MonoBehaviour
 
     [Header("Settings")]
     [SerializeField] private string menuSceneName = "Menu";
-    [SerializeField] private string gameSceneName = "GameScene - Copy"; // 👈 صحنه بازی رو اینجا تعریف کردیم
+    [SerializeField] private string gameSceneName = "GameScene - Copy";
     [SerializeField] private float timeoutDuration = 5f;
 
     private Coroutine connectionTimeoutCoroutine;
-    private bool isConnecting = false; // برای جلوگیری از اجرای چندباره خطا
+    private bool isConnecting = false;
 
     private void Start()
     {
-        // قطع اتصال قبلی (برای زمانی که کاربر از وسط بازی به اینجا برمی‌گردد)
         TetraServer.Disconnect(true);
 
         if (retryPanel != null) retryPanel.SetActive(false);
         progressBar.value = 0f;
 
-        // بررسی اولین اجرا
         if (PlayerPrefs.GetInt("TermsAccepted", 0) == 0)
         {
             ShowTermsPanel();
@@ -64,11 +65,9 @@ public class LoginManager : MonoBehaviour
     private void StartGame()
     {
         TetraServer.Wakeup();
-
-        // ثبت رویدادها
         TetraServer.OnConnectToServer += OnServerConnected;
         TetraServer.OnLoginToServer += OnLoginSuccess;
-        TetraServer.OnDisconnect += OnTetraDisconnected; // 👈 ثبت ایونت قطعی برای فِیل شدن سریع‌تر
+        TetraServer.OnDisconnect += OnTetraDisconnected;
 
         StartConnectionProcess();
     }
@@ -88,7 +87,6 @@ public class LoginManager : MonoBehaviour
             OnServerConnected();
         }
 
-        // شروع تایمر تایم‌اوت
         if (connectionTimeoutCoroutine != null) StopCoroutine(connectionTimeoutCoroutine);
         connectionTimeoutCoroutine = StartCoroutine(ConnectionTimeoutRoutine());
     }
@@ -97,7 +95,6 @@ public class LoginManager : MonoBehaviour
     {
         yield return new WaitForSeconds(timeoutDuration);
 
-        // اگر بعد از ۵ ثانیه هنوز متصل نشده بود
         if (!TetraServer.IsConnected && isConnecting)
         {
             Debug.LogError("<color=red>[LoginManager] Connection Timed Out!</color>");
@@ -130,19 +127,100 @@ public class LoginManager : MonoBehaviour
 
         if (TetraServer.HasGameSession)
         {
+            string lastActiveStr = PlayerPrefs.GetString("LastActiveTime", "");
+            if (!string.IsNullOrEmpty(lastActiveStr))
+            {
+                System.DateTime lastActive;
+                if (System.DateTime.TryParse(lastActiveStr, null, System.Globalization.DateTimeStyles.RoundtripKind, out lastActive))
+                {
+                    double secondsAway = (System.DateTime.UtcNow - lastActive).TotalSeconds;
+
+                    if (secondsAway > 60)
+                    {
+                        Debug.Log($"<color=red>[LoginManager] User was away for {secondsAway:F1}s! Sending Giveup packet from Login...</color>");
+
+                        // 🟢 اجرای متد جادویی ما برای ارسال انصراف خام!
+                        ForceGiveUpFromLogin();
+
+                        // پاک کردن کش زمان
+                        PlayerPrefs.DeleteKey("LastActiveTime");
+                        PlayerPrefs.Save();
+
+                        // 🟢 از بین بردن توهم سشن در کلاینت برای باز شدن قفل مچ‌میکینگ
+                        TetraServer.HasGameSession = false;
+
+                        StartCoroutine(LoadSceneAsync(menuSceneName));
+                        return;
+                    }
+                }
+            }
+
+            PlayerPrefs.DeleteKey("LastActiveTime");
+            PlayerPrefs.Save();
+
             Debug.Log("<color=green>[LoginManager] Active session found! Loading Game Scene...</color>");
             StartCoroutine(LoadSceneAsync(gameSceneName));
         }
         else
         {
+            PlayerPrefs.DeleteKey("LastActiveTime");
+            PlayerPrefs.Save();
+
             Debug.Log("<color=green>[LoginManager] No active session. Loading Menu...</color>");
             StartCoroutine(LoadSceneAsync(menuSceneName));
         }
     }
 
+    // 🟢 متد جدید و تخصصی برای اسمبل کردن بایت‌های پکت Giveup منطبق با تترا
+    private void ForceGiveUpFromLogin()
+    {
+        int idHash = PlayerPrefs.GetInt("LastSessionIdHash", 0);
+        if (idHash == 0) return;
+
+        try
+        {
+            // ۱. ساخت پکت جیسون دقیقا مثل متد Giveup
+            JObject packet = new JObject();
+            packet["Type"] = "Giveup";
+            byte[] jsonBytes = Encoding.UTF8.GetBytes(packet.ToString());
+
+            // ۲. ساخت هدر Deterministic (بایت شماره ۲)
+            using (MemoryStream detStream = new MemoryStream())
+            {
+                using (BinaryWriter detWriter = new BinaryWriter(detStream))
+                {
+                    detWriter.Write((byte)2);
+                    detWriter.Write(jsonBytes.Length);
+                    detWriter.Write(jsonBytes);
+                }
+                byte[] detBytes = detStream.ToArray();
+
+                // ۳. ساخت هدر اصلی شبکه (بایت شماره ۱۰) با استفاده از IdHash
+                using (MemoryStream rawStream = new MemoryStream())
+                {
+                    using (BinaryWriter rawWriter = new BinaryWriter(rawStream))
+                    {
+                        rawWriter.Write((byte)10);
+                        rawWriter.Write(idHash);
+                        rawWriter.Write(detBytes.Length);
+                        rawWriter.Write(detBytes);
+
+                        // ۴. شلیک مستقیم بایت‌ها به سوکت سرور!
+                        TetraServer.Send(rawStream.ToArray(), false, true);
+                    }
+                }
+            }
+
+            Debug.Log("<color=magenta>[LoginManager] Successfully forged and sent Giveup packet directly to Tetra server!</color>");
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError($"[LoginManager] Failed to send manual Giveup packet: {e.Message}");
+        }
+    }
+
     private void OnTetraDisconnected(Tetra.Core.DisconnectReason reason)
     {
-        // اگر وسط پروسه لاگین سرور ارتباط رو قطع کرد، فوراً پنل خطا رو نشون بده
         if (isConnecting)
         {
             Debug.LogError($"<color=red>[LoginManager] Disconnected by server. Reason: {reason}</color>");
@@ -167,7 +245,6 @@ public class LoginManager : MonoBehaviour
         StartConnectionProcess();
     }
 
-    // 👈 این متد رو داینامیک کردم تا نام صحنه رو به عنوان ورودی بگیره
     private IEnumerator LoadSceneAsync(string targetScene)
     {
         AsyncOperation operation = SceneManager.LoadSceneAsync(targetScene);

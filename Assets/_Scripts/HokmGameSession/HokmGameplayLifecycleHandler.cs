@@ -8,43 +8,114 @@ public class HokmGameplayLifecycleHandler : MonoBehaviour
     [Header("Scene Settings")]
     [SerializeField] private string loginSceneName = "LoginScene";
 
-    private void OnApplicationPause(bool pauseStatus)
+    [Header("Lifecycle Settings")]
+    [SerializeField] private float pauseThreshold = 1.5f;
+
+    private float lastRealTime;
+    private float lastResumeTriggerTime;
+    private HokmGameSession gameSession;
+
+    private void Start()
     {
-        HokmGameSession gameSession = FindObjectOfType<HokmGameSession>();
+        gameSession = FindObjectOfType<HokmGameSession>();
+        lastRealTime = Time.realtimeSinceStartup;
 
-        if (pauseStatus)
+        StartCoroutine(HeartbeatRoutine());
+    }
+
+    private IEnumerator HeartbeatRoutine()
+    {
+        while (true)
         {
-            Debug.Log("<color=yellow>[Lifecycle] Game moved to BACKGROUND. Freezing local state...</color>");
+            PlayerPrefs.SetString("LastActiveTime", System.DateTime.UtcNow.ToString("o"));
 
+            // 🟢 ذخیره آیدی سشن برای استفاده در لاگین سین
             if (gameSession != null)
             {
-                gameSession.SendSuspendState(true);
+                PlayerPrefs.SetInt("LastSessionIdHash", gameSession.IdHash);
             }
-        }
-        else
-        {
-            Debug.Log("<color=yellow>[Lifecycle] Game moved to FOREGROUND. Checking network status...</color>");
-            StartCoroutine(CheckNetworkOnResumeRoutine(gameSession));
+
+            PlayerPrefs.Save();
+            yield return new WaitForSeconds(2f);
         }
     }
 
-    private IEnumerator CheckNetworkOnResumeRoutine(HokmGameSession gameSession)
+    private void Update()
     {
-        yield return null; 
+        float currentRealTime = Time.realtimeSinceStartup;
+        float timeDelta = currentRealTime - lastRealTime;
+
+        if (timeDelta > pauseThreshold)
+        {
+            if (timeDelta > 60f)
+            {
+                Debug.Log($"<color=red>[Lifecycle] User was AFK for {timeDelta:F1}s (> 1 min). Routing to Login.</color>");
+
+                if (gameSession != null)
+                {
+                    gameSession.Giveup();
+                }
+
+                TetraServer.Disconnect(true);
+                SceneManager.LoadScene(loginSceneName);
+                return;
+            }
+
+            Debug.Log($"<color=cyan>[Lifecycle] Detected Resume via Time Trick! Time jumped by {timeDelta:F2} seconds.</color>");
+            HandleResume();
+        }
+
+        lastRealTime = currentRealTime;
+    }
+
+    private void OnApplicationPause(bool pauseStatus)
+    {
+        if (pauseStatus)
+        {
+            if (gameSession != null) gameSession.SendSuspendState(true);
+        }
+        else
+        {
+            HandleResume();
+        }
+    }
+
+    private void HandleResume()
+    {
+        if (Time.realtimeSinceStartup - lastResumeTriggerTime < 1.0f)
+            return;
+
+        lastResumeTriggerTime = Time.realtimeSinceStartup;
+
+        StopAllCoroutines();
+        StartCoroutine(CheckNetworkOnResumeRoutine());
+        StartCoroutine(HeartbeatRoutine());
+    }
+
+    private IEnumerator CheckNetworkOnResumeRoutine()
+    {
+        yield return null;
 
         if (!TetraServer.IsConnected)
         {
-            Debug.Log("<color=red>[Lifecycle] Connection lost during pause. Redirecting to Login...</color>");
             SceneManager.LoadScene(loginSceneName);
         }
         else
         {
-            Debug.Log("<color=green>[Lifecycle] Connection alive! Continuing game seamlessly.</color>");
-
             if (gameSession != null)
             {
                 gameSession.SendSuspendState(false);
             }
         }
+    }
+
+    private void OnApplicationQuit()
+    {
+        PlayerPrefs.SetString("LastActiveTime", System.DateTime.UtcNow.ToString("o"));
+        if (gameSession != null)
+        {
+            PlayerPrefs.SetInt("LastSessionIdHash", gameSession.IdHash);
+        }
+        PlayerPrefs.Save();
     }
 }
