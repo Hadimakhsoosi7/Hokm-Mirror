@@ -51,6 +51,7 @@ public class SettingsPopup : MonoBehaviour
 
     void Start()
     {
+        Screen.sleepTimeout = SleepTimeout.NeverSleep;
         panel.SetActive(false);
         changeNamePanel.SetActive(false);
         supportPanel.SetActive(false);

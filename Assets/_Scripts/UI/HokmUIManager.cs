@@ -130,6 +130,7 @@ public class HokmUIManager : MonoBehaviour
     private void Awake()
     {
         LeanTween.init(2000);
+        Screen.sleepTimeout = SleepTimeout.NeverSleep;
     }
 
     private void Start()
