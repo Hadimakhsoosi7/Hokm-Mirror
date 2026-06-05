@@ -12,7 +12,7 @@ public partial class HokmGameSession
         if (IsCatchingUp) return;
         if (currentPhase != GamePhase.ChoosingTrump) return;
         if (MyPlayerIndex != hakemIndex) return;
-        NetCall("Net_ChooseTrump", suitIndex);
+        NetCall("Net_ChooseTrump", suitIndex, false);
     }
 
     public void RequestPlayCard(int cardId)
@@ -28,13 +28,25 @@ public partial class HokmGameSession
         var playable = players[MyPlayerIndex].GetPlayableCards(currentTrick.LeadSuit);
         if (!playable.Contains(card)) return;
 
-        NetCall("Net_PlayCard", MyPlayerIndex, cardId);
+        NetCall("Net_PlayCard", MyPlayerIndex, cardId, false);
     }
 
-    public void Net_ChooseTrump(int suitIndex)
+    public void Net_ChooseTrump(int suitIndex, bool isTimeout = false) 
     {
         if (currentPhase != GamePhase.ChoosingTrump) return;
 
+        if (isTimeout)
+        {
+            consecutiveTimeouts[hakemIndex]++;
+            if (consecutiveTimeouts[hakemIndex] >= 3)
+            {
+                ForcePlayerGiveUp(hakemIndex);
+            }
+        }
+        else
+        {
+            consecutiveTimeouts[hakemIndex] = 0;
+        }
         TurnTimerManager.I.Stop();
         trumpSuit = (Suit)suitIndex;
         if (!IsCatchingUp) HokmAudioManager.Instance?.PlayTrumpSelected();
@@ -43,7 +55,7 @@ public partial class HokmGameSession
         TryBotAction();
     }
 
-    public void Net_PlayCard(int playerIndex, int cardId)
+    public void Net_PlayCard(int playerIndex, int cardId, bool isTimeout = false)
     {
         if (currentTrick == null || currentTrick.IsComplete) return;
 
@@ -53,6 +65,20 @@ public partial class HokmGameSession
         var card = Card.FromId(cardId);
         var player = players[playerIndex];
         if (!player.HasCard(card)) return;
+
+        // 🟢 لاجیک بررسی تایم‌اوت متوالی
+        if (isTimeout)
+        {
+            consecutiveTimeouts[playerIndex]++;
+            if (consecutiveTimeouts[playerIndex] >= 3)
+            {
+                ForcePlayerGiveUp(playerIndex);
+            }
+        }
+        else
+        {
+            consecutiveTimeouts[playerIndex] = 0; // اگر دستی بازی کرد، شمارنده صفر می‌شود
+        }
 
         bool isOverCut = false;
 

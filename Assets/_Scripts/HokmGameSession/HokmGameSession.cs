@@ -24,7 +24,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     private int team0MatchScore, team1MatchScore;
     private int lastRoundWinnerTeam = -1;
     private bool[] hasGivenUp;
-
+    private int[] consecutiveTimeouts = new int[PLAYER_COUNT];
     private const int PLAYER_COUNT = 4;
     private const int TRICKS_TO_WIN = 7;
 
@@ -130,6 +130,27 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         else
         {
             Debug.Log($"<color=green>[Network] Player {playerIndex} resumed. Bot disabled.</color>");
+        }
+    }
+
+    private void ForcePlayerGiveUp(int pIdx)
+    {
+        if (hasGivenUp != null) hasGivenUp[pIdx] = true;
+        if (isBot != null) isBot[pIdx] = true;
+
+        Debug.Log($"<color=red>[Network] Player {pIdx} missed 3 turns in a row. Treated as Give Up. Bot taking over.</color>");
+
+        // اگر بازیکنی که ۳ بار خطا کرده خودِ ما (کلاینت فعلی) هستیم:
+        if (pIdx == MyPlayerIndex)
+        {
+            Debug.Log("<color=red>Kicking myself out due to 3 consecutive timeouts!</color>");
+
+            // ۱. قطع اتصال از روم تترا
+            Giveup();
+
+            // ۲. بازگشت به منوی اصلی 
+            // (نام دقیق سین منوی اصلی خودت را اینجا بنویس، مثلاً "MainMenu")
+            UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
         }
     }
 }

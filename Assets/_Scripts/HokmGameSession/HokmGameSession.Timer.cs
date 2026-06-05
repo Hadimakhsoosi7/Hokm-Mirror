@@ -27,7 +27,7 @@ public partial class HokmGameSession
         if (MyPlayerIndex == afkPlayer)
         {
             Debug.Log($"[Timer] Trump timeout (Self) → auto: {(Suit)suit}");
-            NetCall("Net_ChooseTrump", suit);
+            NetCall("Net_ChooseTrump", suit, true); // 🟢 اضافه شدن true
             return;
         }
 
@@ -36,7 +36,7 @@ public partial class HokmGameSession
         {
             Debug.Log($"[Timer] Hakem {afkPlayer} is AFK/Frozen. Proxying auto-trump!");
             // ما از طرف حاکمِ غایب، پیام انتخاب حکم رو به سرور می‌فرستیم
-            NetCall("Net_ChooseTrump", suit);
+            NetCall("Net_ChooseTrump", suit, true); // 🟢 اضافه شدن true
         }
     }
 
@@ -55,7 +55,7 @@ public partial class HokmGameSession
         if (MyPlayerIndex == afkPlayer)
         {
             Debug.Log($"[Timer] Play timeout (Self) → auto: {card.ToEmojiString()}");
-            NetCall("Net_PlayCard", afkPlayer, card.Id);
+            NetCall("Net_PlayCard", afkPlayer, card.Id, true); // 🟢 اضافه شدن true
             return;
         }
 
@@ -64,7 +64,7 @@ public partial class HokmGameSession
         {
             Debug.Log($"[Timer] Player {afkPlayer} is AFK/Frozen. Proxying auto-play!");
             // ما از طرف بازیکن غایب، پیام انداختن کارت رو به سرور می‌فرستیم
-            NetCall("Net_PlayCard", afkPlayer, card.Id);
+            NetCall("Net_PlayCard", afkPlayer, card.Id, true); // 🟢 اضافه شدن true
         }
     }
 

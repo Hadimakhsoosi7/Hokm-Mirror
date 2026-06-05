@@ -1,0 +1,180 @@
+﻿using devsaeed.livekit;
+using System;
+using Tetra.Core;
+using Tetra.Data;
+using UnityEngine;
+using System.Linq;
+
+namespace Tetra.Voice
+{
+    public class VoiceChatManager : MonoBehaviour
+    {
+        public static VoiceChatManager Instance { get; private set; }
+
+        private const string ENTITY_GROUP = "GameSetup";
+        private const string ENTITY_NAME = "LiveKit";
+
+        public static event Action<VoiceConnectionState> OnStateChanged;
+        public static event Action<bool> OnMicrophoneMuted;
+        public static event Action<string> OnVoiceError;
+        public static event Action<string> OnSystemLog;
+
+        public VoiceConnectionState CurrentState { get; private set; } = VoiceConnectionState.Disconnected;
+        public bool IsMuted { get; private set; } = true;
+        public string CurrentRoomName { get; private set; }
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
+        }
+
+        private void OnEnable()
+        {
+            devsaeed.livekit.LiveKit.OnConnected += HandleLiveKitConnected;
+            devsaeed.livekit.LiveKit.OnDisconnected += HandleLiveKitDisconnected;
+            devsaeed.livekit.LiveKit.onConnectionFailed += HandleLiveKitError;
+        }
+
+        private void OnDisable()
+        {
+            devsaeed.livekit.LiveKit.OnConnected -= HandleLiveKitConnected;
+            devsaeed.livekit.LiveKit.OnDisconnected -= HandleLiveKitDisconnected;
+            devsaeed.livekit.LiveKit.onConnectionFailed -= HandleLiveKitError;
+        }
+
+        public void ConnectToRoom(string roomName)
+        {
+#if !UNITY_ANDROID || UNITY_EDITOR
+            LogToUI("[Warning] Editor Mode: Native LiveKit won't execute.");
+            return;
+#endif
+            if (CurrentState == VoiceConnectionState.Connected || CurrentState == VoiceConnectionState.ConnectingToTetra)
+                return;
+
+            if (!TetraServer.IsOnline)
+            {
+                ReportError("Tetra Server is Offline!");
+                return;
+            }
+
+            CurrentRoomName = roomName;
+            SetState(VoiceConnectionState.ConnectingToTetra);
+
+            LogToUI($"Requesting Token for Room: {roomName}");
+            RequestTokenFromTetra(roomName);
+        }
+
+        public void Disconnect()
+        {
+            if (CurrentState == VoiceConnectionState.Disconnected) return;
+            LogToUI("Disconnecting from LiveKit...");
+            devsaeed.livekit.LiveKit.Disconnect();
+            SetState(VoiceConnectionState.Disconnected);
+            CurrentRoomName = string.Empty;
+        }
+
+        public void ToggleMicrophone(bool mute)
+        {
+            if (CurrentState != VoiceConnectionState.Connected) return;
+            IsMuted = mute;
+            LogToUI($"Microphone Muted: {IsMuted}");
+            devsaeed.livekit.LiveKit.SetMicEnable(!IsMuted);
+            OnMicrophoneMuted?.Invoke(IsMuted);
+        }
+
+        private void RequestTokenFromTetra(string roomName)
+        {
+            Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
+            if (entity == null)
+            {
+                ReportError("Entity LiveKit not found!");
+                return;
+            }
+
+            // [اصلاح مهم]: الان مستقیماً یک string (roomName) می‌فرستیم تا با کد سرور مطابقت داشته باشد
+            entity.RPC("GetToken", OnTokenReceived, roomName);
+        }
+
+        private void OnTokenReceived(RPCCallBack cb)
+        {
+            if (!cb.Success)
+            {
+                ReportError($"Tetra RPC Failed: {cb.Error}");
+                return;
+            }
+
+            try
+            {
+                string token = cb.Value;
+                LogToUI("Token received from Tetra.");
+
+                Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
+                var serverProperty = entity.properties.FirstOrDefault(p => p.name == "serverAddress");
+                string dynamicServerUrl = serverProperty != null ? serverProperty.AsString : null;
+
+                if (string.IsNullOrEmpty(dynamicServerUrl))
+                {
+                    ReportError("LiveKit Server URL is missing in Tetra!");
+                    return;
+                }
+
+                ConnectToLiveKitNative(dynamicServerUrl, token);
+            }
+            catch (Exception ex)
+            {
+                ReportError($"Token Parsing Error: {ex.Message}");
+            }
+        }
+
+        private void ConnectToLiveKitNative(string serverUrl, string token)
+        {
+            SetState(VoiceConnectionState.ConnectingToLiveKit);
+            LogToUI($"Connecting to Native SDK -> {serverUrl}");
+            devsaeed.livekit.LiveKit.Connect(serverUrl, token);
+        }
+
+        private void HandleLiveKitConnected()
+        {
+            LogToUI($"Connected to Room: {CurrentRoomName}!");
+            SetState(VoiceConnectionState.Connected);
+            ToggleMicrophone(true);
+        }
+
+        private void HandleLiveKitDisconnected()
+        {
+            LogToUI("Disconnected from Voice Server.");
+            SetState(VoiceConnectionState.Disconnected);
+        }
+
+        private void HandleLiveKitError(string errorMsg)
+        {
+            ReportError($"SDK Error: {errorMsg}");
+        }
+
+        private void SetState(VoiceConnectionState newState)
+        {
+            CurrentState = newState;
+            OnStateChanged?.Invoke(CurrentState);
+        }
+
+        private void ReportError(string errorMsg)
+        {
+            LogToUI($"[ERROR] {errorMsg}");
+            SetState(VoiceConnectionState.Error);
+            OnVoiceError?.Invoke(errorMsg);
+            devsaeed.livekit.LiveKit.Disconnect();
+        }
+
+        private void LogToUI(string msg)
+        {
+            Debug.Log(msg);
+            OnSystemLog?.Invoke(msg);
+        }
+    }
+}
