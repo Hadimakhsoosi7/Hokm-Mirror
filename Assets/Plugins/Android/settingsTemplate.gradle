@@ -17,6 +17,9 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         
+        // 👇 این خط برای دانلود ابزارهای صوتی لایوکیت اضافه شد 👇
+        maven { url "https://jitpack.io" }
+        
         flatDir {
             dirs "${project(':unityLibrary').projectDir}/libs"
         }

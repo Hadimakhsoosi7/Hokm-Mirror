@@ -4275,19 +4275,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 49754934}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 1916919633}
-        m_TargetAssemblyTypeName: NewsPanelUI, Assembly-CSharp
-        m_MethodName: Open
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
 --- !u!114 &49754934
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -62227,13 +62215,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Tetra.Voice.UI.VoiceLobbyMenu
   voicePanel: {fileID: 2123184567}
-  btnOpen: {fileID: 0}
+  btnOpen: {fileID: 49754933}
   contentContainer: {fileID: 1722465561}
   roomItemPrefab: {fileID: 8114356874234112538, guid: b95edb2d3276b0747b04b2f0b1d1ed05, type: 3}
   btnCreateVoiceChat: {fileID: 1220619006}
   btnClose: {fileID: 1048627718}
   txtDebugLog: {fileID: 1641648551}
   panelAnimator: {fileID: 2123184569}
+  btnNukeRooms: {fileID: 0}
 --- !u!114 &1007339584
 MonoBehaviour:
   m_ObjectHideFlags: 0

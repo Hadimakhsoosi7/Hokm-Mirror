@@ -73,8 +73,14 @@ namespace Tetra.Voice
         public void Disconnect()
         {
             if (CurrentState == VoiceConnectionState.Disconnected) return;
+
             LogToUI("Disconnecting from LiveKit...");
-            devsaeed.livekit.LiveKit.Disconnect();
+
+            if (CurrentState == VoiceConnectionState.Connected)
+            {
+                devsaeed.livekit.LiveKit.Disconnect();
+            }
+
             SetState(VoiceConnectionState.Disconnected);
             CurrentRoomName = string.Empty;
         }
@@ -168,7 +174,6 @@ namespace Tetra.Voice
             LogToUI($"[ERROR] {errorMsg}");
             SetState(VoiceConnectionState.Error);
             OnVoiceError?.Invoke(errorMsg);
-            devsaeed.livekit.LiveKit.Disconnect();
         }
 
         private void LogToUI(string msg)

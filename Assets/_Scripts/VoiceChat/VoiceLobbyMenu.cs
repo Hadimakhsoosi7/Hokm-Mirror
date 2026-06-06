@@ -27,6 +27,9 @@ namespace Tetra.Voice.UI
         [Header("Animations")]
         [SerializeField] private AutoPanelAnimator panelAnimator;
 
+        [Header("Admin Tools")]
+        [SerializeField] private Button btnNukeRooms;
+
         private const string ENTITY_GROUP = "GameSetup";
         private const string ENTITY_NAME = "LiveKit";
 
@@ -37,6 +40,7 @@ namespace Tetra.Voice.UI
             if (btnOpen != null) btnOpen.onClick.AddListener(OpenMenu);
             if (btnClose != null) btnClose.onClick.AddListener(CloseMenu);
             if (btnCreateVoiceChat != null) btnCreateVoiceChat.onClick.AddListener(OnCreateRoomClicked);
+            if (btnNukeRooms != null) btnNukeRooms.onClick.AddListener(OnNukeRoomsClicked);
 
             if (txtDebugLog != null) txtDebugLog.text = "Voice Lobby Ready...\n";
         }
@@ -46,11 +50,40 @@ namespace Tetra.Voice.UI
             if (btnOpen != null) btnOpen.onClick.RemoveListener(OpenMenu);
             if (btnClose != null) btnClose.onClick.RemoveListener(CloseMenu);
             if (btnCreateVoiceChat != null) btnCreateVoiceChat.onClick.RemoveListener(OnCreateRoomClicked);
+            if (btnNukeRooms != null) btnNukeRooms.onClick.RemoveListener(OnNukeRoomsClicked);
 
             VoiceChatManager.OnStateChanged -= HandleVoiceStateChanged;
             VoiceChatManager.OnSystemLog -= PrintLogToUI;
         }
+        private void OnNukeRoomsClicked()
+        {
+            Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
+            if (entity == null)
+            {
+                PrintLogToUI("Entity LiveKit not found for Nuke!");
+                return;
+            }
 
+            // دکمه رو موقتاً غیرفعال می‌کنیم تا اسپم نشه
+            btnNukeRooms.interactable = false;
+            PrintLogToUI("Sending Nuke request to server...");
+
+            entity.RPC("NukeAllRooms", (RPCCallBack cb) =>
+            {
+                btnNukeRooms.interactable = true;
+
+                if (cb.Success)
+                {
+                    PrintLogToUI("All ghost rooms successfully destroyed!");
+                    // بعد از موفقیت، لیست روم‌ها رو دوباره می‌گیریم تا UI خالی بشه
+                    FetchActiveVoiceRooms();
+                }
+                else
+                {
+                    PrintLogToUI($"Nuke Failed: {cb.Error}");
+                }
+            });
+        }
         private void OpenMenu()
         {
             if (voicePanel != null) voicePanel.SetActive(true);
