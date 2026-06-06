@@ -16,7 +16,8 @@ public partial class HokmGameSession
         team0MatchScore = 0;
         team1MatchScore = 0;
         currentHandInRound = 0;
-        initialBaseSeed = -1; // ریست کردن مقدار در شروع سشن
+        redealCountInCurrentHand = 0;
+        initialBaseSeed = -1;
 
         TurnTimerManager.I.Initialize(this);
 
@@ -213,7 +214,6 @@ public partial class HokmGameSession
         if (winningTeam == 0) team0MatchScore += points;
         else team1MatchScore += points;
 
-        // 🟢 تغییر حاکم بر اساس استیت قبل از تغییر متغیرها
         int currentHakemTeam = players[hakemIndex].TeamIndex;
         if (winningTeam != currentHakemTeam)
         {
@@ -238,14 +238,10 @@ public partial class HokmGameSession
             yield break;
         }
 
-        // 🟢 ارتقای شماره راند
         currentHandInRound++;
+        redealCountInCurrentHand = 0;
 
-        // 🟢 فرمول ریاضی قطعی و قفل‌شده در سقف 999999
-        // استفاده از عملگر % (Modulo) باعث می‌شود عدد هرگز از یک میلیون عبور نکند.
-        // Mathf.Abs اطمینان می‌دهد که حتی در صورت سرریز (Overflow)، عدد منفی نمی‌شود.
-        if (initialBaseSeed == -1) initialBaseSeed = 123456;
-        roundSeed = Mathf.Abs((initialBaseSeed + (currentHandInRound * 789101)) % 1000000);
+        roundSeed = GenerateDeterministicSeed();
 
         IECall(IE_StartRound());
     }
@@ -415,5 +411,16 @@ public partial class HokmGameSession
         TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
 
         TryBotAction();
+    }
+
+    private int GenerateDeterministicSeed()
+    {
+        if (initialBaseSeed == -1) initialBaseSeed = 123456;
+
+        long calculatedSeed = (long)initialBaseSeed +
+                              (currentHandInRound * 789101L) +
+                              (redealCountInCurrentHand * 456787L);
+
+        return (int)(Mathf.Abs((int)(calculatedSeed % 1000000)));
     }
 }

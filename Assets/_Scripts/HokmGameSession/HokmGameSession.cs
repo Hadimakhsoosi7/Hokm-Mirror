@@ -27,6 +27,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     private Coroutine[] suspendTimers = new Coroutine[PLAYER_COUNT];
     private const int PLAYER_COUNT = 4;
     private const int TRICKS_TO_WIN = 7;
+    private int redealCountInCurrentHand = 0;
 
     // ══ Events ══
     public event System.Action<GamePhase> OnPhaseChanged;
@@ -59,6 +60,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     public TrickManager CurrentTrick => currentTrick;
     public int Team0MatchScore => team0MatchScore;
     public int Team1MatchScore => team1MatchScore;
+    public int RedealCount => redealCountInCurrentHand;
 
     public int MyPlayerIndex
     {
@@ -119,7 +121,6 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         {
             Debug.Log($"<color=orange>[Network] Player {playerIndex} suspended. Bot taking over. Starting 1-min kick timer.</color>");
 
-            // 🟢 شروع تایمر ۱ دقیقه‌ای برای اخراج کامل
             if (suspendTimers[playerIndex] != null) StopCoroutine(suspendTimers[playerIndex]);
             suspendTimers[playerIndex] = StartCoroutine(IE_GiveUpTimer(playerIndex));
 
@@ -132,7 +133,6 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         {
             Debug.Log($"<color=green>[Network] Player {playerIndex} resumed. Bot disabled.</color>");
 
-            // 🟢 اگر کاربر قبل از ۱ دقیقه برگشت، تایمر اخراج رو متوقف می‌کنیم
             if (suspendTimers[playerIndex] != null)
             {
                 StopCoroutine(suspendTimers[playerIndex]);
@@ -143,10 +143,8 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
 
     private IEnumerator IE_GiveUpTimer(int afkPlayerIndex)
     {
-        // منتظر ماندن به مدت ۶۰ ثانیه
         yield return new WaitForSeconds(60f);
 
-        // فقط نماینده (Proxy) پیام را به سرور می‌فرستد تا جلوی اسپم شدن شبکه گرفته شود
         if (AmIProxyForPlayer(afkPlayerIndex))
         {
             Debug.Log($"[Timer] Player {afkPlayerIndex} has been suspended for 60s. Forcing Give Up!");
@@ -154,7 +152,6 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         }
     }
 
-    // 🟢 گیرنده پیام اخراج از سرور
     public void Net_ForceGiveUp(int playerIndex)
     {
         if (hasGivenUp != null) hasGivenUp[playerIndex] = true;
@@ -166,9 +163,6 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         {
             Giveup();
 
-            // 🔴 خط TetraServer.Disconnect اینجا هم حذف شد
-
-            // هدایت مستقیم به منوی اصلی (از پرش به لاگین جلوگیری می‌کند)
             UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
         }
     }

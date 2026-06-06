@@ -22,6 +22,16 @@ public class TrumpUILogic
         if (ui.btnHearts != null) ui.btnHearts.onClick.AddListener(() => session.RequestChooseTrump((int)Suit.Hearts));
         if (ui.btnSpades != null) ui.btnSpades.onClick.AddListener(() => session.RequestChooseTrump((int)Suit.Spades));
 
+        // 🟢 تنظیم لیسنر دکمه بر زدن مجدد
+        if (ui.btnReDeal != null)
+        {
+            ui.btnReDeal.onClick.AddListener(() =>
+            {
+                ui.btnReDeal.interactable = false; // خاموش کردن موقت برای جلوگیری از اسپم کلیک
+                session.RequestReDeal();
+            });
+        }
+
         session.OnHakemMustChooseTrump += HandleHakemMustChooseTrump;
         session.OnTrumpChosen += HandleTrumpChosen;
         session.OnPhaseChanged += HandlePhaseChanged;
@@ -36,11 +46,13 @@ public class TrumpUILogic
         if (ui.btnHearts != null) ui.btnHearts.onClick.RemoveAllListeners();
         if (ui.btnSpades != null) ui.btnSpades.onClick.RemoveAllListeners();
 
+        // 🟢 حذف لیسنر
+        if (ui.btnReDeal != null) ui.btnReDeal.onClick.RemoveAllListeners();
+
         session.OnHakemMustChooseTrump -= HandleHakemMustChooseTrump;
         session.OnTrumpChosen -= HandleTrumpChosen;
         session.OnPhaseChanged -= HandlePhaseChanged;
 
-        // 🟢 جلوگیری از نشت کوروتین و خطای NullReference
         StopTrumpTimer();
     }
 
@@ -50,7 +62,7 @@ public class TrumpUILogic
         {
             if (ui.trumpSelectionPanel != null) ui.trumpSelectionPanel.SetActive(false);
             if (ui.waitingForHakemPanel != null) ui.waitingForHakemPanel.SetActive(false);
-            StopTrumpTimer(); // 🟢 با خروج از فاز، تایمر باید فوراً قطع شود
+            StopTrumpTimer();
         }
     }
 
@@ -79,8 +91,8 @@ public class TrumpUILogic
             if (iAmHakem)
             {
                 if (ui.trumpSelectionPanel != null) ui.trumpSelectionPanel.SetActive(true);
-                // 🟢 رفع باگ UX: استارت تایمر در صورت ریکانکت شدن در نوبت خود
                 StartTrumpTimer();
+                SetupReDealButton(); // 🟢 آپدیت دکمه در زمان Catch-up
             }
             else
             {
@@ -121,6 +133,7 @@ public class TrumpUILogic
         {
             if (ui.trumpSelectionPanel != null) ui.trumpSelectionPanel.SetActive(true);
             StartTrumpTimer();
+            SetupReDealButton(); // 🟢 آپدیت دکمه بعد از نمایش انیمیشن تاج
         }
         else
         {
@@ -130,6 +143,67 @@ public class TrumpUILogic
                 ui.waitingHakemNameText.text = ui.GetPlayerNickname(hakemIdx);
             }
         }
+    }
+
+    // 🟢 متد جدید برای واکشی قیمت از سرور و تنظیم گرافیک دکمه
+    private void SetupReDealButton()
+    {
+        if (ui.btnReDeal == null) return;
+
+        // ابتدا دکمه رو غیرفعال می‌کنیم تا دیتای قیمت از سرور برسه
+        ui.btnReDeal.interactable = false;
+
+        MatchEconomyManager.FetchReDealPrices((prices) =>
+        {
+            if (ui == null || ui.btnReDeal == null) return;
+
+            string modeName = PlayerPrefs.GetString("ActiveTableModeName", "Table_1");
+
+            int costCoin = 0;
+            int costCash = 0;
+
+            if (prices.ContainsKey(modeName))
+            {
+                costCoin = prices[modeName][0];
+                costCash = prices[modeName][1];
+            }
+            else if (prices.ContainsKey("Default"))
+            {
+                costCoin = prices["Default"][0];
+                costCash = prices["Default"][1];
+            }
+
+            // نمایش آیکون و مبلغ
+            if (ui.reDealCurrencyIcon != null) ui.reDealCurrencyIcon.gameObject.SetActive(true);
+
+            if (costCash > 0)
+            {
+                if (ui.reDealCostText != null) ui.reDealCostText.text = costCash.ToString();
+                if (ui.reDealCurrencyIcon != null) ui.reDealCurrencyIcon.sprite = ui.cashSprite;
+            }
+            else if (costCoin > 0)
+            {
+                if (ui.reDealCostText != null) ui.reDealCostText.text = costCoin.ToString();
+                if (ui.reDealCurrencyIcon != null) ui.reDealCurrencyIcon.sprite = ui.coinSprite;
+            }
+            else
+            {
+                if (ui.reDealCostText != null) ui.reDealCostText.text = "رایگان";
+                if (ui.reDealCurrencyIcon != null) ui.reDealCurrencyIcon.gameObject.SetActive(false);
+            }
+
+            // چک کردن سقف مجاز (۳ بار)
+            if (session.RedealCount >= 3)
+            {
+                ui.btnReDeal.interactable = false;
+                if (ui.reDealCostText != null) ui.reDealCostText.text = "سقف مجاز";
+                if (ui.reDealCurrencyIcon != null) ui.reDealCurrencyIcon.gameObject.SetActive(false);
+            }
+            else
+            {
+                ui.btnReDeal.interactable = true;
+            }
+        });
     }
 
     private void HandleTrumpChosen(Suit suit)
@@ -184,7 +258,6 @@ public class TrumpUILogic
         {
             timer -= Time.deltaTime;
 
-            // 🟢 جلوگیری از خطای نابود شدن آبجکت در اواسط شمارش
             if (ui == null) yield break;
 
             if (ui.trumpTimerFillImage != null) ui.trumpTimerFillImage.fillAmount = timer / ui.trumpSelectionTime;

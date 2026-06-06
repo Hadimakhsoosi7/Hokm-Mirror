@@ -1852,7 +1852,7 @@ RectTransform:
   m_AnchorMin: {x: 0.17500001, y: 0.22800002}
   m_AnchorMax: {x: 0.34500003, y: 0.748}
   m_AnchoredPosition: {x: 0, y: 0.1000061}
-  m_SizeDelta: {x: -1.3436698, y: 0.6666641}
+  m_SizeDelta: {x: -1.342829, y: 0.6666641}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &141292515
 MonoBehaviour:
@@ -3683,7 +3683,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 71.2
+  m_fontSize: 71.15
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -7989,7 +7989,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &498054410
 RectTransform:
   m_ObjectHideFlags: 0
@@ -8007,10 +8007,10 @@ RectTransform:
   - {fileID: 141292514}
   m_Father: {fileID: 979033574}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.26411435, y: -0.18180461}
-  m_AnchorMax: {x: 0.7395756, y: -0.09542798}
+  m_AnchorMin: {x: 0.26409763, y: 0.050680842}
+  m_AnchorMax: {x: 0.7395924, y: 0.13705742}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: -0.000061035156}
+  m_SizeDelta: {x: -0.00014352798, y: -0.000030517578}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &498054412
 MonoBehaviour:
@@ -9683,7 +9683,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 58.85
+  m_fontSize: 58.8
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -15899,6 +15899,11 @@ MonoBehaviour:
   btnDiamonds: {fileID: 2128374108}
   btnHearts: {fileID: 670166583}
   btnSpades: {fileID: 160110978}
+  btnReDeal: {fileID: 498054412}
+  reDealCostText: {fileID: 239023445}
+  reDealCurrencyIcon: {fileID: 141292515}
+  coinSprite: {fileID: -3338749442709606003, guid: 087c7decd35967049b19635116f218b3, type: 3}
+  cashSprite: {fileID: -4592095305834777055, guid: 5b49d57160ca94f49a5f9e1e56322029, type: 3}
   waitingForHakemPanel: {fileID: 2069107781}
   waitingHakemNameText: {fileID: 1437385177}
   crownAnimator: {fileID: 425698805}
@@ -19696,7 +19701,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &1097951617
 RectTransform:
   m_ObjectHideFlags: 0
@@ -19711,8 +19716,8 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 979033574}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.20285974, y: -0.06415723}
-  m_AnchorMax: {x: 0.7943727, y: 0.011340794}
+  m_AnchorMin: {x: 0.20285974, y: 0.14432815}
+  m_AnchorMax: {x: 0.7943726, y: 0.21982618}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -25361,6 +25366,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HokmGameplayLifecycleHandler
   loginSceneName: LoginScene
+  pauseThreshold: 1.5
 --- !u!1 &1345842909
 GameObject:
   m_ObjectHideFlags: 0
@@ -41051,10 +41057,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 979033574}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.3816102, y: 0.1370554}
-  m_AnchorMax: {x: 0.6174672, y: 0.31437185}
+  m_AnchorMin: {x: 0.38061088, y: 0.34831133}
+  m_AnchorMax: {x: 0.61646783, y: 0.5256278}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -0.000038146973, y: 0}
+  m_SizeDelta: {x: 0.00008749962, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &2128374105
 MonoBehaviour:

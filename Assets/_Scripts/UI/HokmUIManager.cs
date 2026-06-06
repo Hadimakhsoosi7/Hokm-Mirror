@@ -45,6 +45,13 @@ public class HokmUIManager : MonoBehaviour
     public Button btnHearts;
     public Button btnSpades;
 
+    [Header("Re-Deal UI")]
+    public Button btnReDeal;
+    public TextMeshProUGUI reDealCostText;
+    public Image reDealCurrencyIcon;
+    public Sprite coinSprite;
+    public Sprite cashSprite;
+
     [Header("Trump Selection Extras")]
     public GameObject waitingForHakemPanel;
     public TextMeshProUGUI waitingHakemNameText;

@@ -19,7 +19,6 @@ public class GameModeConfig
     public int winTrophy = 30;
     public int loseTrophyPenalty = 10;
 
-    // ══ اضافه شده: تنظیمات بات‌ها برای این میز ══
     [Header("Bot Difficulty Distribution (Max 3)")]
     [Range(0, 3)] public int easyBotCount = 0;
     [Range(0, 3)] public int mediumBotCount = 0;

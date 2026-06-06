@@ -140,4 +140,66 @@ public partial class HokmGameSession
 
         SetNextTurn(winner);
     }
+
+    public void RequestReDeal()
+    {
+        if (IsCatchingUp) return;
+        if (currentPhase != GamePhase.ChoosingTrump) return;
+        if (MyPlayerIndex != hakemIndex) return;
+
+        // 🟢 ۱. محدودیت ۳ بار در کلاینت
+        if (redealCountInCurrentHand >= 3)
+        {
+            Debug.LogWarning("[REDEAL] You have reached the maximum of 3 redeals.");
+            // به UI اخطار بده که دکمه رو غیرفعال کنه
+            return;
+        }
+
+        // 🟢 ۲. دریافت نام میز فعلی
+        string currentModeName = "Table_1"; // دیفالت
+        if (MatchmakingManager.CurrentMode != null)
+        {
+            currentModeName = MatchmakingManager.CurrentMode.modeName;
+        }
+        else
+        {
+            // برای اطمینان، اگر احیاناً در Editor تست می‌کردی و نال بود از PlayerPrefs بخون
+            currentModeName = PlayerPrefs.GetString("ActiveTableModeName", "Table_1");
+        }
+
+        // 🟢 ۳. درخواست تراکنش به سرور
+        MatchEconomyManager.BuyReDeal(currentModeName, redealCountInCurrentHand,
+            onSuccess: () =>
+            {
+                Debug.Log($"<color=green>[ECONOMY]</color> Paid for ReDeal on {currentModeName}!");
+                // پیام شبکه رو برای همه کلاینت‌ها (و خودش) بفرست تا کارت‌ها جمع و دوباره پخش بشن
+                NetCall("Net_ReDeal");
+            },
+            onError: (errorMsg) =>
+            {
+                Debug.LogError($"[REDEAL ERROR] {errorMsg}");
+                // اینجا ارور رو در UI به کاربر نشون بده (مثلا کمبود سکه)
+            });
+    }
+
+    // ══ Net Receivers ══
+    public void Net_ReDeal()
+    {
+        if (currentPhase != GamePhase.ChoosingTrump) return;
+
+        TurnTimerManager.I.Stop();
+
+        redealCountInCurrentHand++;
+
+        roundSeed = GenerateDeterministicSeed();
+
+        Debug.Log($"<color=cyan>[REDEAL] Hakem Redealed! Count: {redealCountInCurrentHand}, New Seed: {roundSeed}</color>");
+
+        if (!IsCatchingUp)
+        {
+            // HokmAudioManager.Instance?.PlayRedealSound();
+        }
+
+        IECall(IE_StartRound());
+    }
 }
