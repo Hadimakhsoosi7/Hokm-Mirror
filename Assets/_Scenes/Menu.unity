@@ -4275,7 +4275,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 49754934}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1901208917}
+        m_TargetAssemblyTypeName: InboxUIManager, Assembly-CSharp
+        m_MethodName: OnInboxButtonClicked
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &49754934
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4412,7 +4424,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 84.2
+  m_fontSize: 69.1
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -11755,7 +11767,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 44.8
+  m_fontSize: 38.3
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -20304,7 +20316,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 72.55
+  m_fontSize: 62.05
   m_fontSizeBase: 63.2
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -20880,6 +20892,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 1901208916}
   - {fileID: 197350646}
   - {fileID: 1353501413}
   - {fileID: 502320733}
@@ -34376,7 +34389,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 53.25
+  m_fontSize: 44.85
   m_fontSizeBase: 54
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -42501,7 +42514,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 31.3
+  m_fontSize: 26.7
   m_fontSizeBase: 84.3
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -46053,19 +46066,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 745398995}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 1812060170}
-        m_TargetAssemblyTypeName: ComingSoonController, Assembly-CSharp
-        m_MethodName: CheckFeatureAccess
-        m_Mode: 3
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 7
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
 --- !u!114 &745398995
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -50347,7 +50348,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 96.55
+  m_fontSize: 81.25
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -53299,7 +53300,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 86.75
+  m_fontSize: 71.2
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -55484,7 +55485,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 44.85
+  m_fontSize: 37
   m_fontSizeBase: 32
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -56014,7 +56015,7 @@ RectTransform:
   m_AnchorMin: {x: 0.83800006, y: 0.88156134}
   m_AnchorMax: {x: 0.9760001, y: 0.99600005}
   m_AnchoredPosition: {x: 0.5, y: 0.7000122}
-  m_SizeDelta: {x: 27.592705, y: 25.666687}
+  m_SizeDelta: {x: 27.433247, y: 25.666687}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &913774278
 MonoBehaviour:
@@ -62215,14 +62216,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Tetra.Voice.UI.VoiceLobbyMenu
   voicePanel: {fileID: 2123184567}
-  btnOpen: {fileID: 49754933}
+  btnOpen: {fileID: 0}
   contentContainer: {fileID: 1722465561}
   roomItemPrefab: {fileID: 8114356874234112538, guid: b95edb2d3276b0747b04b2f0b1d1ed05, type: 3}
   btnCreateVoiceChat: {fileID: 1220619006}
   btnClose: {fileID: 1048627718}
   txtDebugLog: {fileID: 1641648551}
   panelAnimator: {fileID: 2123184569}
-  btnNukeRooms: {fileID: 0}
+  btnNukeRooms: {fileID: 745398994}
 --- !u!114 &1007339584
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -64277,7 +64278,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 97
+  m_fontSize: 79.4
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -67409,7 +67410,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &1079987903
 RectTransform:
   m_ObjectHideFlags: 0
@@ -78576,7 +78577,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 47.85
+  m_fontSize: 40.15
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -86026,7 +86027,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 54.05
+  m_fontSize: 46.4
   m_fontSizeBase: 49.3
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -89419,7 +89420,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 57.25
+  m_fontSize: 48.95
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -89958,7 +89959,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 34.6
+  m_fontSize: 26.8
   m_fontSizeBase: 84.3
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -115784,7 +115785,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 41.85
+  m_fontSize: 35.3
   m_fontSizeBase: 32
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -118023,6 +118024,55 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 2
   m_AspectRatio: 0.9166672
+--- !u!1 &1901208915
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1901208916}
+  - component: {fileID: 1901208917}
+  m_Layer: 0
+  m_Name: Inbox
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1901208916
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1901208915}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 341329695}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1901208917
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1901208915}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59ffdcc941a58c04780f5169b0cd770d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::InboxUIManager
+  inboxPanel: {fileID: 622101679}
+  redDotObject: {fileID: 1079987902}
+  redDotCountText: {fileID: 1445616117}
+  contentContainer: {fileID: 1985034023}
+  messagePrefab: {fileID: 1618950013988024970, guid: 49e987652a56334489be1ebb8215b6f1, type: 3}
 --- !u!1 &1903000025
 GameObject:
   m_ObjectHideFlags: 0
@@ -122909,7 +122959,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 5, y: -31.725155}
+  m_AnchoredPosition: {x: 5, y: -26.643795}
   m_SizeDelta: {x: -30, y: 200}
   m_Pivot: {x: 0.5, y: 0.97}
 --- !u!114 &1985034024
@@ -123074,7 +123124,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 83.8
+  m_fontSize: 70.5
   m_fontSizeBase: 72
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -127656,7 +127706,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 53.15
+  m_fontSize: 44.7
   m_fontSizeBase: 54
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -128961,6 +129011,8 @@ MonoBehaviour:
   maxMessages: 50
   sendCooldown: 1
   maxMessageLength: 200
+  LocalNickname: 
+  LocalAvatarData: 
 --- !u!114 &2058257385
 MonoBehaviour:
   m_ObjectHideFlags: 0

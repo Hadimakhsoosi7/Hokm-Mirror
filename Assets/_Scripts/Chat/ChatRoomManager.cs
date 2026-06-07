@@ -4,6 +4,7 @@ using UnityEngine;
 using Tetra;
 using Tetra.Core;
 using UMI;
+using Tetra.Data;
 
 public class ChatRoomManager : MonoBehaviour
 {
@@ -15,17 +16,24 @@ public class ChatRoomManager : MonoBehaviour
     [SerializeField] private float sendCooldown = 1f;
     [SerializeField] private int maxMessageLength = 200;
 
+    [Header("Local Player Data")]
+    public string LocalNickname = "";
+    public string LocalAvatarData = "";
+
     public TetraServer.ChatRoom CurrentRoom { get; private set; }
     public List<TetraServer.ChatRoom.Message> Messages { get; private set; } = new List<TetraServer.ChatRoom.Message>();
     public int OnlineCount { get; private set; }
     public bool IsConnected => CurrentRoom != null;
-    
+
     public bool IsPrivateChat => CurrentRoom != null && CurrentRoom.Id != globalRoomId;
 
     public event Action<TetraServer.ChatRoom.Message> OnMessageReceived;
     public event Action<int> OnOnlineCountChanged;
     public event Action OnJoined;
     public event Action OnLeft;
+
+    public event Action<int> OnUnreadMessagesChanged;
+    public event Action<string, string> OnNewNotificationBanner;
 
     private float lastSendTime;
 
@@ -40,11 +48,14 @@ public class ChatRoomManager : MonoBehaviour
         }
         Instance = this;
         DontDestroyOnLoad(gameObject);
+
+        TetraServer.Inbox.OnNewMessage += ShowNotificationBanner;
     }
 
     void OnDestroy()
     {
         LeaveRoom();
+        TetraServer.Inbox.OnNewMessage -= ShowNotificationBanner;
     }
 
     public void JoinRoom(string targetRoomId)
@@ -77,7 +88,6 @@ public class ChatRoomManager : MonoBehaviour
 
                 OnJoined?.Invoke();
                 OnOnlineCountChanged?.Invoke(OnlineCount);
-                Debug.Log($"Joined chat room: {targetRoomId}");
             }
             else
             {
@@ -89,9 +99,9 @@ public class ChatRoomManager : MonoBehaviour
     public void JoinPrivateChat(string targetAccountId)
     {
         string myId = TetraServer.AccountId;
-        
-        string pvId = string.Compare(myId, targetAccountId) < 0 
-            ? $"pv_{myId}_{targetAccountId}" 
+
+        string pvId = string.Compare(myId, targetAccountId) < 0
+            ? $"pv_{myId}_{targetAccountId}"
             : $"pv_{targetAccountId}_{myId}";
 
         JoinRoom(pvId);
@@ -145,6 +155,27 @@ public class ChatRoomManager : MonoBehaviour
 
         CurrentRoom.SendMessage(message, (result) =>
         {
+            if (result.Success && IsPrivateChat)
+            {
+                string[] parts = CurrentRoom.Id.Split('_');
+
+                if (parts.Length == 3)
+                {
+                    string myId = TetraServer.AccountId;
+                    string targetId = (parts[1] == myId) ? parts[2] : parts[1];
+
+                    // ساخت اطلاعات کاربر برای ضمیمه شدن به نوتیفیکیشن
+                    FlexData notifData = new FlexData();
+                    if (!string.IsNullOrEmpty(LocalAvatarData))
+                    {
+                        notifData["AvatarData"] = LocalAvatarData;
+                    }
+
+                    string senderSubject = string.IsNullOrEmpty(LocalNickname) ? "پیام جدید" : LocalNickname;
+
+                    TetraServer.Inbox.Send(targetId, senderSubject, message, notifData, (inboxResult) => { });
+                }
+            }
             onComplete?.Invoke(result.Success);
         });
     }
@@ -156,6 +187,13 @@ public class ChatRoomManager : MonoBehaviour
 
     private void HandleNewMessage(TetraServer.ChatRoom chatRoom, TetraServer.ChatRoom.Message message)
     {
+        // استخراج خودکار اطلاعات بازیکن از روی پیامی که فرستاده تا همیشه به‌روز باشد
+        if (message.User != null && message.User.AccountId == TetraServer.AccountId)
+        {
+            if (!string.IsNullOrEmpty(message.User.Nickname)) LocalNickname = message.User.Nickname;
+            if (!string.IsNullOrEmpty(message.User.Avatar)) LocalAvatarData = message.User.Avatar;
+        }
+
         Messages.Add(message);
         if (Messages.Count > maxMessages) Messages.RemoveAt(0);
         OnMessageReceived?.Invoke(message);
@@ -165,5 +203,23 @@ public class ChatRoomManager : MonoBehaviour
     {
         OnlineCount = chatRoom.Onlines;
         OnOnlineCountChanged?.Invoke(OnlineCount);
+    }
+
+    private void ShowNotificationBanner(InboxMessage message)
+    {
+        //int count = TetraServer.Inbox.UnreadMessages;
+        //OnUnreadMessagesChanged?.Invoke(count);
+
+        if (IsPrivateChat) return;
+
+        string senderName = message.subject;
+        string text = message.body;
+
+        OnNewNotificationBanner?.Invoke(senderName, text);
+    }
+
+    public void RefreshUnreadCount()
+    {
+        //OnUnreadMessagesChanged?.Invoke(TetraServer.Inbox.UnreadMessages);
     }
 }
