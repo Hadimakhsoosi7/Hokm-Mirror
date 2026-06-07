@@ -1,0 +1,9 @@
+# LiveKit Rules
+-keep class io.livekit.** { *; }
+-keepclassmembers class io.livekit.** { *; }
+-dontwarn io.livekit.**
+
+# WebRTC Rules
+-keep class org.webrtc.** { *; }
+-keepclassmembers class org.webrtc.** { *; }
+-dontwarn org.webrtc.**

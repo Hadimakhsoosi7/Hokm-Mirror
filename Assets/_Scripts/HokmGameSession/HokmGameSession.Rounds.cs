@@ -68,7 +68,6 @@ public partial class HokmGameSession
             TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
         }
 
-        // به UI خبر می‌دهیم که تاریخچه تمام شد و باید یک‌بار سینک نهایی انجام شود
         OnCatchupCompletedEvent?.Invoke();
         CardInteraction.CanAllCardsInteract = true;
 
@@ -96,12 +95,11 @@ public partial class HokmGameSession
             players[i] = new Player(i, name);
         }
 
-        // 🟢 ذخیره Seed اولیه که در زمان سینک بودن کلاینت‌ها تولید شده
         roundSeed = RandomRange(100000, 999999);
         initialBaseSeed = roundSeed;
 
         hakemIndex = RandomRange(0, PLAYER_COUNT);
-        currentHandInRound = 1; // شروع راند اول
+        currentHandInRound = 1;
 
         IECall(IE_StartRound());
     }
@@ -111,7 +109,6 @@ public partial class HokmGameSession
         team0Tricks = team1Tricks = trickNumber = 0;
         for (int i = 0; i < PLAYER_COUNT; i++) players[i].ClearHand();
 
-        // محافظت ثانویه در صورتی که به هر دلیلی مقدار دیفالت منفی بود
         if (initialBaseSeed == -1) initialBaseSeed = roundSeed;
 
         deck = new Deck(roundSeed);
@@ -260,7 +257,6 @@ public partial class HokmGameSession
     {
         base.OnEnterMember(sp);
 
-        // فقط در صورتی بات‌ها رو مقداردهی کن که بازی هنوز شروع نشده باشه
         if (!hasSessionStarted)
         {
             InitBots();
@@ -275,7 +271,6 @@ public partial class HokmGameSession
                 {
                     if (isBot != null) isBot[pIdx] = false;
 
-                    // فقط اگه بازی قبلاً شروع شده بود بگو ریکانکت شده
                     if (hasSessionStarted)
                     {
                         Debug.Log($"<color=green>[Network] Player {pIdx} reconnected! Bot disabled.</color>");
@@ -405,6 +400,8 @@ public partial class HokmGameSession
         TurnTimerManager.I.Stop();
 
         currentTurnIndex = nextPlayerIndex;
+
+        isActionPending = false;
 
         OnTurnChanged?.Invoke(currentTurnIndex);
 

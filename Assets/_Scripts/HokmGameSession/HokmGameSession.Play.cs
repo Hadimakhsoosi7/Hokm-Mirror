@@ -6,6 +6,7 @@ using Hokm;
 public partial class HokmGameSession
 {
     private int validCutsInCurrentTrick = 0;
+    private bool isActionPending = false;
 
     public void RequestChooseTrump(int suitIndex)
     {
@@ -22,11 +23,15 @@ public partial class HokmGameSession
         if (MyPlayerIndex != currentTurnIndex) return;
         if (currentTrick == null) return;
 
+        if (isActionPending) return;
+
         var card = Card.FromId(cardId);
         if (card == null || !players[MyPlayerIndex].HasCard(card)) return;
 
         var playable = players[MyPlayerIndex].GetPlayableCards(currentTrick.LeadSuit);
         if (!playable.Contains(card)) return;
+
+        isActionPending = true;
 
         NetCall("Net_PlayCard", MyPlayerIndex, cardId);
     }
@@ -50,9 +55,18 @@ public partial class HokmGameSession
         if (currentPhase != GamePhase.Playing) return;
         if (playerIndex != currentTurnIndex) return;
 
+        if (playerIndex == MyPlayerIndex)
+        {
+            isActionPending = false;
+        }
+
         var card = Card.FromId(cardId);
         var player = players[playerIndex];
-        if (!player.HasCard(card)) return;
+        if (!player.HasCard(card))
+        {
+            if (playerIndex == MyPlayerIndex) isActionPending = false;
+            return;
+        }
 
         bool isOverCut = false;
 
