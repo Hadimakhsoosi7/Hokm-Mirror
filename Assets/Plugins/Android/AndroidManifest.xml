@@ -9,10 +9,12 @@
 			<data android:mimeType="*/*" />
 		</intent>
 	</queries>
+
 	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 	<uses-permission android:name="android.permission.VIBRATE" />
 	<uses-permission android:name="android.permission.INTERNET" />
 	<uses-permission android:name="android.permission.RECORD_AUDIO" />
+	<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 	<uses-permission android:name="ir.mservices.market.BILLING" />
 
@@ -25,7 +27,6 @@
 				<category android:name="android.intent.category.LAUNCHER" />
 			</intent-filter>
 			<meta-data android:name="unityplayer.UnityActivity" android:value="true" />
-
 			<meta-data android:name="unityplayer.ForwardNativeEventsToDalvik" android:value="true" />
 		</activity>
 
@@ -38,7 +39,6 @@
 			</intent-filter>
 			<meta-data android:name="unityplayer.UnityActivity" android:value="true" />
 			<meta-data android:name="android.app.lib_name" android:value="game" />
-
 			<meta-data android:name="unityplayer.ForwardNativeEventsToDalvik" android:value="true" />
 		</activity>
 
@@ -55,5 +55,8 @@
 
 		<meta-data android:name="billing.service" android:value="myket.MyketIabService" />
 		<activity android:name="com.myket.MyketIABProxyActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" android:exported="true" />
+
+		<service android:name="io.livekit.android.LiveKitService" />
+		<meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false" />
 	</application>
 </manifest>

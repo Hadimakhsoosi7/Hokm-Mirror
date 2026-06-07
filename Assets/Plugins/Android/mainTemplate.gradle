@@ -1,16 +1,22 @@
 apply plugin: 'com.android.library'
 apply from: '../shared/keepUnitySymbols.gradle'
-apply from: '../shared/common.gradle'
 **APPLY_PLUGINS**
 
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
-    
-    // Voice Chat Dependencies (LiveKit)
     implementation 'org.conscrypt:conscrypt-android:2.5.2'
-    implementation 'io.livekit:livekit-android:2.26.0'
     
 **DEPS**}
+
+android {
+  packaging {
+      exclude ('/lib/armeabi/*' + '*')
+      exclude ('/lib/mips/*' + '*')
+      exclude ('/lib/mips64/*' + '*')
+      exclude ('/lib/x86/*' + '*')
+      exclude ('/lib/x86_64/*' + '*')
+  }
+}
 
 android {
     namespace "com.unity3d.player"
