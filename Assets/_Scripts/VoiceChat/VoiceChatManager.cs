@@ -149,7 +149,7 @@ namespace Tetra.Voice
         {
             LogToUI($"Connected to Room: {CurrentRoomName}!");
             SetState(VoiceConnectionState.Connected);
-            ToggleMicrophone(true);
+            ToggleMicrophone(false);
         }
 
         private void HandleLiveKitDisconnected()
