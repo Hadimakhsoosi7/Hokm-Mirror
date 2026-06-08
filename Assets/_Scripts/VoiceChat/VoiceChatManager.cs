@@ -81,6 +81,18 @@ namespace Tetra.Voice
                 devsaeed.livekit.LiveKit.Disconnect();
             }
 
+            Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
+            if (entity != null)
+            {
+                entity.RPC("CloseVoiceRoom", (RPCCallBack cb) =>
+                {
+                    if (cb.Success)
+                    {
+                        LogToUI("Server notified: Voice room closed.");
+                    }
+                });
+            }
+
             SetState(VoiceConnectionState.Disconnected);
             CurrentRoomName = string.Empty;
         }

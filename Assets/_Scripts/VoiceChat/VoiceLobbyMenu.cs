@@ -21,6 +21,21 @@ namespace Tetra.Voice.UI
         [SerializeField] private Button btnCreateVoiceChat;
         [SerializeField] private Button btnClose;
 
+        [Header("Active Room Panel (UX)")]
+        [SerializeField] private GameObject activeRoomPanel;
+        [SerializeField] private TextMeshProUGUI txtActivePlayerCount;
+        [SerializeField] private Button btnActiveLeave;
+        [SerializeField] private Button btnToggleMic;
+        [SerializeField] private Image imgMicIcon;
+        [SerializeField] private Sprite micOnSprite;
+        [SerializeField] private Sprite micOffSprite;
+
+        // ==========================================
+        // پنل خرید اشتراک طلایی (جدید)
+        // ==========================================
+        [Header("Premium Settings")]
+        [SerializeField] private GameObject premiumPurchasePanel;
+
         [Header("Debugger")]
         [SerializeField] private TextMeshProUGUI txtDebugLog;
 
@@ -42,7 +57,12 @@ namespace Tetra.Voice.UI
             if (btnCreateVoiceChat != null) btnCreateVoiceChat.onClick.AddListener(OnCreateRoomClicked);
             if (btnNukeRooms != null) btnNukeRooms.onClick.AddListener(OnNukeRoomsClicked);
 
+            if (btnActiveLeave != null) btnActiveLeave.onClick.AddListener(OnActiveLeaveClicked);
+            if (btnToggleMic != null) btnToggleMic.onClick.AddListener(OnToggleMicClicked);
+
             if (txtDebugLog != null) txtDebugLog.text = "Voice Lobby Ready...\n";
+
+            if (activeRoomPanel != null) activeRoomPanel.SetActive(false);
         }
 
         private void OnDestroy()
@@ -52,9 +72,33 @@ namespace Tetra.Voice.UI
             if (btnCreateVoiceChat != null) btnCreateVoiceChat.onClick.RemoveListener(OnCreateRoomClicked);
             if (btnNukeRooms != null) btnNukeRooms.onClick.RemoveListener(OnNukeRoomsClicked);
 
+            if (btnActiveLeave != null) btnActiveLeave.onClick.RemoveListener(OnActiveLeaveClicked);
+            if (btnToggleMic != null) btnToggleMic.onClick.RemoveListener(OnToggleMicClicked);
+
             VoiceChatManager.OnStateChanged -= HandleVoiceStateChanged;
             VoiceChatManager.OnSystemLog -= PrintLogToUI;
+            VoiceChatManager.OnMicrophoneMuted -= UpdateMicUI;
         }
+
+        private void OnActiveLeaveClicked()
+        {
+            VoiceChatManager.Instance.Disconnect();
+        }
+
+        private void OnToggleMicClicked()
+        {
+            bool isCurrentlyMuted = VoiceChatManager.Instance.IsMuted;
+            VoiceChatManager.Instance.ToggleMicrophone(!isCurrentlyMuted);
+        }
+
+        private void UpdateMicUI(bool isMuted)
+        {
+            if (imgMicIcon != null)
+            {
+                imgMicIcon.sprite = isMuted ? micOffSprite : micOnSprite;
+            }
+        }
+
         private void OnNukeRoomsClicked()
         {
             Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
@@ -64,18 +108,15 @@ namespace Tetra.Voice.UI
                 return;
             }
 
-            // دکمه رو موقتاً غیرفعال می‌کنیم تا اسپم نشه
             btnNukeRooms.interactable = false;
             PrintLogToUI("Sending Nuke request to server...");
 
             entity.RPC("NukeAllRooms", (RPCCallBack cb) =>
             {
                 btnNukeRooms.interactable = true;
-
                 if (cb.Success)
                 {
                     PrintLogToUI("All ghost rooms successfully destroyed!");
-                    // بعد از موفقیت، لیست روم‌ها رو دوباره می‌گیریم تا UI خالی بشه
                     FetchActiveVoiceRooms();
                 }
                 else
@@ -84,6 +125,7 @@ namespace Tetra.Voice.UI
                 }
             });
         }
+
         private void OpenMenu()
         {
             if (voicePanel != null) voicePanel.SetActive(true);
@@ -93,6 +135,11 @@ namespace Tetra.Voice.UI
 
             VoiceChatManager.OnSystemLog -= PrintLogToUI;
             VoiceChatManager.OnSystemLog += PrintLogToUI;
+
+            VoiceChatManager.OnMicrophoneMuted -= UpdateMicUI;
+            VoiceChatManager.OnMicrophoneMuted += UpdateMicUI;
+
+            UpdateMicUI(VoiceChatManager.Instance.IsMuted);
 
             FetchActiveVoiceRooms();
         }
@@ -106,6 +153,7 @@ namespace Tetra.Voice.UI
 
             VoiceChatManager.OnStateChanged -= HandleVoiceStateChanged;
             VoiceChatManager.OnSystemLog -= PrintLogToUI;
+            VoiceChatManager.OnMicrophoneMuted -= UpdateMicUI;
 
             ClearList();
 
@@ -124,7 +172,6 @@ namespace Tetra.Voice.UI
                 {
                     txtDebugLog.text = string.Join("\n", lines, lines.Length - 10, 10);
                 }
-
                 txtDebugLog.text += $"\n> {msg}";
             }
         }
@@ -175,11 +222,17 @@ namespace Tetra.Voice.UI
                     string creatorName = roomData["CreatorName"].ToString();
                     int currentPlayers = (int)roomData["CurrentPlayers"];
                     int maxPlayers = (int)roomData["MaxPlayers"];
+                    string avatarKey = roomData["CreatorAvatarKey"] != null ? roomData["CreatorAvatarKey"].ToString() : "";
 
                     VoiceRoomItem newItem = Instantiate(roomItemPrefab, contentContainer);
                     bool isConnectedToThisRoom = isConnectedToAnyRoom && (roomId == currentRoomId);
 
-                    newItem.Setup(roomId, creatorName, currentPlayers, maxPlayers, isConnectedToAnyRoom, isConnectedToThisRoom, OnJoinRoomClicked, OnLeaveRoomClicked);
+                    if (isConnectedToThisRoom && txtActivePlayerCount != null)
+                    {
+                        txtActivePlayerCount.text = $"{currentPlayers}/{maxPlayers}";
+                    }
+
+                    newItem.Setup(roomId, creatorName, currentPlayers, maxPlayers, isConnectedToAnyRoom, isConnectedToThisRoom, avatarKey, OnJoinRoomClicked);
                     _spawnedItems.Add(newItem);
                 }
             }
@@ -198,8 +251,20 @@ namespace Tetra.Voice.UI
             _spawnedItems.Clear();
         }
 
+        // ==========================================
+        // بررسی اشتراک در زمان پیوستن (Join)
+        // ==========================================
         private void OnJoinRoomClicked(string roomId)
         {
+            // ۱. بررسی اشتراک
+            if (!GoldenPathManager.Instance.IsPremium)
+            {
+                PrintLogToUI("Premium Required to Join Voice Chat!");
+                ShowPremiumPanel();
+                return; // متوقف کردن پروسه
+            }
+
+            // ۲. بررسی میکروفون و ادامه
             if (!CheckAndRequestMicrophone())
             {
                 PrintLogToUI("Please allow Microphone access and click again.");
@@ -209,13 +274,20 @@ namespace Tetra.Voice.UI
             VoiceChatManager.Instance.ConnectToRoom(roomId);
         }
 
-        private void OnLeaveRoomClicked(string roomId)
-        {
-            VoiceChatManager.Instance.Disconnect();
-        }
-
+        // ==========================================
+        // بررسی اشتراک در زمان ایجاد (Create)
+        // ==========================================
         private void OnCreateRoomClicked()
         {
+            // ۱. بررسی اشتراک
+            if (!GoldenPathManager.Instance.IsPremium)
+            {
+                PrintLogToUI("Premium Required to Create Voice Chat!");
+                ShowPremiumPanel();
+                return; // متوقف کردن پروسه
+            }
+
+            // ۲. بررسی میکروفون و ادامه
             if (!CheckAndRequestMicrophone())
             {
                 PrintLogToUI("Please allow Microphone access and click again.");
@@ -241,8 +313,6 @@ namespace Tetra.Voice.UI
                 else
                 {
                     PrintLogToUI($"Create Room Failed: {cb.Error}");
-
-                    // این همون خطایی است که در سرور پرتاب کردیم وقتی کاربر یک روم فعال داره
                     if (cb.Error.Contains("دارید"))
                     {
                         PrintLogToUI("You already have an active room!");
@@ -253,9 +323,34 @@ namespace Tetra.Voice.UI
 
         private void HandleVoiceStateChanged(VoiceConnectionState state)
         {
+            if (state == VoiceConnectionState.Connected)
+            {
+                if (activeRoomPanel != null) activeRoomPanel.SetActive(true);
+                UpdateMicUI(VoiceChatManager.Instance.IsMuted);
+            }
+            else if (state == VoiceConnectionState.Disconnected || state == VoiceConnectionState.Error)
+            {
+                if (activeRoomPanel != null) activeRoomPanel.SetActive(false);
+            }
+
             if (voicePanel != null && voicePanel.activeInHierarchy)
             {
                 FetchActiveVoiceRooms();
+            }
+        }
+
+        // ==========================================
+        // نمایش پنل خرید اشتراک
+        // ==========================================
+        private void ShowPremiumPanel()
+        {
+            if (premiumPurchasePanel != null)
+            {
+                premiumPurchasePanel.SetActive(true);
+            }
+            else
+            {
+                PrintLogToUI("Premium Panel is not assigned in the inspector!");
             }
         }
     }

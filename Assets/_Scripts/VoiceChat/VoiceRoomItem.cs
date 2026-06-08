@@ -1,7 +1,8 @@
 ﻿using System;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
-using TMPro; // اضافه شده برای TextMeshPro
+using TMPro;
 
 namespace Tetra.Voice.UI
 {
@@ -12,58 +13,52 @@ namespace Tetra.Voice.UI
         [SerializeField] private TextMeshProUGUI txtOnlineCount;
         [SerializeField] private Image imgAvatar;
 
+        [Header("Database")]
+        [SerializeField] private AvatarDatabase avatarDatabase;
+
         [Header("Buttons")]
-        [SerializeField] private Button btnJoin;  // دکمه پیوستن
-        [SerializeField] private Button btnLeave; // دکمه خروج (باید به پریفب اضافه کنی)
+        [SerializeField] private Button btnJoin;
+        // متغیر btnLeave کلاً حذف شد
 
         private string _roomId;
 
-        /// <summary>
-        /// مقداردهی اولیه ردیف و بررسی وضعیت دکمه‌ها
-        /// </summary>
+        // پارامتر onLeaveClicked از ورودی‌های متد حذف شد
         public void Setup(string roomId, string creatorName, int currentPlayers, int maxPlayers,
-                          bool isConnectedToAnyRoom, bool isConnectedToThisRoom,
-                          Action<string> onJoinClicked, Action<string> onLeaveClicked)
+                          bool isConnectedToAnyRoom, bool isConnectedToThisRoom, string avatarKey,
+                          Action<string> onJoinClicked)
         {
             _roomId = roomId;
             txtCreatorName.text = creatorName;
+            txtOnlineCount.text = currentPlayers.ToString();
 
-            // فرمت ساده عدد بدون هیچ‌گونه تبدیل
-            txtOnlineCount.text = $"{currentPlayers}/{maxPlayers}";
-
-            // پاکسازی رویدادهای قبلی
             btnJoin.onClick.RemoveAllListeners();
-            btnLeave.onClick.RemoveAllListeners();
 
-            // ================= منطق نمایش دکمه‌ها =================
+            // اگر داخل همین روم هستیم، فقط دکمه جوین مخفی میشه
             if (isConnectedToThisRoom)
             {
-                // ۱. اگر کاربر الان داخل همین روم است: 
-                // دکمه پیوستن مخفی و دکمه خروج نمایش داده می‌شود
                 btnJoin.gameObject.SetActive(false);
-                btnLeave.gameObject.SetActive(true);
             }
             else
             {
-                // ۲. اگر کاربر داخل این روم نیست:
-                btnLeave.gameObject.SetActive(false);
                 btnJoin.gameObject.SetActive(true);
-
-                // اگر کاربر در یک روم "دیگر" است، دکمه پیوستن این روم باید غیرفعال (خاکستری) شود
-                // تا زمانی که از روم قبلی خارج نشده نتواند وارد روم جدید شود
+                // اگر تو یه روم دیگه هستیم، نمیتونیم به این روم جوین بشیم
                 btnJoin.interactable = !isConnectedToAnyRoom;
             }
 
-            // اتصال کلیک‌ها
             btnJoin.onClick.AddListener(() => onJoinClicked?.Invoke(_roomId));
-            btnLeave.onClick.AddListener(() => onLeaveClicked?.Invoke(_roomId));
+
+            SetAvatar(avatarKey);
         }
 
-        public void SetAvatar(Sprite avatarSprite)
+        private void SetAvatar(string avatarKey)
         {
-            if (imgAvatar != null && avatarSprite != null)
+            if (imgAvatar == null || avatarDatabase == null || string.IsNullOrEmpty(avatarKey)) return;
+
+            var matchedAvatar = avatarDatabase.Avatars.FirstOrDefault(a => a.key == avatarKey);
+
+            if (matchedAvatar.sprite != null)
             {
-                imgAvatar.sprite = avatarSprite;
+                imgAvatar.sprite = matchedAvatar.sprite;
             }
         }
     }
