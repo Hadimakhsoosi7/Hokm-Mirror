@@ -1,9 +1,6 @@
 pluginManagement {
     repositories {
         **ARTIFACTORYREPOSITORY**
-        maven {
-            url 'https://maven.myket.ir'
-        }
         gradlePluginPortal()
         google()
         mavenCentral()
@@ -17,11 +14,11 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
     repositories {
         **ARTIFACTORYREPOSITORY**
-        maven {
-            url 'https://maven.myket.ir'
-        }
         google()
         mavenCentral()
+        
+        // 👇 این خط برای دانلود ابزارهای صوتی لایوکیت اضافه شد 👇
+        maven { url "https://jitpack.io" }
         
         flatDir {
             dirs "${project(':unityLibrary').projectDir}/libs"
