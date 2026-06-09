@@ -206,12 +206,27 @@ public partial class HokmGameSession
         TurnTimerManager.I.Stop();
 
         int loserTricks = (winningTeam == 0) ? team1Tricks : team0Tricks;
-        int points = (loserTricks == 0) ? HokmMatchConfig.I.KoutBonusPoints : 1;
+        int losingTeam = (winningTeam == 0) ? 1 : 0;
+
+        int currentHakemTeam = players[hakemIndex].TeamIndex;
+
+        int points = 1;
+
+        if (loserTricks == 0)
+        {
+            if (losingTeam == currentHakemTeam)
+            {
+                points = HokmMatchConfig.I.HakemKoutBonusPoints;
+            }
+            else
+            {
+                points = HokmMatchConfig.I.KoutBonusPoints;
+            }
+        }
 
         if (winningTeam == 0) team0MatchScore += points;
         else team1MatchScore += points;
 
-        int currentHakemTeam = players[hakemIndex].TeamIndex;
         if (winningTeam != currentHakemTeam)
         {
             hakemIndex = (hakemIndex + 1) % PLAYER_COUNT;
@@ -223,6 +238,7 @@ public partial class HokmGameSession
 
         SetPhase(GamePhase.RoundOver);
         if (!IsCatchingUp) HokmAudioManager.Instance?.PlayRoundEnd();
+
         OnRoundOver?.Invoke(winningTeam);
         OnRoundScored?.Invoke(winningTeam, points, winningTeam == 0 ? team0MatchScore : team1MatchScore);
 
