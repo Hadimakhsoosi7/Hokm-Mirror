@@ -45,7 +45,9 @@ public partial class HokmGameSession
 
         if (MyPlayerIndex == afkPlayer)
         {
-            Debug.Log("[Timer] Local Player timed out. Suspending myself!");
+            CardInteraction.CanAllCardsInteract = false;
+
+            Debug.Log("[Timer] Local Player timed out. Suspending myself and locking cards!");
             SendSuspendState(true);
             return;
         }

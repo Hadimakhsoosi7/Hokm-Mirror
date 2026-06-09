@@ -398,15 +398,16 @@ public partial class HokmGameSession
     private void SetNextTurn(int nextPlayerIndex)
     {
         TurnTimerManager.I.Stop();
-
         currentTurnIndex = nextPlayerIndex;
-
         isActionPending = false;
 
+        if (currentTurnIndex == MyPlayerIndex)
+        {
+            CardInteraction.CanAllCardsInteract = true;
+        }
+
         OnTurnChanged?.Invoke(currentTurnIndex);
-
         TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
-
         TryBotAction();
     }
 

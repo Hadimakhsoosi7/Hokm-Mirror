@@ -67,14 +67,14 @@ public class HokmAfkOverlayUI : MonoBehaviour
         {
             if (countdownText != null)
             {
-                countdownText.text = $"شما به دلیل عدم فعالیت معلق شدید\nاخراج دائمی در: {Mathf.CeilToInt(remainingTime)} ثانیه";
+                countdownText.text = $"تا {Mathf.CeilToInt(remainingTime)} ثانیه دیگر از میز خارج خواهید شد";
             }
 
             yield return new WaitForSecondsRealtime(1f);
             remainingTime -= 1f;
         }
 
-        if (countdownText != null) countdownText.text = "در حال اخراج از بازی...";
+        if (countdownText != null) countdownText.text = "در حال خروج از بازی...";
     }
 
     private void OnReturnButtonClicked()
