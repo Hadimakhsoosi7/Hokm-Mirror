@@ -29,7 +29,6 @@ public class HokmGameplayLifecycleHandler : MonoBehaviour
         {
             PlayerPrefs.SetString("LastActiveTime", System.DateTime.UtcNow.ToString("o"));
 
-            // 🟢 ذخیره آیدی سشن برای استفاده در لاگین سین
             if (gameSession != null)
             {
                 PlayerPrefs.SetInt("LastSessionIdHash", gameSession.IdHash);
@@ -47,9 +46,12 @@ public class HokmGameplayLifecycleHandler : MonoBehaviour
 
         if (timeDelta > pauseThreshold)
         {
-            if (timeDelta > 60f)
+            bool kickEnabled = gameSession != null ? gameSession.enableAfkKick : true;
+            float timeout = gameSession != null ? gameSession.afkKickTimeout : 60f;
+
+            if (kickEnabled && timeDelta > timeout)
             {
-                Debug.Log($"<color=red>[Lifecycle] User was AFK for {timeDelta:F1}s (> 1 min). Routing to Login.</color>");
+                Debug.Log($"<color=red>[Lifecycle] User was AFK for {timeDelta:F1}s (> {timeout}s). Routing to Login.</color>");
 
                 if (gameSession != null)
                 {

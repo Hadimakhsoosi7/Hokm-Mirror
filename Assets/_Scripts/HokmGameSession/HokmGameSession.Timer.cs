@@ -24,7 +24,8 @@ public partial class HokmGameSession
 
         if (MyPlayerIndex == afkPlayer)
         {
-            NetCall("Net_ChooseTrump", 0);
+            Debug.Log("[Timer] Local Hakem timed out. Suspending myself!");
+            SendSuspendState(true);
             return;
         }
 
@@ -44,14 +45,8 @@ public partial class HokmGameSession
 
         if (MyPlayerIndex == afkPlayer)
         {
-            if (isActionPending) return;
-
-            var playable = GetPlayableCardsForPlayer(afkPlayer);
-            if (playable.Count > 0)
-            {
-                isActionPending = true;
-                NetCall("Net_PlayCard", afkPlayer, playable[0].Id);
-            }
+            Debug.Log("[Timer] Local Player timed out. Suspending myself!");
+            SendSuspendState(true);
             return;
         }
 

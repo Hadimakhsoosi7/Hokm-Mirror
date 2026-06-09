@@ -6,6 +6,10 @@ using UnityEngine;
 
 public partial class HokmGameSession : GameSessionBase, ITimerCallback
 {
+    [Header("=== AFK & Kick Settings ===")]
+    [SerializeField] public bool enableAfkKick = true;
+    [SerializeField] public float afkKickTimeout = 60f;
+
     // ══ State ══
     private Coroutine activeBotCoroutine;
     public bool IsCatchingUp { get; private set; } = false;
@@ -42,6 +46,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     public event System.Action<int> OnMatchOver;
     public event System.Action OnCatchupCompletedEvent;
     public event System.Action<int, List<Card>, bool> OnPlayableCardsUpdated;
+    public event System.Action<bool> OnLocalPlayerAfkStateChanged;
 
     // ══ NEW: Deal Events ══
     public event System.Action OnDealClearAll;
@@ -117,12 +122,20 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
 
         if (isBot != null) isBot[playerIndex] = isSuspended;
 
+        if (playerIndex == MyPlayerIndex)
+        {
+            OnLocalPlayerAfkStateChanged?.Invoke(isSuspended);
+        }
+
         if (isSuspended)
         {
-            Debug.Log($"<color=orange>[Network] Player {playerIndex} suspended. Bot taking over. Starting 1-min kick timer.</color>");
+            Debug.Log($"<color=orange>[Network] Player {playerIndex} suspended. Bot taking over.</color>");
 
-            if (suspendTimers[playerIndex] != null) StopCoroutine(suspendTimers[playerIndex]);
-            suspendTimers[playerIndex] = StartCoroutine(IE_GiveUpTimer(playerIndex));
+            if (enableAfkKick)
+            {
+                if (suspendTimers[playerIndex] != null) StopCoroutine(suspendTimers[playerIndex]);
+                suspendTimers[playerIndex] = StartCoroutine(IE_GiveUpTimer(playerIndex));
+            }
 
             if (currentPhase == GamePhase.Playing && currentTurnIndex == playerIndex)
                 TryBotAction();
@@ -143,11 +156,24 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
 
     private IEnumerator IE_GiveUpTimer(int afkPlayerIndex)
     {
-        yield return new WaitForSeconds(60f);
+        // استفاده از متغیر اینسپکتور به جای عدد هاردکد شده
+        yield return new WaitForSeconds(afkKickTimeout);
 
-        if (AmIProxyForPlayer(afkPlayerIndex))
+        // 🟢 FIX: اگر بازیکنی که زمانش تمام شده خودمان هستیم، باید مستقیماً خودمان را اخراج کنیم.
+        if (MyPlayerIndex == afkPlayerIndex)
         {
-            Debug.Log($"[Timer] Player {afkPlayerIndex} has been suspended for 60s. Forcing Give Up!");
+            Debug.Log($"[Timer] My own AFK time ({afkKickTimeout}s) ran out! Kicking myself.");
+
+            // پیام را به سرور و بقیه می‌فرستیم
+            NetCall("Net_ForceGiveUp", afkPlayerIndex);
+
+            // برای اطمینان صد در صد از اینکه کلاینت خودمان روی هوا نماند (حتی اگر اینترنت قطع بود):
+            Net_ForceGiveUp(afkPlayerIndex);
+        }
+        else if (AmIProxyForPlayer(afkPlayerIndex))
+        {
+            // اگر بازیکن دیگری AFK شده بود و ما پراکسی او بودیم، ما او را اخراج می‌کنیم
+            Debug.Log($"[Timer] Player {afkPlayerIndex} has been suspended for {afkKickTimeout}s. Forcing Give Up!");
             NetCall("Net_ForceGiveUp", afkPlayerIndex);
         }
     }
@@ -165,5 +191,12 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
 
             UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
         }
+    }
+
+    public void RequestReturnFromAfk()
+    {
+        if (!hasSessionStarted || MyPlayerIndex == -1) return;
+
+        SendSuspendState(false);
     }
 }
