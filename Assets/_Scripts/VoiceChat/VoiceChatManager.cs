@@ -66,6 +66,7 @@ namespace Tetra.Voice
 
             if (!TetraServer.IsOnline)
             {
+                isConnectionInProgress = false;
                 ReportError("Tetra Server is Offline!");
                 return;
             }
@@ -181,6 +182,8 @@ namespace Tetra.Voice
 
         private void HandleLiveKitConnected()
         {
+            isConnectionInProgress = false;
+
             LogToUI($"Connected to Room: {CurrentRoomName}!");
             SetState(VoiceConnectionState.Connected);
             ToggleMicrophone(false);
@@ -190,6 +193,7 @@ namespace Tetra.Voice
 
         private void HandleLiveKitDisconnected()
         {
+            isConnectionInProgress = false;
             LogToUI("Disconnected from Voice Server.");
             SetState(VoiceConnectionState.Disconnected);
 
@@ -210,6 +214,7 @@ namespace Tetra.Voice
 
         private void ReportError(string errorMsg)
         {
+            isConnectionInProgress = false;
             LogToUI($"[ERROR] {errorMsg}");
             SetState(VoiceConnectionState.Error);
             OnVoiceError?.Invoke(errorMsg);

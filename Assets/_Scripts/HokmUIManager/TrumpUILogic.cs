@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Hokm;
@@ -7,7 +8,6 @@ public class TrumpUILogic
 {
     private HokmUIManager ui;
     private HokmGameSession session;
-    private Coroutine trumpTimerCoroutine;
 
     public TrumpUILogic(HokmUIManager uiManager, HokmGameSession gameSession)
     {
@@ -22,12 +22,11 @@ public class TrumpUILogic
         if (ui.btnHearts != null) ui.btnHearts.onClick.AddListener(() => session.RequestChooseTrump((int)Suit.Hearts));
         if (ui.btnSpades != null) ui.btnSpades.onClick.AddListener(() => session.RequestChooseTrump((int)Suit.Spades));
 
-        // 🟢 تنظیم لیسنر دکمه بر زدن مجدد
         if (ui.btnReDeal != null)
         {
             ui.btnReDeal.onClick.AddListener(() =>
             {
-                ui.btnReDeal.interactable = false; // خاموش کردن موقت برای جلوگیری از اسپم کلیک
+                ui.btnReDeal.interactable = false;
                 session.RequestReDeal();
             });
         }
@@ -35,6 +34,12 @@ public class TrumpUILogic
         session.OnHakemMustChooseTrump += HandleHakemMustChooseTrump;
         session.OnTrumpChosen += HandleTrumpChosen;
         session.OnPhaseChanged += HandlePhaseChanged;
+
+        // 🟢 با اطمینان کامل به رویداد تایمر متصل می‌شویم
+        if (TurnTimerManager.I != null)
+        {
+            TurnTimerManager.I.OnTimerTick += HandleTimerTick;
+        }
 
         HandlePhaseChanged(session.CurrentPhase);
     }
@@ -46,14 +51,37 @@ public class TrumpUILogic
         if (ui.btnHearts != null) ui.btnHearts.onClick.RemoveAllListeners();
         if (ui.btnSpades != null) ui.btnSpades.onClick.RemoveAllListeners();
 
-        // 🟢 حذف لیسنر
         if (ui.btnReDeal != null) ui.btnReDeal.onClick.RemoveAllListeners();
 
         session.OnHakemMustChooseTrump -= HandleHakemMustChooseTrump;
         session.OnTrumpChosen -= HandleTrumpChosen;
         session.OnPhaseChanged -= HandlePhaseChanged;
 
-        StopTrumpTimer();
+        if (TurnTimerManager.I != null)
+        {
+            TurnTimerManager.I.OnTimerTick -= HandleTimerTick;
+        }
+    }
+
+    // 🟢 هندل کردن ایمنِ تایمر (جلوگیری از خطای تقسیم بر صفر و کرش UI)
+    private void HandleTimerTick(float remaining, float total)
+    {
+        try
+        {
+            if (ui == null || ui.trumpSelectionPanel == null || !ui.trumpSelectionPanel.activeInHierarchy) return;
+
+            if (TurnTimerManager.I != null && TurnTimerManager.I.ActiveTimerType == TimerType.ChoosingTrump)
+            {
+                float ratio = (total > 0f) ? (remaining / total) : 0f; // جلوگیری از خروجی NaN
+
+                if (ui.trumpTimerFillImage != null) ui.trumpTimerFillImage.fillAmount = ratio;
+                if (ui.trumpTimerText != null) ui.trumpTimerText.text = Mathf.CeilToInt(remaining).ToString();
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"[TrumpUILogic] Error in Timer Tick: {ex.Message}");
+        }
     }
 
     private void HandlePhaseChanged(GamePhase phase)
@@ -62,62 +90,70 @@ public class TrumpUILogic
         {
             if (ui.trumpSelectionPanel != null) ui.trumpSelectionPanel.SetActive(false);
             if (ui.waitingForHakemPanel != null) ui.waitingForHakemPanel.SetActive(false);
-            StopTrumpTimer();
+
+            if (ui.trumpTimerFillImage != null) ui.trumpTimerFillImage.fillAmount = 0;
+            if (ui.trumpTimerText != null) ui.trumpTimerText.text = "0";
         }
     }
 
     private void HandleHakemMustChooseTrump(int hakemIdx, List<Card> firstFive)
     {
-        for (int playerIdx = 0; playerIdx < 4; playerIdx++)
+        try
         {
-            int seat = ui.ToSeatIndex(playerIdx);
-            string name = ui.GetPlayerNickname(playerIdx);
-
-            if (ui.playerNameTexts != null && seat < ui.playerNameTexts.Length && ui.playerNameTexts[seat] != null)
-                ui.playerNameTexts[seat].text = name;
-
-            if (ui.playerAvatarImages != null && seat < ui.playerAvatarImages.Length && ui.playerAvatarImages[seat] != null
-                && session.Members != null && playerIdx < session.Members.Count)
+            for (int playerIdx = 0; playerIdx < 4; playerIdx++)
             {
-                ui.playerAvatarImages[seat].sprite = ui.GetAvatarSprite(session.Members[playerIdx].Avatar);
-                ui.playerAvatarImages[seat].gameObject.SetActive(true);
+                int seat = ui.ToSeatIndex(playerIdx);
+                string name = ui.GetPlayerNickname(playerIdx);
+
+                if (ui.playerNameTexts != null && seat < ui.playerNameTexts.Length && ui.playerNameTexts[seat] != null)
+                    ui.playerNameTexts[seat].text = name;
+
+                if (ui.playerAvatarImages != null && seat < ui.playerAvatarImages.Length && ui.playerAvatarImages[seat] != null
+                    && session.Members != null && playerIdx < session.Members.Count)
+                {
+                    ui.playerAvatarImages[seat].sprite = ui.GetAvatarSprite(session.Members[playerIdx].Avatar);
+                    ui.playerAvatarImages[seat].gameObject.SetActive(true);
+                }
             }
+
+            bool iAmHakem = (session.MyPlayerIndex == hakemIdx);
+
+            if (session.IsCatchingUp)
+            {
+                if (iAmHakem)
+                {
+                    if (ui.trumpSelectionPanel != null) ui.trumpSelectionPanel.SetActive(true);
+                    SetupReDealButton();
+                }
+                else
+                {
+                    if (ui.waitingForHakemPanel != null) ui.waitingForHakemPanel.SetActive(true);
+                    if (ui.waitingHakemNameText != null) ui.waitingHakemNameText.text = ui.GetPlayerNickname(hakemIdx);
+                }
+
+                if (ui.crownAnimator != null && ui.centerCrownObject != null)
+                {
+                    ui.centerCrownObject.SetActive(true);
+                    ui.crownAnimator.enabled = true;
+                    int seat = ui.ToSeatIndex(hakemIdx);
+                    string animName = seat == 0 ? "CrownToMyPanelHakem" : seat == 1 ? "CrownToHakemRight" : seat == 2 ? "CrownToHakemTeammate" : "CrownToHakemLeft";
+                    ui.crownAnimator.Play(animName, -1, 1f);
+                }
+                return;
+            }
+
+            if (ui.trumpSelectionPanel != null) ui.trumpSelectionPanel.SetActive(false);
+            if (ui.waitingForHakemPanel != null) ui.waitingForHakemPanel.SetActive(false);
+
+            int hakemSeatIndex = ui.ToSeatIndex(hakemIdx);
+            PlayCrownAnimation(hakemSeatIndex);
+
+            ui.StartCoroutine(ShowHakemPanelsAfterCrown(hakemIdx));
         }
-
-        bool iAmHakem = (session.MyPlayerIndex == hakemIdx);
-
-        if (session.IsCatchingUp)
+        catch (Exception ex)
         {
-            if (iAmHakem)
-            {
-                if (ui.trumpSelectionPanel != null) ui.trumpSelectionPanel.SetActive(true);
-                StartTrumpTimer();
-                SetupReDealButton(); // 🟢 آپدیت دکمه در زمان Catch-up
-            }
-            else
-            {
-                if (ui.waitingForHakemPanel != null) ui.waitingForHakemPanel.SetActive(true);
-                if (ui.waitingHakemNameText != null) ui.waitingHakemNameText.text = ui.GetPlayerNickname(hakemIdx);
-            }
-
-            if (ui.crownAnimator != null && ui.centerCrownObject != null)
-            {
-                ui.centerCrownObject.SetActive(true);
-                ui.crownAnimator.enabled = true;
-                int seat = ui.ToSeatIndex(hakemIdx);
-                string animName = seat == 0 ? "CrownToMyPanelHakem" : seat == 1 ? "CrownToHakemRight" : seat == 2 ? "CrownToHakemTeammate" : "CrownToHakemLeft";
-                ui.crownAnimator.Play(animName, -1, 1f);
-            }
-            return;
+            Debug.LogError($"[TrumpUILogic] Error in HandleHakemMustChooseTrump: {ex.Message}");
         }
-
-        if (ui.trumpSelectionPanel != null) ui.trumpSelectionPanel.SetActive(false);
-        if (ui.waitingForHakemPanel != null) ui.waitingForHakemPanel.SetActive(false);
-
-        int hakemSeatIndex = ui.ToSeatIndex(hakemIdx);
-        PlayCrownAnimation(hakemSeatIndex);
-
-        ui.StartCoroutine(ShowHakemPanelsAfterCrown(hakemIdx));
     }
 
     private IEnumerator ShowHakemPanelsAfterCrown(int hakemIdx)
@@ -131,12 +167,16 @@ public class TrumpUILogic
 
         if (iAmHakem)
         {
+            Debug.Log("<color=green>[TrumpUILogic] Activating Trump Selection Panel NOW!</color>");
             if (ui.trumpSelectionPanel != null) ui.trumpSelectionPanel.SetActive(true);
-            StartTrumpTimer();
-            SetupReDealButton(); // 🟢 آپدیت دکمه بعد از نمایش انیمیشن تاج
+
+            // اگر پنل باز شد ولی دکمه ReDeal ارور داد، لااقل پنل باز بمونه
+            try { SetupReDealButton(); }
+            catch (Exception ex) { Debug.LogError($"[TrumpUILogic] ReDeal Button Error: {ex.Message}"); }
         }
         else
         {
+            Debug.Log("<color=yellow>[TrumpUILogic] Activating Waiting Panel NOW!</color>");
             if (ui.waitingForHakemPanel != null) ui.waitingForHakemPanel.SetActive(true);
             if (ui.waitingHakemNameText != null)
             {
@@ -145,70 +185,70 @@ public class TrumpUILogic
         }
     }
 
-    // 🟢 متد جدید برای واکشی قیمت از سرور و تنظیم گرافیک دکمه
     private void SetupReDealButton()
     {
         if (ui.btnReDeal == null) return;
 
-        // ابتدا دکمه رو غیرفعال می‌کنیم تا دیتای قیمت از سرور برسه
         ui.btnReDeal.interactable = false;
 
         MatchEconomyManager.FetchReDealPrices((prices) =>
         {
-            if (ui == null || ui.btnReDeal == null) return;
+            try
+            {
+                if (ui == null || ui.btnReDeal == null) return;
 
-            string modeName = PlayerPrefs.GetString("ActiveTableModeName", "Table_1");
+                string modeName = PlayerPrefs.GetString("ActiveTableModeName", "Table_1");
+                int costCoin = 0, costCash = 0;
 
-            int costCoin = 0;
-            int costCash = 0;
+                if (prices.ContainsKey(modeName))
+                {
+                    costCoin = prices[modeName][0];
+                    costCash = prices[modeName][1];
+                }
+                else if (prices.ContainsKey("Default"))
+                {
+                    costCoin = prices["Default"][0];
+                    costCash = prices["Default"][1];
+                }
 
-            if (prices.ContainsKey(modeName))
-            {
-                costCoin = prices[modeName][0];
-                costCash = prices[modeName][1];
-            }
-            else if (prices.ContainsKey("Default"))
-            {
-                costCoin = prices["Default"][0];
-                costCash = prices["Default"][1];
-            }
+                if (ui.reDealCurrencyIcon != null) ui.reDealCurrencyIcon.gameObject.SetActive(true);
 
-            // نمایش آیکون و مبلغ
-            if (ui.reDealCurrencyIcon != null) ui.reDealCurrencyIcon.gameObject.SetActive(true);
+                if (costCash > 0)
+                {
+                    if (ui.reDealCostText != null) ui.reDealCostText.text = costCash.ToString();
+                    if (ui.reDealCurrencyIcon != null) ui.reDealCurrencyIcon.sprite = ui.cashSprite;
+                }
+                else if (costCoin > 0)
+                {
+                    if (ui.reDealCostText != null) ui.reDealCostText.text = costCoin.ToString();
+                    if (ui.reDealCurrencyIcon != null) ui.reDealCurrencyIcon.sprite = ui.coinSprite;
+                }
+                else
+                {
+                    if (ui.reDealCostText != null) ui.reDealCostText.text = "رایگان";
+                    if (ui.reDealCurrencyIcon != null) ui.reDealCurrencyIcon.gameObject.SetActive(false);
+                }
 
-            if (costCash > 0)
-            {
-                if (ui.reDealCostText != null) ui.reDealCostText.text = costCash.ToString();
-                if (ui.reDealCurrencyIcon != null) ui.reDealCurrencyIcon.sprite = ui.cashSprite;
+                if (session.RedealCount >= 3)
+                {
+                    ui.btnReDeal.interactable = false;
+                    if (ui.reDealCostText != null) ui.reDealCostText.text = "سقف مجاز";
+                    if (ui.reDealCurrencyIcon != null) ui.reDealCurrencyIcon.gameObject.SetActive(false);
+                }
+                else
+                {
+                    ui.btnReDeal.interactable = true;
+                }
             }
-            else if (costCoin > 0)
+            catch (Exception ex)
             {
-                if (ui.reDealCostText != null) ui.reDealCostText.text = costCoin.ToString();
-                if (ui.reDealCurrencyIcon != null) ui.reDealCurrencyIcon.sprite = ui.coinSprite;
-            }
-            else
-            {
-                if (ui.reDealCostText != null) ui.reDealCostText.text = "رایگان";
-                if (ui.reDealCurrencyIcon != null) ui.reDealCurrencyIcon.gameObject.SetActive(false);
-            }
-
-            // چک کردن سقف مجاز (۳ بار)
-            if (session.RedealCount >= 3)
-            {
-                ui.btnReDeal.interactable = false;
-                if (ui.reDealCostText != null) ui.reDealCostText.text = "سقف مجاز";
-                if (ui.reDealCurrencyIcon != null) ui.reDealCurrencyIcon.gameObject.SetActive(false);
-            }
-            else
-            {
-                ui.btnReDeal.interactable = true;
+                Debug.LogError($"[TrumpUILogic] Error in FetchReDealPrices callback: {ex.Message}");
             }
         });
     }
 
     private void HandleTrumpChosen(Suit suit)
     {
-        StopTrumpTimer();
         if (ui.trumpSelectionPanel != null) ui.trumpSelectionPanel.SetActive(false);
         if (ui.waitingForHakemPanel != null) ui.waitingForHakemPanel.SetActive(false);
 
@@ -234,38 +274,6 @@ public class TrumpUILogic
             Sprite trumpSprite = GetTrumpSprite(suit);
             ui.trumpAnimatorController.PlayTrumpAnimation(trumpSprite);
         }
-    }
-
-    private void StartTrumpTimer()
-    {
-        StopTrumpTimer();
-        trumpTimerCoroutine = ui.StartCoroutine(TrumpTimerRoutine());
-    }
-
-    private void StopTrumpTimer()
-    {
-        if (trumpTimerCoroutine != null)
-        {
-            ui.StopCoroutine(trumpTimerCoroutine);
-            trumpTimerCoroutine = null;
-        }
-    }
-
-    private IEnumerator TrumpTimerRoutine()
-    {
-        float timer = ui.trumpSelectionTime;
-        while (timer > 0)
-        {
-            timer -= Time.deltaTime;
-
-            if (ui == null) yield break;
-
-            if (ui.trumpTimerFillImage != null) ui.trumpTimerFillImage.fillAmount = timer / ui.trumpSelectionTime;
-            if (ui.trumpTimerText != null) ui.trumpTimerText.text = Mathf.CeilToInt(timer).ToString();
-            yield return null;
-        }
-        if (ui != null && ui.trumpTimerFillImage != null) ui.trumpTimerFillImage.fillAmount = 0;
-        if (ui != null && ui.trumpTimerText != null) ui.trumpTimerText.text = "0";
     }
 
     private void PlayCrownAnimation(int seatIndex)

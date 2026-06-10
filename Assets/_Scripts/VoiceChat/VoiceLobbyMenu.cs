@@ -30,6 +30,10 @@ namespace Tetra.Voice.UI
         [SerializeField] private Sprite micOnSprite;
         [SerializeField] private Sprite micOffSprite;
 
+        [Header("Connection Loading")]
+        [SerializeField] private GameObject connectingPanel;
+        [SerializeField] private TextMeshProUGUI txtConnectingStatus;
+
         // ==========================================
         // پنل خرید اشتراک طلایی (جدید)
         // ==========================================
@@ -53,6 +57,21 @@ namespace Tetra.Voice.UI
 
         private List<VoiceRoomItem> _spawnedItems = new List<VoiceRoomItem>();
 
+        private void ShowConnectingPanel(string message = "در حال اتصال...")
+        {
+            if (connectingPanel != null)
+                connectingPanel.SetActive(true);
+
+            if (txtConnectingStatus != null)
+                txtConnectingStatus.text = message;
+        }
+
+        private void HideConnectingPanel()
+        {
+            if (connectingPanel != null)
+                connectingPanel.SetActive(false);
+        }
+
         private void Awake()
         {
             if (btnOpen != null) btnOpen.onClick.AddListener(OpenMenu);
@@ -66,6 +85,9 @@ namespace Tetra.Voice.UI
             if (txtDebugLog != null) txtDebugLog.text = "Voice Lobby Ready...\n";
 
             if (activeRoomPanel != null) activeRoomPanel.SetActive(false);
+
+            if (connectingPanel != null)
+                connectingPanel.SetActive(false);
         }
 
         private void OnDestroy()
@@ -308,6 +330,7 @@ namespace Tetra.Voice.UI
         {
             RequestMicrophonePermission(() =>
             {
+                ShowConnectingPanel("در حال اتصال به گفتگو...");
                 VoiceChatManager.Instance.ConnectToRoom(roomId);
             });
         }
@@ -339,6 +362,9 @@ namespace Tetra.Voice.UI
                     if (cb.Success)
                     {
                         string newRoomId = cb.Value;
+
+                        ShowConnectingPanel("در حال ایجاد و اتصال به گفتگو...");
+
                         PrintLogToUI($"Room {newRoomId} created. Connecting...");
                         VoiceChatManager.Instance.ConnectToRoom(newRoomId);
                     }
@@ -356,28 +382,47 @@ namespace Tetra.Voice.UI
 
         private void HandleVoiceStateChanged(VoiceConnectionState state)
         {
-            if (state == VoiceConnectionState.Connected)
+            switch (state)
             {
-                if (activeRoomPanel != null) activeRoomPanel.SetActive(true);
-                UpdateMicUI(VoiceChatManager.Instance.IsMuted);
+                case VoiceConnectionState.ConnectingToTetra:
+                case VoiceConnectionState.ConnectingToLiveKit:
+                    ShowConnectingPanel("در حال اتصال...");
+                    break;
 
-                if (_activeRoomRefreshCoroutine != null) StopCoroutine(_activeRoomRefreshCoroutine);
-                _activeRoomRefreshCoroutine = StartCoroutine(RefreshActiveRoomPlayerCount());
-            }
-            else if (state == VoiceConnectionState.Disconnected || state == VoiceConnectionState.Error)
-            {
-                if (activeRoomPanel != null) activeRoomPanel.SetActive(false);
+                case VoiceConnectionState.Connected:
+                    HideConnectingPanel();
 
-                if (_activeRoomRefreshCoroutine != null)
-                {
-                    StopCoroutine(_activeRoomRefreshCoroutine);
-                    _activeRoomRefreshCoroutine = null;
-                }
+                    if (activeRoomPanel != null)
+                        activeRoomPanel.SetActive(true);
+
+                    UpdateMicUI(VoiceChatManager.Instance.IsMuted);
+
+                    if (_activeRoomRefreshCoroutine != null)
+                        StopCoroutine(_activeRoomRefreshCoroutine);
+
+                    _activeRoomRefreshCoroutine =
+                        StartCoroutine(RefreshActiveRoomPlayerCount());
+                    break;
+
+                case VoiceConnectionState.Disconnected:
+                case VoiceConnectionState.Error:
+
+                    HideConnectingPanel();
+
+                    if (activeRoomPanel != null)
+                        activeRoomPanel.SetActive(false);
+
+                    if (_activeRoomRefreshCoroutine != null)
+                    {
+                        StopCoroutine(_activeRoomRefreshCoroutine);
+                        _activeRoomRefreshCoroutine = null;
+                    }
+                    break;
             }
 
             if (voicePanel != null && voicePanel.activeInHierarchy)
             {
-                FetchActiveVoiceRooms(); // لیست اتاق‌ها را هم به‌روز می‌کند
+                FetchActiveVoiceRooms();
             }
         }
 

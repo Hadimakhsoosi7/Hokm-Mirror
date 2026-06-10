@@ -15289,6 +15289,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 221577001}
+  - component: {fileID: 221577003}
+  - component: {fileID: 221577002}
   m_Layer: 5
   m_Name: InsideVoiceChatPanel
   m_TagString: Untagged
@@ -15317,6 +15319,36 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &221577002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 221577000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef323d90c979edd4ea202f5e88692e16, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
+  animType: 2
+  duration: 0.35
+  closeButton: {fileID: 0}
+  playSounds: 1
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
+--- !u!225 &221577003
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 221577000}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &222136222
 GameObject:
   m_ObjectHideFlags: 0
@@ -62966,6 +62998,8 @@ MonoBehaviour:
   imgMicIcon: {fileID: 1854249573}
   micOnSprite: {fileID: 21300000, guid: 98d2cce60e5728943850c1558a123fe3, type: 3}
   micOffSprite: {fileID: 21300000, guid: 59ac336ec1d9b0d44b884575a3dbbdc6, type: 3}
+  connectingPanel: {fileID: 895572663}
+  txtConnectingStatus: {fileID: 1344819243}
   premiumPurchasePanel: {fileID: 1391968378}
   txtDebugLog: {fileID: 0}
   panelAnimator: {fileID: 2123184569}
