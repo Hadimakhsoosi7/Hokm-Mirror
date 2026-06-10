@@ -27,8 +27,11 @@ public class LoginManager : MonoBehaviour
     private Coroutine connectionTimeoutCoroutine;
     private bool isConnecting = false;
 
+    private UpdateManager updateManager;
+
     private void Start()
     {
+        updateManager = FindObjectOfType<UpdateManager>();
         TetraServer.Disconnect(true);
 
         if (retryPanel != null) retryPanel.SetActive(false);
@@ -165,6 +168,12 @@ public class LoginManager : MonoBehaviour
         {
             PlayerPrefs.DeleteKey("LastActiveTime");
             PlayerPrefs.Save();
+
+            if (updateManager != null && updateManager.optionalUpdatePanel.activeSelf)
+            {
+                Debug.Log("[LoginManager] Optional update panel is open. Waiting for user choice.");
+                return;
+            }
 
             Debug.Log("<color=green>[LoginManager] No active session. Loading Menu...</color>");
             StartCoroutine(LoadSceneAsync(menuSceneName));

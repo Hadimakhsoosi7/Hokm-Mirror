@@ -162,12 +162,16 @@ namespace Tetra.Voice
             LogToUI($"Connected to Room: {CurrentRoomName}!");
             SetState(VoiceConnectionState.Connected);
             ToggleMicrophone(false);
+
+            AudioListener.volume = 0f;
         }
 
         private void HandleLiveKitDisconnected()
         {
             LogToUI("Disconnected from Voice Server.");
             SetState(VoiceConnectionState.Disconnected);
+
+            AudioListener.volume = 1f;
         }
 
         private void HandleLiveKitError(string errorMsg)

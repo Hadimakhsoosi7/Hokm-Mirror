@@ -32,6 +32,12 @@ public class UpdateManager : MonoBehaviour
         }
     }
 
+    public void SkipUpdate()
+    {
+        optionalUpdatePanel.SetActive(false);
+        UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
+    }
+
     void OnDestroy()
     {
         TetraServer.OnForceUpdate -= HandleForceUpdate;

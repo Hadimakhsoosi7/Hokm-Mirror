@@ -45,6 +45,8 @@ namespace Tetra.Voice.UI
         [Header("Admin Tools")]
         [SerializeField] private Button btnNukeRooms;
 
+        private Coroutine _refreshCoroutine;
+
         private const string ENTITY_GROUP = "GameSetup";
         private const string ENTITY_NAME = "LiveKit";
 
@@ -142,10 +144,21 @@ namespace Tetra.Voice.UI
             UpdateMicUI(VoiceChatManager.Instance.IsMuted);
 
             FetchActiveVoiceRooms();
+
+            // شروع آپدیت دوره‌ای (مثلاً هر 5 ثانیه)
+            if (_refreshCoroutine != null) StopCoroutine(_refreshCoroutine);
+            _refreshCoroutine = StartCoroutine(AutoRefreshRoomsRoutine());
         }
 
         private void CloseMenu()
         {
+            // توقف آپدیت دوره‌ای هنگام بسته شدن پنل
+            if (_refreshCoroutine != null)
+            {
+                StopCoroutine(_refreshCoroutine);
+                _refreshCoroutine = null;
+            }
+
             if (VoiceChatManager.Instance.CurrentState == VoiceConnectionState.Connected)
             {
                 VoiceChatManager.Instance.Disconnect();
@@ -163,6 +176,19 @@ namespace Tetra.Voice.UI
                 voicePanel.SetActive(false);
         }
 
+        private System.Collections.IEnumerator AutoRefreshRoomsRoutine()
+        {
+            while (true)
+            {
+                yield return new WaitForSeconds(3f);
+
+                if (VoiceChatManager.Instance.CurrentState != VoiceConnectionState.Connected)
+                {
+                    FetchActiveVoiceRooms();
+                }
+            }
+        }
+
         private void PrintLogToUI(string msg)
         {
             if (txtDebugLog != null)
@@ -176,17 +202,40 @@ namespace Tetra.Voice.UI
             }
         }
 
-        private bool CheckAndRequestMicrophone()
+        private void RequestMicrophonePermission(System.Action onSuccess)
         {
 #if UNITY_ANDROID
             if (!Permission.HasUserAuthorizedPermission(Permission.Microphone))
             {
                 PrintLogToUI("Requesting Mic Permission...");
-                Permission.RequestUserPermission(Permission.Microphone);
-                return false;
+
+                var callbacks = new PermissionCallbacks();
+
+                callbacks.PermissionGranted += (permissionName) =>
+                {
+                    PrintLogToUI("Mic Permission Granted!");
+                    onSuccess?.Invoke();
+                };
+
+                callbacks.PermissionDenied += (permissionName) =>
+                {
+                    PrintLogToUI("Mic Permission Denied!");
+                };
+
+                callbacks.PermissionDeniedAndDontAskAgain += (permissionName) =>
+                {
+                    PrintLogToUI("Mic Permission Permanently Denied! Please enable it from settings.");
+                };
+
+                Permission.RequestUserPermission(Permission.Microphone, callbacks);
             }
+            else
+            {
+                onSuccess?.Invoke();
+            }
+#else
+    onSuccess?.Invoke();
 #endif
-            return true;
         }
 
         private void FetchActiveVoiceRooms()
@@ -256,22 +305,10 @@ namespace Tetra.Voice.UI
         // ==========================================
         private void OnJoinRoomClicked(string roomId)
         {
-            // ۱. بررسی اشتراک
-            if (!GoldenPathManager.Instance.IsPremium)
+            RequestMicrophonePermission(() =>
             {
-                PrintLogToUI("Premium Required to Join Voice Chat!");
-                ShowPremiumPanel();
-                return; // متوقف کردن پروسه
-            }
-
-            // ۲. بررسی میکروفون و ادامه
-            if (!CheckAndRequestMicrophone())
-            {
-                PrintLogToUI("Please allow Microphone access and click again.");
-                return;
-            }
-
-            VoiceChatManager.Instance.ConnectToRoom(roomId);
+                VoiceChatManager.Instance.ConnectToRoom(roomId);
+            });
         }
 
         // ==========================================
@@ -279,45 +316,40 @@ namespace Tetra.Voice.UI
         // ==========================================
         private void OnCreateRoomClicked()
         {
-            // ۱. بررسی اشتراک
             if (!GoldenPathManager.Instance.IsPremium)
             {
                 PrintLogToUI("Premium Required to Create Voice Chat!");
                 ShowPremiumPanel();
-                return; // متوقف کردن پروسه
-            }
-
-            // ۲. بررسی میکروفون و ادامه
-            if (!CheckAndRequestMicrophone())
-            {
-                PrintLogToUI("Please allow Microphone access and click again.");
                 return;
             }
 
-            Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
-            if (entity == null) return;
-
-            btnCreateVoiceChat.interactable = false;
-            PrintLogToUI("Creating Room on Tetra Server...");
-
-            entity.RPC("CreateVoiceRoom", (RPCCallBack cb) =>
+            RequestMicrophonePermission(() =>
             {
-                btnCreateVoiceChat.interactable = true;
+                Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
+                if (entity == null) return;
 
-                if (cb.Success)
+                btnCreateVoiceChat.interactable = false;
+                PrintLogToUI("Creating Room on Tetra Server...");
+
+                entity.RPC("CreateVoiceRoom", (RPCCallBack cb) =>
                 {
-                    string newRoomId = cb.Value;
-                    PrintLogToUI($"Room {newRoomId} created. Connecting...");
-                    VoiceChatManager.Instance.ConnectToRoom(newRoomId);
-                }
-                else
-                {
-                    PrintLogToUI($"Create Room Failed: {cb.Error}");
-                    if (cb.Error.Contains("دارید"))
+                    btnCreateVoiceChat.interactable = true;
+
+                    if (cb.Success)
                     {
-                        PrintLogToUI("You already have an active room!");
+                        string newRoomId = cb.Value;
+                        PrintLogToUI($"Room {newRoomId} created. Connecting...");
+                        VoiceChatManager.Instance.ConnectToRoom(newRoomId);
                     }
-                }
+                    else
+                    {
+                        PrintLogToUI($"Create Room Failed: {cb.Error}");
+                        if (cb.Error.Contains("دارید"))
+                        {
+                            PrintLogToUI("You already have an active room!");
+                        }
+                    }
+                });
             });
         }
 
