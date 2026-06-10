@@ -9,6 +9,8 @@ namespace Tetra.Voice
 {
     public class VoiceChatManager : MonoBehaviour
     {
+        private bool isConnectionInProgress = false;
+
         public static VoiceChatManager Instance { get; private set; }
 
         private const string ENTITY_GROUP = "GameSetup";
@@ -54,8 +56,13 @@ namespace Tetra.Voice
             LogToUI("[Warning] Editor Mode: Native LiveKit won't execute.");
             return;
 #endif
-            if (CurrentState == VoiceConnectionState.Connected || CurrentState == VoiceConnectionState.ConnectingToTetra)
+            if (isConnectionInProgress || CurrentState == VoiceConnectionState.Connected || CurrentState == VoiceConnectionState.ConnectingToTetra)
+            {
+                LogToUI("Connection already in progress or already connected.");
                 return;
+            }
+
+            isConnectionInProgress = true;
 
             if (!TetraServer.IsOnline)
             {
@@ -72,6 +79,7 @@ namespace Tetra.Voice
 
         public void Disconnect()
         {
+            isConnectionInProgress = false;
             if (CurrentState == VoiceConnectionState.Disconnected) return;
 
             LogToUI("Disconnecting from LiveKit...");
@@ -82,15 +90,16 @@ namespace Tetra.Voice
             }
 
             Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
-            if (entity != null)
+            if (entity != null && !string.IsNullOrEmpty(CurrentRoomName))
             {
-                entity.RPC("CloseVoiceRoom", (RPCCallBack cb) =>
+                // اطلاع به سرور که کاربر از اتاق خارج شده (بدون حذف اتاق)
+                entity.RPC("LeaveVoiceRoom", (RPCCallBack cb) =>
                 {
                     if (cb.Success)
-                    {
-                        LogToUI("Server notified: Voice room closed.");
-                    }
-                });
+                        LogToUI("Server notified: left voice room.");
+                    else
+                        LogToUI($"LeaveVoiceRoom failed: {cb.Error}");
+                }, CurrentRoomName);
             }
 
             SetState(VoiceConnectionState.Disconnected);
@@ -124,6 +133,7 @@ namespace Tetra.Voice
             if (!cb.Success)
             {
                 ReportError($"Tetra RPC Failed: {cb.Error}");
+                isConnectionInProgress = false;
                 return;
             }
 
@@ -139,10 +149,22 @@ namespace Tetra.Voice
                 if (string.IsNullOrEmpty(dynamicServerUrl))
                 {
                     ReportError("LiveKit Server URL is missing in Tetra!");
+                    isConnectionInProgress = false;
                     return;
                 }
 
                 ConnectToLiveKitNative(dynamicServerUrl, token);
+
+                if (!string.IsNullOrEmpty(CurrentRoomName))
+                {
+                    entity?.RPC("JoinVoiceRoom", (RPCCallBack joinCb) =>
+                    {
+                        if (!joinCb.Success)
+                            LogToUI($"JoinVoiceRoom failed: {joinCb.Error}");
+                        else
+                            LogToUI("Server notified: joined voice room.");
+                    }, CurrentRoomName);
+                }
             }
             catch (Exception ex)
             {
@@ -177,6 +199,7 @@ namespace Tetra.Voice
         private void HandleLiveKitError(string errorMsg)
         {
             ReportError($"SDK Error: {errorMsg}");
+            isConnectionInProgress = false;
         }
 
         private void SetState(VoiceConnectionState newState)

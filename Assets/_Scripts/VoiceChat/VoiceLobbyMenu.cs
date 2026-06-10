@@ -46,6 +46,7 @@ namespace Tetra.Voice.UI
         [SerializeField] private Button btnNukeRooms;
 
         private Coroutine _refreshCoroutine;
+        private Coroutine _activeRoomRefreshCoroutine;
 
         private const string ENTITY_GROUP = "GameSetup";
         private const string ENTITY_NAME = "LiveKit";
@@ -278,7 +279,7 @@ namespace Tetra.Voice.UI
 
                     if (isConnectedToThisRoom && txtActivePlayerCount != null)
                     {
-                        txtActivePlayerCount.text = $"{currentPlayers}/{maxPlayers}";
+                        txtActivePlayerCount.text = currentPlayers.ToString();
                     }
 
                     newItem.Setup(roomId, creatorName, currentPlayers, maxPlayers, isConnectedToAnyRoom, isConnectedToThisRoom, avatarKey, OnJoinRoomClicked);
@@ -359,15 +360,50 @@ namespace Tetra.Voice.UI
             {
                 if (activeRoomPanel != null) activeRoomPanel.SetActive(true);
                 UpdateMicUI(VoiceChatManager.Instance.IsMuted);
+
+                if (_activeRoomRefreshCoroutine != null) StopCoroutine(_activeRoomRefreshCoroutine);
+                _activeRoomRefreshCoroutine = StartCoroutine(RefreshActiveRoomPlayerCount());
             }
             else if (state == VoiceConnectionState.Disconnected || state == VoiceConnectionState.Error)
             {
                 if (activeRoomPanel != null) activeRoomPanel.SetActive(false);
+
+                if (_activeRoomRefreshCoroutine != null)
+                {
+                    StopCoroutine(_activeRoomRefreshCoroutine);
+                    _activeRoomRefreshCoroutine = null;
+                }
             }
 
             if (voicePanel != null && voicePanel.activeInHierarchy)
             {
-                FetchActiveVoiceRooms();
+                FetchActiveVoiceRooms(); // لیست اتاق‌ها را هم به‌روز می‌کند
+            }
+        }
+
+        private System.Collections.IEnumerator RefreshActiveRoomPlayerCount()
+        {
+            while (true)
+            {
+                yield return new WaitForSeconds(2f); // هر ۲ ثانیه
+
+                if (VoiceChatManager.Instance.CurrentState != VoiceConnectionState.Connected || string.IsNullOrEmpty(VoiceChatManager.Instance.CurrentRoomName))
+                    yield break;
+
+                Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
+                if (entity == null) continue;
+
+                entity.RPC("GetRoomPlayerCount", (RPCCallBack cb) =>
+                {
+                    if (cb.Success && txtActivePlayerCount != null)
+                    {
+                        int count = 0;
+                        if (int.TryParse(cb.Value, out count))
+                        {
+                            txtActivePlayerCount.text = $"{count}";
+                        }
+                    }
+                }, VoiceChatManager.Instance.CurrentRoomName);
             }
         }
 
