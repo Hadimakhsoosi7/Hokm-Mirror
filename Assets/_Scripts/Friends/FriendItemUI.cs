@@ -19,6 +19,9 @@ namespace Hokm.UI
         [SerializeField] private ProfileButton profileButton;
         [SerializeField] private AvatarDatabase avatarDatabase;
 
+        [Header("Notification")]
+        [SerializeField] private GameObject unreadDotIndicator; // <--- آبجکت دایره قرمز را اینجا درگ کن
+
         private TetraServer.Friends.Friend friend;
 
         public string AccountId => friend?.Info.AccountId;
@@ -32,6 +35,34 @@ namespace Hokm.UI
                 chatButton.onClick.AddListener(OnChatClicked);
         }
 
+        // عضو شدن در ایونت نوتیفیکیشن
+        private void Start()
+        {
+            if (ChatRoomManager.Instance != null)
+            {
+                ChatRoomManager.Instance.OnUnreadPrivateMessage += HandleUnreadMessage;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (ChatRoomManager.Instance != null)
+            {
+                ChatRoomManager.Instance.OnUnreadPrivateMessage -= HandleUnreadMessage;
+            }
+        }
+
+        // وقتی پیام جدیدی در پس‌زمینه می‌آید
+        private void HandleUnreadMessage(string senderAccountId)
+        {
+            // چک می‌کنیم آیا کسی که پیام داده، همین دوست است؟
+            if (friend != null && friend.Info.AccountId == senderAccountId)
+            {
+                if (unreadDotIndicator != null)
+                    unreadDotIndicator.SetActive(true);
+            }
+        }
+
         private void OnChatClicked()
         {
             if (friend == null) return;
@@ -39,6 +70,14 @@ namespace Hokm.UI
             Sprite avatarSprite = null;
             if (avatarImage != null)
                 avatarSprite = avatarImage.sprite;
+
+            // خاموش کردن دایره قرمزِ این دوست
+            if (unreadDotIndicator != null)
+                unreadDotIndicator.SetActive(false);
+
+            // اطلاع به منیجر که پیام این شخص خوانده شد
+            if (ChatRoomManager.Instance != null)
+                ChatRoomManager.Instance.MarkAsRead(friend.Info.AccountId);
 
             ChatRoomUI.Instance.OpenPrivateChat(
                 friend.Info.AccountId,
@@ -51,36 +90,35 @@ namespace Hokm.UI
         {
             friend = friendData;
 
-            // بررسی امن برای تکست نام
             if (nameText != null)
                 nameText.text = friend.Info.Nickname;
 
             if (onlineIndicator != null)
                 onlineIndicator.SetActive(friend.Info.IsOnline);
 
-            // لود آواتار
             SetAvatarFromAccountInfo(friend.Info);
-
-            // خواندن و نمایش سطح (Level)
-            SetLevelFromAccountInfo(friend.Info); // <--- این خط اضافه شد
+            SetLevelFromAccountInfo(friend.Info);
 
             if (profileButton != null)
                 profileButton.SetFriend(friend);
+
+            // وقتی لیست دوستان باز می‌شود، چک می‌کنیم آیا از قبل پیام نخوانده‌ای از این شخص داریم یا نه
+            if (unreadDotIndicator != null && ChatRoomManager.Instance != null)
+            {
+                bool hasUnread = ChatRoomManager.Instance.UnreadSenders.Contains(friend.Info.AccountId);
+                unreadDotIndicator.SetActive(hasUnread);
+            }
         }
 
         private void SetLevelFromAccountInfo(TetraServer.AccountInfo info)
         {
-            // اگر تکست لول ست نشده بود، نیازی به پردازش نیست
             if (levelText == null || info?.Avatar == null) return;
 
             int level = 1;
 
             try
             {
-                // خواندن XP از گروه Stats که خودمان ساخته بودیم
                 int xp = info.Avatar["Stats"]["XP"].asIntDef(0);
-
-                // تبدیل XP به سطح با متد ProgressManager
                 level = ProgressManager.GetLevelFromTotalXP(xp);
             }
             catch (Exception e)
@@ -88,7 +126,6 @@ namespace Hokm.UI
                 Debug.LogWarning($"[FriendItemUI] Could not read XP for level: {e.Message}");
             }
 
-            // نمایش سطح در رابط کاربری
             levelText.text = level.ToString();
         }
 
@@ -97,8 +134,6 @@ namespace Hokm.UI
             if (onlineIndicator != null)
                 onlineIndicator.SetActive(isOnline);
         }
-
-        // ======================== Avatar ========================
 
         private void SetAvatarFromAccountInfo(TetraServer.AccountInfo info)
         {
@@ -110,7 +145,6 @@ namespace Hokm.UI
         {
             if (avatarData == null) return;
 
-            // خواندن فرمت جدید و استانداردی که ساختیم (از گروه Appearance)
             string avatarKey = avatarData["Appearance"]["Selected"].asString;
 
             if (!string.IsNullOrEmpty(avatarKey))
@@ -127,8 +161,6 @@ namespace Hokm.UI
             if (sprite != null)
                 avatarImage.sprite = sprite;
         }
-
-        // ======================== Remove Friend ========================
 
         private void OnRemoveClicked()
         {

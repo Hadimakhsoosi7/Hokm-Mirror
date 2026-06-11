@@ -9,6 +9,9 @@ public class ChatRoomUI : MonoBehaviour
 {
     public static ChatRoomUI Instance { get; private set; }
 
+    [Header("Notification - Red Dot")]
+    [SerializeField] private GameObject mainChatRedDot;
+
     [Header("Global Chat Panel")]
     [SerializeField] private GameObject globalChatPanel;
     [SerializeField] private ChatScrollerController globalAdapter;
@@ -63,6 +66,8 @@ public class ChatRoomUI : MonoBehaviour
             ChatRoomManager.Instance.OnJoined += OnRoomJoined;
             ChatRoomManager.Instance.OnLeft += OnRoomLeft;
 
+            ChatRoomManager.Instance.OnUnreadPrivateMessage += HandleUnreadPrivateMessage;
+
             if (ChatRoomManager.Instance.IsConnected)
             {
                 OnRoomJoined();
@@ -71,6 +76,8 @@ public class ChatRoomUI : MonoBehaviour
 
         globalChatPanel?.SetActive(false);
         privateChatPanel?.SetActive(false);
+
+        UpdateRedDot(false);
     }
 
     void OnDestroy()
@@ -80,6 +87,8 @@ public class ChatRoomUI : MonoBehaviour
             ChatRoomManager.Instance.OnMessageReceived -= OnNewMessage;
             ChatRoomManager.Instance.OnJoined -= OnRoomJoined;
             ChatRoomManager.Instance.OnLeft -= OnRoomLeft;
+
+            ChatRoomManager.Instance.OnUnreadPrivateMessage -= HandleUnreadPrivateMessage;
         }
     }
 
@@ -209,6 +218,8 @@ public class ChatRoomUI : MonoBehaviour
         if (privateHeaderAvatar != null && targetAvatar != null)
             privateHeaderAvatar.sprite = targetAvatar;
 
+        UpdateRedDot(false);
+
         ChatRoomManager.Instance.JoinPrivateChat(targetAccountId);
     }
 
@@ -227,6 +238,19 @@ public class ChatRoomUI : MonoBehaviour
         else
         {
             panel.SetActive(false);
+        }
+    }
+
+    private void HandleUnreadPrivateMessage(string senderAccountId)
+    {
+        UpdateRedDot(true); // دایره اصلی منو روشن می‌شود
+    }
+
+    public void UpdateRedDot(bool hasUnreadMessages)
+    {
+        if (mainChatRedDot != null)
+        {
+            mainChatRedDot.SetActive(hasUnreadMessages);
         }
     }
 }
