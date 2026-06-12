@@ -537,23 +537,31 @@ public class CardDealAnimator : MonoBehaviour
         foreach (var cv in _handCards[playerIndex].Where(c => c != null))
         {
             bool canPlay = isMyTurn && _playableCardIds.Contains(cv.Card.Id);
-            cv.SetPlayable(canPlay);
+
+            bool showAsDisabled = isMyTurn && !_playableCardIds.Contains(cv.Card.Id);
+
+            cv.SetPlayable(!showAsDisabled);
 
             var interaction = cv.GetComponent<CardInteraction>();
             if (interaction != null)
             {
                 interaction.SetPlayable(canPlay);
+
+                var img = cv.GetComponent<UnityEngine.UI.Image>();
+                if (img != null)
+                    img.color = showAsDisabled ? new Color(0.6f, 0.6f, 0.6f, 1f) : Color.white;
+
                 if (!isMyTurn && interaction.IsSelected) interaction.Deselect();
             }
             else
             {
                 var img = cv.GetComponent<UnityEngine.UI.Image>();
-                if (img != null) img.color = canPlay ? Color.white : new Color(0.6f, 0.6f, 0.6f, 1f);
+                if (img != null)
+                    img.color = showAsDisabled ? new Color(0.6f, 0.6f, 0.6f, 1f) : Color.white;
             }
         }
         RepositionHand(playerIndex, false);
     }
-
     public void ReorderHand(int playerIndex, List<Card> sortedCards, bool isCatchingUp = false)
     {
         if (isCatchingUp && _dynamicDeckVisual != null)
@@ -563,7 +571,6 @@ public class CardDealAnimator : MonoBehaviour
             _dynamicDeckVisual = null;
             _dealtCardsCounter = 0;
         }
-        // ۱. فیلتر کردن قطعی ارجاعات مرده و نال برای جلوگیری از کرش خطوط بعدی
         var hand = _handCards[playerIndex].Where(cv => cv != null && cv.gameObject != null && cv.Card != null).ToList();
 
         if (playerIndex == _localPlayerIndex)
@@ -574,7 +581,6 @@ public class CardDealAnimator : MonoBehaviour
 
         var sorted = sortedCards.Select(card =>
         {
-            // جستجوی امن با چک کردن نال بودن کامپوننت‌ها
             int idx = hand.FindIndex(cv => cv != null && cv.Card != null && cv.Card.Id == card.Id);
             if (idx != -1)
             {
@@ -583,7 +589,6 @@ public class CardDealAnimator : MonoBehaviour
                 return cv;
             }
 
-            // جستجوی امن روی میز با استفاده از عملگر null-conditional برای جلوگیری از کرش کچ‌آپ
             var tableObj = _tableCards.FirstOrDefault(tc => tc != null && tc.GetComponent<CardView>()?.Card?.Id == card.Id);
             if (tableObj != null)
             {
@@ -601,7 +606,6 @@ public class CardDealAnimator : MonoBehaviour
             return null;
         }).Where(cv => cv != null).ToList();
 
-        // ۲. حالا که متد کرش نمی‌کند، این بخش با موفقیت تمام کارت‌های اضافی دست‌های قبل را نابود می‌کند
         foreach (var extraCard in hand.Where(c => c != null && c.gameObject != null))
         {
             LeanTween.cancel(extraCard.gameObject);
