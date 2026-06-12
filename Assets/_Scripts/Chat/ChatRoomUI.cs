@@ -90,9 +90,10 @@ public class ChatRoomUI : MonoBehaviour
 
         globalChatPanel?.SetActive(false);
         privateChatPanel?.SetActive(false);
-        matchChatPanel?.SetActive(false); // NEW: مخفی کردن اولیه پنل مچ
+        matchChatPanel?.SetActive(false); 
 
-        UpdateRedDot(false);
+        bool hasUnread = ChatRoomManager.Instance != null && ChatRoomManager.Instance.UnreadSenders.Count > 0;
+        UpdateRedDot(hasUnread);
     }
 
     void OnDestroy()

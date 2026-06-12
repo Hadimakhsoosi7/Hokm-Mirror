@@ -84,6 +84,9 @@ public class ChatRoomManager : MonoBehaviour
     {
         if (string.IsNullOrEmpty(TetraServer.AccountId)) return;
 
+        // ۱. ابتدا لیست پیام‌های نخوانده از جلسات قبلی بازی را لود می‌کنیم
+        LoadUnreadSenders();
+
         string myNotifId = $"notif_{TetraServer.AccountId}";
 
         TetraServer.ChatRoom.Join(myNotifId, (result) =>
@@ -92,6 +95,27 @@ public class ChatRoomManager : MonoBehaviour
             {
                 notifRoom = result.Item;
                 notifRoom.OnNewMessage += HandleNotifMessage;
+
+                if (notifRoom.messages != null)
+                {
+                    int lastProcessedCount = PlayerPrefs.GetInt("Chat_NotifProcessedCount", 0);
+                    int currentMessageCount = notifRoom.messages.Count;
+
+                    if (currentMessageCount < lastProcessedCount)
+                    {
+                        lastProcessedCount = 0;
+                    }
+
+                    for (int i = lastProcessedCount; i < currentMessageCount; i++)
+                    {
+                        var msg = notifRoom.messages[i];
+                        HandleNotifMessage(notifRoom, msg);
+                    }
+
+                    PlayerPrefs.SetInt("Chat_NotifProcessedCount", currentMessageCount);
+                    PlayerPrefs.Save();
+                }
+
                 Debug.Log("Connected to Notification Channel.");
             }
         });
@@ -99,10 +123,13 @@ public class ChatRoomManager : MonoBehaviour
 
     private void HandleNotifMessage(TetraServer.ChatRoom room, TetraServer.ChatRoom.Message message)
     {
-        Debug.Log($"[Chat-Notif] Turning on the RED DOT for {message.User.AccountId}!");
-        UnreadSenders.Add(message.User.AccountId);
-
+        if (message.User == null) return;
         if (message.User.AccountId == TetraServer.AccountId) return;
+
+        Debug.Log($"[Chat-Notif] Turning on the RED DOT for {message.User.AccountId}!");
+
+        UnreadSenders.Add(message.User.AccountId);
+        SaveUnreadSenders(); // <-- ذخیره وضعیت جدید فرستنده‌ها
 
         string expectedPv1 = $"pv_{TetraServer.AccountId}_{message.User.AccountId}";
         string expectedPv2 = $"pv_{message.User.AccountId}_{TetraServer.AccountId}";
@@ -119,6 +146,7 @@ public class ChatRoomManager : MonoBehaviour
         if (UnreadSenders.Contains(accountId))
         {
             UnreadSenders.Remove(accountId);
+            SaveUnreadSenders(); // <-- ذخیره وضعیت بعد از خوانده شدن چت
         }
     }
 
@@ -274,5 +302,27 @@ public class ChatRoomManager : MonoBehaviour
     {
         OnlineCount = chatRoom.Onlines;
         OnOnlineCountChanged?.Invoke(OnlineCount);
+    }
+
+    private void SaveUnreadSenders()
+    {
+        string data = string.Join(",", UnreadSenders);
+        PlayerPrefs.SetString("Chat_UnreadSenders", data);
+        PlayerPrefs.Save();
+    }
+
+    private void LoadUnreadSenders()
+    {
+        UnreadSenders.Clear();
+        string data = PlayerPrefs.GetString("Chat_UnreadSenders", "");
+        if (!string.IsNullOrEmpty(data))
+        {
+            string[] accounts = data.Split(',');
+            foreach (var acc in accounts)
+            {
+                if (!string.IsNullOrEmpty(acc))
+                    UnreadSenders.Add(acc);
+            }
+        }
     }
 }
