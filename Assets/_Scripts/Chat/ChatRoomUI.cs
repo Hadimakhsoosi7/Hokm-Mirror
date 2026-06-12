@@ -32,6 +32,14 @@ public class ChatRoomUI : MonoBehaviour
     [SerializeField] private Image privateHeaderAvatar;
     [SerializeField] private TextMeshProUGUI privateHeaderUsername;
 
+    // NEW: متغیرهای اختصاصی برای پنل چت بعد از بازی
+    [Header("Match Chat Panel (End Game)")]
+    [SerializeField] private GameObject matchChatPanel;
+    [SerializeField] private ChatScrollerController matchAdapter;
+    [SerializeField] private Button closeMatchBtn;
+    [SerializeField] private MobileInputField matchMessageInput;
+    [SerializeField] private Button matchSendButton;
+
     private Coroutine sendTimeoutCoroutine;
 
     void Awake()
@@ -57,8 +65,14 @@ public class ChatRoomUI : MonoBehaviour
         if (closeGlobalBtn != null) closeGlobalBtn.onClick.AddListener(CloseChatUI);
         if (closePrivateBtn != null) closePrivateBtn.onClick.AddListener(CloseChatUI);
 
-        if (globalSendButton != null) globalSendButton.onClick.AddListener(() => OnSendClicked(false));
-        if (privateSendButton != null) privateSendButton.onClick.AddListener(() => OnSendClicked(true));
+        // NEW: بایند کردن دکمه بستن چت مچ
+        if (closeMatchBtn != null) closeMatchBtn.onClick.AddListener(CloseChatUI);
+
+        if (globalSendButton != null) globalSendButton.onClick.AddListener(() => OnSendClicked(globalMessageInput, globalSendButton));
+        if (privateSendButton != null) privateSendButton.onClick.AddListener(() => OnSendClicked(privateMessageInput, privateSendButton));
+
+        // NEW: بایند کردن دکمه ارسال پیام در چت مچ
+        if (matchSendButton != null) matchSendButton.onClick.AddListener(() => OnSendClicked(matchMessageInput, matchSendButton));
 
         if (ChatRoomManager.Instance != null)
         {
@@ -76,6 +90,7 @@ public class ChatRoomUI : MonoBehaviour
 
         globalChatPanel?.SetActive(false);
         privateChatPanel?.SetActive(false);
+        matchChatPanel?.SetActive(false); // NEW: مخفی کردن اولیه پنل مچ
 
         UpdateRedDot(false);
     }
@@ -104,6 +119,7 @@ public class ChatRoomUI : MonoBehaviour
     {
         ClosePanelWithAnimation(globalChatPanel);
         ClosePanelWithAnimation(privateChatPanel);
+        ClosePanelWithAnimation(matchChatPanel); // NEW: بستن پنل مچ
 
         if (openGlobalBtn != null)
         {
@@ -128,6 +144,7 @@ public class ChatRoomUI : MonoBehaviour
     {
         if (globalAdapter != null) globalAdapter.SetMessages(new System.Collections.Generic.List<TetraServer.ChatRoom.Message>());
         if (privateAdapter != null) privateAdapter.SetMessages(new System.Collections.Generic.List<TetraServer.ChatRoom.Message>());
+        if (matchAdapter != null) matchAdapter.SetMessages(new System.Collections.Generic.List<TetraServer.ChatRoom.Message>()); // NEW: ریست کردن اسکرولر مچ
     }
 
     private void OnRoomJoined()
@@ -135,15 +152,22 @@ public class ChatRoomUI : MonoBehaviour
         if (ChatRoomManager.Instance == null) return;
 
         bool isPV = ChatRoomManager.Instance.IsPrivateChat;
+        bool isMatch = ChatRoomManager.Instance.IsMatchChat; // NEW: چک کردن نوع چت
+
+        ClosePanelWithAnimation(globalChatPanel);
+        ClosePanelWithAnimation(privateChatPanel);
+        ClosePanelWithAnimation(matchChatPanel); // NEW: مخفی کردن همه
 
         if (isPV)
         {
-            ClosePanelWithAnimation(globalChatPanel);
             if (privateChatPanel != null) privateChatPanel.SetActive(true);
+        }
+        else if (isMatch) // NEW: نمایش پنل مچ
+        {
+            if (matchChatPanel != null) matchChatPanel.SetActive(true);
         }
         else
         {
-            ClosePanelWithAnimation(privateChatPanel);
             if (globalChatPanel != null) globalChatPanel.SetActive(true);
         }
 
@@ -163,15 +187,15 @@ public class ChatRoomUI : MonoBehaviour
 
         if (ChatRoomManager.Instance.IsPrivateChat)
             privateAdapter?.SetMessages(messagesCopy);
+        else if (ChatRoomManager.Instance.IsMatchChat) // NEW: آپدیت کردن لیست پیام‌های مچ
+            matchAdapter?.SetMessages(messagesCopy);
         else
             globalAdapter?.SetMessages(messagesCopy);
     }
 
-    private void OnSendClicked(bool isPrivate)
+    // NEW: ریفکتور کوچک برای پشتیبانی راحت از هر ۳ اینپوت فیلد
+    private void OnSendClicked(MobileInputField activeInput, Button activeSendBtn)
     {
-        MobileInputField activeInput = isPrivate ? privateMessageInput : globalMessageInput;
-        Button activeSendBtn = isPrivate ? privateSendButton : globalSendButton;
-
         if (activeInput == null || activeSendBtn == null) return;
 
         string text = activeInput.Text.Trim();
@@ -207,20 +231,21 @@ public class ChatRoomUI : MonoBehaviour
 
     public void OpenPrivateChat(string targetAccountId, string targetUsername, Sprite targetAvatar = null)
     {
-        if (openGlobalBtn != null)
-        {
-            openGlobalBtn.interactable = false;
-        }
+        if (openGlobalBtn != null) openGlobalBtn.interactable = false;
 
-        if (privateHeaderUsername != null)
-            privateHeaderUsername.text = targetUsername;
-
-        if (privateHeaderAvatar != null && targetAvatar != null)
-            privateHeaderAvatar.sprite = targetAvatar;
+        if (privateHeaderUsername != null) privateHeaderUsername.text = targetUsername;
+        if (privateHeaderAvatar != null && targetAvatar != null) privateHeaderAvatar.sprite = targetAvatar;
 
         UpdateRedDot(false);
 
         ChatRoomManager.Instance.JoinPrivateChat(targetAccountId);
+    }
+
+    // NEW: متد اصلی برای باز کردن چت روم پایان بازی
+    public void OpenMatchChat(string matchId)
+    {
+        UpdateRedDot(false);
+        ChatRoomManager.Instance.JoinMatchChat(matchId);
     }
 
     private void ClosePanelWithAnimation(GameObject panel)
@@ -243,7 +268,7 @@ public class ChatRoomUI : MonoBehaviour
 
     private void HandleUnreadPrivateMessage(string senderAccountId)
     {
-        UpdateRedDot(true); // دایره اصلی منو روشن می‌شود
+        UpdateRedDot(true);
     }
 
     public void UpdateRedDot(bool hasUnreadMessages)

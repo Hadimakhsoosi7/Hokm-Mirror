@@ -22,20 +22,21 @@ public class ChatRoomManager : MonoBehaviour
 
     public TetraServer.ChatRoom CurrentRoom { get; private set; }
 
-    // روم اختصاصی بک‌گراند که همیشه به آن متصلیم تا بفهمیم کی به ما پیام داده
     private TetraServer.ChatRoom notifRoom;
 
     public List<TetraServer.ChatRoom.Message> Messages { get; private set; } = new List<TetraServer.ChatRoom.Message>();
     public int OnlineCount { get; private set; }
     public bool IsConnected => CurrentRoom != null;
-    public bool IsPrivateChat => CurrentRoom != null && CurrentRoom.Id != globalRoomId;
+    public bool IsPrivateChat => CurrentRoom != null && CurrentRoom.Id != globalRoomId && !CurrentRoom.Id.StartsWith("match_");
+
+    // NEW: پراپرتی جدید برای تشخیص روم پایان بازی
+    public bool IsMatchChat => CurrentRoom != null && CurrentRoom.Id.StartsWith("match_");
 
     public event Action<TetraServer.ChatRoom.Message> OnMessageReceived;
     public event Action<int> OnOnlineCountChanged;
     public event Action OnJoined;
     public event Action OnLeft;
 
-    // ایونت جدید برای روشن کردن دایره قرمز
     public event Action<string> OnUnreadPrivateMessage;
     public HashSet<string> UnreadSenders { get; private set; } = new HashSet<string>();
 
@@ -56,19 +57,15 @@ public class ChatRoomManager : MonoBehaviour
 
     void Start()
     {
-        // اجرای سیستم انتظار برای لاگین شدن
         StartCoroutine(WaitAndConnectToNotifChannel());
     }
 
     private System.Collections.IEnumerator WaitAndConnectToNotifChannel()
     {
-        // تا زمانی که آیدی کاربر خالی است (یعنی هنوز لاگین نکرده)، صبر کن
         while (string.IsNullOrEmpty(TetraServer.AccountId))
         {
-            yield return new WaitForSeconds(1f); // هر ۱ ثانیه چک می‌کند
+            yield return new WaitForSeconds(1f);
         }
-
-        // وقتی از حلقه خارج شد، یعنی کاربر با موفقیت لاگین کرده است
         ConnectToNotificationChannel();
     }
 
@@ -76,7 +73,6 @@ public class ChatRoomManager : MonoBehaviour
     {
         LeaveRoom();
 
-        // خروج از روم نوتیفیکیشن در زمان بسته شدن بازی
         if (notifRoom != null)
         {
             notifRoom.OnNewMessage -= HandleNotifMessage;
@@ -84,10 +80,6 @@ public class ChatRoomManager : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// **مهم:** این متد را بعد از لاگین موفقیت‌آمیز بازیکن در تترا (وقتی AccountId مقدار گرفت) صدا بزن.
-    /// این کار باعث می‌شود بازیکن همیشه گوش‌به‌زنگ پیام‌های جدید باشد.
-    /// </summary>
     public void ConnectToNotificationChannel()
     {
         if (string.IsNullOrEmpty(TetraServer.AccountId)) return;
@@ -116,11 +108,9 @@ public class ChatRoomManager : MonoBehaviour
         string expectedPv2 = $"pv_{message.User.AccountId}_{TetraServer.AccountId}";
 
         bool isInCurrentChat = CurrentRoom != null && (CurrentRoom.Id == expectedPv1 || CurrentRoom.Id == expectedPv2);
-        Debug.Log($"[Chat-Notif] Are we already in PV chat with them? {isInCurrentChat}");
 
         if (isInCurrentChat) return;
 
-        Debug.Log($"[Chat-Notif] Turning on the RED DOT!");
         OnUnreadPrivateMessage?.Invoke(message.User.AccountId);
     }
 
@@ -186,6 +176,14 @@ public class ChatRoomManager : MonoBehaviour
         JoinRoom(globalRoomId);
     }
 
+    // NEW: متد جوین شدن به چت بعد از بازی
+    public void JoinMatchChat(string matchId)
+    {
+        // مطمئن می‌شویم پیشوند match_ را دارد
+        string roomId = matchId.StartsWith("match_") ? matchId : $"match_{matchId}";
+        JoinRoom(roomId);
+    }
+
     public void LeaveRoom(Action onComplete = null)
     {
         if (!IsConnected)
@@ -238,7 +236,6 @@ public class ChatRoomManager : MonoBehaviour
         });
     }
 
-    // متد جدید برای تلنگر زدن به روم نوتیفیکیشن طرف مقابل
     private void SendPingToUser(string targetAccountId)
     {
         string targetNotifId = $"notif_{targetAccountId}";
@@ -247,10 +244,8 @@ public class ChatRoomManager : MonoBehaviour
         {
             if (res.Success)
             {
-                // یک پیام ساده می‌فرستیم که طرف مقابل متوجه شود
                 res.Item.SendMessage("ping", "new_pv_msg", (sendRes) =>
                 {
-                    // سریع از روم نوتیفیکیشن او خارج می‌شویم که حافظه اشغال نشود
                     res.Item.Leave(null);
                 });
             }

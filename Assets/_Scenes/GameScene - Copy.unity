@@ -16339,6 +16339,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b5975688226ab6c40873c5dde78f56a1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HokmUIManager
+  matchVoiceController: {fileID: 0}
   session: {fileID: 14935752}
   cardSpriteData: {fileID: 11400000, guid: 126edf120cfad2a4391b183e404857b4, type: 2}
   cardPrefab: {fileID: 6375131714136882997, guid: 9f8b52f11f2d27b479dd4dbd82276e4b, type: 3}
@@ -30166,6 +30167,66 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1537961332}
   m_CullTransparentMesh: 1
+--- !u!1 &1551939516
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1551939517}
+  - component: {fileID: 1551939518}
+  m_Layer: 0
+  m_Name: MatchVoiceController
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1551939517
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1551939516}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1873227350}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1551939518
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1551939516}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 214863fcdc2d6f94eb495c1c77177583, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MatchVoiceController
+  eskenasCost: 5
+  freeTimeSeconds: 60
+  preJoinPanel: {fileID: 0}
+  btnJoinVoice: {fileID: 0}
+  voiceControlsPanel: {fileID: 0}
+  btnLeaveVoice: {fileID: 0}
+  btnToggleMic: {fileID: 0}
+  imgMicIcon: {fileID: 0}
+  micOnSprite: {fileID: 0}
+  micOffSprite: {fileID: 0}
+  txtTimer: {fileID: 0}
+  paywallPanel: {fileID: 0}
+  btnPayEskenas: {fileID: 0}
+  btnCancelPay: {fileID: 0}
+  entityGroup: Manager
+  entityName: MatchEconomy
 --- !u!1 &1553480164
 GameObject:
   m_ObjectHideFlags: 0
@@ -36349,6 +36410,7 @@ Transform:
   - {fileID: 1345720355}
   - {fileID: 638290859}
   - {fileID: 766688578}
+  - {fileID: 1551939517}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1873604064

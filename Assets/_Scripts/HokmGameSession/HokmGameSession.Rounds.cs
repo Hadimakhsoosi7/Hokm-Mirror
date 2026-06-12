@@ -354,6 +354,15 @@ public partial class HokmGameSession
 
         OnMatchOver?.Invoke(winnerTeam);
 
+        // ۱. دریافت آیدی چت از دیتای همگام‌سازی شده با سرور
+        string chatRoomId = ClientFlexData["MatchInfo"]["ChatRoomId"].asString;
+
+        // ۲. باز کردن پنل چت با این آیدی (یا ذخیره آن برای نمایش در پنل نتایج)
+        if (!string.IsNullOrEmpty(chatRoomId))
+        {
+            ChatRoomUI.Instance.OpenMatchChat($"match_{chatRoomId}");
+        }
+
         FinishInfo finishInfo = new FinishInfo();
 
         foreach (var team in Teams)

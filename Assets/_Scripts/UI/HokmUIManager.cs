@@ -8,6 +8,9 @@ using UnityEngine.UI;
 
 public class HokmUIManager : MonoBehaviour
 {
+    [Header("End Game Voice Chat")]
+    public MatchVoiceController matchVoiceController;
+
     [Header("Session Object")]
     public HokmGameSession session;
 

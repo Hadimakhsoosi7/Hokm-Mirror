@@ -28,7 +28,6 @@ public class MatchResultUILogic
     {
         session.OnMatchOver -= HandleMatchOver;
 
-        // 🟢 پاک کردن لیسنرِ دکمه‌های برگشت به منو
         if (ui.backToMenuButtons != null)
         {
             foreach (var btn in ui.backToMenuButtons)
@@ -73,6 +72,17 @@ public class MatchResultUILogic
                 if (ui.loseTrophyText != null) ui.loseTrophyText.text = $"-{MatchmakingManager.CurrentMode.loseTrophyPenalty}";
             }
         }
+
+        if (ui.matchVoiceController != null)
+        {
+            string sessionId = session.ClientFlexData["MatchInfo"]["ChatRoomId"].asString;
+
+            if (!string.IsNullOrEmpty(sessionId))
+            {
+                ui.matchVoiceController.gameObject.SetActive(true);
+                ui.matchVoiceController.SetupMatchVoice(sessionId);
+            }
+        }
     }
 
     private void SetAvatarsAndNames(UnityEngine.UI.Image[] winAvs, UnityEngine.UI.Image[] loseAvs, TMPro.TextMeshProUGUI[] winNames, TMPro.TextMeshProUGUI[] loseNames, int w1, int w2, int l1, int l2)
@@ -87,6 +97,12 @@ public class MatchResultUILogic
     {
         if (isReturningToMenu) return;
         isReturningToMenu = true;
+
+        if (Tetra.Voice.VoiceChatManager.Instance != null)
+        {
+            Tetra.Voice.VoiceChatManager.Instance.Disconnect();
+        }
+
         bool didIWin = ui.winPanel != null && ui.winPanel.activeSelf;
 
         if (MatchmakingManager.CurrentMode != null)
