@@ -7,6 +7,8 @@ public class CardInteraction : MonoBehaviour,
     IPointerDownHandler, IPointerUpHandler,
     IBeginDragHandler, IDragHandler, IEndDragHandler
 {
+    [SerializeField] private float dragUpOffset = 50f;
+
     [SerializeField] private float selectRiseAmount = 40f;
     [SerializeField] private float selectAnimDuration = 0.15f;
     [SerializeField] private LeanTweenType selectEase = LeanTweenType.easeOutBack;
@@ -186,11 +188,15 @@ public class CardInteraction : MonoBehaviour,
             _canvasGroup.blocksRaycasts = false;
         }
 
-        Vector2 delta = eventData.delta;
-        if (_canvas != null && _canvas.renderMode != RenderMode.ScreenSpaceOverlay)
-            delta /= _canvas.scaleFactor;
-
-        _rt.anchoredPosition += delta;
+        Vector3 worldPointerPos;
+        if (RectTransformUtility.ScreenPointToWorldPointInRectangle(
+            _canvas.transform as RectTransform,
+            eventData.position,
+            eventData.pressEventCamera,
+            out worldPointerPos))
+        {
+            _rt.position = worldPointerPos + _rt.up * dragUpOffset;
+        }
     }
 
     public void OnEndDrag(PointerEventData eventData)
