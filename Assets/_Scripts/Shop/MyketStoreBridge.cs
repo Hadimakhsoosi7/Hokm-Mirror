@@ -287,7 +287,7 @@ public class MyketStoreBridge : MonoBehaviour, IStoreBridge
 
         LogToFile("Calling queryInventory to get SKU details...");
         MyketIAB.queryInventory(new string[]
-        { "gem1", "gem2", "gem3", "gem4", "gem5", "gem6", "bundle1", "bundle2", "bundle3","goldenpath2"});
+        { "gem1", "gem2", "gem3", "gem4", "gem5", "gem6", "bundle1", "bundle2", "bundle3","goldenpath2","booster_bronze", "booster_silver", "booster_gold"});
 
         ProcessPendingOperations();
         SaveStateWithServer();
@@ -519,7 +519,7 @@ public class MyketStoreBridge : MonoBehaviour, IStoreBridge
         restorePurchasesCallback = callback;
         LogToFile("Calling MyketIAB.queryInventory...");
         MyketIAB.queryInventory(new string[]
-        { "gem1", "gem2", "gem3", "gem4", "gem5", "gem6", "bundle1", "bundle2", "bundle3","goldenpath2"});
+        { "gem1", "gem2", "gem3", "gem4", "gem5", "gem6", "bundle1", "bundle2", "bundle3","goldenpath2","booster_bronze", "booster_silver", "booster_gold"});
     }
 
     public string GatewayName() => "myket";

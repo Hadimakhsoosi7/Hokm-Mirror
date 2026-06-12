@@ -232,6 +232,9 @@ public class ShopUIManager : MonoBehaviour
         if (productId == "bundle2") return 16;
         if (productId == "bundle3") return 5;
 
+        if (productId == "booster_silver") return 3;
+        if (productId == "booster_gold") return 10;
+
         return 0;
     }
 
