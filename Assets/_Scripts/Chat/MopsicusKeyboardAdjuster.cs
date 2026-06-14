@@ -2,17 +2,26 @@
 using UnityEngine.UI;
 using UnityEngine.Events;
 using UMI;
+using UnityEngine.SceneManagement;
 
 public class MopsicusKeyboardAdjuster : MonoBehaviour
 {
-    [SerializeField] private MobileInputField chatMobileInput; // ---> اضافه شدن رفرنس اینپوت فیلد <---
+    [SerializeField] private MobileInputField chatMobileInput;
     [SerializeField] private CanvasScaler canvasScaler;
     [SerializeField] private RectTransform footerPanel;
     [SerializeField] private RectTransform scrollView;
 
+    [Header("Animation Settings")]
+    [Tooltip("انیماتور پنل چت را اینجا قرار دهید")]
+    [SerializeField] private Animator chatAnimator; 
+    [Tooltip("اسم دقیق سین گیم‌پلی را اینجا بنویسید (مثلاً Gameplay)")]
+    [SerializeField] private string gameplaySceneName = "Gameplay"; 
+
     [Header("Events")]
-    [Tooltip("این اونت زمانی که کیبورد باز می‌شود اجرا می‌شود. متد پرش به پیام آخر را به این وصل کنید.")]
+    [Tooltip("این اونت زمانی که کیبورد باز می‌شود اجرا می‌شود.")]
     public UnityEvent OnKeyboardOpened;
+    [Tooltip("این اونت زمانی که کیبورد بسته می‌شود اجرا می‌شود.")]
+    public UnityEvent OnKeyboardClosed; 
 
     private float initialFooterY;
     private float initialScrollBottom;
@@ -62,9 +71,22 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
         {
             OnKeyboardOpened?.Invoke();
         }
+        else
+        {
+            OnKeyboardClosed?.Invoke();
+        }
+
+        HandleChatAnimations(isVisible);
     }
 
-    // ---> متد جدید برای بستن دستی کیبورد <---
+    private void HandleChatAnimations(bool isKeyboardVisible)
+    {
+        if (chatAnimator != null && SceneManager.GetActiveScene().name == gameplaySceneName)
+        {
+            chatAnimator.SetBool("IsKeyboardOpen", isKeyboardVisible);
+        }
+    }
+
     public void CloseKeyboard()
     {
         if (chatMobileInput != null)
