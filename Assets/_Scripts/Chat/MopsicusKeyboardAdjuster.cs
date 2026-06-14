@@ -15,7 +15,7 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
     [Tooltip("انیماتور پنل چت را اینجا قرار دهید")]
     [SerializeField] private Animator chatAnimator; 
     [Tooltip("اسم دقیق سین گیم‌پلی را اینجا بنویسید (مثلاً Gameplay)")]
-    [SerializeField] private string gameplaySceneName = "Gameplay"; 
+    [SerializeField] private string gameplaySceneName = "GameScene - Copy"; 
 
     [Header("Events")]
     [Tooltip("این اونت زمانی که کیبورد باز می‌شود اجرا می‌شود.")]
