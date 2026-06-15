@@ -12,16 +12,19 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
     [SerializeField] private RectTransform scrollView;
 
     [Header("Animation Settings")]
-    [Tooltip("انیماتور پنل چت را اینجا قرار دهید")]
-    [SerializeField] private Animator chatAnimator; 
-    [Tooltip("اسم دقیق سین گیم‌پلی را اینجا بنویسید (مثلاً Gameplay)")]
-    [SerializeField] private string gameplaySceneName = "GameScene - Copy"; 
+    [SerializeField] private Animator chatAnimator;
+
+    [SerializeField] private string gameplaySceneName = "GameScene - Copy";
+
+    // NEW: اضافه کردن رفرنس دکمه برای بستن کیبورد
+    [Header("UI Controls")]
+    [SerializeField] private Button closeKeyboardButton;
 
     [Header("Events")]
     [Tooltip("این اونت زمانی که کیبورد باز می‌شود اجرا می‌شود.")]
     public UnityEvent OnKeyboardOpened;
     [Tooltip("این اونت زمانی که کیبورد بسته می‌شود اجرا می‌شود.")]
-    public UnityEvent OnKeyboardClosed; 
+    public UnityEvent OnKeyboardClosed;
 
     private float initialFooterY;
     private float initialScrollBottom;
@@ -35,11 +38,23 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
             initialScrollBottom = scrollView.offsetMin.y;
 
         MobileInput.OnKeyboardAction += OnKeyboardStateChanged;
+
+        // NEW: بایند کردن دکمه به متد بستن کیبورد
+        if (closeKeyboardButton != null)
+        {
+            closeKeyboardButton.onClick.AddListener(CloseKeyboard);
+        }
     }
 
     private void OnDestroy()
     {
         MobileInput.OnKeyboardAction -= OnKeyboardStateChanged;
+
+        // NEW: حذف لیسنر برای جلوگیری از مموری لیک
+        if (closeKeyboardButton != null)
+        {
+            closeKeyboardButton.onClick.RemoveListener(CloseKeyboard);
+        }
     }
 
     private void OnKeyboardStateChanged(bool isVisible, int keyboardHeightPixels)
@@ -77,6 +92,10 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
         }
 
         HandleChatAnimations(isVisible);
+
+        // OPTIONAL: اگر دکمه شما یک پنل نامرئی (Overlay) روی کل صفحه است، 
+        // می‌تونید اینجا فعال/غیرفعالش کنید تا فقط وقتی کیبورد بازه قابل کلیک باشه:
+        // if (closeKeyboardButton != null) closeKeyboardButton.gameObject.SetActive(isVisible);
     }
 
     private void HandleChatAnimations(bool isKeyboardVisible)
@@ -91,6 +110,8 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
     {
         if (chatMobileInput != null)
         {
+            // این خط باعث میشه کیبورد بسته بشه و به صورت خودکار 
+            // ایونت OnKeyboardStateChanged با isVisible = false فراخوانی بشه
             chatMobileInput.SetFocus(false);
         }
     }

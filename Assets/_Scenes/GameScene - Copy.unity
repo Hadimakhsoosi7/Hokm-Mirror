@@ -1252,7 +1252,7 @@ RectTransform:
   m_AnchorMin: {x: 0.12200001, y: 0.17139773}
   m_AnchorMax: {x: 0.878, y: 0.834803}
   m_AnchoredPosition: {x: 0, y: -0.5}
-  m_SizeDelta: {x: -2.0018208, y: 3}
+  m_SizeDelta: {x: -2.1744277, y: 3}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &60053793
 MonoBehaviour:
@@ -10066,7 +10066,7 @@ RectTransform:
   m_AnchorMin: {x: 0.16700001, y: 0.163}
   m_AnchorMax: {x: 0.81354654, y: 0.85300004}
   m_AnchoredPosition: {x: -0.5, y: -1}
-  m_SizeDelta: {x: -16.999985, y: -15.305935}
+  m_SizeDelta: {x: -16.999985, y: -15.335941}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &579020617
 MonoBehaviour:
@@ -11846,6 +11846,7 @@ GameObject:
   - component: {fileID: 665152217}
   - component: {fileID: 665152216}
   - component: {fileID: 665152215}
+  - component: {fileID: 665152218}
   m_Layer: 5
   m_Name: StretchUpBTN
   m_TagString: Untagged
@@ -11925,6 +11926,50 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 665152213}
   m_CullTransparentMesh: 1
+--- !u!114 &665152218
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 665152213}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+  m_Navigation:
+    m_Mode: 3
+    m_WrapAround: 0
+    m_SelectOnUp: {fileID: 0}
+    m_SelectOnDown: {fileID: 0}
+    m_SelectOnLeft: {fileID: 0}
+    m_SelectOnRight: {fileID: 0}
+  m_Transition: 1
+  m_Colors:
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
+    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 1}
+    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_ColorMultiplier: 1
+    m_FadeDuration: 0.1
+  m_SpriteState:
+    m_HighlightedSprite: {fileID: 0}
+    m_PressedSprite: {fileID: 0}
+    m_SelectedSprite: {fileID: 0}
+    m_DisabledSprite: {fileID: 0}
+  m_AnimationTriggers:
+    m_NormalTrigger: Normal
+    m_HighlightedTrigger: Highlighted
+    m_PressedTrigger: Pressed
+    m_SelectedTrigger: Selected
+    m_DisabledTrigger: Disabled
+  m_Interactable: 1
+  m_TargetGraphic: {fileID: 665152216}
+  m_OnClick:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!1 &670166578
 GameObject:
   m_ObjectHideFlags: 0
@@ -12806,7 +12851,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 66.35
+  m_fontSize: 68.65
   m_fontSizeBase: 14
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -14152,7 +14197,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0.000015258789, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &785368018
@@ -17081,8 +17126,7 @@ MonoBehaviour:
   winPanel: {fileID: 805971074}
   losePanel: {fileID: 1089550769}
   backToMenuButtons:
-  - {fileID: 0}
-  - {fileID: 0}
+  - {fileID: 1813877793}
   mainMenuSceneName: Menu
   winPanelWinnerAvatars:
   - {fileID: 1386974115}
@@ -24444,7 +24488,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1233840966
 RectTransform:
   m_ObjectHideFlags: 0
@@ -24452,7 +24496,7 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1233840965}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -24461,12 +24505,12 @@ RectTransform:
   - {fileID: 1377496418}
   - {fileID: 126465781}
   - {fileID: 1933857640}
-  m_Father: {fileID: 1283352305}
+  m_Father: {fileID: 1925791175}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.02972967, y: 0.039636817}
-  m_AnchorMax: {x: 0.9691229, y: 0.18222573}
+  m_AnchorMin: {x: 0.07126203, y: 0.039636817}
+  m_AnchorMax: {x: 0.92841434, y: 0.089159116}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: -0.11743315}
+  m_SizeDelta: {x: 0.00002336502, y: -0.000010497868}
   m_Pivot: {x: 0.5, y: 0}
 --- !u!114 &1233840967
 MonoBehaviour:
@@ -25379,7 +25423,6 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 1
   m_Children:
-  - {fileID: 1233840966}
   - {fileID: 1817830029}
   - {fileID: 1372498507}
   - {fileID: 1625666351}
@@ -28851,7 +28894,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3800430904739931922, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: -0.50001526
+      value: -0.5
       objectReference: {fileID: 0}
     - target: {fileID: 4225704460907811696, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
       propertyPath: m_fontSize
@@ -28915,7 +28958,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7359269810932801393, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: -0.50001526
+      value: -0.5
       objectReference: {fileID: 0}
     - target: {fileID: 7368211163885965138, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
       propertyPath: m_AnchoredPosition.y
@@ -31642,7 +31685,7 @@ GameObject:
   - component: {fileID: 1551939517}
   - component: {fileID: 1551939518}
   m_Layer: 0
-  m_Name: MatchVoiceController
+  m_Name: VoiceChat
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -35732,8 +35775,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.84586865, y: -0.012673181}
   m_AnchorMax: {x: 0.9972777, y: 0.9614004}
-  m_AnchoredPosition: {x: 0, y: 0.0000076293945}
-  m_SizeDelta: {x: 0.1422176, y: 0.0000019073486}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0.1471819, y: 0.0000019073486}
   m_Pivot: {x: 1, y: 0.5}
 --- !u!114 &1752636407
 MonoBehaviour:
@@ -37120,7 +37163,7 @@ MonoBehaviour:
     callback:
       m_PersistentCalls:
         m_Calls:
-        - m_Target: {fileID: 0}
+        - m_Target: {fileID: 2144952685}
           m_TargetAssemblyTypeName: MopsicusKeyboardAdjuster, Assembly-CSharp
           m_MethodName: CloseKeyboard
           m_Mode: 1
@@ -38139,7 +38182,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 63.45
+  m_fontSize: 65.75
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -38555,6 +38598,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 2144952684}
   - {fileID: 14935750}
   - {fileID: 749042151}
   - {fileID: 1345720355}
@@ -39442,8 +39486,9 @@ RectTransform:
   - {fileID: 770871094}
   - {fileID: 805971075}
   - {fileID: 1089550770}
-  - {fileID: 1283352305}
   - {fileID: 1430185493}
+  - {fileID: 1283352305}
+  - {fileID: 1233840966}
   - {fileID: 2035536303}
   - {fileID: 1248180945}
   - {fileID: 5564478}
@@ -44736,6 +44781,128 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2143528493}
   m_CullTransparentMesh: 1
+--- !u!1 &2144952683
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2144952684}
+  - component: {fileID: 2144952687}
+  - component: {fileID: 2144952686}
+  - component: {fileID: 2144952685}
+  m_Layer: 0
+  m_Name: ChatRoom
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2144952684
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2144952683}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1873227350}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2144952685
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2144952683}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb232777b4c2a9840baf3e00e3d6a814, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MopsicusKeyboardAdjuster
+  chatMobileInput: {fileID: 1933857641}
+  canvasScaler: {fileID: 1925791173}
+  footerPanel: {fileID: 1233840966}
+  scrollView: {fileID: 1817830029}
+  chatAnimator: {fileID: 1283352306}
+  gameplaySceneName: GameScene - Copy
+  closeKeyboardButton: {fileID: 665152218}
+  OnKeyboardOpened:
+    m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: 1817830033}
+        m_TargetAssemblyTypeName: ChatScrollerController, Assembly-CSharp
+        m_MethodName: ScrollToBottom
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
+  OnKeyboardClosed:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &2144952686
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2144952683}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50e329ab00bf7f0478b5c69eb669819d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ChatRoomUI
+  mainChatRedDot: {fileID: 0}
+  globalChatPanel: {fileID: 0}
+  globalAdapter: {fileID: 0}
+  openGlobalBtn: {fileID: 0}
+  closeGlobalBtn: {fileID: 0}
+  globalMessageInput: {fileID: 0}
+  globalSendButton: {fileID: 0}
+  privateChatPanel: {fileID: 0}
+  privateAdapter: {fileID: 0}
+  privateHeaderTitle: {fileID: 0}
+  closePrivateBtn: {fileID: 0}
+  privateMessageInput: {fileID: 0}
+  privateSendButton: {fileID: 0}
+  privateHeaderAvatar: {fileID: 0}
+  privateHeaderUsername: {fileID: 0}
+  matchChatPanel: {fileID: 1283352304}
+  matchFooterPanel: {fileID: 1233840965}
+  matchAdapter: {fileID: 1817830033}
+  closeMatchBtn: {fileID: 1813877793}
+  matchMessageInput: {fileID: 1933857641}
+  matchSendButton: {fileID: 1752636408}
+--- !u!114 &2144952687
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2144952683}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ba78e2921005ce4fa7c24632ddf6a7f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ChatRoomManager
+  globalRoomId: global_chat
+  maxMessages: 50
+  sendCooldown: 1
+  maxMessageLength: 200
+  LocalNickname: 
+  LocalAvatarData: 
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

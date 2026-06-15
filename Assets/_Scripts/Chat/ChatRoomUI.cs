@@ -35,6 +35,7 @@ public class ChatRoomUI : MonoBehaviour
     // NEW: متغیرهای اختصاصی برای پنل چت بعد از بازی
     [Header("Match Chat Panel (End Game)")]
     [SerializeField] private GameObject matchChatPanel;
+    [SerializeField] private GameObject matchFooterPanel;
     [SerializeField] private ChatScrollerController matchAdapter;
     [SerializeField] private Button closeMatchBtn;
     [SerializeField] private MobileInputField matchMessageInput;
@@ -90,7 +91,8 @@ public class ChatRoomUI : MonoBehaviour
 
         globalChatPanel?.SetActive(false);
         privateChatPanel?.SetActive(false);
-        matchChatPanel?.SetActive(false); 
+        matchChatPanel?.SetActive(false);
+        matchFooterPanel?.SetActive(false);
 
         bool hasUnread = ChatRoomManager.Instance != null && ChatRoomManager.Instance.UnreadSenders.Count > 0;
         UpdateRedDot(hasUnread);
@@ -120,7 +122,8 @@ public class ChatRoomUI : MonoBehaviour
     {
         ClosePanelWithAnimation(globalChatPanel);
         ClosePanelWithAnimation(privateChatPanel);
-        ClosePanelWithAnimation(matchChatPanel); // NEW: بستن پنل مچ
+        ClosePanelWithAnimation(matchChatPanel);
+        ClosePanelWithAnimation(matchFooterPanel);
 
         if (openGlobalBtn != null)
         {
@@ -157,7 +160,8 @@ public class ChatRoomUI : MonoBehaviour
 
         ClosePanelWithAnimation(globalChatPanel);
         ClosePanelWithAnimation(privateChatPanel);
-        ClosePanelWithAnimation(matchChatPanel); // NEW: مخفی کردن همه
+        ClosePanelWithAnimation(matchChatPanel);
+        ClosePanelWithAnimation(matchFooterPanel);
 
         if (isPV)
         {
@@ -166,6 +170,7 @@ public class ChatRoomUI : MonoBehaviour
         else if (isMatch) // NEW: نمایش پنل مچ
         {
             if (matchChatPanel != null) matchChatPanel.SetActive(true);
+            if (matchFooterPanel != null) matchFooterPanel.SetActive(true);
         }
         else
         {
