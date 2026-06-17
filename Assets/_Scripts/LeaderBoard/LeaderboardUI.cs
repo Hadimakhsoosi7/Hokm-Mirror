@@ -28,6 +28,7 @@ public class LeaderboardUI : MonoBehaviour
     [SerializeField] private LeaderboardTopRankUI rank3Holder;
 
     private bool _needsRefresh = false;
+    private bool _needsPodiumRefresh = false; // <--- فلگ جدید برای رفرش سکو
     private string _currentTab = "monthly";
 
     private void Awake()
@@ -51,13 +52,19 @@ public class LeaderboardUI : MonoBehaviour
     private void OnEnable()
     {
         if (LeaderboardManager.Instance != null)
+        {
             LeaderboardManager.Instance.OnLeaderboardUpdated += MarkForRefresh;
+            LeaderboardManager.Instance.OnPreviousTop3Updated += MarkForPodiumRefresh; // <--- ثبت ایونت
+        }
     }
 
     private void OnDisable()
     {
         if (LeaderboardManager.Instance != null)
+        {
             LeaderboardManager.Instance.OnLeaderboardUpdated -= MarkForRefresh;
+            LeaderboardManager.Instance.OnPreviousTop3Updated -= MarkForPodiumRefresh;
+        }
     }
 
     public void OpenPanel()
@@ -71,14 +78,8 @@ public class LeaderboardUI : MonoBehaviour
         if (panel != null)
         {
             AutoPanelAnimator animator = panel.GetComponent<AutoPanelAnimator>();
-            if (animator != null)
-            {
-                animator.ClosePanel();
-            }
-            else
-            {
-                panel.SetActive(false);
-            }
+            if (animator != null) animator.ClosePanel();
+            else panel.SetActive(false);
         }
     }
 
@@ -92,7 +93,9 @@ public class LeaderboardUI : MonoBehaviour
 
         ResetPodiumAndList();
 
+        // درخواست همزمان لیدربرد الان و لیدربرد دوره گذشته
         LeaderboardManager.Instance.FetchLeaderboard(boardType);
+        LeaderboardManager.Instance.FetchPreviousTop3(boardType);
     }
 
     private void ResetPodiumAndList()
@@ -106,56 +109,52 @@ public class LeaderboardUI : MonoBehaviour
         if (rank3Holder != null) rank3Holder.gameObject.SetActive(false);
     }
 
+    // آپدیت لیست اصلی: نمایش همه بازیکنان دوره فعلی از نفر اول
     private void RefreshList()
     {
         foreach (Transform child in content) Destroy(child.gameObject);
 
         var rows = LeaderboardManager.Instance.Rows;
-
         if (emptyMessage != null) emptyMessage.SetActive(rows.Count == 0);
 
+        foreach (var row in rows)
+        {
+            var obj = Instantiate(rowPrefab, content);
+            obj.GetComponent<LeaderboardRowUI>().Setup(row);
+        }
+    }
+
+    // آپدیت سکوی افتخار: نمایش 3 نفر برتر دوره گذشته
+    private void RefreshPodium()
+    {
         if (rank1Holder != null) rank1Holder.gameObject.SetActive(false);
         if (rank2Holder != null) rank2Holder.gameObject.SetActive(false);
         if (rank3Holder != null) rank3Holder.gameObject.SetActive(false);
 
-        foreach (var row in rows)
+        var pastTop3 = LeaderboardManager.Instance.PreviousTop3Rows;
+
+        foreach (var row in pastTop3)
         {
-            if (row.Rank == 1)
+            if (row.Rank == 1 && rank1Holder != null)
             {
-                if (rank1Holder != null)
-                {
-                    rank1Holder.gameObject.SetActive(true);
-                    rank1Holder.Setup(row);
-                }
+                rank1Holder.gameObject.SetActive(true);
+                rank1Holder.Setup(row);
             }
-            else if (row.Rank == 2)
+            else if (row.Rank == 2 && rank2Holder != null)
             {
-                if (rank2Holder != null)
-                {
-                    rank2Holder.gameObject.SetActive(true);
-                    rank2Holder.Setup(row);
-                }
+                rank2Holder.gameObject.SetActive(true);
+                rank2Holder.Setup(row);
             }
-            else if (row.Rank == 3)
+            else if (row.Rank == 3 && rank3Holder != null)
             {
-                if (rank3Holder != null)
-                {
-                    rank3Holder.gameObject.SetActive(true);
-                    rank3Holder.Setup(row);
-                }
-            }
-            else
-            {
-                var obj = Instantiate(rowPrefab, content);
-                obj.GetComponent<LeaderboardRowUI>().Setup(row);
+                rank3Holder.gameObject.SetActive(true);
+                rank3Holder.Setup(row);
             }
         }
     }
 
-    private void MarkForRefresh()
-    {
-        _needsRefresh = true;
-    }
+    private void MarkForRefresh() { _needsRefresh = true; }
+    private void MarkForPodiumRefresh() { _needsPodiumRefresh = true; } // <--- فلگ سکو
 
     private void Update()
     {
@@ -163,6 +162,12 @@ public class LeaderboardUI : MonoBehaviour
         {
             _needsRefresh = false;
             RefreshList();
+        }
+
+        if (_needsPodiumRefresh)
+        {
+            _needsPodiumRefresh = false;
+            RefreshPodium();
         }
 
         if (panel != null && panel.activeSelf && timerText != null)

@@ -1,11 +1,16 @@
-﻿using UnityEngine;
-using Hokm;
+﻿using Hokm;
+using System; // اضافه کردن System برای Math.Min
+using Tetra;
+using UnityEngine;
 
 public class MatchResultUILogic
 {
     private HokmUIManager ui;
     private HokmGameSession session;
     private bool isReturningToMenu = false;
+
+    // متغیر جدید برای ذخیره مقدار دقیق کاپ جهت ارسال به منوی اصلی
+    private int actualTrophyChange = 0;
 
     public MatchResultUILogic(HokmUIManager ui, HokmGameSession session)
     {
@@ -54,11 +59,14 @@ public class MatchResultUILogic
             SetAvatarsAndNames(ui.winPanelWinnerAvatars, ui.winPanelLoserAvatars, ui.winPanelWinnerNames, ui.winPanelLoserNames, winner1, winner2, loser1, loser2);
             if (ui.winPanelWinnerScoreText != null) ui.winPanelWinnerScoreText.text = winningScore.ToString();
             if (ui.winPanelLoserScoreText != null) ui.winPanelLoserScoreText.text = losingScore.ToString();
+
             if (MatchmakingManager.CurrentMode != null)
             {
+                actualTrophyChange = MatchmakingManager.CurrentMode.winTrophy; // مقدار پیروزی ثابت است
+
                 if (ui.winCoinsText != null) ui.winCoinsText.text = $"+{MatchmakingManager.CurrentMode.rewardAmount}";
                 if (ui.winXpText != null) ui.winXpText.text = $"+{MatchmakingManager.CurrentMode.xpReward} XP";
-                if (ui.winTrophyText != null) ui.winTrophyText.text = $"+{MatchmakingManager.CurrentMode.winTrophy}";
+                if (ui.winTrophyText != null) ui.winTrophyText.text = $"+{actualTrophyChange}";
             }
         }
         else
@@ -66,10 +74,31 @@ public class MatchResultUILogic
             SetAvatarsAndNames(ui.losePanelWinnerAvatars, ui.losePanelLoserAvatars, ui.losePanelWinnerNames, ui.losePanelLoserNames, winner1, winner2, loser1, loser2);
             if (ui.losePanelWinnerScoreText != null) ui.losePanelWinnerScoreText.text = winningScore.ToString();
             if (ui.losePanelLoserScoreText != null) ui.losePanelLoserScoreText.text = losingScore.ToString();
+
             if (MatchmakingManager.CurrentMode != null)
             {
+                // --- شبیه‌سازی محاسبه داینامیک سرور در کلاینت ---
+                int basePenalty = MatchmakingManager.CurrentMode.loseTrophyPenalty;
+                int finalPenalty = basePenalty;
+
+                // دقت کنید: مسیر دریافت کاپ محلی یوزر در کلاینت را جایگزین خط زیر کنید
+                int currentTrophies = TetraServer.ProfileFlexData["Progress"]["Trophy"].asIntDef(0);
+
+                if (currentTrophies <= 500)
+                {
+                    finalPenalty = 0;
+                }
+                else if (currentTrophies < 1000)
+                {
+                    float multiplier = (currentTrophies - 500) / 500f;
+                    finalPenalty = (int)(basePenalty * multiplier);
+                }
+
+                actualTrophyChange = Math.Min(currentTrophies, finalPenalty);
+                // ------------------------------------------------
+
                 if (ui.loseXpText != null) ui.loseXpText.text = $"+{MatchmakingManager.CurrentMode.xpReward} XP";
-                if (ui.loseTrophyText != null) ui.loseTrophyText.text = $"-{MatchmakingManager.CurrentMode.loseTrophyPenalty}";
+                if (ui.loseTrophyText != null) ui.loseTrophyText.text = $"-{actualTrophyChange}";
             }
         }
 
@@ -111,8 +140,11 @@ public class MatchResultUILogic
             RewardTransitionData.IsWin = didIWin;
             RewardTransitionData.Coins = didIWin ? MatchmakingManager.CurrentMode.rewardAmount : 0;
             RewardTransitionData.XP = MatchmakingManager.CurrentMode.xpReward;
-            RewardTransitionData.Trophies = didIWin ? MatchmakingManager.CurrentMode.winTrophy : MatchmakingManager.CurrentMode.loseTrophyPenalty;
+
+            // استفاده از متغیری که بر اساس وضعیت فعلی کاربر محاسبه شده است
+            RewardTransitionData.Trophies = actualTrophyChange;
         }
+
         UnityEngine.SceneManagement.SceneManager.LoadScene(ui.mainMenuSceneName);
     }
 }
