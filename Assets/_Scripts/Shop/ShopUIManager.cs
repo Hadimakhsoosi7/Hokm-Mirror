@@ -216,6 +216,8 @@ public class ShopUIManager : MonoBehaviour
         if (rawError.Contains("Billing not supported")) return "خرید درون‌برنامه‌ای روی دستگاه شما پشتیبانی نمی‌شود.";
         if (rawError.Contains("timeout")) return "ارتباط با سرور زمان‌بر شد. لطفاً اینترنت خود را بررسی کنید.";
 
+        if (rawError.Contains("صبر کنید")) return rawError;
+
         return "خطا در انجام عملیات:\n" + rawError;
     }
 

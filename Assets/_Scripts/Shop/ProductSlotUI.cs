@@ -51,29 +51,58 @@ public class ProductSlotUI : MonoBehaviour
 
     public void UpdateServerData(ShopManager.ShopProduct product)
     {
+        // --- چک کردن باندل آغازین (کد قبلی خودت) ---
         if (targetProductId == "bundle2")
         {
             bool isAlreadyBought = product.isPurchased || Tetra.TetraServer.ClientFlexData["Inventory"]["AghazinBought"].asIntDef(0) == 1;
-
             if (isAlreadyBought)
             {
                 gameObject.SetActive(false);
-
                 if (extraObjectsToHide != null)
                 {
                     foreach (var obj in extraObjectsToHide)
-                    {
                         if (obj != null) obj.SetActive(false);
-                    }
                 }
                 return;
             }
         }
 
-        string rewardStr = "";
-        if (product.coinAmount > 0) rewardStr += $"{product.coinAmount} Coins\n";
-        if (product.cashAmount > 0) rewardStr += $"{product.cashAmount} Cash";
-        if (rewardText != null) rewardText.text = rewardStr;
+        if (targetProductId == "booster_bronze" || targetProductId == "booster_silver" || targetProductId == "booster_gold")
+        {
+            DateTime lastBuyTime = DateTime.MinValue;
+            double cooldownHours = 0;
+
+            if (targetProductId == "booster_bronze")
+            {
+                lastBuyTime = Tetra.TetraServer.ClientFlexData["BoosterHistory"]["Last_Bronze"].asDatetimeDef(DateTime.MinValue);
+                cooldownHours = 24;
+            }
+            else if (targetProductId == "booster_silver")
+            {
+                lastBuyTime = Tetra.TetraServer.ClientFlexData["BoosterHistory"]["Last_Silver"].asDatetimeDef(DateTime.MinValue);
+                cooldownHours = 48;
+            }
+            else if (targetProductId == "booster_gold")
+            {
+                lastBuyTime = Tetra.TetraServer.ClientFlexData["BoosterHistory"]["Last_Gold"].asDatetimeDef(DateTime.MinValue);
+                cooldownHours = 72;
+            }
+
+            double hoursElapsed = (DateTime.UtcNow - lastBuyTime).TotalHours;
+
+            if (hoursElapsed < cooldownHours)
+            {
+                int hoursLeft = (int)Math.Ceiling(cooldownHours - hoursElapsed);
+
+                if (buyButton != null) buyButton.interactable = false;
+                if (buyButtonText != null) buyButtonText.text = $"{hoursLeft} ساعت بعد";
+
+                SetRewardText(product);
+                return; 
+            }
+        }
+
+        SetRewardText(product);
 
         if (!product.isPurchased && buyButtonText != null)
         {
@@ -81,6 +110,14 @@ public class ProductSlotUI : MonoBehaviour
         }
 
         SetPurchasedState(product.isPurchased);
+    }
+
+    private void SetRewardText(ShopManager.ShopProduct product)
+    {
+        string rewardStr = "";
+        if (product.coinAmount > 0) rewardStr += $"{product.coinAmount} Coins\n";
+        if (product.cashAmount > 0) rewardStr += $"{product.cashAmount} Cash";
+        if (rewardText != null) rewardText.text = rewardStr;
     }
 
     public void SetPurchasedState(bool isPurchased)
