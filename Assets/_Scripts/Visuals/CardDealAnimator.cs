@@ -14,7 +14,7 @@ public class CardDealAnimator : MonoBehaviour
     [SerializeField] private CardView cardPrefab;
     [SerializeField] private RectTransform deckSpawnPoint;
     [SerializeField] private RectTransform cardParent;
-    [SerializeField] private SplineContainer[] handSplines;
+    //[SerializeField] private SplineContainer[] handSplines;
     [SerializeField] private RectTransform tableDropZone;
     [SerializeField] private Canvas canvas;
     [SerializeField] private Transform[] tableSlots = new Transform[4];
@@ -24,6 +24,13 @@ public class CardDealAnimator : MonoBehaviour
     [SerializeField] private float dealDuration = 0.3f;
     [SerializeField] private float delayBetweenCards = 0.1f;
     [SerializeField] private LeanTweenType dealEase = LeanTweenType.easeOutQuad;
+
+    // این متغیرها را جایگزین کن:
+    [Header("=== Radial Fan Settings ===")]
+    [SerializeField] private Transform[] handCenters = new Transform[4]; // مرکز دست هر بازیکن (می‌تواند همان آبجکت‌های قبلی اسپلاین باشد)
+    [SerializeField] private float fanRadius = 800f; // شعاع دایره (هرچه بیشتر، قوس صاف‌تر)
+    [SerializeField] private float cardSpacingAngle = 6f; // فاصله زاویه‌ای بین هر کارت
+    [SerializeField] private float maxFanAngle = 90f; // حداکثر بازشدگی دست (برای جلوگیری از دایره شدن کامل وقتی ۱۳ کارت داریم)
 
     // State
     private readonly List<CardView>[] _handCards = new List<CardView>[4];
@@ -55,11 +62,34 @@ public class CardDealAnimator : MonoBehaviour
         target.offsetMax = new Vector2(target.offsetMax.x, 0);
     }
 
-    private void EvaluateSplineWorld(SplineContainer container, float t, out Vector3 worldPos, out Vector3 worldTangent)
+    private void EvaluateFanWorld(int playerIndex, int cardIndex, int totalCards, out Vector3 worldPos, out float worldRotZ)
     {
-        SplineUtility.Evaluate(container.Spline, t, out var pos, out var tan, out var up);
-        worldPos = container.transform.TransformPoint(new Vector3(pos.x, pos.y, pos.z));
-        worldTangent = container.transform.TransformDirection(new Vector3(tan.x, tan.y, tan.z)).normalized;
+        int seat = ToSeatIndex(playerIndex);
+        Transform center = handCenters[seat];
+
+        // اگر فقط یک کارت داریم، دقیقاً در مرکز قرار می‌گیرد
+        if (totalCards <= 1)
+        {
+            worldPos = center.position;
+            worldRotZ = center.eulerAngles.z;
+            return;
+        }
+
+        // محاسبه زاویه‌ها برای ایجاد شکل بادبزن
+        float stepAngle = Mathf.Min(cardSpacingAngle, maxFanAngle / (totalCards - 1));
+        float totalAngle = stepAngle * (totalCards - 1);
+        float startAngle = -totalAngle / 2f;
+
+        float currentAngle = startAngle + (cardIndex * stepAngle);
+
+        // محاسبه موقعیت محلی روی محیط دایره (بدون تغییر انکر کارت‌ها)
+        float x = Mathf.Sin(currentAngle * Mathf.Deg2Rad) * fanRadius;
+        float y = Mathf.Cos(currentAngle * Mathf.Deg2Rad) * fanRadius - fanRadius;
+        Vector3 localPos = new Vector3(x, y, 0);
+
+        // تبدیل به فضای جهانی با توجه به موقعیت و چرخش بازیکن (پایین، بالا، چپ، راست)
+        worldPos = center.TransformPoint(localPos);
+        worldRotZ = center.eulerAngles.z - currentAngle;
     }
 
     private Transform GetTableSlot(int playerIndex)
@@ -76,10 +106,11 @@ public class CardDealAnimator : MonoBehaviour
 
     public IEnumerator DealCardsToPlayer(int playerIndex, List<Card> cards, bool faceUp, bool isCatchingUp = false)
     {
-        if (cards == null || cards.Count == 0 || deckSpawnPoint == null || handSplines == null) yield break;
+        // حذف handSplines از شرط
+        if (cards == null || cards.Count == 0 || deckSpawnPoint == null) yield break;
 
         int seat = ToSeatIndex(playerIndex);
-        SplineContainer spline = handSplines[seat];
+        // خط مربوط به SplineContainer کاملاً حذف شد
         Transform parent = cardParent != null ? cardParent : deckSpawnPoint.parent;
         bool isLocalPlayer = (playerIndex == _localPlayerIndex);
 
@@ -154,11 +185,10 @@ public class CardDealAnimator : MonoBehaviour
                 cv.SetFaceUp(true);
 
             int indexOfCard = _handCards[playerIndex].IndexOf(cv);
-            float t = GetSplineT(playerIndex, indexOfCard);
-            EvaluateSplineWorld(spline, t, out var worldTarget, out var worldTangent);
+            int totalCards = _handCards[playerIndex].Count;
 
+            EvaluateFanWorld(playerIndex, indexOfCard, totalCards, out var worldTarget, out var targetRot);
             Vector3 localTarget = parent.InverseTransformPoint(worldTarget);
-            float targetRot = GetCardRotation(worldTangent);
 
             if (isCatchingUp)
             {
@@ -201,11 +231,9 @@ public class CardDealAnimator : MonoBehaviour
     public void RepositionHand(int playerIndex, bool isCatchingUp = false)
     {
         int seat = ToSeatIndex(playerIndex);
-        SplineContainer spline = handSplines[seat];
         List<CardView> hand = _handCards[playerIndex];
-
         float animDuration = isCatchingUp ? 0f : 0.25f;
-        float[] ts = CalculateSplineTs(playerIndex);
+        int totalCards = hand.Count;
 
         bool shouldPopUp = playerIndex == _localPlayerIndex &&
                            _isLocalTurn &&
@@ -221,13 +249,13 @@ public class CardDealAnimator : MonoBehaviour
 
             cardObj.transform.SetSiblingIndex(i);
 
-            EvaluateSplineWorld(spline, ts[i], out var worldTarget, out var worldTangent);
-            float targetRot = GetCardRotation(worldTangent);
+            EvaluateFanWorld(playerIndex, i, totalCards, out var worldTarget, out var targetRot);
 
             if (shouldPopUp && _playableCardIds.Contains(hand[i].Card.Id))
             {
+                // استفاده از درصدی از شعاع به جای عدد ثابت (Responsive PopUp)
                 Vector3 upDirection = Quaternion.Euler(0, 0, targetRot) * Vector3.up;
-                float popUpAmount = 35f;
+                float popUpAmount = fanRadius * 0.05f; // ۵ درصد از شعاع بادبزن
                 worldTarget += upDirection * popUpAmount;
             }
 
@@ -254,41 +282,9 @@ public class CardDealAnimator : MonoBehaviour
         }
     }
 
-    private float[] CalculateSplineTs(int playerIndex)
-    {
-        var hand = _handCards[playerIndex];
-        int count = hand.Count;
-        if (count == 0) return Array.Empty<float>();
-        if (count == 1) return new float[] { 0.5f };
+    
 
-        float[] intervals = new float[count - 1];
-        float totalIntervals = 0f;
-
-        for (int i = 0; i < count - 1; i++)
-        {
-            intervals[i] = 1.0f; 
-            totalIntervals += intervals[i];
-        }
-
-        float maxAllowedSpacing = 0.25f; 
-        float actualStepMultiplier = Mathf.Min(maxAllowedSpacing, 0.9f / totalIntervals);
-
-        float currentT = 0.5f - ((totalIntervals * actualStepMultiplier) / 2f);
-
-        float[] ts = new float[count];
-        for (int i = 0; i < count; i++)
-        {
-            ts[i] = currentT;
-            if (i < count - 1) currentT += intervals[i] * actualStepMultiplier;
-        }
-        return ts;
-    }
-
-    private float GetSplineT(int playerIndex, int cardIndex)
-    {
-        float[] ts = CalculateSplineTs(playerIndex);
-        return (cardIndex >= 0 && cardIndex < ts.Length) ? ts[cardIndex] : 0.5f;
-    }
+    
 
     #endregion
 
@@ -678,7 +674,9 @@ public class CardDealAnimator : MonoBehaviour
         for (int p = 0; p < 4; p++)
         {
             List<Card> fakeCards = new List<Card>();
-            for (int i = 0; i < 5; i++)
+
+            // ۱. تعداد کارت‌ها را از ۵ به ۱۳ تغییر می‌دهیم
+            for (int i = 0; i < 13; i++)
             {
                 fakeCards.Add(Card.FromId(dummyCardId));
                 dummyCardId = (dummyCardId % 52) + 1;
@@ -687,10 +685,11 @@ public class CardDealAnimator : MonoBehaviour
             bool isFaceUp = (p == 0);
             StartCoroutine(DealCardsToPlayer(p, fakeCards, isFaceUp));
 
-            yield return new WaitForSeconds(dealDuration + (5 * delayBetweenCards));
+            // ۲. زمان انتظار برای بازیکن بعدی را بر اساس تعداد کارت‌ها (fakeCards.Count) داینامیک می‌کنیم
+            yield return new WaitForSeconds(dealDuration + (fakeCards.Count * delayBetweenCards));
         }
 
-        Debug.Log("<color=cyan>[CardDealAnimator] Test Deal Complete!</color>");
+        Debug.Log("<color=cyan>[CardDealAnimator] Test Deal Complete with 13 Cards!</color>");
     }
 
     #endregion
