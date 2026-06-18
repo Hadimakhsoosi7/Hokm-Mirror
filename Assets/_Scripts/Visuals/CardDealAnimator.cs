@@ -83,7 +83,9 @@ public class CardDealAnimator : MonoBehaviour
         Transform parent = cardParent != null ? cardParent : deckSpawnPoint.parent;
         bool isLocalPlayer = (playerIndex == _localPlayerIndex);
 
-
+        // ==========================================
+        // کنترل امنیتی برای حالت CatchUp (ریکانکت)
+        // ==========================================
         if (isCatchingUp)
         {
             if (_dynamicDeckVisual != null)
@@ -112,13 +114,16 @@ public class CardDealAnimator : MonoBehaviour
         {
             CardView cv;
 
+            // ==========================================
+            // ترفند اصلی: آیا این کارت ۵۲ام (آخرین کارت کل بازی) است؟
+            // ==========================================
             bool isVeryLastCardOfDeck = (!isCatchingUp && _dealtCardsCounter + i + 1 == 52);
 
             if (isVeryLastCardOfDeck && _dynamicDeckVisual != null)
             {
-
+                // آبجکتِ فیکِ روی میز، خودش رو به عنوان آخرین کارت جا می‌زنه و آماده پرتاب میشه!
                 cv = _dynamicDeckVisual;
-                _dynamicDeckVisual = null;
+                _dynamicDeckVisual = null; // رفرنس رو خالی می‌کنیم تا دیگه به عنوان دک نمایشی نشناسیمش
             }
             else
             {
@@ -130,6 +135,7 @@ public class CardDealAnimator : MonoBehaviour
                 rt.localScale = Vector3.one;
             }
 
+            // مقداردهی کارت (چه آبجکت جدید باشه، چه همون دک وسط میز، اینجا دیتای واقعی رو می‌گیره)
             cv.Init(cards[i], cardSpriteData, false);
 
             if (_dynamicDeckVisual != null && !isCatchingUp)
@@ -146,6 +152,9 @@ public class CardDealAnimator : MonoBehaviour
             }
         }
 
+        // ==========================================
+        // پرتاب کارت‌ها به سمت دست بازیکن
+        // ==========================================
         for (int i = 0; i < newlySpawnedCards.Count; i++)
         {
             CardView cv = newlySpawnedCards[i];
@@ -180,12 +189,17 @@ public class CardDealAnimator : MonoBehaviour
             float remainingTime = dealDuration - delayBetweenCards;
             if (remainingTime > 0) yield return new WaitForSeconds(remainingTime);
 
+            // اضافه کردن به شمارنده برای دسته‌های بعدی
             _dealtCardsCounter += cards.Count;
 
+            // 🔥 تغییر جدید: پاکسازی هوشمند و قطعی
+            // اگر پخش ۵۲ کارت تمام شد یا به هر دلیلی کانتر از حد مجاز گذشت، میز را تمیز کن
             if (_dealtCardsCounter >= 52)
             {
                 _dealtCardsCounter = 0;
 
+                // در شرایط خاص (مثل دیسکانکت و وصل شدن مجدد وسط دیل)، ممکنه کانتر به 52 برسه 
+                // ولی اون ترفند `isVeryLastCardOfDeck` اجرا نشده باشه. پس دستی پاکش می‌کنیم.
                 if (_dynamicDeckVisual != null)
                 {
                     LeanTween.cancel(_dynamicDeckVisual.gameObject);
@@ -204,13 +218,9 @@ public class CardDealAnimator : MonoBehaviour
         SplineContainer spline = handSplines[seat];
         List<CardView> hand = _handCards[playerIndex];
 
+        // ۱. زمان انیمیشن رو پایین آوردیم تا شدیداً سریع و اسنپی بشه
         float animDuration = isCatchingUp ? 0f : 0.25f;
         float[] ts = CalculateSplineTs(playerIndex);
-
-        bool shouldPopUp = playerIndex == _localPlayerIndex &&
-                           _isLocalTurn &&
-                           _playableCardIds.Count > 0 &&
-                           _playableCardIds.Count < hand.Count;
 
         for (int i = 0; i < hand.Count; i++)
         {
@@ -219,17 +229,11 @@ public class CardDealAnimator : MonoBehaviour
             GameObject cardObj = hand[i].gameObject;
             LeanTween.cancel(cardObj);
 
+            // تنظیم لایه نمایش تا کارتی که جلوتره روی بقیه قرار بگیره
             cardObj.transform.SetSiblingIndex(i);
 
             EvaluateSplineWorld(spline, ts[i], out var worldTarget, out var worldTangent);
             float targetRot = GetCardRotation(worldTangent);
-
-            if (shouldPopUp && _playableCardIds.Contains(hand[i].Card.Id))
-            {
-                Vector3 upDirection = Quaternion.Euler(0, 0, targetRot) * Vector3.up;
-                float popUpAmount = 35f;
-                worldTarget += upDirection * popUpAmount;
-            }
 
             if (isCatchingUp)
             {
@@ -238,6 +242,7 @@ public class CardDealAnimator : MonoBehaviour
             }
             else
             {
+                // ۲. حذف Delay و استفاده از easeInOutQuad برای یک حرکت تعویضی (Swap) کاملاً نرم و همزمان
                 LeanTween.move(cardObj, worldTarget, animDuration).setEase(LeanTweenType.easeInOutQuad);
                 LeanTween.rotateZ(cardObj, targetRot, animDuration).setEase(LeanTweenType.easeInOutQuad);
                 LeanTween.scale(cardObj, Vector3.one, animDuration).setEase(LeanTweenType.easeInOutQuad);
@@ -261,18 +266,21 @@ public class CardDealAnimator : MonoBehaviour
         if (count == 0) return Array.Empty<float>();
         if (count == 1) return new float[] { 0.5f };
 
+        bool doDynamicSpacing = playerIndex == _localPlayerIndex && _isLocalTurn && _playableCardIds.Count > 0 && _playableCardIds.Count < count;
         float[] intervals = new float[count - 1];
         float totalIntervals = 0f;
 
         for (int i = 0; i < count - 1; i++)
         {
-            intervals[i] = 1.0f; 
+            if (doDynamicSpacing && (_playableCardIds.Contains(hand[i].Card.Id) || _playableCardIds.Contains(hand[i + 1].Card.Id)))
+                intervals[i] = 1.6f;
+            else
+                intervals[i] = doDynamicSpacing ? 0.45f : 1.0f;
+
             totalIntervals += intervals[i];
         }
 
-        float maxAllowedSpacing = 0.25f; 
-        float actualStepMultiplier = Mathf.Min(maxAllowedSpacing, 0.9f / totalIntervals);
-
+        float actualStepMultiplier = Mathf.Min(0.075f, 0.9f / totalIntervals);
         float currentT = 0.5f - ((totalIntervals * actualStepMultiplier) / 2f);
 
         float[] ts = new float[count];
