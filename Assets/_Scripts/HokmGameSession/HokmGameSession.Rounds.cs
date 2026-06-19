@@ -358,9 +358,12 @@ public partial class HokmGameSession
 
         if (!string.IsNullOrEmpty(chatRoomId))
         {
+            // فقط درخواست باز شدن چت رو می‌دیم
             ChatRoomUI.Instance.OpenMatchChat($"match_{chatRoomId}");
 
-            StartCoroutine(IE_BotGoodbyeChatSequence());
+            // چک کردن تعداد پلیرها و تزریق پیام ویس رو می‌بریم داخل کوروتین!
+            // دقت کن که chatRoomId رو داریم به عنوان ورودی می‌فرستیم به کوروتین
+            StartCoroutine(IE_BotGoodbyeChatSequence(chatRoomId));
         }
 
         FinishInfo finishInfo = new FinishInfo();
@@ -384,6 +387,48 @@ public partial class HokmGameSession
         }
 
         FinishGame(finishInfo);
+    }
+
+    private IEnumerator IE_BotGoodbyeChatSequence(string chatRoomId)
+    {
+        // ۱. ترمز می‌گیریم تا کلاینت کاملاً به سرور وصل بشه
+        while (ChatRoomManager.Instance == null || !ChatRoomManager.Instance.IsConnected)
+        {
+            yield return null;
+        }
+
+        // یه مکث کوچیک برای لود شدن کامل UI
+        yield return new WaitForSeconds(0.5f);
+
+        // ۲. حالا که وصل شدیم، پلیرهای واقعی رو می‌شمریم
+        int realPlayerCount = 0;
+        for (int i = 0; i < PLAYER_COUNT; i++)
+        {
+            if (!IsBot(i)) realPlayerCount++;
+        }
+
+        // ۳. اگر پلیر واقعی بیشتر از یکی بود، پیام ویس چت رو تزریق می‌کنیم
+        if (realPlayerCount > 1)
+        {
+            ChatRoomManager.Instance.InjectSystemMessage("sys_voice_invite", chatRoomId);
+            yield return new WaitForSeconds(0.5f); // یه مکث کوچیک قبل از پیام بات‌ها
+        }
+
+        // ۴. خداحافظی بات‌ها
+        for (int i = 0; i < PLAYER_COUNT; i++)
+        {
+            if (IsBot(i))
+            {
+                yield return new WaitForSeconds(UnityEngine.Random.Range(1.0f, 3.0f));
+
+                string botName = players[i].DisplayName;
+                string botAccountId = $"bot_{i}";
+
+                string msg = BotChatDatabase.GetRandomGoodbye();
+
+                ChatRoomManager.Instance.InjectBotFakeMessage(botAccountId, botName, msg);
+            }
+        }
     }
 
     public void RequestMatchReward(GameModeConfig modeConfig, bool isWinner, int myPoints)

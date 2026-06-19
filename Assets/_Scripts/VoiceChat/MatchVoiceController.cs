@@ -7,52 +7,63 @@ using System;
 using Tetra.Core;
 using Tetra.Data;
 using Newtonsoft.Json.Linq;
-using Tetra;        
+using Tetra;
 
 public class MatchVoiceController : MonoBehaviour
 {
+    public static MatchVoiceController Instance { get; private set; }
+
     [Header("Voice Settings")]
     [SerializeField] private int eskenasCost = 5;
     [SerializeField] private float freeTimeSeconds = 60f;
 
-    [Header("Voice Chat Item UI (Pre-Join)")]
-    [SerializeField] private GameObject preJoinPanel; // پنل اولیه که فقط دکمه Join داره
-    [SerializeField] private Button btnJoinVoice;
+    // =====================================
+    // رفرنس‌های داینامیک (از داخل پریفب چت میاد)
+    // =====================================
+    private GameObject chatInvitePanel;
+    private Button chatBtnJoin;
 
+    // =====================================
+    // رفرنس‌های ثابت (بیرون از چت، روی صفحه)
+    // =====================================
     [Header("Active Voice Controls UI (Post-Join)")]
-    [SerializeField] private GameObject voiceControlsPanel; // پنل بعد از جوین شدن
+    [SerializeField] private GameObject voiceControlsPanel;
     [SerializeField] private Button btnLeaveVoice;
     [SerializeField] private Button btnToggleMic;
     [SerializeField] private Image imgMicIcon;
+    [SerializeField] private TextMeshProUGUI txtTimer;
     [SerializeField] private Sprite micOnSprite;
     [SerializeField] private Sprite micOffSprite;
-    [SerializeField] private TextMeshProUGUI txtTimer;
 
     [Header("Paywall Popup (Eskenas)")]
     [SerializeField] private GameObject paywallPanel;
     [SerializeField] private Button btnPayEskenas;
     [SerializeField] private Button btnCancelPay;
 
-    // اسم انتیتی سرور که متد PayForVoiceChat رو توش نوشتی
     [Header("Server Setup")]
     [SerializeField] private string entityGroup = "MatchEconomy";
     [SerializeField] private string entityName = "Manager";
 
-    private string matchVoiceRoomId;
+    public string matchVoiceRoomId { get; private set; }
+
     private bool hasPaid = false;
     private Coroutine timerCoroutine;
     private float timeRemaining;
+    private bool isVoiceConnected = false;
 
     private void Awake()
     {
-        if (btnJoinVoice != null) btnJoinVoice.onClick.AddListener(OnJoinVoiceClicked);
+        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+        Instance = this;
+
+        // بایند کردن رویدادهای ثابت
         if (btnLeaveVoice != null) btnLeaveVoice.onClick.AddListener(OnLeaveVoiceClicked);
         if (btnToggleMic != null) btnToggleMic.onClick.AddListener(OnToggleMicClicked);
-
         if (btnPayEskenas != null) btnPayEskenas.onClick.AddListener(OnPayEskenasClicked);
         if (btnCancelPay != null) btnCancelPay.onClick.AddListener(OnCancelPayClicked);
 
-        ResetUI();
+        paywallPanel?.SetActive(false);
+        voiceControlsPanel?.SetActive(false);
     }
 
     private void OnEnable()
@@ -68,72 +79,105 @@ public class MatchVoiceController : MonoBehaviour
         StopTimer();
     }
 
-    /// <summary>
-    /// وقتی پنل برد/باخت باز میشه، این متد رو صدا بزن
-    /// </summary>
-    public void SetupMatchVoice(string sessionId)
+    // این متد فقط دکمه داخل چت را ثبت می‌کند
+    public void RegisterChatInviteUI(GameObject invitePanel, Button joinBtn, string roomId)
     {
-        matchVoiceRoomId = $"voice_match_{sessionId}";
-        hasPaid = false;
-        ResetUI();
+        chatInvitePanel = invitePanel;
+        chatBtnJoin = joinBtn;
+
+        if (matchVoiceRoomId != $"voice_match_{roomId}")
+        {
+            matchVoiceRoomId = $"voice_match_{roomId}";
+            hasPaid = false;
+        }
+
+        if (chatBtnJoin != null)
+        {
+            chatBtnJoin.onClick.RemoveAllListeners();
+            chatBtnJoin.onClick.AddListener(OnJoinVoiceClicked);
+        }
+
+        SyncVoiceUI();
     }
 
-    private void ResetUI()
+    private void SyncVoiceUI()
     {
-        preJoinPanel?.SetActive(true);
-        btnJoinVoice.interactable = true;
+        bool isConnected = isVoiceConnected;
 
-        voiceControlsPanel?.SetActive(false);
-        paywallPanel?.SetActive(false);
+        // هندل کردن دکمه داخل چت
+        if (chatBtnJoin != null) chatBtnJoin.interactable = !isConnected;
 
-        if (txtTimer != null)
+        // هندل کردن پنل میکروفون (بیرون چت)
+        if (voiceControlsPanel != null) voiceControlsPanel.SetActive(isConnected);
+
+        if (isConnected)
         {
-            txtTimer.text = "01:00";
-            txtTimer.color = Color.white;
+            if (VoiceChatManager.Instance != null)
+                UpdateMicUI(VoiceChatManager.Instance.IsMuted);
+        }
+        else
+        {
+            if (txtTimer != null)
+            {
+                txtTimer.text = "01:00";
+                txtTimer.color = Color.white;
+            }
         }
     }
 
     private void OnJoinVoiceClicked()
     {
-        btnJoinVoice.interactable = false;
-        VoiceChatManager.Instance.ConnectToRoom(matchVoiceRoomId);
+        if (chatBtnJoin != null) chatBtnJoin.interactable = false;
+        if (VoiceChatManager.Instance != null)
+            VoiceChatManager.Instance.ConnectToRoom(matchVoiceRoomId);
     }
 
     private void OnLeaveVoiceClicked()
     {
-        VoiceChatManager.Instance.Disconnect();
+        if (VoiceChatManager.Instance != null)
+            VoiceChatManager.Instance.Disconnect();
     }
 
     private void OnToggleMicClicked()
     {
-        bool isCurrentlyMuted = VoiceChatManager.Instance.IsMuted;
-        VoiceChatManager.Instance.ToggleMicrophone(!isCurrentlyMuted);
+        if (VoiceChatManager.Instance != null)
+        {
+            bool isCurrentlyMuted = VoiceChatManager.Instance.IsMuted;
+            VoiceChatManager.Instance.ToggleMicrophone(!isCurrentlyMuted);
+        }
     }
 
     private void HandleVoiceStateChanged(VoiceConnectionState state)
     {
+        isVoiceConnected = (state == VoiceConnectionState.Connected);
+
+        SyncVoiceUI();
+
         if (state == VoiceConnectionState.Connected)
         {
-            preJoinPanel?.SetActive(false);
-            voiceControlsPanel?.SetActive(true);
-            UpdateMicUI(VoiceChatManager.Instance.IsMuted);
-
             if (!hasPaid)
             {
                 if (timerCoroutine != null) StopCoroutine(timerCoroutine);
                 timerCoroutine = StartCoroutine(FreeVoiceTimerRoutine());
             }
+            else
+            {
+                if (txtTimer != null)
+                {
+                    txtTimer.text = "Unlimited";
+                    txtTimer.color = Color.green;
+                }
+            }
         }
         else if (state == VoiceConnectionState.Disconnected || state == VoiceConnectionState.Error)
         {
-            ResetUI();
             StopTimer();
         }
     }
 
     private void UpdateMicUI(bool isMuted)
     {
-        if (imgMicIcon != null)
+        if (imgMicIcon != null && micOnSprite != null && micOffSprite != null)
         {
             imgMicIcon.sprite = isMuted ? micOffSprite : micOnSprite;
         }
@@ -148,17 +192,20 @@ public class MatchVoiceController : MonoBehaviour
             timeRemaining -= Time.deltaTime;
 
             TimeSpan timeSpan = TimeSpan.FromSeconds(timeRemaining);
-            if (txtTimer != null) txtTimer.text = string.Format("{0:D2}:{1:D2}", timeSpan.Minutes, timeSpan.Seconds);
 
-            if (timeRemaining <= 10f && txtTimer != null)
+            if (txtTimer != null)
             {
-                txtTimer.color = Color.red;
+                txtTimer.text = string.Format("{0:D2}:{1:D2}", timeSpan.Minutes, timeSpan.Seconds);
+                if (timeRemaining <= 10f) txtTimer.color = Color.red;
+                else txtTimer.color = Color.white;
             }
 
             yield return null;
         }
 
-        VoiceChatManager.Instance.ToggleMicrophone(true);
+        if (VoiceChatManager.Instance != null)
+            VoiceChatManager.Instance.ToggleMicrophone(true);
+
         ShowPaywall();
     }
 
@@ -190,7 +237,6 @@ public class MatchVoiceController : MonoBehaviour
         }
 
         FlexData requestData = new FlexData();
-
         entity.RPC("PayForVoiceChat", (Action<RPCCallBack>)((cb) =>
         {
             btnPayEskenas.interactable = true;
@@ -212,7 +258,9 @@ public class MatchVoiceController : MonoBehaviour
                             txtTimer.color = Color.green;
                         }
 
-                        VoiceChatManager.Instance.ToggleMicrophone(false);
+                        if (VoiceChatManager.Instance != null)
+                            VoiceChatManager.Instance.ToggleMicrophone(false);
+
                         CurrencyManager.Refresh();
                     }
                     else
@@ -243,12 +291,27 @@ public class MatchVoiceController : MonoBehaviour
             if (FooterMenu.Instance != null) FooterMenu.Instance.OnShopClicked();
         });
 
-        VoiceChatManager.Instance.Disconnect();
+        if (VoiceChatManager.Instance != null)
+            VoiceChatManager.Instance.Disconnect();
     }
 
     private void OnCancelPayClicked()
     {
         paywallPanel.SetActive(false);
-        VoiceChatManager.Instance.Disconnect();
+        if (VoiceChatManager.Instance != null)
+            VoiceChatManager.Instance.Disconnect();
+    }
+
+    public void SetupMatchVoice(string sessionId)
+    {
+        matchVoiceRoomId = $"voice_match_{sessionId}";
+        hasPaid = false;
+        isVoiceConnected = false;
+    }
+
+    public void JoinFromChatPrefab(string matchId)
+    {
+        SetupMatchVoice(matchId);
+        OnJoinVoiceClicked();
     }
 }

@@ -9,6 +9,11 @@ using EnhancedUI.EnhancedScroller;
 [RequireComponent(typeof(CanvasGroup))]
 public class ChatMessageUI : EnhancedScrollerCellView
 {
+    [Header("Voice Chat Invite Prefab")]
+    [SerializeField] private GameObject voiceInvitePanel;
+    [SerializeField] private Button voiceJoinBtn;
+    [SerializeField] private TextMeshProUGUI voiceOnlineCountTxt;
+
     [SerializeField] private TextMeshProUGUI usernameText;
     [SerializeField] private TextMeshProUGUI messageText;
     [SerializeField] private TextMeshProUGUI timeText;
@@ -53,6 +58,27 @@ public class ChatMessageUI : EnhancedScrollerCellView
         bool isSameIndex = (currentDataIndex == dataIndex && dataIndex != -1);
         currentDataIndex = dataIndex;
 
+        if (msg.Type == "sys_voice_invite")
+        {
+            if (bubbleContainer != null) bubbleContainer.gameObject.SetActive(false);
+            if (avatarContainer != null) avatarContainer.gameObject.SetActive(false);
+
+            if (voiceInvitePanel != null) voiceInvitePanel.SetActive(true);
+            if (voiceOnlineCountTxt != null) voiceOnlineCountTxt.text = "1";
+
+            if (MatchVoiceController.Instance != null)
+            {
+                MatchVoiceController.Instance.RegisterChatInviteUI(voiceInvitePanel, voiceJoinBtn, msg.Body);
+            }
+
+            return;
+        }
+        else
+        {
+            if (voiceInvitePanel != null) voiceInvitePanel.SetActive(false);
+            if (bubbleContainer != null) bubbleContainer.gameObject.SetActive(true);
+        }
+
         if (usernameText != null)
         {
             usernameText.text = msg.User.Nickname ?? "Unknown";
@@ -79,7 +105,9 @@ public class ChatMessageUI : EnhancedScrollerCellView
         if (avatarImage != null)
         {
             avatarImage.gameObject.SetActive(!isMyMessage);
-            avatarContainer.gameObject.SetActive(!isMyMessage);
+
+            if (avatarContainer != null)
+                avatarContainer.gameObject.SetActive(!isMyMessage);
 
             if (!isMyMessage && avatarDatabase != null && !string.IsNullOrEmpty(msg.User.Avatar))
             {
@@ -157,10 +185,9 @@ public class ChatMessageUI : EnhancedScrollerCellView
         }
     }
 
-    // ======================== سیستم هوشمند Avatar ========================
     private void SetAvatarFromString(string avatarDataString)
     {
-        string avatarKey = "Avatar01"; // مقدار پیش‌فرض
+        string avatarKey = "Avatar01"; 
 
         if (!string.IsNullOrEmpty(avatarDataString) && avatarDataString != "{}" && avatarDataString != "null")
         {
@@ -168,7 +195,6 @@ public class ChatMessageUI : EnhancedScrollerCellView
             {
                 if (avatarDataString.Trim().StartsWith("{"))
                 {
-                    // 🟢 فرمت جدید ما (دارای جیسون)
                     FlexData fd = FlexData.Parse(avatarDataString);
                     string parsedAvatar = fd["Appearance"]["Selected"].asString;
 
@@ -179,7 +205,6 @@ public class ChatMessageUI : EnhancedScrollerCellView
                 }
                 else
                 {
-                    // 🟠 فرمت قدیمی/ساده (سرور فقط اسم آواتار را فرستاده است)
                     avatarKey = avatarDataString.Trim();
                 }
             }
