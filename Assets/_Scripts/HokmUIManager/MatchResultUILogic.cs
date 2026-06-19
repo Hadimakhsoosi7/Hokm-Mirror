@@ -1,5 +1,5 @@
 ﻿using Hokm;
-using System; // اضافه کردن System برای Math.Min
+using System;
 using Tetra;
 using UnityEngine;
 
@@ -9,8 +9,9 @@ public class MatchResultUILogic
     private HokmGameSession session;
     private bool isReturningToMenu = false;
 
-    // متغیر جدید برای ذخیره مقدار دقیق کاپ جهت ارسال به منوی اصلی
     private int actualTrophyChange = 0;
+    private int actualCoinChange = 0;
+    private int actualXpChange = 0;
 
     public MatchResultUILogic(HokmUIManager ui, HokmGameSession session)
     {
@@ -62,10 +63,30 @@ public class MatchResultUILogic
 
             if (MatchmakingManager.CurrentMode != null)
             {
-                actualTrophyChange = MatchmakingManager.CurrentMode.winTrophy; // مقدار پیروزی ثابت است
+                // خواندن مقدار ضریب بوستر کاربر
+                float multiplier = 1.0f;
+                try
+                {
+                    var boosterData = TetraServer.ClientFlexData["Booster"];
+                    DateTime expiryTime = boosterData["ExpiryTime"].asDatetimeDef(DateTime.MinValue);
 
-                if (ui.winCoinsText != null) ui.winCoinsText.text = $"+{MatchmakingManager.CurrentMode.rewardAmount}";
-                if (ui.winXpText != null) ui.winXpText.text = $"+{MatchmakingManager.CurrentMode.xpReward} XP";
+                    if (DateTime.UtcNow < expiryTime)
+                    {
+                        multiplier = boosterData["Multiplier"].asFloatDef(1.0f);
+                    }
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning("Failed to parse booster data on match result: " + e.Message);
+                }
+
+                // اعمال ضریب فقط روی سکه و XP
+                actualCoinChange = (int)(MatchmakingManager.CurrentMode.rewardAmount * multiplier);
+                actualXpChange = (int)(MatchmakingManager.CurrentMode.xpReward * multiplier);
+                actualTrophyChange = MatchmakingManager.CurrentMode.winTrophy; // تروفی ثابت می‌ماند
+
+                if (ui.winCoinsText != null) ui.winCoinsText.text = $"+{actualCoinChange}";
+                if (ui.winXpText != null) ui.winXpText.text = $"+{actualXpChange} XP";
                 if (ui.winTrophyText != null) ui.winTrophyText.text = $"+{actualTrophyChange}";
             }
         }
@@ -77,11 +98,9 @@ public class MatchResultUILogic
 
             if (MatchmakingManager.CurrentMode != null)
             {
-                // --- شبیه‌سازی محاسبه داینامیک سرور در کلاینت ---
                 int basePenalty = MatchmakingManager.CurrentMode.loseTrophyPenalty;
                 int finalPenalty = basePenalty;
 
-                // دقت کنید: مسیر دریافت کاپ محلی یوزر در کلاینت را جایگزین خط زیر کنید
                 int currentTrophies = TetraServer.ProfileFlexData["Progress"]["Trophy"].asIntDef(0);
 
                 if (currentTrophies <= 500)
@@ -95,9 +114,12 @@ public class MatchResultUILogic
                 }
 
                 actualTrophyChange = Math.Min(currentTrophies, finalPenalty);
-                // ------------------------------------------------
 
-                if (ui.loseXpText != null) ui.loseXpText.text = $"+{MatchmakingManager.CurrentMode.xpReward} XP";
+                // در حالت باخت معمولاً بوستر اعمال نمی‌شود
+                actualCoinChange = 0;
+                actualXpChange = MatchmakingManager.CurrentMode.xpReward;
+
+                if (ui.loseXpText != null) ui.loseXpText.text = $"+{actualXpChange} XP";
                 if (ui.loseTrophyText != null) ui.loseTrophyText.text = $"-{actualTrophyChange}";
             }
         }
@@ -138,10 +160,10 @@ public class MatchResultUILogic
         {
             RewardTransitionData.HasPendingRewards = true;
             RewardTransitionData.IsWin = didIWin;
-            RewardTransitionData.Coins = didIWin ? MatchmakingManager.CurrentMode.rewardAmount : 0;
-            RewardTransitionData.XP = MatchmakingManager.CurrentMode.xpReward;
 
-            // استفاده از متغیری که بر اساس وضعیت فعلی کاربر محاسبه شده است
+            // جایگذاری مقادیر محاسبه شده در HandleMatchOver
+            RewardTransitionData.Coins = actualCoinChange;
+            RewardTransitionData.XP = actualXpChange;
             RewardTransitionData.Trophies = actualTrophyChange;
         }
 

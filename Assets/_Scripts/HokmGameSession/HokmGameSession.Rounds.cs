@@ -386,7 +386,7 @@ public partial class HokmGameSession
         FinishGame(finishInfo);
     }
 
-    private void RequestMatchReward(GameModeConfig modeConfig, bool isWinner, int myPoints)
+    public void RequestMatchReward(GameModeConfig modeConfig, bool isWinner, int myPoints)
     {
         Entity economyEntity = TetraServer.EntityManager.GetEntity("Economy", "Manager");
 

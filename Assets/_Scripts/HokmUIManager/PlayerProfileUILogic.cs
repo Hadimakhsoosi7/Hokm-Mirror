@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 using Tetra.Data;
 
@@ -42,6 +42,43 @@ public class PlayerProfileUILogic
     }
 
     public void Dispose() { }
+
+    // === متد جدید برای محاسبه و نمایش لول تمام بازیکن‌ها در بازی ===
+    public void UpdateAllPlayersLevels()
+    {
+        if (session.Members == null || ui.playerLevelTexts == null) return;
+
+        for (int i = 0; i < 4; i++)
+        {
+            int seatIndex = i;
+            int playerIndex = ui.ToPlayerIndex(seatIndex);
+
+            // بررسی اینکه ایندکس معتبر باشد و تکست مربوط به این صندلی در ادیتور ست شده باشد
+            if (playerIndex >= 0 && playerIndex < session.Members.Count &&
+                seatIndex < ui.playerLevelTexts.Length && ui.playerLevelTexts[seatIndex] != null)
+            {
+                var member = session.Members[playerIndex];
+                if (member == null) continue;
+
+                int level = 1;
+
+                // خواندن اطلاعات آواتار (FlexData) و تبدیل XP به لول
+                if (member.Avatar != null)
+                {
+                    try
+                    {
+                        int xp = member.Avatar["Stats"]["XP"].asIntDef(0);
+                        if (xp > 0) level = ProgressManager.GetLevelFromTotalXP(xp);
+                    }
+                    catch { }
+                }
+
+                // ست کردن عدد لول در UI
+                ui.playerLevelTexts[seatIndex].text = level.ToString();
+            }
+        }
+    }
+    // ================================================================
 
     private void OnAvatarClicked(int seatIndex)
     {

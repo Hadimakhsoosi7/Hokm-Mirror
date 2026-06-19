@@ -21,6 +21,7 @@ public class HokmUIManager : MonoBehaviour
 
     [Header("Player Info")]
     public TextMeshProUGUI[] playerNameTexts;
+    public TextMeshProUGUI[] playerLevelTexts;
     public Image[] playerAvatarImages;
     public AvatarDatabase avatarDatabase;
     public Button[] playerProfileButtons;
@@ -281,6 +282,11 @@ public class HokmUIManager : MonoBehaviour
 
         yield return new WaitForSeconds(1f);
         SetupFriendButtons();
+
+        if (profileLogic != null)
+        {
+            profileLogic.UpdateAllPlayersLevels();
+        }
     }
 
     public void SetupFriendButtons()

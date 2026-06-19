@@ -67,6 +67,13 @@ public class SystemAndChatUILogic
     private void OnGiveUpConfirmed()
     {
         if (ui.giveUpConfirmPanel != null) ui.giveUpConfirmPanel.SetActive(false);
+
+        if (MatchmakingManager.CurrentMode != null && session != null)
+        {
+            session.RequestMatchReward(MatchmakingManager.CurrentMode, false, 0);
+            Debug.Log("[UI] User clicked Give Up. Sent lose penalty request.");
+        }
+
         session?.Giveup();
         UnityEngine.SceneManagement.SceneManager.LoadScene(ui.mainMenuSceneName);
     }

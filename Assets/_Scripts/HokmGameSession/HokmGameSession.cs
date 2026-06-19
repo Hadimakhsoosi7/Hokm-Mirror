@@ -156,23 +156,18 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
 
     private IEnumerator IE_GiveUpTimer(int afkPlayerIndex)
     {
-        // استفاده از متغیر اینسپکتور به جای عدد هاردکد شده
         yield return new WaitForSeconds(afkKickTimeout);
 
-        // 🟢 FIX: اگر بازیکنی که زمانش تمام شده خودمان هستیم، باید مستقیماً خودمان را اخراج کنیم.
         if (MyPlayerIndex == afkPlayerIndex)
         {
             Debug.Log($"[Timer] My own AFK time ({afkKickTimeout}s) ran out! Kicking myself.");
 
-            // پیام را به سرور و بقیه می‌فرستیم
             NetCall("Net_ForceGiveUp", afkPlayerIndex);
 
-            // برای اطمینان صد در صد از اینکه کلاینت خودمان روی هوا نماند (حتی اگر اینترنت قطع بود):
             Net_ForceGiveUp(afkPlayerIndex);
         }
         else if (AmIProxyForPlayer(afkPlayerIndex))
         {
-            // اگر بازیکن دیگری AFK شده بود و ما پراکسی او بودیم، ما او را اخراج می‌کنیم
             Debug.Log($"[Timer] Player {afkPlayerIndex} has been suspended for {afkKickTimeout}s. Forcing Give Up!");
             NetCall("Net_ForceGiveUp", afkPlayerIndex);
         }
@@ -183,10 +178,16 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         if (hasGivenUp != null) hasGivenUp[playerIndex] = true;
         if (isBot != null) isBot[playerIndex] = true;
 
-        Debug.Log($"<color=red>[Network] Player {playerIndex} PERMANENTLY KICKED for 1 min inactivity.</color>");
-
         if (playerIndex == MyPlayerIndex)
         {
+            if (MatchmakingManager.CurrentMode != null)
+            {
+                int myPoints = 0; 
+
+                RequestMatchReward(MatchmakingManager.CurrentMode, false, myPoints);
+
+            }
+
             Giveup();
 
             UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
