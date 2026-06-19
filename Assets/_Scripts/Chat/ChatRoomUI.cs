@@ -7,6 +7,12 @@ using UnityEngine.UI;
 
 public class ChatRoomUI : MonoBehaviour
 {
+    private readonly string[] randomGoodbyes = new string[]
+    {
+        "بازی خیلی خوبی بود، خسته نباشید!",
+        "خداحافظ همگی!",
+        "دمتون گرم، خدانگهدار",
+    };
     public static ChatRoomUI Instance { get; private set; }
 
     [Header("Notification - Red Dot")]
@@ -66,8 +72,7 @@ public class ChatRoomUI : MonoBehaviour
         if (closeGlobalBtn != null) closeGlobalBtn.onClick.AddListener(CloseChatUI);
         if (closePrivateBtn != null) closePrivateBtn.onClick.AddListener(CloseChatUI);
 
-        // NEW: بایند کردن دکمه بستن چت مچ
-        if (closeMatchBtn != null) closeMatchBtn.onClick.AddListener(CloseChatUI);
+        if (closeMatchBtn != null) closeMatchBtn.onClick.AddListener(OnCloseMatchClicked);
 
         if (globalSendButton != null) globalSendButton.onClick.AddListener(() => OnSendClicked(globalMessageInput, globalSendButton));
         if (privateSendButton != null) privateSendButton.onClick.AddListener(() => OnSendClicked(privateMessageInput, privateSendButton));
@@ -180,6 +185,20 @@ public class ChatRoomUI : MonoBehaviour
         UpdateCurrentList(ChatRoomManager.Instance.Messages);
     }
 
+    private void OnCloseMatchClicked()
+    {
+        if (closeMatchBtn != null) closeMatchBtn.interactable = false;
+
+        string randomMsg = randomGoodbyes[UnityEngine.Random.Range(0, randomGoodbyes.Length)];
+
+        ChatRoomManager.Instance.SendMessage(randomMsg, (success) =>
+        {
+            CloseChatUI();
+
+            if (closeMatchBtn != null) closeMatchBtn.interactable = true;
+        });
+    }
+
     private void OnNewMessage(TetraServer.ChatRoom.Message msg)
     {
         UpdateCurrentList(ChatRoomManager.Instance.Messages);
@@ -193,13 +212,13 @@ public class ChatRoomUI : MonoBehaviour
 
         if (ChatRoomManager.Instance.IsPrivateChat)
             privateAdapter?.SetMessages(messagesCopy);
-        else if (ChatRoomManager.Instance.IsMatchChat) // NEW: آپدیت کردن لیست پیام‌های مچ
+        else if (ChatRoomManager.Instance.IsMatchChat) 
             matchAdapter?.SetMessages(messagesCopy);
         else
             globalAdapter?.SetMessages(messagesCopy);
     }
 
-    // NEW: ریفکتور کوچک برای پشتیبانی راحت از هر ۳ اینپوت فیلد
+
     private void OnSendClicked(MobileInputField activeInput, Button activeSendBtn)
     {
         if (activeInput == null || activeSendBtn == null) return;
@@ -247,7 +266,6 @@ public class ChatRoomUI : MonoBehaviour
         ChatRoomManager.Instance.JoinPrivateChat(targetAccountId);
     }
 
-    // NEW: متد اصلی برای باز کردن چت روم پایان بازی
     public void OpenMatchChat(string matchId)
     {
         UpdateRedDot(false);

@@ -171,7 +171,7 @@ public partial class HokmGameSession
 
                 string cardStr = "";
                 foreach (var c in cards) cardStr += c.ToEmojiString() + " ";
-                Debug.Log($"[DEAL-DEBUG] P{pIdx} batch-4 round{round}: {cardStr}");
+                //Debug.Log($"[DEAL-DEBUG] P{pIdx} batch-4 round{round}: {cardStr}");
 
                 bool isLocal = (pIdx == MyPlayerIndex);
                 OnDealBatch?.Invoke(pIdx, new List<Card>(cards), isLocal);
@@ -184,7 +184,7 @@ public partial class HokmGameSession
         {
             string handStr = "";
             foreach (var c in players[i].Hand) handStr += c.ToEmojiString() + " ";
-            Debug.Log($"[DEAL-DEBUG] Final hand P{i}: {handStr}");
+            //Debug.Log($"[DEAL-DEBUG] Final hand P{i}: {handStr}");
         }
 
         for (int i = 0; i < PLAYER_COUNT; i++)
@@ -354,13 +354,13 @@ public partial class HokmGameSession
 
         OnMatchOver?.Invoke(winnerTeam);
 
-        // ۱. دریافت آیدی چت از دیتای همگام‌سازی شده با سرور
         string chatRoomId = ClientFlexData["MatchInfo"]["ChatRoomId"].asString;
 
-        // ۲. باز کردن پنل چت با این آیدی (یا ذخیره آن برای نمایش در پنل نتایج)
         if (!string.IsNullOrEmpty(chatRoomId))
         {
             ChatRoomUI.Instance.OpenMatchChat($"match_{chatRoomId}");
+
+            StartCoroutine(IE_BotGoodbyeChatSequence());
         }
 
         FinishInfo finishInfo = new FinishInfo();

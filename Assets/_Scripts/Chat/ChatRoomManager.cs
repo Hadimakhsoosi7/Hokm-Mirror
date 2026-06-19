@@ -325,4 +325,31 @@ public class ChatRoomManager : MonoBehaviour
             }
         }
     }
+
+    public void InjectBotFakeMessage(string botAccountId, string botNickname, string messageBody, string botAvatar = "")
+    {
+        if (CurrentRoom == null) return;
+
+        Newtonsoft.Json.Linq.JObject fakeMsgJson = new Newtonsoft.Json.Linq.JObject();
+        fakeMsgJson["id"] = System.Guid.NewGuid().ToString();
+        fakeMsgJson["type"] = ""; 
+        fakeMsgJson["body"] = messageBody;
+        fakeMsgJson["timeSpan"] = System.TimeSpan.Zero;
+
+        Newtonsoft.Json.Linq.JObject fakeUserJson = new Newtonsoft.Json.Linq.JObject();
+        fakeUserJson["id"] = botAccountId;
+        fakeUserJson["nickname"] = botNickname;
+        fakeUserJson["avatar"] = botAvatar;
+        fakeUserJson["resources"] = new Newtonsoft.Json.Linq.JObject();
+
+        fakeMsgJson["user"] = fakeUserJson;
+
+        TetraServer.ChatRoom.Message botMsg = TetraServer.ChatRoom.Message.Parse(fakeMsgJson);
+
+        Messages.Add(botMsg);
+        if (Messages.Count > maxMessages)
+            Messages.RemoveAt(0);
+
+        OnMessageReceived?.Invoke(botMsg);
+    }
 }

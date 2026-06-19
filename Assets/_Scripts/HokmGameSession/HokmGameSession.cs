@@ -200,4 +200,41 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
 
         SendSuspendState(false);
     }
+
+    private IEnumerator IE_BotGoodbyeChatSequence()
+    {
+        // ۱. صبر می‌کنیم تا بازیکن واقعی کاملاً به چت روم متصل شود
+        while (ChatRoomManager.Instance == null || !ChatRoomManager.Instance.IsConnected)
+        {
+            yield return null;
+        }
+
+        // یک مکس کوتاه قبل از شروع پیام‌ها تا صفحه لود شود
+        yield return new WaitForSeconds(0.5f);
+
+        string[] randomGoodbyes = new string[]
+        {
+            "بازی خیلی خوبی بود، خسته نباشید!",
+            "خداحافظ همگی!",
+            "دمتون گرم، خدانگهدار",
+            "عجب دستی بود، خداحافظ",
+            "GG WP"
+        };
+
+        for (int i = 0; i < PLAYER_COUNT; i++)
+        {
+            if (IsBot(i))
+            {
+                yield return new WaitForSeconds(UnityEngine.Random.Range(1.0f, 3.0f));
+
+                string botName = players[i].DisplayName;
+                string botAccountId = $"bot_{i}"; 
+
+                // انتخاب یک پیام رندوم
+                string msg = randomGoodbyes[UnityEngine.Random.Range(0, randomGoodbyes.Length)];
+
+                ChatRoomManager.Instance.InjectBotFakeMessage(botAccountId, botName, msg);
+            }
+        }
+    }
 }
