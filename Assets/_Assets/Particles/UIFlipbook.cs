@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.UI;
 
 public class UIFlipbook : MonoBehaviour
@@ -50,7 +50,13 @@ public class UIFlipbook : MonoBehaviour
             {
                 index = frames.Length - 1;
                 img.sprite = frames[index];
-                playing = false; // stop on last frame
+                playing = false; 
+
+                LeanTween.delayedCall(gameObject, 0.5f, () =>
+                {
+                    if (gameObject != null) gameObject.SetActive(false);
+                });
+
                 return;
             }
 

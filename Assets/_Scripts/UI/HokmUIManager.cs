@@ -138,6 +138,9 @@ public class HokmUIManager : MonoBehaviour
     public Button btnAcceptFriendRequest;
     public Button btnDeclineFriendRequest;
 
+    [Header("Cut Effects")]
+    public UIFlipbook[] playerCutEffects;
+
     private void Awake()
     {
         LeanTween.init(2000);
@@ -478,5 +481,19 @@ public class HokmUIManager : MonoBehaviour
                 ShowIncomingFriendRequest(senderAccountId, senderName);
             }
         }, 1, 10, this);
+    }
+
+    public void PlayCutEffectForPlayer(int serverPlayerIndex)
+    {
+        int seatIndex = ToSeatIndex(serverPlayerIndex);
+
+        if (playerCutEffects != null && seatIndex >= 0 && seatIndex < playerCutEffects.Length)
+        {
+            if (playerCutEffects[seatIndex] != null)
+            {
+                playerCutEffects[seatIndex].gameObject.SetActive(true);
+                playerCutEffects[seatIndex].PlayFromStart();
+            }
+        }
     }
 }

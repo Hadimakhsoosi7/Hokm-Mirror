@@ -22,7 +22,6 @@ public partial class HokmGameSession
         if (currentPhase != GamePhase.Playing) return;
         if (MyPlayerIndex != currentTurnIndex) return;
         if (currentTrick == null) return;
-
         if (isActionPending) return;
 
         var card = Card.FromId(cardId);
@@ -32,6 +31,41 @@ public partial class HokmGameSession
         if (!playable.Contains(card)) return;
 
         isActionPending = true;
+
+        bool isOverCutLocal = false;
+        if (currentTrick.LeadSuit.HasValue && currentTrick.LeadSuit.Value != trumpSuit)
+        {
+            if (card.Suit == trumpSuit)
+            {
+                Card currentWinningCard = currentTrick.GetCurrentWinningCard();
+                if (currentWinningCard != null && currentWinningCard.Suit != trumpSuit)
+                {
+                    isOverCutLocal = true;
+                }
+                else if (currentWinningCard != null && currentWinningCard.Suit == trumpSuit && card.Rank > currentWinningCard.Rank)
+                {
+                    isOverCutLocal = true;
+                }
+            }
+        }
+
+        if (isOverCutLocal)
+        {
+            int localCutLevel = validCutsInCurrentTrick + 1;
+
+            float cardTravelTime = 0.3f;
+
+            LeanTween.delayedCall(gameObject, cardTravelTime, () =>
+            {
+                HokmAudioManager.Instance?.PlayCardCut(localCutLevel);
+                FindObjectOfType<CardDealAnimator>()?.ApplyLocalCutImpact(card, localCutLevel);
+                FindObjectOfType<HokmUIManager>()?.PlayCutEffectForPlayer(MyPlayerIndex);
+            });
+        }
+        else
+        {
+            HokmAudioManager.Instance?.PlayCardPlay();
+        }
 
         NetCall("Net_PlayCard", MyPlayerIndex, cardId);
     }
@@ -95,11 +129,18 @@ public partial class HokmGameSession
             {
                 validCutsInCurrentTrick++;
                 currentCutLevel = validCutsInCurrentTrick;
-                HokmAudioManager.Instance?.PlayCardCut(currentCutLevel);
+                if (playerIndex != MyPlayerIndex)
+                {
+                    HokmAudioManager.Instance?.PlayCardCut(currentCutLevel);
+                    FindObjectOfType<HokmUIManager>()?.PlayCutEffectForPlayer(playerIndex);
+                }
             }
             else
             {
-                HokmAudioManager.Instance?.PlayCardPlay();
+                if (playerIndex != MyPlayerIndex)
+                {
+                    HokmAudioManager.Instance?.PlayCardPlay();
+                }
             }
         }
         else
