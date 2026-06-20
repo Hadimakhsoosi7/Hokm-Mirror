@@ -24,7 +24,6 @@ public partial class HokmGameSession
 
         if (MyPlayerIndex == afkPlayer)
         {
-            // کاربر یک تریک رو از دست داد
             localMissedTurnsCount++;
 
             if (localMissedTurnsCount >= maxMissedTurnsBeforeAfk)
@@ -35,22 +34,49 @@ public partial class HokmGameSession
             }
             else
             {
-                // هنوز به ۳ نرسیده، پس به صورت خودکار یک کارت براش میندازیم
                 Debug.Log($"[Timer] Local Player missed turn ({localMissedTurnsCount}/{maxMissedTurnsBeforeAfk}). Auto-playing.");
 
                 var playable = players[MyPlayerIndex].GetPlayableCards(currentTrick.LeadSuit);
                 if (playable.Count > 0)
                 {
-                    int randomCardId = playable[Random.Range(0, playable.Count)].Id;
+                    Card randomCard = playable[Random.Range(0, playable.Count)];
                     isActionPending = true;
-                    // مستقیم به سرور می‌فرستیم تا کانتر ما اینجا ریست نشه
-                    NetCall("Net_PlayCard", MyPlayerIndex, randomCardId);
+
+                    bool isOverCutLocal = false;
+                    if (currentTrick.LeadSuit.HasValue && currentTrick.LeadSuit.Value != trumpSuit)
+                    {
+                        if (randomCard.Suit == trumpSuit)
+                        {
+                            Card currentWinningCard = currentTrick.GetCurrentWinningCard();
+                            if (currentWinningCard != null && currentWinningCard.Suit != trumpSuit)
+                                isOverCutLocal = true;
+                            else if (currentWinningCard != null && currentWinningCard.Suit == trumpSuit && randomCard.Rank > currentWinningCard.Rank)
+                                isOverCutLocal = true;
+                        }
+                    }
+
+                    if (isOverCutLocal)
+                    {
+                        int localCutLevel = validCutsInCurrentTrick + 1;
+                        float cardTravelTime = 0.3f; 
+                        LeanTween.delayedCall(gameObject, cardTravelTime, () =>
+                        {
+                            HokmAudioManager.Instance?.PlayCardCut(localCutLevel);
+                            FindObjectOfType<CardDealAnimator>()?.ApplyLocalCutImpact(randomCard, localCutLevel);
+                            FindObjectOfType<HokmUIManager>()?.PlayCutEffectForPlayer(MyPlayerIndex);
+                        });
+                    }
+                    else
+                    {
+                        HokmAudioManager.Instance?.PlayCardPlay();
+                    }
+
+                    NetCall("Net_PlayCard", MyPlayerIndex, randomCard.Id);
                 }
             }
             return;
         }
 
-        // برای پلیرهای ریموت که قطع شدن، همون لحظه اول ساسپند رو رد می‌کنیم
         if (AmIProxyForPlayer(afkPlayer))
         {
             NetCall("Net_PlayerSuspended", afkPlayer, true);

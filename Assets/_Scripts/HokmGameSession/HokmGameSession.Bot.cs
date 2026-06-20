@@ -63,7 +63,6 @@ public partial class HokmGameSession
         }
     }
 
-    // 🟢 حل باگ ۲: از رندوم یونیتی استفاده می‌کنیم تا RandomState تترا برای بُر زدن کارت‌ها خراب نشود
     private void ShuffleListNonDeterministic<T>(List<T> list)
     {
         for (int i = 0; i < list.Count; i++)
@@ -82,7 +81,6 @@ public partial class HokmGameSession
 
     public void TryBotAction()
     {
-        // 🟢 حل باگ ۱: توکن همیشه آپدیت می‌شود تا کوروتین‌های قبلی را (حتی اگر نوبت پلیر واقعی شده) بکشد
         currentBotActionToken++;
         int myToken = currentBotActionToken;
 
@@ -93,27 +91,23 @@ public partial class HokmGameSession
 
         if (currentPhase == GamePhase.ChoosingTrump)
         {
-            // 🟢 ایندکس حاکم را مستقیم به کوروتین می‌دهیم تا گیج نشود
             IECall(IE_BotChooseTrump(myToken, hakemIndex));
         }
         else if (currentPhase == GamePhase.Playing)
         {
-            // 🟢 ایندکس بازیکن فعلی را مستقیم به کوروتین می‌دهیم
             IECall(IE_BotPlayCard(myToken, currentTurnIndex));
         }
     }
 
     private IEnumerator IE_BotChooseTrump(int actionToken, int botIndex)
     {
-        // 🟢 حل باگ ۲: رندوم یونیتی برای بات‌ها
         float delay = UnityEngine.Random.Range(botMinDelay, botMaxDelay);
 
         yield return IEWait(delay);
 
-        // 🟢 تایید امنیتی سه‌گانه
         if (actionToken != currentBotActionToken) yield break;
         if (currentPhase != GamePhase.ChoosingTrump) yield break;
-        if (hakemIndex != botIndex) yield break; // مطمئن می‌شویم نوبت هنوز مال همین بات است
+        if (hakemIndex != botIndex) yield break; 
 
         var hand = players[botIndex].Hand;
         BotDifficulty difficulty = botDifficulties[botIndex];
@@ -122,7 +116,7 @@ public partial class HokmGameSession
         switch (difficulty)
         {
             case BotDifficulty.Easy:
-                bestSuitIndex = UnityEngine.Random.Range(0, 4); // 🟢 رندوم یونیتی
+                bestSuitIndex = UnityEngine.Random.Range(0, 4);
                 break;
 
             case BotDifficulty.Medium:
@@ -152,12 +146,10 @@ public partial class HokmGameSession
 
     private IEnumerator IE_BotPlayCard(int actionToken, int botIndex)
     {
-        // 🟢 حل باگ ۲: رندوم یونیتی برای بات‌ها
         float delay = UnityEngine.Random.Range(botMinDelay, botMaxDelay);
 
         yield return IEWait(delay);
 
-        // 🟢 تایید امنیتی سه‌گانه برای جلوگیری از پرتاب کارت اشتباه
         if (actionToken != currentBotActionToken) yield break;
         if (currentPhase != GamePhase.Playing) yield break;
         if (currentTurnIndex != botIndex) yield break;
@@ -171,7 +163,7 @@ public partial class HokmGameSession
         switch (difficulty)
         {
             case BotDifficulty.Easy:
-                cardToPlay = playable[UnityEngine.Random.Range(0, playable.Count)]; // 🟢 رندوم یونیتی
+                cardToPlay = playable[UnityEngine.Random.Range(0, playable.Count)]; 
                 break;
 
             case BotDifficulty.Medium:
