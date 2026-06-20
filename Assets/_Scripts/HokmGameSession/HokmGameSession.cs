@@ -10,6 +10,9 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     [SerializeField] public bool enableAfkKick = true;
     [SerializeField] public float afkKickTimeout = 60f;
 
+    [SerializeField] public int maxMissedTurnsBeforeAfk = 3;
+    private int localMissedTurnsCount = 0;
+
     // ══ State ══
     private Coroutine activeBotCoroutine;
     public bool IsCatchingUp { get; private set; } = false;
@@ -198,6 +201,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     {
         if (!hasSessionStarted || MyPlayerIndex == -1) return;
 
+        localMissedTurnsCount = 0; 
         SendSuspendState(false);
     }
 

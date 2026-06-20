@@ -15,27 +15,6 @@ public partial class HokmGameSession
         }
     }
 
-    private void HandleTrumpTimeout()
-    {
-        if (IsCatchingUp) return;
-        if (currentPhase != GamePhase.ChoosingTrump) return;
-
-        int afkPlayer = hakemIndex;
-
-        if (MyPlayerIndex == afkPlayer)
-        {
-            Debug.Log("[Timer] Local Hakem timed out. Suspending myself!");
-            SendSuspendState(true);
-            return;
-        }
-
-        if (AmIProxyForPlayer(afkPlayer))
-        {
-            Debug.Log($"[Timer] Hakem {afkPlayer} timed out. Proxying SUSPEND state!");
-            NetCall("Net_PlayerSuspended", afkPlayer, true);
-        }
-    }
-
     private void HandlePlayCardTimeout()
     {
         if (IsCatchingUp) return;
@@ -45,10 +24,61 @@ public partial class HokmGameSession
 
         if (MyPlayerIndex == afkPlayer)
         {
-            CardInteraction.CanAllCardsInteract = false;
+            // کاربر یک تریک رو از دست داد
+            localMissedTurnsCount++;
 
-            Debug.Log("[Timer] Local Player timed out. Suspending myself and locking cards!");
-            SendSuspendState(true);
+            if (localMissedTurnsCount >= maxMissedTurnsBeforeAfk)
+            {
+                CardInteraction.CanAllCardsInteract = false;
+                Debug.Log($"[Timer] Local Player timed out {localMissedTurnsCount} times. Suspending!");
+                SendSuspendState(true);
+            }
+            else
+            {
+                // هنوز به ۳ نرسیده، پس به صورت خودکار یک کارت براش میندازیم
+                Debug.Log($"[Timer] Local Player missed turn ({localMissedTurnsCount}/{maxMissedTurnsBeforeAfk}). Auto-playing.");
+
+                var playable = players[MyPlayerIndex].GetPlayableCards(currentTrick.LeadSuit);
+                if (playable.Count > 0)
+                {
+                    int randomCardId = playable[Random.Range(0, playable.Count)].Id;
+                    isActionPending = true;
+                    // مستقیم به سرور می‌فرستیم تا کانتر ما اینجا ریست نشه
+                    NetCall("Net_PlayCard", MyPlayerIndex, randomCardId);
+                }
+            }
+            return;
+        }
+
+        // برای پلیرهای ریموت که قطع شدن، همون لحظه اول ساسپند رو رد می‌کنیم
+        if (AmIProxyForPlayer(afkPlayer))
+        {
+            NetCall("Net_PlayerSuspended", afkPlayer, true);
+        }
+    }
+
+    private void HandleTrumpTimeout()
+    {
+        if (IsCatchingUp) return;
+        if (currentPhase != GamePhase.ChoosingTrump) return;
+
+        int afkPlayer = hakemIndex;
+
+        if (MyPlayerIndex == afkPlayer)
+        {
+            localMissedTurnsCount++;
+
+            if (localMissedTurnsCount >= maxMissedTurnsBeforeAfk)
+            {
+                Debug.Log($"[Timer] Local Hakem timed out {localMissedTurnsCount} times. Suspending!");
+                SendSuspendState(true);
+            }
+            else
+            {
+                Debug.Log($"[Timer] Local Hakem missed turn ({localMissedTurnsCount}/{maxMissedTurnsBeforeAfk}). Auto-choosing.");
+                int randomSuit = Random.Range(0, 4);
+                NetCall("Net_ChooseTrump", randomSuit);
+            }
             return;
         }
 
