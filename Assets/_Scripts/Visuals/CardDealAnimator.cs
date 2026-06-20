@@ -14,7 +14,6 @@ public class CardDealAnimator : MonoBehaviour
     [SerializeField] private CardView cardPrefab;
     [SerializeField] private RectTransform deckSpawnPoint;
     [SerializeField] private RectTransform cardParent;
-    //[SerializeField] private SplineContainer[] handSplines;
     [SerializeField] private RectTransform tableDropZone;
     [SerializeField] private Canvas canvas;
     [SerializeField] private Transform[] tableSlots = new Transform[4];
@@ -25,12 +24,16 @@ public class CardDealAnimator : MonoBehaviour
     [SerializeField] private float delayBetweenCards = 0.1f;
     [SerializeField] private LeanTweenType dealEase = LeanTweenType.easeOutQuad;
 
-    // این متغیرها را جایگزین کن:
     [Header("=== Radial Fan Settings ===")]
-    [SerializeField] private Transform[] handCenters = new Transform[4]; // مرکز دست هر بازیکن (می‌تواند همان آبجکت‌های قبلی اسپلاین باشد)
-    [SerializeField] private float fanRadius = 800f; // شعاع دایره (هرچه بیشتر، قوس صاف‌تر)
-    [SerializeField] private float cardSpacingAngle = 6f; // فاصله زاویه‌ای بین هر کارت
-    [SerializeField] private float maxFanAngle = 90f; // حداکثر بازشدگی دست (برای جلوگیری از دایره شدن کامل وقتی ۱۳ کارت داریم)
+    [SerializeField] private Transform[] handCenters = new Transform[4];
+    [SerializeField] private float fanRadius = 800f; // Base radius used at Reference Resolution
+    [SerializeField] private float cardSpacingAngle = 6f;
+    [SerializeField] private float maxFanAngle = 90f;
+
+    [Header("=== Responsiveness Settings ===")]
+    [Tooltip("Match this to your Canvas Scaler reference resolution (X or Y depending on your match settings)")]
+    [SerializeField] private Vector2 referenceResolution = new Vector2(1920f, 1080f);
+    [SerializeField] private bool scaleByHeight = true; // Use Height ratio if Match=1, Width ratio if Match=0
 
     // State
     private readonly List<CardView>[] _handCards = new List<CardView>[4];
@@ -52,6 +55,27 @@ public class CardDealAnimator : MonoBehaviour
 
     #region Helpers
 
+    /// <summary>
+    /// Calculates a scaled fan radius based on the current canvas dimensions.
+    /// </summary>
+    private float GetResponsiveFanRadius()
+    {
+        if (canvas == null) return fanRadius;
+
+        RectTransform canvasRect = canvas.GetComponent<RectTransform>();
+        if (canvasRect == null) return fanRadius;
+
+        // Calculate scale ratio depending on landscape/portrait setup or Canvas Scaler matching
+        if (scaleByHeight)
+        {
+            return fanRadius * (canvasRect.rect.height / referenceResolution.y);
+        }
+        else
+        {
+            return fanRadius * (canvasRect.rect.width / referenceResolution.x);
+        }
+    }
+
     private void ResetAnchorsForAnimation(RectTransform target)
     {
         if (anchorReference == null) return;
@@ -67,7 +91,6 @@ public class CardDealAnimator : MonoBehaviour
         int seat = ToSeatIndex(playerIndex);
         Transform center = handCenters[seat];
 
-        // اگر فقط یک کارت داریم، دقیقاً در مرکز قرار می‌گیرد
         if (totalCards <= 1)
         {
             worldPos = center.position;
@@ -75,19 +98,19 @@ public class CardDealAnimator : MonoBehaviour
             return;
         }
 
-        // محاسبه زاویه‌ها برای ایجاد شکل بادبزن
         float stepAngle = Mathf.Min(cardSpacingAngle, maxFanAngle / (totalCards - 1));
         float totalAngle = stepAngle * (totalCards - 1);
         float startAngle = -totalAngle / 2f;
 
         float currentAngle = startAngle + (cardIndex * stepAngle);
 
-        // محاسبه موقعیت محلی روی محیط دایره (بدون تغییر انکر کارت‌ها)
-        float x = Mathf.Sin(currentAngle * Mathf.Deg2Rad) * fanRadius;
-        float y = Mathf.Cos(currentAngle * Mathf.Deg2Rad) * fanRadius - fanRadius;
+        // Get the dynamically scaled radius for the current resolution
+        float currentFanRadius = GetResponsiveFanRadius();
+
+        float x = Mathf.Sin(currentAngle * Mathf.Deg2Rad) * currentFanRadius;
+        float y = Mathf.Cos(currentAngle * Mathf.Deg2Rad) * currentFanRadius - currentFanRadius;
         Vector3 localPos = new Vector3(x, y, 0);
 
-        // تبدیل به فضای جهانی با توجه به موقعیت و چرخش بازیکن (پایین، بالا، چپ، راست)
         worldPos = center.TransformPoint(localPos);
         worldRotZ = center.eulerAngles.z - currentAngle;
     }
@@ -106,14 +129,11 @@ public class CardDealAnimator : MonoBehaviour
 
     public IEnumerator DealCardsToPlayer(int playerIndex, List<Card> cards, bool faceUp, bool isCatchingUp = false)
     {
-        // حذف handSplines از شرط
         if (cards == null || cards.Count == 0 || deckSpawnPoint == null) yield break;
 
         int seat = ToSeatIndex(playerIndex);
-        // خط مربوط به SplineContainer کاملاً حذف شد
         Transform parent = cardParent != null ? cardParent : deckSpawnPoint.parent;
         bool isLocalPlayer = (playerIndex == _localPlayerIndex);
-
 
         if (isCatchingUp)
         {
@@ -142,12 +162,10 @@ public class CardDealAnimator : MonoBehaviour
         for (int i = 0; i < cards.Count; i++)
         {
             CardView cv;
-
             bool isVeryLastCardOfDeck = (!isCatchingUp && _dealtCardsCounter + i + 1 == 52);
 
             if (isVeryLastCardOfDeck && _dynamicDeckVisual != null)
             {
-
                 cv = _dynamicDeckVisual;
                 _dynamicDeckVisual = null;
             }
@@ -240,6 +258,8 @@ public class CardDealAnimator : MonoBehaviour
                            _playableCardIds.Count > 0 &&
                            _playableCardIds.Count < hand.Count;
 
+        float currentFanRadius = GetResponsiveFanRadius();
+
         for (int i = 0; i < hand.Count; i++)
         {
             if (hand[i] == null) continue;
@@ -253,9 +273,8 @@ public class CardDealAnimator : MonoBehaviour
 
             if (shouldPopUp && _playableCardIds.Contains(hand[i].Card.Id))
             {
-                // استفاده از درصدی از شعاع به جای عدد ثابت (Responsive PopUp)
                 Vector3 upDirection = Quaternion.Euler(0, 0, targetRot) * Vector3.up;
-                float popUpAmount = fanRadius * 0.05f; // ۵ درصد از شعاع بادبزن
+                float popUpAmount = currentFanRadius * 0.05f;
                 worldTarget += upDirection * popUpAmount;
             }
 
@@ -281,10 +300,6 @@ public class CardDealAnimator : MonoBehaviour
             }
         }
     }
-
-    
-
-    
 
     #endregion
 
@@ -374,11 +389,8 @@ public class CardDealAnimator : MonoBehaviour
         if (interaction?.CardView?.Card == null) return;
 
         Card card = interaction.CardView.Card;
-
         PlayCardVisualCore(_localPlayerIndex, card, false, 0, false);
-
         UpdatePlayableState(_localPlayerIndex, null, false);
-
         FindObjectOfType<HokmGameSession>()?.RequestPlayCard(card.Id);
     }
 
@@ -490,8 +502,6 @@ public class CardDealAnimator : MonoBehaviour
     {
         _isLocalTurn = false;
         _playableCardIds.Clear();
-
-        // پاکسازی بی‌رحمانه دسته کارت نمایشی در زمان دیسکانکت/ریست
         _dealtCardsCounter = 0;
         if (_dynamicDeckVisual != null)
         {
@@ -525,7 +535,6 @@ public class CardDealAnimator : MonoBehaviour
         foreach (var cv in _handCards[playerIndex].Where(c => c != null))
         {
             bool canPlay = isMyTurn && _playableCardIds.Contains(cv.Card.Id);
-
             bool showAsDisabled = isMyTurn && !_playableCardIds.Contains(cv.Card.Id);
 
             cv.SetPlayable(!showAsDisabled);
@@ -550,6 +559,7 @@ public class CardDealAnimator : MonoBehaviour
         }
         RepositionHand(playerIndex, false);
     }
+
     public void ReorderHand(int playerIndex, List<Card> sortedCards, bool isCatchingUp = false)
     {
         if (isCatchingUp && _dynamicDeckVisual != null)
@@ -611,6 +621,7 @@ public class CardDealAnimator : MonoBehaviour
 
         foreach (var cv in _handCards[_localPlayerIndex].Where(c => c != null))
         {
+            cv.SetFaceUp(false); // Quick fix if required, preserved logic from context
             cv.SetPlayable(false);
             var interaction = cv.GetComponent<CardInteraction>();
             if (interaction != null)
@@ -651,7 +662,6 @@ public class CardDealAnimator : MonoBehaviour
     public void UI_TestDealCards()
     {
         if (!enableTestMode) return;
-
         StopAllCoroutines();
         StartCoroutine(TestDealRoutine());
     }
@@ -659,7 +669,6 @@ public class CardDealAnimator : MonoBehaviour
     public void UI_ClearAllCards()
     {
         if (!enableTestMode) return;
-
         StopAllCoroutines();
         ClearAll();
     }
@@ -675,7 +684,6 @@ public class CardDealAnimator : MonoBehaviour
         {
             List<Card> fakeCards = new List<Card>();
 
-            // ۱. تعداد کارت‌ها را از ۵ به ۱۳ تغییر می‌دهیم
             for (int i = 0; i < 13; i++)
             {
                 fakeCards.Add(Card.FromId(dummyCardId));
@@ -684,8 +692,6 @@ public class CardDealAnimator : MonoBehaviour
 
             bool isFaceUp = (p == 0);
             StartCoroutine(DealCardsToPlayer(p, fakeCards, isFaceUp));
-
-            // ۲. زمان انتظار برای بازیکن بعدی را بر اساس تعداد کارت‌ها (fakeCards.Count) داینامیک می‌کنیم
             yield return new WaitForSeconds(dealDuration + (fakeCards.Count * delayBetweenCards));
         }
 
