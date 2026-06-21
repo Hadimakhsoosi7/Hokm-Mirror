@@ -184,6 +184,8 @@ public static class ShopManager
                         });
                     }
 
+                    UpdateLocalBoosterHistory(productId);
+
                     if (CurrencyManager.IsInitialized)
                     {
                         CurrencyManager.Refresh();
@@ -212,6 +214,23 @@ public static class ShopManager
                     errorMessage = validationError
                 });
             });
+    }
+
+    private static void UpdateLocalBoosterHistory(string productId)
+    {
+        if (productId == "booster_bronze")
+        {
+            TetraServer.ClientFlexData["BoosterHistory"]["Last_Bronze"].asDatetime = DateTime.UtcNow;
+        }
+        else if (productId == "booster_silver")
+        {
+            TetraServer.ClientFlexData["BoosterHistory"]["Last_Silver"].asDatetime = DateTime.UtcNow;
+        }
+        else if (productId == "booster_gold")
+        {
+            TetraServer.ClientFlexData["BoosterHistory"]["Last_Gold"].asDatetime = DateTime.UtcNow;
+        }
+
     }
 
     public static string GetLocalizedPrice(string productId)

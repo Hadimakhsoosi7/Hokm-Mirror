@@ -340,11 +340,23 @@ namespace Tetra.Voice.UI
         // ==========================================
         private void OnCreateRoomClicked()
         {
-            if (!GoldenPathManager.Instance.IsPremium)
+            bool isFreeEventActive = false;
+            try
+            {
+                isFreeEventActive = TetraServer.ClientFlexData["Events"]["FreeVoiceChat"].asIntDef(0) == 1;
+            }
+            catch (System.Exception e)
+            {
+                PrintLogToUI("Event data check skipped: " + e.Message);
+            }
+
+            bool hasAccess = GoldenPathManager.Instance.IsPremium || isFreeEventActive;
+
+            if (!hasAccess)
             {
                 PrintLogToUI("Premium Required to Create Voice Chat!");
                 ShowPremiumPanel();
-                return;
+                return; 
             }
 
             RequestMicrophonePermission(() =>
@@ -362,18 +374,16 @@ namespace Tetra.Voice.UI
                     if (cb.Success)
                     {
                         string newRoomId = cb.Value;
-
                         ShowConnectingPanel("در حال ایجاد و اتصال به گفتگو...");
-
                         PrintLogToUI($"Room {newRoomId} created. Connecting...");
                         VoiceChatManager.Instance.ConnectToRoom(newRoomId);
                     }
                     else
                     {
                         PrintLogToUI($"Create Room Failed: {cb.Error}");
-                        if (cb.Error.Contains("دارید"))
+                        if (cb.Error.Contains("دارید") || cb.Error.Contains("محدودیت"))
                         {
-                            PrintLogToUI("You already have an active room!");
+                            PrintLogToUI("Server rejected the request: " + cb.Error);
                         }
                     }
                 });

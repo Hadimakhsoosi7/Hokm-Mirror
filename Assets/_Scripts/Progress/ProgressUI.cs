@@ -10,6 +10,9 @@ public class ProgressUI : MonoBehaviour
     [SerializeField] private TextMeshProUGUI trophyText;
     [SerializeField] private Slider xpSlider;
 
+    // متغیر برای ذخیره عدد فعلی کاپ جهت شروع انیمیشن
+    private int currentDisplayedTrophies = -1;
+
     private void OnEnable()
     {
         ProgressManager.OnXpChanged += UpdateXpUI;
@@ -27,9 +30,7 @@ public class ProgressUI : MonoBehaviour
 
     private void UpdateXpUI(int totalXP)
     {
-        // دریافت محاسبات لول از ProgressManager
         int currentLevel = ProgressManager.GetLevelFromTotalXP(totalXP);
-
         int xpStartOfCurrentLevel = ProgressManager.GetTotalXpRequiredForLevel(currentLevel);
         int xpStartOfNextLevel = ProgressManager.GetTotalXpRequiredForLevel(currentLevel + 1);
 
@@ -51,14 +52,41 @@ public class ProgressUI : MonoBehaviour
 
     private void UpdateTrophyUI(int amount)
     {
-        if (trophyText != null)
-            trophyText.text = FormatNumber(amount);
+        if (trophyText == null) return;
+
+        // اگر بازی تازه لود شده یا کاپ کم شده (مثلاً باخت در بازی) -> فورا آپدیت کن
+        if (currentDisplayedTrophies == -1 || amount < currentDisplayedTrophies)
+        {
+            LeanTween.cancel(trophyText.gameObject);
+            currentDisplayedTrophies = amount;
+            trophyText.text = FormatNumber(currentDisplayedTrophies);
+            return;
+        }
+
+        if (amount == currentDisplayedTrophies) return;
+
+        // ذخیره عدد فعلی برای شروع انیمیشن
+        int startAmount = currentDisplayedTrophies;
+
+        // متوقف کردن هر انیمیشن قبلی روی متن کاپ
+        LeanTween.cancel(trophyText.gameObject);
+
+        // اجرای انیمیشن با تاخیر (مشابه سیستم کوین)
+        LeanTween.delayedCall(trophyText.gameObject, 0.8f, () =>
+        {
+            LeanTween.value(trophyText.gameObject, startAmount, amount, 0.5f)
+                .setOnUpdate((float val) =>
+                {
+                    currentDisplayedTrophies = Mathf.RoundToInt(val);
+                    trophyText.text = FormatNumber(currentDisplayedTrophies);
+                });
+        });
     }
 
     private string FormatNumber(int num)
     {
         if (num >= 1_000_000) return (num / 1_000_000f).ToString("0.#") + "M";
-        if (num >= 1_000) return (num / 1_000f).ToString("0.#") + "K";
+
         return num.ToString("N0");
     }
 }

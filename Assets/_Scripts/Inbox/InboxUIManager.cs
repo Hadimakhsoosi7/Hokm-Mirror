@@ -1,144 +1,101 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using System.Collections.Generic;
 using Tetra;
-using RTLTMPro;
 
 public class InboxUIManager : MonoBehaviour
 {
-    [Header("Main Menu UI")]
-    public GameObject inboxPanel;
-    public GameObject redDotObject;
-    public RTLTextMeshPro redDotCountText;
+    [Header("Envelope Button (Main Screen)")]
+    [SerializeField] private Button envelopeButton;
+    [SerializeField] private GameObject redDotObj;
+    [SerializeField] private TextMeshProUGUI unreadCountText;
 
-    [Header("Inbox Panel UI")]
-    public Transform contentContainer;
-    public GameObject messagePrefab;
+    [Header("Inbox Panel")]
+    [SerializeField] private AutoPanelAnimator panelAnimator;
+    [SerializeField] private Transform contentContainer;
+    [SerializeField] private InboxMessageItem messagePrefab;
+    [SerializeField] private GameObject emptyStateText; // متنی که میگه "پیامی ندارید"
 
-    private List<InboxMessage> lastFetchedMessages = new List<InboxMessage>();
-    private HashSet<string> unreadUserIds = new HashSet<string>();
-    private HashSet<string> locallyDeletedUsers = new HashSet<string>();
+    private List<InboxMessageItem> _spawnedItems = new List<InboxMessageItem>();
 
-    private void Start()
+    private void Awake()
     {
-        TetraServer.Inbox.OnNewMessage += HandleNewMessage;
-
-        // در ابتدا اطلاعات را از سرور می‌گیریم تا دات قرمز تنظیم شود
-        RefreshInboxFromServer();
-    }
-
-    private void OnDestroy()
-    {
-        TetraServer.Inbox.OnNewMessage -= HandleNewMessage;
-    }
-
-    private void HandleNewMessage(InboxMessage message)
-    {
-        // فیلتر امنیتی برای پیام‌های باگ‌دار سرور
-        if (message == null || string.IsNullOrEmpty(message.fromId)) return;
-
-        locallyDeletedUsers.Remove(message.fromId);
-
-        if (!inboxPanel.activeInHierarchy)
+        if (envelopeButton != null)
         {
-            unreadUserIds.Add(message.fromId);
-            UpdateRedDot();
+            envelopeButton.onClick.AddListener(OpenInboxPanel);
         }
     }
 
-    public void UpdateRedDot()
+    private void OnEnable()
     {
-        if (inboxPanel.activeInHierarchy)
+        InboxManager.OnUnreadCountUpdated += UpdateRedDot;
+        InboxManager.OnMessagesLoaded += PopulateList;
+
+        // همون اول چک کن ببین پیام نخونده داریم یا نه
+        UpdateRedDot(TetraServer.Inbox.UnreadMessages);
+    }
+
+    private void OnDisable()
+    {
+        InboxManager.OnUnreadCountUpdated -= UpdateRedDot;
+        InboxManager.OnMessagesLoaded -= PopulateList;
+    }
+
+    private void UpdateRedDot(int unreadCount)
+    {
+        if (redDotObj == null) return;
+
+        if (unreadCount > 0)
         {
-            if (redDotObject != null) redDotObject.SetActive(false);
-            return;
-        }
+            redDotObj.SetActive(true);
+            // یه انیمیشن کوچیک pop برای وقتی که عدد عوض میشه
+            LeanTween.scale(redDotObj, Vector3.one * 1.2f, 0.15f).setLoopPingPong(1);
 
-        // حذف آیدی‌های خالی برای احتیاط بیشتر
-        unreadUserIds.RemoveWhere(id => string.IsNullOrEmpty(id));
-
-        int count = unreadUserIds.Count;
-
-        // 🔴 لاگ مچ‌گیری: این خط در کنسول چاپ می‌کند دقیقاً چه کسانی شمرده شده‌اند
-        Debug.Log($"[RedDot Debug] تعداد واقعی افراد: {count} | آیدی‌ها: {string.Join(", ", unreadUserIds)}");
-
-        if (count > 0)
-        {
-            if (redDotObject != null) redDotObject.SetActive(true);
-            if (redDotCountText != null) redDotCountText.text = count.ToString();
+            if (unreadCountText != null)
+                unreadCountText.text = unreadCount > 99 ? "+99" : unreadCount.ToString();
         }
         else
         {
-            if (redDotObject != null) redDotObject.SetActive(false);
+            redDotObj.SetActive(false);
         }
     }
 
-    public void OnInboxButtonClicked()
+    private void OpenInboxPanel()
     {
-        inboxPanel.SetActive(true);
-        RefreshInboxFromServer();
-
-        // پاک کردن دات قرمز موقع باز شدن پنل
-        unreadUserIds.Clear();
-        UpdateRedDot();
-    }
-
-    private void RefreshInboxFromServer()
-    {
-        // پاک کردن پریفب‌های قبلی
-        foreach (Transform child in contentContainer)
+        // 1. نمایش پنل با استفاده از AutoPanelAnimator
+        if (panelAnimator != null)
         {
-            Destroy(child.gameObject);
+            panelAnimator.gameObject.SetActive(true); // فعال کردن گیم‌ابجکت تا Awake/OnEnable انیماتور اجرا بشه
         }
 
-        TetraServer.Inbox.Get(page: 1, perPage: 50, onResult: (messages) =>
-        {
-            if (messages == null) return;
-
-            lastFetchedMessages = messages;
-            HashSet<string> addedUsers = new HashSet<string>();
-
-            foreach (var msg in messages)
-            {
-                // نادیده گرفتن پیام‌های بدون آیدی یا پاک شده
-                if (string.IsNullOrEmpty(msg.fromId)) continue;
-                if (locallyDeletedUsers.Contains(msg.fromId)) continue;
-
-                if (addedUsers.Contains(msg.fromId)) continue;
-
-                addedUsers.Add(msg.fromId);
-
-                // ساخت پریفب
-                GameObject go = Instantiate(messagePrefab, contentContainer);
-                InboxMessageItem item = go.GetComponent<InboxMessageItem>();
-                item.Setup(msg, this);
-            }
-
-            // قفل کردن عدد کادر قرمز دقیقاً با تعداد پریفب‌هایی که الان ساخته شد
-            if (!inboxPanel.activeInHierarchy)
-            {
-                unreadUserIds = new HashSet<string>(addedUsers);
-                UpdateRedDot();
-            }
-        });
+        // 2. درخواست دریافت لیست پیام‌ها از منیجر
+        InboxManager.Instance.LoadMessages();
     }
 
-    public void RemoveAllMessagesFromUser(string targetUserId)
+    private void PopulateList(List<InboxMessage> messages)
     {
-        if (string.IsNullOrEmpty(targetUserId)) return;
-
-        // اضافه کردن به لیست سیاه محلی و حذف از کانتر
-        locallyDeletedUsers.Add(targetUserId);
-        unreadUserIds.Remove(targetUserId);
-
-        foreach (var msg in lastFetchedMessages)
+        // پاک کردن پیام‌های قبلی از UI
+        foreach (var item in _spawnedItems)
         {
-            if (msg.fromId == targetUserId)
-            {
-                TetraServer.Inbox.Remove(msg.id, (success) => { });
-            }
+            if (item != null) Destroy(item.gameObject);
+        }
+        _spawnedItems.Clear();
+
+        if (messages == null || messages.Count == 0)
+        {
+            if (emptyStateText != null) emptyStateText.SetActive(true);
+            return;
         }
 
-        UpdateRedDot();
+        if (emptyStateText != null) emptyStateText.SetActive(false);
+
+        // ساخت پریفب برای هر پیام
+        foreach (var msg in messages)
+        {
+            var newItem = Instantiate(messagePrefab, contentContainer);
+            newItem.Setup(msg);
+            _spawnedItems.Add(newItem);
+        }
     }
 }

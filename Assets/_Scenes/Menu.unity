@@ -5796,7 +5796,7 @@ RectTransform:
   m_Father: {fileID: 550961584}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 0.9999979}
+  m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 20, y: 20}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -20083,8 +20083,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uFE8D\uFEAD\uFEB7\uFBFF\uFE8E"
-  m_isRightToLeft: 1
+  m_text: ...
+  m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 925534d8cec905444a0b2a739a4d4c88, type: 2}
   m_sharedMaterial: {fileID: 5075593287733591157, guid: 925534d8cec905444a0b2a739a4d4c88, type: 2}
   m_fontSharedMaterials: []
@@ -20157,7 +20157,7 @@ MonoBehaviour:
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
   preserveNumbers: 0
   farsi: 1
-  originalText: "\u0627\u0631\u0634\u06CC\u0627"
+  originalText: ...
   fixTags: 1
   forceFix: 0
 --- !u!222 &329266391
@@ -38377,7 +38377,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
-  closeButton: {fileID: 0}
+  closeButton: {fileID: 913774281}
   playSounds: 1
   openSoundName: PanelOpen
   closeSoundName: PanelClose
@@ -49895,7 +49895,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 96.55
+  m_fontSize: 88
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -55913,7 +55913,7 @@ RectTransform:
   m_AnchorMin: {x: 0.83800006, y: 0.88156134}
   m_AnchorMax: {x: 0.9760001, y: 0.99600005}
   m_AnchoredPosition: {x: 0.5, y: 0.7000122}
-  m_SizeDelta: {x: 27.592705, y: 25.666687}
+  m_SizeDelta: {x: 27.497326, y: 25.666687}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &913774278
 MonoBehaviour:
@@ -62579,7 +62579,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MenuManager
   gameModes:
-  - tableBackgroundSprite: {fileID: 21300000, guid: 0238b9323f90ed3429888a4d9b2c7257, type: 3}
+  - tableBackgroundSprite: {fileID: 21300000, guid: 593bf942b11a3fc429a447b594ac054d, type: 3}
     modeName: Table_1
     entryCost: 100
     rewardAmount: 250
@@ -62592,7 +62592,7 @@ MonoBehaviour:
     easyBotCount: 0
     mediumBotCount: 0
     hardBotCount: 3
-  - tableBackgroundSprite: {fileID: 21300000, guid: c7790d4e0187daf4eb04ba20a5a369c1, type: 3}
+  - tableBackgroundSprite: {fileID: 21300000, guid: b499319c7763811458290ec5f30760dc, type: 3}
     modeName: Table_2
     entryCost: 2500
     rewardAmount: 5000
@@ -62605,7 +62605,7 @@ MonoBehaviour:
     easyBotCount: 0
     mediumBotCount: 0
     hardBotCount: 3
-  - tableBackgroundSprite: {fileID: 21300000, guid: b499319c7763811458290ec5f30760dc, type: 3}
+  - tableBackgroundSprite: {fileID: 21300000, guid: c7790d4e0187daf4eb04ba20a5a369c1, type: 3}
     modeName: Table_3
     entryCost: 2500
     rewardAmount: 5000
@@ -62618,13 +62618,13 @@ MonoBehaviour:
     easyBotCount: 0
     mediumBotCount: 0
     hardBotCount: 3
-  - tableBackgroundSprite: {fileID: 21300000, guid: 593bf942b11a3fc429a447b594ac054d, type: 3}
+  - tableBackgroundSprite: {fileID: 21300000, guid: 0238b9323f90ed3429888a4d9b2c7257, type: 3}
     modeName: Table_4
     entryCost: 20000
     rewardAmount: 30000
     entryType: 0
     rewardType: 0
-    handsPerRound: 1
+    handsPerRound: 7
     xpReward: 35
     winTrophy: 200
     loseTrophyPenalty: 150
@@ -67155,7 +67155,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &1079987903
 RectTransform:
   m_ObjectHideFlags: 0
@@ -77742,7 +77742,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 47.85
+  m_fontSize: 43.55
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -85518,10 +85518,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 1108938847}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.4627322, y: 0}
-  m_AnchorMax: {x: 0.86573225, y: 0.9131749}
-  m_AnchoredPosition: {x: 0, y: 0.69999695}
-  m_SizeDelta: {x: 1.699997, y: 1.5}
+  m_AnchorMin: {x: 0.45968306, y: -0.00059656}
+  m_AnchorMax: {x: 0.92407084, y: 0.9304741}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1372594230
 MonoBehaviour:
@@ -85609,7 +85609,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_margin: {x: 0, y: 0, z: 0.0026245117, w: 0}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0
@@ -89630,7 +89630,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 31.35
+  m_fontSize: 28.8
   m_fontSizeBase: 84.3
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -117226,6 +117226,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1901208916}
+  - component: {fileID: 1901208918}
   - component: {fileID: 1901208917}
   m_Layer: 0
   m_Name: Inbox
@@ -117256,16 +117257,30 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1901208915}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 59ffdcc941a58c04780f5169b0cd770d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::InboxUIManager
-  inboxPanel: {fileID: 622101679}
-  redDotObject: {fileID: 1079987902}
-  redDotCountText: {fileID: 1445616117}
+  envelopeButton: {fileID: 49754933}
+  redDotObj: {fileID: 1079987902}
+  unreadCountText: {fileID: 1445616117}
+  panelAnimator: {fileID: 622101681}
   contentContainer: {fileID: 1985034023}
-  messagePrefab: {fileID: 1618950013988024970, guid: 49e987652a56334489be1ebb8215b6f1, type: 3}
+  messagePrefab: {fileID: 3117375713919365516, guid: 49e987652a56334489be1ebb8215b6f1, type: 3}
+  emptyStateText: {fileID: 1240105409}
+--- !u!114 &1901208918
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1901208915}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b6bae918f8bfc31498c34a4829575c91, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::InboxManager
 --- !u!1 &1903000025
 GameObject:
   m_ObjectHideFlags: 0
@@ -122388,7 +122403,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 5, y: -31.723068}
+  m_AnchoredPosition: {x: 5, y: -28.884201}
   m_SizeDelta: {x: -30, y: 200}
   m_Pivot: {x: 0.5, y: 0.97}
 --- !u!114 &1985034024
@@ -124356,8 +124371,8 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 69631998}
   m_HandleRect: {fileID: 69631997}
   m_Direction: 2
-  m_Value: 0
-  m_Size: 0.9999979
+  m_Value: 1
+  m_Size: 1
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
