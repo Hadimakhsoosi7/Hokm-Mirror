@@ -205,28 +205,18 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         SendSuspendState(false);
     }
 
-    private IEnumerator IE_BotGoodbyeChatSequence()
+    // ══ Voice Chat Network Sync ══
+    public void RequestExtendVoiceChatGlobal()
     {
-        while (ChatRoomManager.Instance == null || !ChatRoomManager.Instance.IsConnected)
+        NetCall("Net_ExtendVoiceChat");
+    }
+
+    public void Net_ExtendVoiceChat()
+    {
+        if (MatchVoiceController.Instance != null)
         {
-            yield return null;
-        }
-
-        yield return new WaitForSeconds(0.5f);
-
-        for (int i = 0; i < PLAYER_COUNT; i++)
-        {
-            if (IsBot(i))
-            {
-                yield return new WaitForSeconds(UnityEngine.Random.Range(1.0f, 2.0f));
-
-                string botName = players[i].DisplayName;
-                string botAccountId = $"bot_{i}";
-
-                string msg = BotChatDatabase.GetRandomGoodbye();
-
-                ChatRoomManager.Instance.InjectBotFakeMessage(botAccountId, botName, msg);
-            }
+            MatchVoiceController.Instance.ApplyGlobalExtension();
         }
     }
+
 }

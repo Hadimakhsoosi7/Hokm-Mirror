@@ -15,7 +15,7 @@ public class InboxUIManager : MonoBehaviour
     [SerializeField] private AutoPanelAnimator panelAnimator;
     [SerializeField] private Transform contentContainer;
     [SerializeField] private InboxMessageItem messagePrefab;
-    [SerializeField] private GameObject emptyStateText; // متنی که میگه "پیامی ندارید"
+    [SerializeField] private GameObject emptyStateText; 
 
     private List<InboxMessageItem> _spawnedItems = new List<InboxMessageItem>();
 

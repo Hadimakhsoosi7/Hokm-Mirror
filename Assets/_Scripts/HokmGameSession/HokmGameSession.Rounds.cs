@@ -391,35 +391,33 @@ public partial class HokmGameSession
 
     private IEnumerator IE_BotGoodbyeChatSequence(string chatRoomId)
     {
-        // ۱. ترمز می‌گیریم تا کلاینت کاملاً به سرور وصل بشه
         while (ChatRoomManager.Instance == null || !ChatRoomManager.Instance.IsConnected)
         {
             yield return null;
         }
 
-        // یه مکث کوچیک برای لود شدن کامل UI
         yield return new WaitForSeconds(0.5f);
 
-        // ۲. حالا که وصل شدیم، پلیرهای واقعی رو می‌شمریم
         int realPlayerCount = 0;
         for (int i = 0; i < PLAYER_COUNT; i++)
         {
             if (!IsBot(i)) realPlayerCount++;
         }
 
-        // ۳. اگر پلیر واقعی بیشتر از یکی بود، پیام ویس چت رو تزریق می‌کنیم
         if (realPlayerCount > 1)
         {
-            ChatRoomManager.Instance.InjectSystemMessage("sys_voice_invite", chatRoomId);
-            yield return new WaitForSeconds(0.5f); // یه مکث کوچیک قبل از پیام بات‌ها
+            if (MatchVoiceController.Instance != null)
+            {
+                MatchVoiceController.Instance.ActivateVoiceChatInScene(chatRoomId);
+            }
+            yield return new WaitForSeconds(0.5f); 
         }
 
-        // ۴. خداحافظی بات‌ها
         for (int i = 0; i < PLAYER_COUNT; i++)
         {
             if (IsBot(i))
             {
-                yield return new WaitForSeconds(UnityEngine.Random.Range(1.0f, 3.0f));
+                yield return new WaitForSeconds(UnityEngine.Random.Range(1.0f, 2.0f));
 
                 string botName = players[i].DisplayName;
                 string botAccountId = $"bot_{i}";

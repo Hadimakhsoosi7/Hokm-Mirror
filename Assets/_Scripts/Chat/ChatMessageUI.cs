@@ -9,11 +9,7 @@ using EnhancedUI.EnhancedScroller;
 [RequireComponent(typeof(CanvasGroup))]
 public class ChatMessageUI : EnhancedScrollerCellView
 {
-    [Header("Voice Chat Invite Prefab")]
-    [SerializeField] private GameObject voiceInvitePanel;
-    [SerializeField] private Button voiceJoinBtn;
-    [SerializeField] private TextMeshProUGUI voiceOnlineCountTxt;
-
+    [Header("Message Info")]
     [SerializeField] private TextMeshProUGUI usernameText;
     [SerializeField] private TextMeshProUGUI messageText;
     [SerializeField] private TextMeshProUGUI timeText;
@@ -57,27 +53,6 @@ public class ChatMessageUI : EnhancedScrollerCellView
 
         bool isSameIndex = (currentDataIndex == dataIndex && dataIndex != -1);
         currentDataIndex = dataIndex;
-
-        if (msg.Type == "sys_voice_invite")
-        {
-            if (bubbleContainer != null) bubbleContainer.gameObject.SetActive(false);
-            if (avatarContainer != null) avatarContainer.gameObject.SetActive(false);
-
-            if (voiceInvitePanel != null) voiceInvitePanel.SetActive(true);
-            if (voiceOnlineCountTxt != null) voiceOnlineCountTxt.text = "1";
-
-            if (MatchVoiceController.Instance != null)
-            {
-                MatchVoiceController.Instance.RegisterChatInviteUI(voiceInvitePanel, voiceJoinBtn, msg.Body);
-            }
-
-            return;
-        }
-        else
-        {
-            if (voiceInvitePanel != null) voiceInvitePanel.SetActive(false);
-            if (bubbleContainer != null) bubbleContainer.gameObject.SetActive(true);
-        }
 
         if (usernameText != null)
         {

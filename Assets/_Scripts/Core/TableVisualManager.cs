@@ -13,11 +13,11 @@ public class TableVisualManager : MonoBehaviour
             if (MatchmakingManager.CurrentMode.tableBackgroundSprite != null)
             {
                 tableBackgroundImage.sprite = MatchmakingManager.CurrentMode.tableBackgroundSprite;
-                Debug.Log($"[TableManager] Table background updated for mode: {MatchmakingManager.CurrentMode.modeName}");
+                //Debug.Log($"[TableManager] Table background updated for mode: {MatchmakingManager.CurrentMode.modeName}");
             }
             else
             {
-                Debug.LogWarning("[TableManager] No table sprite assigned for this game mode!");
+                //Debug.LogWarning("[TableManager] No table sprite assigned for this game mode!");
             }
         }
     }
