@@ -28,6 +28,7 @@ public class CardInteraction : MonoBehaviour,
 
     private Vector3 _originalLocalPos;
     private Vector3 _selectedLocalPos;
+    private Quaternion _originalLocalRotation; // تغییر جدید: متغیری برای ذخیره روتیشن اولیه
     private int _originalSiblingIndex;
 
     private bool _isSelected;
@@ -60,6 +61,7 @@ public class CardInteraction : MonoBehaviour,
             _canvasGroup = gameObject.AddComponent<CanvasGroup>();
 
         _originalLocalPos = _rt.localPosition;
+        _originalLocalRotation = _rt.localRotation; // تغییر جدید: مقداردهی اولیه روتیشن
         _selectedLocalPos = _originalLocalPos + Vector3.up * selectRiseAmount;
         _originalSiblingIndex = _rt.GetSiblingIndex();
 
@@ -76,10 +78,14 @@ public class CardInteraction : MonoBehaviour,
         if (!_isDragging)
         {
             _originalSiblingIndex = _rt.GetSiblingIndex();
+            _originalLocalRotation = _rt.localRotation; // تغییر جدید: آپدیت روتیشن در صورتی که چیدمان دست تغییر کرده باشه
         }
 
         if (!_isSelected && !_isDragging)
+        {
             _rt.localPosition = _originalLocalPos;
+            _rt.localRotation = _originalLocalRotation; // تغییر جدید: اعمال روتیشن در حالت استراحت
+        }
     }
 
     public void SetPlayable(bool playable)
@@ -96,7 +102,6 @@ public class CardInteraction : MonoBehaviour,
     {
         if (!CanInteract()) return;
 
-        // اگر انگشت دیگه‌ای روی کارت هست، این لمس رو ایگنور کن
         if (_trackedPointerId.HasValue) return;
 
         _trackedPointerId = eventData.pointerId;
@@ -106,20 +111,16 @@ public class CardInteraction : MonoBehaviour,
 
     public void OnPointerUp(PointerEventData eventData)
     {
-        // حتما چک می‌کنیم که این همون انگشت اصلی باشه
         if (_trackedPointerId != eventData.pointerId) return;
 
-        // چه بتونیم تعامل کنیم چه نه، انگشت برداشته شده و باید قفل باز بشه!
         _trackedPointerId = null;
 
         if (_dragConfirmed)
         {
-            // اگر کاربر در حال کشیدن کارت بود و ولش کرد
             EndDragRoutine(eventData);
         }
         else if (CanInteract())
         {
-            // اگر فقط یک کلیک ساده بود
             float dist = Vector2.Distance(_dragStartScreenPos, eventData.position);
             if (dist <= dragThreshold)
             {
@@ -185,6 +186,10 @@ public class CardInteraction : MonoBehaviour,
             _rt.SetAsLastSibling();
             LeanTween.cancel(gameObject);
             LeanTween.scale(gameObject, Vector3.one * dragScaleMultiplier, 0.1f);
+
+            // تغییر جدید: صاف کردن روتیشن کارت وقتی که برداشته میشه
+            LeanTween.rotateLocal(gameObject, Vector3.zero, 0.1f);
+
             _canvasGroup.blocksRaycasts = false;
         }
 
@@ -201,19 +206,17 @@ public class CardInteraction : MonoBehaviour,
 
     public void OnEndDrag(PointerEventData eventData)
     {
-        // در صورت باگ سیستم چند-لمسی یونیتی، اگر درگ تایید شده بود ولی OnPointerUp نتونست ببندتش، اینجا کار رو تموم می‌کنیم
         if (_dragConfirmed)
         {
             EndDragRoutine(eventData);
         }
     }
 
-    // متد جدید برای اطمینان از بسته شدن تمام استیت‌های درگ
     private void EndDragRoutine(PointerEventData eventData)
     {
         if (!_dragConfirmed) return;
 
-        _trackedPointerId = null; // تضمین باز شدن قفل
+        _trackedPointerId = null;
         _isDragging = false;
         _dragConfirmed = false;
         _canvasGroup.blocksRaycasts = true;
@@ -281,6 +284,10 @@ public class CardInteraction : MonoBehaviour,
                 if (!_isSelected)
                     _rt.SetSiblingIndex(_originalSiblingIndex);
             });
+
+        // تغییر جدید: برگرداندن نرم روتیشن کارت به زاویه اولیه‌ای که توی دست داشت
+        LeanTween.rotateLocal(gameObject, _originalLocalRotation.eulerAngles, returnAnimDuration)
+            .setEase(LeanTweenType.easeOutQuad);
     }
 
     private void OnDestroy()

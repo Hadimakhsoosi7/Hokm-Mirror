@@ -33,7 +33,16 @@ public class InboxUIManager : MonoBehaviour
         InboxManager.OnMessagesLoaded += PopulateList;
 
         // همون اول چک کن ببین پیام نخونده داریم یا نه
-        UpdateRedDot(TetraServer.Inbox.UnreadMessages);
+        //UpdateRedDot(TetraServer.Inbox.UnreadMessages);
+    }
+
+    private void Start()
+    {
+        // در شروع کار، از منیجر می‌خوایم وضعیت واقعی رو بر اساس حافظه گوشی چک کنه
+        if (InboxManager.Instance != null)
+        {
+            InboxManager.Instance.CheckInitialUnreadCount();
+        }
     }
 
     private void OnDisable()

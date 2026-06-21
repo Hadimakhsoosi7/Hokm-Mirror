@@ -82,7 +82,26 @@ public class InboxManager : MonoBehaviour
             }
         });
     }
+    public void CheckInitialUnreadCount()
+    {
+        // پیام‌ها را از سرور می‌گیریم اما فقط برای شمارش
+        TetraServer.Inbox.Get(1, 20, (messages) =>
+        {
+            int realUnreadCount = 0;
 
+            foreach (var msg in messages)
+            {
+                // اگر در حافظه گوشی نبود، یعنی واقعا جدید است
+                if (PlayerPrefs.GetInt("MsgRead_" + msg.id, 0) == 0)
+                {
+                    realUnreadCount++;
+                }
+            }
+
+            _localUnreadCount = realUnreadCount;
+            OnUnreadCountUpdated?.Invoke(_localUnreadCount);
+        });
+    }
     public void DeleteMessage(string messageId)
     {
         TetraServer.Inbox.Remove(messageId, (success) =>
