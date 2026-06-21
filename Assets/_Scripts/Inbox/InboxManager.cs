@@ -50,6 +50,12 @@ public class InboxManager : MonoBehaviour
             CachedMessages = messages;
 
             OnMessagesLoaded?.Invoke(CachedMessages);
+
+            if (TetraServer.Inbox.UnreadMessages > 0)
+            {
+                TetraServer.Inbox.UnreadMessages = 0;
+                OnUnreadCountUpdated?.Invoke(0);
+            }
         });
     }
 
