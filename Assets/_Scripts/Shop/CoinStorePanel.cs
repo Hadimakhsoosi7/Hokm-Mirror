@@ -16,12 +16,12 @@ public class CoinStorePanel : MonoBehaviour
 
     public void OnBuyPackage2Clicked()
     {
-        TryBuyPackage(2, 15, 10000, package2Transform.position);
+        TryBuyPackage(2, 25, 15000, package2Transform.position);
     }
 
     public void OnBuyPackage3Clicked()
     {
-        TryBuyPackage(3, 30, 22500, package3Transform.position);
+        TryBuyPackage(3, 80, 50000, package3Transform.position);
     }
 
     private void TryBuyPackage(int packageId, int costCash, int coinReward, Vector3 spawnPosition)
