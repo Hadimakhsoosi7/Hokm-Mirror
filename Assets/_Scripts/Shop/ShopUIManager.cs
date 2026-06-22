@@ -25,11 +25,22 @@ public class ShopUIManager : MonoBehaviour
     [Header("Debug Tools")]
     [SerializeField] private Button clearStuckPurchasesButton;
 
+    [Header("Booster Success UI")]
+    [SerializeField] private GameObject boosterSuccessPanel;
+    [SerializeField] private GameObject[] boosterObjectsToEnable;
+    [SerializeField] private Button closeBoosterButton;
+
     void Start()
     {
         ShopManager.OnProductsLoaded += OnProductsLoaded;
         // 🔥 اضافه شدن لیسنر برای شنیدن خبر خریدهای موفق از همه جا (حتی پس‌زمینه)
         ShopManager.OnPurchaseCompleted += HandleGlobalPurchaseSuccess;
+
+        if (closeBoosterButton != null)
+            closeBoosterButton.onClick.AddListener(CloseBoosterPopup);
+
+        if (boosterSuccessPanel)
+            boosterSuccessPanel.SetActive(false);
 
         if (clearStuckPurchasesButton != null)
             clearStuckPurchasesButton.onClick.AddListener(OnClearStuckPurchasesClicked);
@@ -47,6 +58,9 @@ public class ShopUIManager : MonoBehaviour
 
     void OnDestroy()
     {
+        if (closeBoosterButton != null)
+            closeBoosterButton.onClick.RemoveListener(CloseBoosterPopup);
+
         ShopManager.OnProductsLoaded -= OnProductsLoaded;
         // 🔥 حذف لیسنر برای جلوگیری از نشت حافظه (Memory Leak)
         ShopManager.OnPurchaseCompleted -= HandleGlobalPurchaseSuccess;
@@ -98,12 +112,16 @@ public class ShopUIManager : MonoBehaviour
         }
     }
 
-    // 🔥 متد اصلی برای دادن جایزه بصری. چه دکمه رو زده باشه، چه بازی از پس‌زمینه ریکاور کرده باشه، این متد اجرا میشه
     private void HandleGlobalPurchaseSuccess(ShopManager.PurchaseResult result)
     {
         if (result.success)
         {
             HideLoading();
+
+            if (result.productId.StartsWith("booster_"))
+            {
+                ShowBoosterPopup();
+            }
 
             var clickedSlot = productSlots.Find(slot => slot.TargetProductId == result.productId);
             Vector3 spawnPosition = clickedSlot != null ? clickedSlot.transform.position : new Vector3(Screen.width / 2f, Screen.height / 2f, 0);
@@ -256,5 +274,41 @@ public class ShopUIManager : MonoBehaviour
             statusText.text = message;
         }
         Debug.Log($"[ShopUI] {message}");
+    }
+
+    private void ShowBoosterPopup()
+    {
+        if (boosterSuccessPanel == null) return;
+
+        // فعال کردن آبجکت‌های خاص داخل پنل
+        if (boosterObjectsToEnable != null)
+        {
+            foreach (var obj in boosterObjectsToEnable)
+            {
+                if (obj != null) obj.SetActive(true);
+            }
+        }
+
+        boosterSuccessPanel.SetActive(true);
+        boosterSuccessPanel.transform.localScale = Vector3.one * 0.95f;
+        LeanTween.scale(boosterSuccessPanel, Vector3.one, 0.2f).setEaseOutQuart();
+    }
+
+    private void CloseBoosterPopup()
+    {
+        if (boosterSuccessPanel == null) return;
+
+        LeanTween.scale(boosterSuccessPanel, Vector3.one * 0.95f, 0.15f).setEaseInQuart().setOnComplete(() =>
+        {
+            boosterSuccessPanel.SetActive(false);
+
+            if (boosterObjectsToEnable != null)
+            {
+                foreach (var obj in boosterObjectsToEnable)
+                {
+                    if (obj != null) obj.SetActive(false);
+                }
+            }
+        });
     }
 }
