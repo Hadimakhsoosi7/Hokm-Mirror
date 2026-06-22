@@ -9,13 +9,18 @@ public class BoosterStatusUI : MonoBehaviour
     [Header("Main Button Settings")]
     [SerializeField] private Button mainBoosterButton;
     [SerializeField] private Image mainBoosterIcon;
+    [SerializeField] private Image mainBoosterIconBG;
+    [SerializeField] private Transform mainBoosterIconRay;
     [SerializeField] private Sprite activeBoosterSprite;
+    [SerializeField] private Sprite activeBoosterSpriteBG;
     [SerializeField] private Sprite inactiveBoosterSprite;
+    [SerializeField] private Sprite inactiveBoosterSpriteBG;
 
     [Header("Popup Panel Settings")]
     [SerializeField] private GameObject popupPanel;
     [SerializeField] private Button closePopupButton;
     [SerializeField] private TextMeshProUGUI detailsText;
+    [SerializeField] private TextMeshProUGUI FactorText;
 
     [Header("Inactive State UI")]
     [SerializeField] private GameObject[] inactiveStateObjects;
@@ -62,7 +67,12 @@ public class BoosterStatusUI : MonoBehaviour
             float currentMultiplier = TetraServer.ClientFlexData["Booster"]["Multiplier"].asFloatDef(1.0f);
             if (detailsText != null)
             {
-                detailsText.text = $"شتاب‌دهنده شما فعاله! الان داری جوایز بیشتری با ضریب {currentMultiplier}x می‌گیری.";
+                detailsText.text = "شتاب‌دهنده شما فعاله! الان داری جوایز بیشتری میگیری! ";
+            }
+
+            if (FactorText != null)
+            {
+                detailsText.text = $"{currentMultiplier}x";
             }
         }
         else
@@ -85,6 +95,12 @@ public class BoosterStatusUI : MonoBehaviour
         if (mainBoosterIcon != null)
         {
             mainBoosterIcon.sprite = isActive ? activeBoosterSprite : inactiveBoosterSprite;
+            mainBoosterIconBG.sprite = isActive ? activeBoosterSpriteBG : inactiveBoosterSpriteBG;
+        }
+
+        if (mainBoosterIconRay != null)
+        {
+            mainBoosterIconRay.gameObject.SetActive(isActive);
         }
 
         if (popupPanel != null && popupPanel.activeSelf)
