@@ -18,14 +18,15 @@ public class BoosterStatusUI : MonoBehaviour
     [SerializeField] private TextMeshProUGUI detailsText;
 
     [Header("Inactive State UI")]
-    [SerializeField] private GameObject[] inactiveStateObjects; // 🟢 تبدیل شد به آرایه
+    [SerializeField] private GameObject[] inactiveStateObjects;
     [SerializeField] private Button goToShopButton;
 
     [Header("Active State UI")]
-    [SerializeField] private GameObject[] activeStateObjects; // 🟢 تبدیل شد به آرایه
+    [SerializeField] private GameObject[] activeStateObjects;
     [SerializeField] private TextMeshProUGUI timerText;
 
     private bool isBoosterActive = false;
+    private bool isInitialized = false; 
 
     void Start()
     {
@@ -50,7 +51,7 @@ public class BoosterStatusUI : MonoBehaviour
 
         if (expiryTime > now)
         {
-            if (!isBoosterActive) SetBoosterState(true);
+            if (!isBoosterActive || !isInitialized) SetBoosterState(true);
 
             TimeSpan remainingTime = expiryTime - now;
             int totalHours = (int)remainingTime.TotalHours;
@@ -61,20 +62,20 @@ public class BoosterStatusUI : MonoBehaviour
             float currentMultiplier = TetraServer.ClientFlexData["Booster"]["Multiplier"].asFloatDef(1.0f);
             if (detailsText != null)
             {
-                // 🟢 متن کوتاه و جذاب برای حالت روشن
-                detailsText.text = $"شتاب‌دهنده شما فعاله! الان داری تروفی‌های بیشتری با ضریب {currentMultiplier}x می‌گیری. 🏆";
+                detailsText.text = $"شتاب‌دهنده شما فعاله! الان داری جوایز بیشتری با ضریب {currentMultiplier}x می‌گیری.";
             }
         }
         else
         {
-            if (isBoosterActive) SetBoosterState(false);
+            if (isBoosterActive || !isInitialized) SetBoosterState(false);
 
             if (detailsText != null)
             {
-                // 🟢 متن کوتاه و جذاب برای حالت خاموش
-                detailsText.text = "شتاب‌دهنده فعالی نداری! برای دریافت تروفی‌های بیشتر، یه سر به فروشگاه بزن.";
+                detailsText.text = "شتاب‌دهنده فعالی نداری! برای دریافت جوایز بیشتر، یه سر به فروشگاه بزن.";
             }
         }
+
+        isInitialized = true;
     }
 
     public void SetBoosterState(bool isActive)
@@ -96,14 +97,13 @@ public class BoosterStatusUI : MonoBehaviour
     {
         if (popupPanel == null) return;
 
-        CheckBoosterTimer(); 
+        CheckBoosterTimer();
         RefreshPopupUI();
         popupPanel.SetActive(true);
     }
 
     private void RefreshPopupUI()
     {
-        // 🟢 روشن/خاموش کردن آرایه‌ی آبجکت‌های حالت غیرفعال
         if (inactiveStateObjects != null)
         {
             foreach (var obj in inactiveStateObjects)
@@ -112,7 +112,6 @@ public class BoosterStatusUI : MonoBehaviour
             }
         }
 
-        // 🟢 روشن/خاموش کردن آرایه‌ی آبجکت‌های حالت فعال
         if (activeStateObjects != null)
         {
             foreach (var obj in activeStateObjects)
@@ -124,7 +123,17 @@ public class BoosterStatusUI : MonoBehaviour
 
     private void ClosePopup()
     {
-        if (popupPanel != null) popupPanel.SetActive(false);
+        if (popupPanel == null) return;
+
+        var animator = popupPanel.GetComponent<AutoPanelAnimator>();
+        if (animator != null)
+        {
+            animator.ClosePanel();
+        }
+        else
+        {
+            popupPanel.SetActive(false);
+        }
     }
 
     private void OnGoToShopClicked()

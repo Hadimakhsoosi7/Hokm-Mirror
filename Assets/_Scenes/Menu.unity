@@ -4871,19 +4871,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 58070660}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 147319031}
-        m_TargetAssemblyTypeName: NotEnoughCurrencyManager, Assembly-CSharp
-        m_MethodName: CloseGoToStorePanel
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
 --- !u!114 &58070659
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6629,14 +6617,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoosterStatusUI
   mainBoosterButton: {fileID: 1151935589}
   mainBoosterIcon: {fileID: 258613271}
-  activeBoosterSprite: {fileID: 21300000, guid: 973bbdfe4d6bd45a28ef5f28cc91ac4c, type: 3}
-  inactiveBoosterSprite: {fileID: 21300000, guid: ab2d62ff94968442f804e8c1d9545259, type: 3}
+  activeBoosterSprite: {fileID: 21300000, guid: 665678575b5d544a284145ab1dad8eb9, type: 3}
+  inactiveBoosterSprite: {fileID: 21300000, guid: 973bbdfe4d6bd45a28ef5f28cc91ac4c, type: 3}
   popupPanel: {fileID: 404489537}
   closePopupButton: {fileID: 58070658}
   detailsText: {fileID: 594497479}
-  inactiveStateObjects: []
+  inactiveStateObjects:
+  - {fileID: 1893468376}
   goToShopButton: {fileID: 1893468379}
-  activeStateObjects: []
+  activeStateObjects:
+  - {fileID: 778630238}
   timerText: {fileID: 778630240}
 --- !u!1 &75639375
 GameObject:
@@ -16838,8 +16828,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 973bbdfe4d6bd45a28ef5f28cc91ac4c, type: 3}
-  m_Type: 0
+  m_Sprite: {fileID: 10911, guid: 0000000000000000f000000000000000, type: 0}
+  m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -25562,7 +25552,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
-  closeButton: {fileID: 0}
+  closeButton: {fileID: 58070658}
   playSounds: 1
   openSoundName: PanelOpen
   closeSoundName: PanelClose
