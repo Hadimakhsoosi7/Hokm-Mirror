@@ -89,7 +89,6 @@ public class MatchVoiceController : MonoBehaviour
         StopTimer();
     }
 
-    // این متد فقط دکمه داخل چت را ثبت می‌کند
     public void RegisterChatInviteUI(GameObject invitePanel, Button joinBtn, string roomId)
     {
         chatInvitePanel = invitePanel;
@@ -244,7 +243,6 @@ public class MatchVoiceController : MonoBehaviour
 
                 if (isWarningPhase && paywallPanel.activeSelf && paywallWarningText != null)
                 {
-                    // تغییر کلمه اسکناس به سکه و استفاده از متغیر جدید
                     paywallWarningText.text = $"تنها {(int)timeRemaining} ثانیه تا پایان گفتگوی صوتی باقیست!\nبا پرداخت {coinCost} سکه، ۵ دقیقه تمدید کنید.";
                 }
             }
@@ -252,10 +250,7 @@ public class MatchVoiceController : MonoBehaviour
             yield return null;
         }
 
-        if (!hasPaid)
-        {
-            HandleVoiceTimeout();
-        }
+        HandleVoiceTimeout();
     }
 
     private void HandleVoiceTimeout()
@@ -265,7 +260,6 @@ public class MatchVoiceController : MonoBehaviour
 
         paywallPanel?.SetActive(false);
 
-        // انتقال بازیکن به منوی اصلی
         UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
     }
 
