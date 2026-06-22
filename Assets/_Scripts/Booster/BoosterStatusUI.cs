@@ -2,7 +2,7 @@
 using UnityEngine.UI;
 using TMPro;
 using System;
-using Tetra; // برای دسترسی به TetraServer
+using Tetra;
 
 public class BoosterStatusUI : MonoBehaviour
 {
@@ -15,13 +15,14 @@ public class BoosterStatusUI : MonoBehaviour
     [Header("Popup Panel Settings")]
     [SerializeField] private GameObject popupPanel;
     [SerializeField] private Button closePopupButton;
+    [SerializeField] private TextMeshProUGUI detailsText;
 
     [Header("Inactive State UI")]
-    [SerializeField] private GameObject inactiveStateContainer;
+    [SerializeField] private GameObject[] inactiveStateObjects; // 🟢 تبدیل شد به آرایه
     [SerializeField] private Button goToShopButton;
 
     [Header("Active State UI")]
-    [SerializeField] private GameObject activeStateContainer;
+    [SerializeField] private GameObject[] activeStateObjects; // 🟢 تبدیل شد به آرایه
     [SerializeField] private TextMeshProUGUI timerText;
 
     private bool isBoosterActive = false;
@@ -37,7 +38,6 @@ public class BoosterStatusUI : MonoBehaviour
 
     void Update()
     {
-        // بررسی مداوم وضعیت تایمر بوستر
         CheckBoosterTimer();
     }
 
@@ -53,15 +53,27 @@ public class BoosterStatusUI : MonoBehaviour
             if (!isBoosterActive) SetBoosterState(true);
 
             TimeSpan remainingTime = expiryTime - now;
-
             int totalHours = (int)remainingTime.TotalHours;
             string formattedTime = $"{totalHours:D2}:{remainingTime.Minutes:D2}:{remainingTime.Seconds:D2}";
 
             UpdateTimerDisplay(formattedTime);
+
+            float currentMultiplier = TetraServer.ClientFlexData["Booster"]["Multiplier"].asFloatDef(1.0f);
+            if (detailsText != null)
+            {
+                // 🟢 متن کوتاه و جذاب برای حالت روشن
+                detailsText.text = $"شتاب‌دهنده شما فعاله! الان داری تروفی‌های بیشتری با ضریب {currentMultiplier}x می‌گیری. 🏆";
+            }
         }
         else
         {
             if (isBoosterActive) SetBoosterState(false);
+
+            if (detailsText != null)
+            {
+                // 🟢 متن کوتاه و جذاب برای حالت خاموش
+                detailsText.text = "شتاب‌دهنده فعالی نداری! برای دریافت تروفی‌های بیشتر، یه سر به فروشگاه بزن.";
+            }
         }
     }
 
@@ -80,18 +92,34 @@ public class BoosterStatusUI : MonoBehaviour
         }
     }
 
-    private void OpenPopup()
+    public void OpenPopup()
     {
         if (popupPanel == null) return;
 
+        CheckBoosterTimer(); 
         RefreshPopupUI();
         popupPanel.SetActive(true);
     }
 
     private void RefreshPopupUI()
     {
-        if (inactiveStateContainer != null) inactiveStateContainer.SetActive(!isBoosterActive);
-        if (activeStateContainer != null) activeStateContainer.SetActive(isBoosterActive);
+        // 🟢 روشن/خاموش کردن آرایه‌ی آبجکت‌های حالت غیرفعال
+        if (inactiveStateObjects != null)
+        {
+            foreach (var obj in inactiveStateObjects)
+            {
+                if (obj != null) obj.SetActive(!isBoosterActive);
+            }
+        }
+
+        // 🟢 روشن/خاموش کردن آرایه‌ی آبجکت‌های حالت فعال
+        if (activeStateObjects != null)
+        {
+            foreach (var obj in activeStateObjects)
+            {
+                if (obj != null) obj.SetActive(isBoosterActive);
+            }
+        }
     }
 
     private void ClosePopup()
