@@ -72,7 +72,7 @@ public class BoosterStatusUI : MonoBehaviour
 
             if (FactorText != null)
             {
-                detailsText.text = $"{currentMultiplier}x";
+                FactorText.text = $"{currentMultiplier}x";
             }
         }
         else
