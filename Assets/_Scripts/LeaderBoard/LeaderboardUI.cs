@@ -23,12 +23,13 @@ public class LeaderboardUI : MonoBehaviour
     [SerializeField] private TextMeshProUGUI timerText;
 
     [Header("Top 3 Podium UI")]
+    [SerializeField] private TextMeshProUGUI podiumTitleText; // <--- جدید: متنی که می‌خواهید تغییر کند
     [SerializeField] private LeaderboardTopRankUI rank1Holder;
     [SerializeField] private LeaderboardTopRankUI rank2Holder;
     [SerializeField] private LeaderboardTopRankUI rank3Holder;
 
     private bool _needsRefresh = false;
-    private bool _needsPodiumRefresh = false; // <--- فلگ جدید برای رفرش سکو
+    private bool _needsPodiumRefresh = false;
     private string _currentTab = "monthly";
 
     private void Awake()
@@ -54,7 +55,7 @@ public class LeaderboardUI : MonoBehaviour
         if (LeaderboardManager.Instance != null)
         {
             LeaderboardManager.Instance.OnLeaderboardUpdated += MarkForRefresh;
-            LeaderboardManager.Instance.OnPreviousTop3Updated += MarkForPodiumRefresh; // <--- ثبت ایونت
+            LeaderboardManager.Instance.OnPreviousTop3Updated += MarkForPodiumRefresh;
         }
     }
 
@@ -90,6 +91,24 @@ public class LeaderboardUI : MonoBehaviour
         if (monthlyTabBtn != null) monthlyTabBtn.gameObject.SetActive(index != 0);
         if (weeklyTabBtn != null) weeklyTabBtn.gameObject.SetActive(index != 1);
         if (dailyTabBtn != null) dailyTabBtn.gameObject.SetActive(index != 2);
+
+        // <--- بخش جدید برای تنظیم متن تیتر سکو بر اساس نوع لیدربرد --->
+        if (podiumTitleText != null)
+        {
+            switch (boardType)
+            {
+                case "daily":
+                    podiumTitleText.text = "سلاطین روز گذشته";
+                    break;
+                case "weekly":
+                    podiumTitleText.text = "سلاطین هفته گذشته";
+                    break;
+                case "monthly":
+                    podiumTitleText.text = "سلاطین ماه گذشته";
+                    break;
+            }
+        }
+        // <----------------------------------------------------------->
 
         ResetPodiumAndList();
 
@@ -154,7 +173,7 @@ public class LeaderboardUI : MonoBehaviour
     }
 
     private void MarkForRefresh() { _needsRefresh = true; }
-    private void MarkForPodiumRefresh() { _needsPodiumRefresh = true; } // <--- فلگ سکو
+    private void MarkForPodiumRefresh() { _needsPodiumRefresh = true; }
 
     private void Update()
     {
