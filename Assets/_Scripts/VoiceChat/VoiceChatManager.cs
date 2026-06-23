@@ -9,6 +9,7 @@ namespace Tetra.Voice
 {
     public class VoiceChatManager : MonoBehaviour
     {
+        public string LastRoomName { get; private set; }
         private bool isConnectionInProgress = false;
 
         public static VoiceChatManager Instance { get; private set; }
@@ -72,6 +73,7 @@ namespace Tetra.Voice
             }
 
             CurrentRoomName = roomName;
+            LastRoomName = roomName;
             SetState(VoiceConnectionState.ConnectingToTetra);
 
             LogToUI($"Requesting Token for Room: {roomName}");
@@ -80,31 +82,40 @@ namespace Tetra.Voice
 
         public void Disconnect()
         {
-            isConnectionInProgress = false;
             if (CurrentState == VoiceConnectionState.Disconnected) return;
 
             LogToUI("Disconnecting from LiveKit...");
+
+            // اول به سرور تترا خبر میدیم که خارج شدیم
+            Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
+            if (entity != null && !string.IsNullOrEmpty(CurrentRoomName))
+            {
+                entity.RPC("LeaveVoiceRoom", (RPCCallBack cb) =>
+                {
+                    if (cb.Success) LogToUI("Server notified: left voice room.");
+                }, CurrentRoomName);
+            }
 
             if (CurrentState == VoiceConnectionState.Connected)
             {
                 devsaeed.livekit.LiveKit.Disconnect();
             }
-
-            Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
-            if (entity != null && !string.IsNullOrEmpty(CurrentRoomName))
+            else
             {
-                // اطلاع به سرور که کاربر از اتاق خارج شده (بدون حذف اتاق)
-                entity.RPC("LeaveVoiceRoom", (RPCCallBack cb) =>
-                {
-                    if (cb.Success)
-                        LogToUI("Server notified: left voice room.");
-                    else
-                        LogToUI($"LeaveVoiceRoom failed: {cb.Error}");
-                }, CurrentRoomName);
+                isConnectionInProgress = false;
+                CurrentRoomName = string.Empty;
+                SetState(VoiceConnectionState.Disconnected);
             }
+        }
 
-            SetState(VoiceConnectionState.Disconnected);
-            CurrentRoomName = string.Empty;
+        private void HandleLiveKitDisconnected()
+        {
+            isConnectionInProgress = false;
+            CurrentRoomName = string.Empty; 
+            LogToUI("Disconnected from Voice Server.");
+            SetState(VoiceConnectionState.Disconnected); 
+
+            AudioListener.volume = 1f;
         }
 
         public void ToggleMicrophone(bool mute)
@@ -198,15 +209,6 @@ namespace Tetra.Voice
             AudioListener.volume = 0f;
         }
 
-        private void HandleLiveKitDisconnected()
-        {
-            isConnectionInProgress = false;
-            LogToUI("Disconnected from Voice Server.");
-            SetState(VoiceConnectionState.Disconnected);
-
-            AudioListener.volume = 1f;
-        }
-
         private void HandleLiveKitError(string errorMsg)
         {
             ReportError($"SDK Error: {errorMsg}");
@@ -231,6 +233,35 @@ namespace Tetra.Voice
         {
             Debug.Log(msg);
             OnSystemLog?.Invoke(msg);
+        }
+
+        public void ForceHardReset()
+        {
+            LogToUI("Forcing Hard Reset on Voice Manager...");
+
+            isConnectionInProgress = false; 
+
+            Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
+
+            if (entity != null && !string.IsNullOrEmpty(LastRoomName))
+            {
+                entity.RPC("LeaveVoiceRoom", null, LastRoomName);
+            }
+
+            CurrentRoomName = string.Empty;
+            LastRoomName = string.Empty; 
+            SetState(VoiceConnectionState.Disconnected);
+
+            AudioListener.volume = 1f;
+
+            try
+            {
+                devsaeed.livekit.LiveKit.Disconnect();
+            }
+            catch (Exception ex)
+            {
+                LogToUI($"LiveKit Force Disconnect Warning: {ex.Message}");
+            }
         }
     }
 }

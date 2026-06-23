@@ -90,6 +90,19 @@ namespace Tetra.Voice.UI
                 connectingPanel.SetActive(false);
         }
 
+        private void Start()
+        {
+            if (VoiceChatManager.Instance != null)
+            {
+                if (!string.IsNullOrEmpty(VoiceChatManager.Instance.LastRoomName) &&
+                    VoiceChatManager.Instance.LastRoomName.StartsWith("voice_match_"))
+                {
+                    Debug.Log("Cleaning up leftover match voice chat in menu...");
+                    VoiceChatManager.Instance.ForceHardReset();
+                }
+            }
+        }
+
         private void OnDestroy()
         {
             if (btnOpen != null) btnOpen.onClick.RemoveListener(OpenMenu);
@@ -153,30 +166,44 @@ namespace Tetra.Voice.UI
 
         private void OpenMenu()
         {
-            if (voicePanel != null) voicePanel.SetActive(true);
+            try
+            {
+                if (voicePanel != null) voicePanel.SetActive(true);
 
-            VoiceChatManager.OnStateChanged -= HandleVoiceStateChanged;
-            VoiceChatManager.OnStateChanged += HandleVoiceStateChanged;
+                if (VoiceChatManager.Instance == null)
+                {
+                    PrintLogToUI("CRITICAL ERROR: VoiceChatManager.Instance is NULL!");
+                    Debug.LogError("VoiceChatManager is completely destroyed!");
+                    return;
+                }
 
-            VoiceChatManager.OnSystemLog -= PrintLogToUI;
-            VoiceChatManager.OnSystemLog += PrintLogToUI;
+                VoiceChatManager.OnStateChanged -= HandleVoiceStateChanged;
+                VoiceChatManager.OnStateChanged += HandleVoiceStateChanged;
 
-            VoiceChatManager.OnMicrophoneMuted -= UpdateMicUI;
-            VoiceChatManager.OnMicrophoneMuted += UpdateMicUI;
+                VoiceChatManager.OnSystemLog -= PrintLogToUI;
+                VoiceChatManager.OnSystemLog += PrintLogToUI;
 
-            UpdateMicUI(VoiceChatManager.Instance.IsMuted);
+                VoiceChatManager.OnMicrophoneMuted -= UpdateMicUI;
+                VoiceChatManager.OnMicrophoneMuted += UpdateMicUI;
 
-            FetchActiveVoiceRooms();
+                UpdateMicUI(VoiceChatManager.Instance.IsMuted);
 
-            if (_refreshCoroutine != null) StopCoroutine(_refreshCoroutine);
-            _refreshCoroutine = StartCoroutine(AutoRefreshRoomsRoutine());
+                FetchActiveVoiceRooms();
 
-            HandleVoiceStateChanged(VoiceChatManager.Instance.CurrentState);
+                if (_refreshCoroutine != null) StopCoroutine(_refreshCoroutine);
+                _refreshCoroutine = StartCoroutine(AutoRefreshRoomsRoutine());
+
+                HandleVoiceStateChanged(VoiceChatManager.Instance.CurrentState);
+            }
+            catch (System.Exception ex)
+            {
+                PrintLogToUI($"UI ERROR: {ex.Message}");
+                Debug.LogError($"OpenMenu Crash: {ex.StackTrace}");
+            }
         }
 
         private void CloseMenu()
         {
-            // توقف آپدیت دوره‌ای هنگام بسته شدن پنل
             if (_refreshCoroutine != null)
             {
                 StopCoroutine(_refreshCoroutine);
@@ -324,9 +351,6 @@ namespace Tetra.Voice.UI
             _spawnedItems.Clear();
         }
 
-        // ==========================================
-        // بررسی اشتراک در زمان پیوستن (Join)
-        // ==========================================
         private void OnJoinRoomClicked(string roomId)
         {
             RequestMicrophonePermission(() =>
@@ -336,9 +360,6 @@ namespace Tetra.Voice.UI
             });
         }
 
-        // ==========================================
-        // بررسی اشتراک در زمان ایجاد (Create)
-        // ==========================================
         private void OnCreateRoomClicked()
         {
             bool isFreeEventActive = false;
@@ -441,7 +462,7 @@ namespace Tetra.Voice.UI
         {
             while (true)
             {
-                yield return new WaitForSeconds(2f); // هر ۲ ثانیه
+                yield return new WaitForSeconds(2f); 
 
                 if (VoiceChatManager.Instance.CurrentState != VoiceConnectionState.Connected || string.IsNullOrEmpty(VoiceChatManager.Instance.CurrentRoomName))
                     yield break;
@@ -463,9 +484,6 @@ namespace Tetra.Voice.UI
             }
         }
 
-        // ==========================================
-        // نمایش پنل خرید اشتراک
-        // ==========================================
         private void ShowPremiumPanel()
         {
             if (premiumPurchasePanel != null)

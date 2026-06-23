@@ -167,11 +167,6 @@ public class MatchResultUILogic
         if (isReturningToMenu) return;
         isReturningToMenu = true;
 
-        if (Tetra.Voice.VoiceChatManager.Instance != null)
-        {
-            Tetra.Voice.VoiceChatManager.Instance.Disconnect();
-        }
-
         bool didIWin = ui.winPanel != null && ui.winPanel.activeSelf;
 
         RewardTransitionData.HasPendingRewards = true;

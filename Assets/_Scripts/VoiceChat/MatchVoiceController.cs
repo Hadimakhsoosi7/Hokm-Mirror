@@ -60,7 +60,6 @@ public class MatchVoiceController : MonoBehaviour
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
 
-        // بایند کردن رویدادهای ثابت
         if (btnLeaveVoice != null) btnLeaveVoice.onClick.AddListener(OnLeaveVoiceClicked);
         if (btnToggleMic != null) btnToggleMic.onClick.AddListener(OnToggleMicClicked);
         if (btnPayCoin != null) btnPayCoin.onClick.AddListener(OnPayCoinClicked);
@@ -139,7 +138,6 @@ public class MatchVoiceController : MonoBehaviour
     {
         if (sceneBtnJoinVoice != null) sceneBtnJoinVoice.interactable = false;
 
-        // وقتی کاربر وارد شد، می‌تونیم پنل دعوت رو خاموش کنیم تا فقط پنل میکروفون بمونه
         if (sceneVoiceInvitePanel != null) sceneVoiceInvitePanel.SetActive(false);
 
         if (VoiceChatManager.Instance != null)
@@ -255,12 +253,7 @@ public class MatchVoiceController : MonoBehaviour
 
     private void HandleVoiceTimeout()
     {
-        if (VoiceChatManager.Instance != null)
-            VoiceChatManager.Instance.Disconnect();
-
-        paywallPanel?.SetActive(false);
-
-        UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
+        SafeDisconnectAndLeave();
     }
 
     private void StopTimer()
@@ -380,11 +373,22 @@ public class MatchVoiceController : MonoBehaviour
         timerCoroutine = StartCoroutine(GlobalVoiceTimerRoutine(extendedTimeSeconds));
     }
 
-    private void OnDestroy()
+    public void SafeDisconnectAndLeave()
     {
+        StartCoroutine(DisconnectAndLoadMenuRoutine());
+    }
+
+    private IEnumerator DisconnectAndLoadMenuRoutine()
+    {
+        if (paywallPanel != null) paywallPanel.SetActive(false);
+
         if (VoiceChatManager.Instance != null && VoiceChatManager.Instance.CurrentState != VoiceConnectionState.Disconnected)
         {
             VoiceChatManager.Instance.Disconnect();
+
+            yield return new WaitForSeconds(0.5f);
         }
+
+        UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");
     }
 }

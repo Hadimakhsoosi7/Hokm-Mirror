@@ -75,6 +75,8 @@ public class SystemAndChatUILogic
         }
 
         session?.Giveup();
+
+        // فقط و فقط همین یک خط! مستقیم میریم منو
         UnityEngine.SceneManagement.SceneManager.LoadScene(ui.mainMenuSceneName);
     }
 }
