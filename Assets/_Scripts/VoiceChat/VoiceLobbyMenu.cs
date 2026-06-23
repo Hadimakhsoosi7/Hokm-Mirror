@@ -168,9 +168,10 @@ namespace Tetra.Voice.UI
 
             FetchActiveVoiceRooms();
 
-            // شروع آپدیت دوره‌ای (مثلاً هر 5 ثانیه)
             if (_refreshCoroutine != null) StopCoroutine(_refreshCoroutine);
             _refreshCoroutine = StartCoroutine(AutoRefreshRoomsRoutine());
+
+            HandleVoiceStateChanged(VoiceChatManager.Instance.CurrentState);
         }
 
         private void CloseMenu()

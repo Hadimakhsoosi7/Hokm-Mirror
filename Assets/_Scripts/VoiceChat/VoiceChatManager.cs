@@ -131,6 +131,13 @@ namespace Tetra.Voice
 
         private void OnTokenReceived(RPCCallBack cb)
         {
+            if (CurrentState == VoiceConnectionState.Disconnected)
+            {
+                LogToUI("Token received, but connection was already cancelled.");
+                isConnectionInProgress = false;
+                return;
+            }
+
             if (!cb.Success)
             {
                 ReportError($"Tetra RPC Failed: {cb.Error}");
