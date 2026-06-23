@@ -379,4 +379,12 @@ public class MatchVoiceController : MonoBehaviour
         if (timerCoroutine != null) StopCoroutine(timerCoroutine);
         timerCoroutine = StartCoroutine(GlobalVoiceTimerRoutine(extendedTimeSeconds));
     }
+
+    private void OnDestroy()
+    {
+        if (VoiceChatManager.Instance != null && VoiceChatManager.Instance.CurrentState != VoiceConnectionState.Disconnected)
+        {
+            VoiceChatManager.Instance.Disconnect();
+        }
+    }
 }
