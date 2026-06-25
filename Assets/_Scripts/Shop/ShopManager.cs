@@ -10,7 +10,7 @@ public static class ShopManager
     public static event Action<List<ShopProduct>> OnProductsLoaded;
     public static event Action<PurchaseResult> OnPurchaseCompleted;
 
-    private static MyketStoreBridge _cachedBridge;
+    private static IStoreBridge _cachedBridge;
     public static bool IsInitialized { get; private set; }
     public static List<ShopProduct> Products { get; private set; } = new List<ShopProduct>();
 
@@ -45,20 +45,14 @@ public static class ShopManager
         public string errorMessage;
     }
 
-    private static MyketStoreBridge GetMyketBridge()
+    public static IStoreBridge GetStoreBridge()
     {
         if (_cachedBridge != null) return _cachedBridge;
 
-        _cachedBridge = GameObject.FindObjectOfType<MyketStoreBridge>();
-
-        if (_cachedBridge == null)
+        var bridgeComponent = GameObject.FindObjectOfType<MonoBehaviour>();
+        if (bridgeComponent != null)
         {
-            LogToFile("MyketStoreBridge not found in scene. Creating a new one automatically...");
-
-            GameObject bridgeObj = new GameObject("MyketIABEventListener");
-            _cachedBridge = bridgeObj.AddComponent<MyketStoreBridge>();
-
-            GameObject.DontDestroyOnLoad(bridgeObj);
+            _cachedBridge = bridgeComponent.GetComponent<IStoreBridge>();
         }
 
         return _cachedBridge;
@@ -116,7 +110,7 @@ public static class ShopManager
             return;
         }
 
-        MyketStoreBridge bridge = GetMyketBridge();
+        IStoreBridge bridge = GetStoreBridge();
         if (bridge == null)
         {
             LogToFile("ERROR: MyketStoreBridge not found");
@@ -175,7 +169,7 @@ public static class ShopManager
                 {
                     LogToFile("SUCCESS: Transaction Consumed on Server.");
 
-                    MyketStoreBridge bridge = GetMyketBridge();
+                    IStoreBridge bridge = GetStoreBridge();
                     if (bridge != null)
                     {
                         bridge.ConsumeProduct(productId, orderId, (consumeResult) =>
@@ -248,7 +242,7 @@ public static class ShopManager
     public static void RecoverPendingPurchases()
     {
         LogToFile("=== Checking for Pending/Stuck Purchases ===");
-        MyketStoreBridge bridge = GetMyketBridge();
+        IStoreBridge bridge = GetStoreBridge();
 
         if (bridge != null)
         {
