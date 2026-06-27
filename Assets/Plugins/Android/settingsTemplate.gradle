@@ -19,7 +19,6 @@ dependencyResolutionManagement {
 // Android Resolver Repos Start
         def unityProjectPath = $/file:///**DIR_UNITYPROJECT**/$.replace("\\", "/")
         maven {
-            // این مخزن هم توسط پولکی بازار استفاده می‌شود و هم برای دانلود ابزارهای صوتی لایوکیت ضروری است
             url "https://jitpack.io" // Assets/Bazaar/Poolakey/Scripts/Editor/CafeBazaarPlugin_Dependencies.xml:7
         }
         mavenLocal()
