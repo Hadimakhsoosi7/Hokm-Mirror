@@ -134,4 +134,17 @@ public class ProductSlotUI : MonoBehaviour
             buyButton.interactable = true;
         }
     }
+
+    private void OnEnable()
+    {
+        if (ShopManager.IsInitialized)
+        {
+            ShopManager.ShopProduct myProduct = ShopManager.Products.Find(p => p.productId == targetProductId);
+
+            if (myProduct != null)
+            {
+                UpdateServerData(myProduct);
+            }
+        }
+    }
 }
