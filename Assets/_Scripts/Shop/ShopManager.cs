@@ -49,11 +49,21 @@ public static class ShopManager
     {
         if (_cachedBridge != null) return _cachedBridge;
 
-        var bridgeComponent = GameObject.FindObjectOfType<MonoBehaviour>();
-        if (bridgeComponent != null)
+        var allBehaviours = GameObject.FindObjectsOfType<MonoBehaviour>();
+        foreach (var behaviour in allBehaviours)
         {
-            _cachedBridge = bridgeComponent.GetComponent<IStoreBridge>();
+            if (behaviour is IStoreBridge bridge)
+            {
+                _cachedBridge = bridge;
+                return _cachedBridge;
+            }
         }
+
+        LogToFile("IStoreBridge not found in scene. Creating a new BazaarStoreBridge automatically...");
+
+        GameObject bridgeObj = new GameObject("BazaarIABEventListener");
+        _cachedBridge = bridgeObj.AddComponent<BazaarStoreBridge>();
+        GameObject.DontDestroyOnLoad(bridgeObj);
 
         return _cachedBridge;
     }
