@@ -3,7 +3,6 @@ using UnityEngine.UI;
 using System;
 using Tetra;
 using Tetra.Data;
-using Newtonsoft.Json.Linq;
 using RTLTMPro;
 
 namespace Hokm.UI
@@ -16,11 +15,14 @@ namespace Hokm.UI
         [SerializeField] private GameObject onlineIndicator;
         [SerializeField] private Button removeButton;
         [SerializeField] private Button chatButton;
-        [SerializeField] private ProfileButton profileButton;
+
+        // 🟢 این دکمه جایگزین ProfileButton شد. این کامپوننت رو به دکمه‌ای که می‌خوای باهاش پروفایل باز بشه متصل کن
+        [SerializeField] private Button openProfileButton;
+
         [SerializeField] private AvatarDatabase avatarDatabase;
 
         [Header("Notification")]
-        [SerializeField] private GameObject unreadDotIndicator; // <--- آبجکت دایره قرمز را اینجا درگ کن
+        [SerializeField] private GameObject unreadDotIndicator;
 
         private TetraServer.Friends.Friend friend;
 
@@ -33,9 +35,12 @@ namespace Hokm.UI
 
             if (chatButton != null)
                 chatButton.onClick.AddListener(OnChatClicked);
+
+            // 🟢 اضافه کردن لیسنر برای باز کردن پروفایل
+            if (openProfileButton != null)
+                openProfileButton.onClick.AddListener(OnProfileClicked);
         }
 
-        // عضو شدن در ایونت نوتیفیکیشن
         private void Start()
         {
             if (ChatRoomManager.Instance != null)
@@ -52,14 +57,24 @@ namespace Hokm.UI
             }
         }
 
-        // وقتی پیام جدیدی در پس‌زمینه می‌آید
         private void HandleUnreadMessage(string senderAccountId)
         {
-            // چک می‌کنیم آیا کسی که پیام داده، همین دوست است؟
             if (friend != null && friend.Info.AccountId == senderAccountId)
             {
                 if (unreadDotIndicator != null)
                     unreadDotIndicator.SetActive(true);
+            }
+        }
+
+        // 🟢 متد جدید برای باز کردن پروفایل
+        private void OnProfileClicked()
+        {
+            if (friend == null || string.IsNullOrEmpty(friend.Info.AccountId)) return;
+
+            if (ProfilePanelUI.Instance != null)
+            {
+                // فراخوانی مستقیم سیستم شبکه‌ای جدید برای دریافت و نمایش پروفایل کامل
+                ProfilePanelUI.Instance.OpenProfileFromNetwork(friend.Info.AccountId);
             }
         }
 
@@ -71,11 +86,9 @@ namespace Hokm.UI
             if (avatarImage != null)
                 avatarSprite = avatarImage.sprite;
 
-            // خاموش کردن دایره قرمزِ این دوست
             if (unreadDotIndicator != null)
                 unreadDotIndicator.SetActive(false);
 
-            // اطلاع به منیجر که پیام این شخص خوانده شد
             if (ChatRoomManager.Instance != null)
                 ChatRoomManager.Instance.MarkAsRead(friend.Info.AccountId);
 
@@ -99,10 +112,6 @@ namespace Hokm.UI
             SetAvatarFromAccountInfo(friend.Info);
             SetLevelFromAccountInfo(friend.Info);
 
-            if (profileButton != null)
-                profileButton.SetFriend(friend);
-
-            // وقتی لیست دوستان باز می‌شود، چک می‌کنیم آیا از قبل پیام نخوانده‌ای از این شخص داریم یا نه
             if (unreadDotIndicator != null && ChatRoomManager.Instance != null)
             {
                 bool hasUnread = ChatRoomManager.Instance.UnreadSenders.Contains(friend.Info.AccountId);

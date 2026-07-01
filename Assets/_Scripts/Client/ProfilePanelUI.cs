@@ -1,7 +1,6 @@
 ﻿using Newtonsoft.Json.Linq;
 using RTLTMPro;
 using System;
-using System.Xml;
 using Tetra;
 using Tetra.Data;
 using UnityEngine;
@@ -22,8 +21,6 @@ public class ProfilePanelUI : MonoBehaviour
     [SerializeField] private RTLTextMeshPro uniqueIdText;
     [SerializeField] private RTLTextMeshPro levelText;
     [SerializeField] private RTLTextMeshPro trophyText;
-
-    // 🟢 متغیرهای جدید برای آمار بازی‌ها
     [SerializeField] private RTLTextMeshPro totalGamesText;
     [SerializeField] private RTLTextMeshPro totalWinsText;
 
@@ -41,6 +38,10 @@ public class ProfilePanelUI : MonoBehaviour
 
     [Header("Database")]
     [SerializeField] private AvatarDatabase avatarDatabase;
+
+    [Header("Age Badge")]
+    [SerializeField] private RTLTextMeshPro ageNumberText;
+    [SerializeField] private RTLTextMeshPro ageUnitText;
 
     private bool isSelfProfile;
     private string targetAccountId;
@@ -66,6 +67,59 @@ public class ProfilePanelUI : MonoBehaviour
         Close();
     }
 
+    // 🟢 متد یکپارچه جدید: دریافت پروفایل از شبکه و نمایش آن
+    public void OpenProfileFromNetwork(string accountId)
+    {
+        if (string.IsNullOrEmpty(accountId)) return;
+
+        if (accountId == TetraServer.AccountId)
+        {
+            ShowSelfProfile();
+            return;
+        }
+
+        // نکته: اینجا می‌توانی یک UI Loading روشن کنی
+
+        ProfileManager.FetchUserProfileNetwork(accountId, (networkData) =>
+        {
+            // نکته: اینجا UI Loading را خاموش کن
+
+            if (networkData != null)
+            {
+                isSelfProfile = false;
+                targetAccountId = accountId;
+
+                FlexData profileFlex = networkData["user"]["profile"];
+
+                SetNickname(networkData["user"]["nickname"].asString);
+                SetUniqueId(networkData["user"]["id"].asString);
+                SetAvatarFromFlexData(profileFlex);
+
+                int xp = profileFlex["Progress"]["XP"].asIntDef(0);
+                int trophy = profileFlex["Progress"]["Trophy"].asIntDef(0);
+                int level = ProgressManager.GetLevelFromTotalXP(xp);
+                SetProgress(level, trophy);
+
+                int totalGames = profileFlex["Stats"]["TotalGames"].asIntDef(0);
+                int totalWins = profileFlex["Stats"]["TotalWins"].asIntDef(0);
+                SetStats(totalGames, totalWins);
+
+                // 🟢 ---> فراخوانی متد بج سن با استفاده از دیتای سرور <--- 🟢
+                int dayOld = networkData["user"]["day_old"].asIntDef(1);
+                SetAgeBadge(dayOld);
+
+                FriendState state = GetFriendState(accountId);
+                RefreshButtons(state, false);
+
+                profilePanel.SetActive(true);
+            }
+            else
+            {
+                Debug.LogWarning("[ProfilePanelUI] Failed to load profile from network.");
+            }
+        });
+    }
+
     public void ShowSelfProfile()
     {
         isSelfProfile = true;
@@ -77,87 +131,15 @@ public class ProfilePanelUI : MonoBehaviour
 
         SetProgress(ProgressManager.CurrentLevel, ProgressManager.Trophy);
 
-        // 🟢 خواندن آمار خودمان از پروفایل
         int totalGames = TetraServer.ProfileFlexData["Stats"]["TotalGames"].asIntDef(0);
         int totalWins = TetraServer.ProfileFlexData["Stats"]["TotalWins"].asIntDef(0);
         SetStats(totalGames, totalWins);
 
+        // ⚠️ توجه: برای خود کاربر فعلاً عدد ثابت گذاشتیم. 
+        // اگر می‌خوای دقیق باشه، باید تاریخ نصب کلاینت رو یه جا ذخیره کنی یا این رو هم از شبکه بگیری
+        SetAgeBadge(1);
+
         RefreshButtons(FriendState.NotRelate, true);
-        profilePanel.SetActive(true);
-    }
-
-    public void ShowFriendProfile(FriendEntry friend)
-    {
-        if (friend?.Info == null) return;
-
-        isSelfProfile = false;
-        targetAccountId = friend.Info.AccountId;
-
-        SetNickname(friend.Info.Nickname);
-        SetUniqueId(friend.Info.UniqueId);
-        SetAvatarFromAccountInfo(friend.Info);
-        SetProgressFromAccountInfo(friend.Info);
-        RefreshButtons(FriendState.Accepted, false);
-
-        profilePanel.SetActive(true);
-    }
-
-    public void ShowSearchResultProfile(SearchResult.Row row)
-    {
-        if (row?.Info == null) return;
-
-        isSelfProfile = false;
-        targetAccountId = row.Info.AccountId;
-
-        SetNickname(row.Info.Nickname);
-        SetUniqueId(row.Info.UniqueId);
-        SetAvatarFromAccountInfo(row.Info);
-        SetProgressFromAccountInfo(row.Info);
-        RefreshButtons(row.State, false);
-
-        profilePanel.SetActive(true);
-    }
-
-    public void ShowProfile(AccountInfo info, FriendState state, bool isSelf = false)
-    {
-        if (info == null) return;
-
-        isSelfProfile = isSelf;
-        targetAccountId = info.AccountId;
-
-        SetNickname(info.Nickname);
-        SetUniqueId(info.UniqueId);
-        SetAvatarFromAccountInfo(info);
-        SetProgressFromAccountInfo(info);
-        RefreshButtons(state, isSelfProfile);
-
-        profilePanel.SetActive(true);
-    }
-
-    public void ShowLeaderboardProfile(string accountId, string uniqueId, string nickname, FlexData avatarData, FriendState state, int level, int trophy)
-    {
-        if (string.IsNullOrEmpty(accountId)) return;
-
-        isSelfProfile = false;
-        targetAccountId = accountId;
-
-        SetNickname(nickname);
-        SetUniqueId(uniqueId);
-        SetAvatarFromFlexData(avatarData);
-        SetProgress(level, trophy);
-
-        // 🟢 استخراج آمار از دیتای دریافتی لیدربورد
-        int totalGames = 0;
-        int totalWins = 0;
-        if (avatarData != null)
-        {
-            totalGames = avatarData["Stats"]["TotalGames"].asIntDef(0);
-            totalWins = avatarData["Stats"]["TotalWins"].asIntDef(0);
-        }
-        SetStats(totalGames, totalWins);
-
-        RefreshButtons(state, false);
-
         profilePanel.SetActive(true);
     }
 
@@ -286,6 +268,12 @@ public class ProfilePanelUI : MonoBehaviour
             nicknameText.text = string.IsNullOrEmpty(nickname) ? "---" : nickname;
     }
 
+    private void SetUniqueId(string uniqueId)
+    {
+        if (uniqueIdText != null)
+            uniqueIdText.text = string.IsNullOrEmpty(uniqueId) ? "---" : "#" + uniqueId;
+    }
+
     private void SetAvatar(string avatarKey)
     {
         if (avatarImage == null || avatarDatabase == null) return;
@@ -294,6 +282,17 @@ public class ProfilePanelUI : MonoBehaviour
         Sprite sprite = avatarDatabase.GetSprite(avatarKey);
         if (sprite != null)
             avatarImage.sprite = sprite;
+    }
+
+    private void SetAvatarFromFlexData(FlexData avatarData)
+    {
+        if (avatarData == null) return;
+
+        string avatarKey = avatarData["Appearance"]["Selected"].asString;
+        if (!string.IsNullOrEmpty(avatarKey))
+        {
+            SetAvatar(avatarKey);
+        }
     }
 
     private void SetProgress(int level, int trophy)
@@ -305,7 +304,6 @@ public class ProfilePanelUI : MonoBehaviour
             trophyText.text = trophy.ToString("N0");
     }
 
-    // 🟢 متد جدید برای تنظیم متن‌های مربوط به برد و بازی
     private void SetStats(int totalGames, int totalWins)
     {
         if (totalGamesText != null)
@@ -313,53 +311,6 @@ public class ProfilePanelUI : MonoBehaviour
 
         if (totalWinsText != null)
             totalWinsText.text = totalWins.ToString("N0");
-    }
-
-    private void SetProgressFromAccountInfo(AccountInfo info)
-    {
-        if (info == null || info.Avatar == null) return;
-
-        int level = 1;
-        int trophy = 0;
-        int totalGames = 0;
-        int totalWins = 0;
-
-        try
-        {
-            trophy = info.Avatar["Stats"]["Trophy"].asIntDef(0);
-            int xp = info.Avatar["Stats"]["XP"].asIntDef(0);
-
-            // 🟢 گرفتن اطلاعات آمار
-            totalGames = info.Avatar["Stats"]["TotalGames"].asIntDef(0);
-            totalWins = info.Avatar["Stats"]["TotalWins"].asIntDef(0);
-
-            level = ProgressManager.GetLevelFromTotalXP(xp);
-        }
-        catch (Exception)
-        {
-            Debug.LogWarning("[ProfilePanel] Could not read stats from avatar");
-        }
-
-        SetProgress(level, trophy);
-        SetStats(totalGames, totalWins);
-    }
-
-    private void SetAvatarFromAccountInfo(AccountInfo info)
-    {
-        if (info?.Avatar == null) return;
-        SetAvatarFromFlexData(info.Avatar);
-    }
-
-    private void SetAvatarFromFlexData(FlexData avatarData)
-    {
-        if (avatarData == null) return;
-
-        string avatarKey = avatarData["Appearance"]["Selected"].asString;
-
-        if (!string.IsNullOrEmpty(avatarKey))
-        {
-            SetAvatar(avatarKey);
-        }
     }
 
     public static FriendState GetFriendState(string accountId)
@@ -373,9 +324,31 @@ public class ProfilePanelUI : MonoBehaviour
         return friend != null ? FriendState.Accepted : FriendState.NotRelate;
     }
 
-    private void SetUniqueId(string uniqueId)
+    private void SetAgeBadge(int totalDays)
     {
-        if (uniqueIdText != null)
-            uniqueIdText.text = string.IsNullOrEmpty(uniqueId) ? "---" : "#" + uniqueId;
+        int number;
+        string unit;
+
+        if (totalDays < 30)
+        {
+            number = Mathf.Max(1, totalDays);
+            unit = "روز";
+        }
+        else if (totalDays < 365)
+        {
+            number = totalDays / 30;
+            unit = "ماه";
+        }
+        else
+        {
+            number = totalDays / 365;
+            unit = "سال";
+        }
+
+        if (ageNumberText != null)
+            ageNumberText.text = number.ToString();
+
+        if (ageUnitText != null)
+            ageUnitText.text = unit;
     }
 }
