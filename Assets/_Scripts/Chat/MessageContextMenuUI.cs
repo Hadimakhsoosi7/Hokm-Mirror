@@ -1,7 +1,5 @@
 ﻿using System;
-using System.Xml;
 using Tetra;
-using Tetra.Data;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -75,51 +73,10 @@ public class MessageContextMenuUI : MonoBehaviour
 
         if (ProfilePanelUI.Instance != null)
         {
-            string accountId = currentMessage.User.AccountId; // در صورت نیاز اگر نام متغیر در SDK متفاوت است (مثل Id) تغییر بده
-            string nickname = currentMessage.User.Nickname ?? "کاربر ناشناس";
-            string avatarStr = currentMessage.User.Avatar;
+            string accountId = currentMessage.User.AccountId; // گرفتن آیدی کاربر فرستنده پیام
 
-            FlexData parsedAvatar = new FlexData();
-            int level = 1;
-            int trophy = 0;
-
-            // سیستم هوشمند استخراج آواتار، لول و تروفی از استرینگ
-            if (!string.IsNullOrEmpty(avatarStr) && avatarStr != "{}" && avatarStr != "null")
-            {
-                try
-                {
-                    if (avatarStr.Trim().StartsWith("{"))
-                    {
-                        // 🟢 فرمت جدید: دارای دیتای کامل جیسون
-                        parsedAvatar = FlexData.Parse(avatarStr);
-
-                        // استخراج اکس‌پی و محاسبه لول
-                        int xp = parsedAvatar["Stats"]["XP"].asIntDef(0);
-                        if (xp > 0)
-                        {
-                            level = ProgressManager.GetLevelFromTotalXP(xp);
-                        }
-
-                        // استخراج تروفی
-                        trophy = parsedAvatar["Stats"]["Trophy"].asIntDef(0);
-                    }
-                    else
-                    {
-                        // 🟠 فرمت قدیمی: سرور فقط یک اسم (مثل "Avatar05") فرستاده است
-                        parsedAvatar["Appearance"]["Selected"].asString = avatarStr.Trim();
-                    }
-                }
-                catch (Exception e)
-                {
-                    Debug.LogWarning($"[MessageContextMenuUI] Avatar parse error: {e.Message}");
-                }
-            }
-
-            // پیدا کردن وضعیت دوستی (آیا این شخص در لیست دوستان ما هست یا نه؟)
-            Tetra.TetraServer.FriendState state = ProfilePanelUI.GetFriendState(accountId);
-
-            // ارسال دیتای تمیز و آماده شده به پنل پروفایل
-            ProfilePanelUI.Instance.ShowLeaderboardProfile(accountId, "", nickname, parsedAvatar, state, level, trophy);
+            // 🟢 فراخوانی متد جدید یکپارچه برای دریافت و نمایش پروفایل از سرور
+            ProfilePanelUI.Instance.OpenProfileFromNetwork(accountId);
         }
 
         CloseMenu();

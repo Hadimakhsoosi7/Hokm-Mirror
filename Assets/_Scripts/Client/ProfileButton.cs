@@ -1,9 +1,6 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
 using Tetra;
-using Tetra.Data;
-using System;
-
 using AccountInfo = Tetra.TetraServer.AccountInfo;
 using FriendState = Tetra.TetraServer.FriendState;
 using FriendEntry = Tetra.TetraServer.Friends.Friend;
@@ -13,18 +10,8 @@ public class ProfileButton : MonoBehaviour
 {
     [SerializeField] private bool openSelfOnClick = false;
 
-    private AccountInfo cachedInfo;
-    private FriendState cachedState;
-    private bool isSelf;
+    private string targetAccountId;
     private bool isReady;
-
-    private bool useRawData;
-    private string rawAccountId;
-    private string rawUniqueId;
-    private string rawNickname;
-    private FlexData rawAvatar;
-    private int rawLevel;
-    private int rawTrophy;
 
     private void Awake()
     {
@@ -38,108 +25,44 @@ public class ProfileButton : MonoBehaviour
 
     public void SetAsSelf()
     {
-        useRawData = false;
-        isSelf = true;
+        targetAccountId = TetraServer.AccountId;
         isReady = true;
     }
 
     public void SetFriend(FriendEntry friend)
     {
         if (friend?.Info == null) return;
-
-        cachedInfo = friend.Info;
-        cachedState = FriendState.Accepted;
-        useRawData = false;
-        isSelf = false;
+        targetAccountId = friend.Info.AccountId;
         isReady = true;
     }
 
     public void SetSearchResult(SearchResult.Row row)
     {
         if (row?.Info == null) return;
-
-        cachedInfo = row.Info;
-        cachedState = row.State;
-        useRawData = false;
-        isSelf = false;
+        targetAccountId = row.Info.AccountId;
         isReady = true;
     }
 
     public void SetAccountInfo(AccountInfo info, FriendState state)
     {
         if (info == null) return;
-
-        cachedInfo = info;
-        cachedState = state;
-        useRawData = false;
-        isSelf = false;
+        targetAccountId = info.AccountId;
         isReady = true;
     }
 
     public void SetLeaderboardRow(LeaderboardRow row)
     {
         if (row == null) return;
-
-        rawAccountId = row.AccountId;
-        rawUniqueId = row.UniqueId;
-        rawNickname = row.Nickname;
-
-        rawTrophy = row.Score;
-        rawLevel = 1;
-
-        if (!string.IsNullOrEmpty(row.AvatarFlexData) && row.AvatarFlexData != "{}" && row.AvatarFlexData != "null")
-        {
-            try
-            {
-                if (row.AvatarFlexData.Trim().StartsWith("{"))
-                {
-                    rawAvatar = FlexData.Parse(row.AvatarFlexData);
-
-                    int xp = rawAvatar["Stats"]["XP"].asIntDef(0);
-                    if (xp > 0)
-                    {
-                        rawLevel = ProgressManager.GetLevelFromTotalXP(xp);
-                    }
-                }
-                else
-                {
-                    rawAvatar = new FlexData();
-                    rawAvatar["Appearance"]["Selected"].asString = row.AvatarFlexData.Trim();
-                }
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"[ProfileButton] Parse error: {e.Message}");
-                rawAvatar = new FlexData();
-            }
-        }
-        else
-        {
-            rawAvatar = new FlexData();
-        }
-
-        cachedState = ProfilePanelUI.GetFriendState(row.AccountId);
-        useRawData = true;
-        isSelf = (row.AccountId == TetraServer.AccountId);
+        targetAccountId = row.AccountId;
         isReady = true;
     }
 
     private void OnClick()
     {
-        if (!isReady) return;
+        if (!isReady || string.IsNullOrEmpty(targetAccountId)) return;
         if (ProfilePanelUI.Instance == null) return;
 
-        if (isSelf)
-        {
-            ProfilePanelUI.Instance.ShowSelfProfile();
-        }
-        else if (useRawData)
-        {
-            ProfilePanelUI.Instance.ShowLeaderboardProfile(rawAccountId, rawUniqueId, rawNickname, rawAvatar, cachedState, rawLevel, rawTrophy);
-        }
-        else
-        {
-            ProfilePanelUI.Instance.ShowProfile(cachedInfo, cachedState, false);
-        }
+        // 🟢 ارسال مستقیم آیدی برای گرفتن دیتای تازه از شبکه
+        ProfilePanelUI.Instance.OpenProfileFromNetwork(targetAccountId);
     }
 }

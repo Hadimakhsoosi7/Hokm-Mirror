@@ -4,6 +4,7 @@ using System.Linq;
 using UnityEngine;
 using Tetra;
 using Tetra.Data;
+using Newtonsoft.Json.Linq; // 🟢 اضافه شدن فضای نام برای پارس کردن جیسون سرور
 
 public static class ProfileManager
 {
@@ -47,10 +48,8 @@ public static class ProfileManager
             OnNicknameChanged?.Invoke(Nickname);
             OnAvatarChanged?.Invoke(CurrentAvatarKey);
 
-            // 🟢 ۱. ارسال اطلاعات تازه به سرور به محض ورود به بازی
             SyncPublicProfile();
 
-            // 🟢 ۲. گوش دادن به تغییرات کاپ و اکس‌پی تا بعد از هر بازی پروفایل عمومی آپدیت شود
             ProgressManager.OnXpChanged -= HandleProgressChanged;
             ProgressManager.OnXpChanged += HandleProgressChanged;
 
@@ -61,7 +60,6 @@ public static class ProfileManager
         });
     }
 
-    // 🟢 متد جدید برای هندل کردن تغییرات پیشرفت و آپدیت پروفایل عمومی
     private static void HandleProgressChanged(int newValue)
     {
         SyncPublicProfile();
@@ -88,12 +86,8 @@ public static class ProfileManager
             return;
         }
 
-        // ۱. اول آواتار جدید را در دیتای شخصی (Client) خودمان ذخیره می‌کنیم
         TetraServer.ClientFlexData[AVATAR_CATEGORY][SELECTED_AVATAR_KEY].asString = avatarKey;
-
-        // ۲. پکیج کامل را برای شبکه می‌سازیم و می‌فرستیم
         SyncPublicProfile();
-
         OnAvatarChanged?.Invoke(avatarKey);
 
         TetraServer.CheckSyncClientFlexData(() =>
@@ -137,23 +131,62 @@ public static class ProfileManager
         {
             FlexData publicData = new FlexData();
 
-            // ۱. دسته‌بندی اطلاعات ظاهری
             publicData["Appearance"]["Selected"].asString = CurrentAvatarKey;
-
-            // ۲. دسته‌بندی اطلاعات پیشرفت 
             publicData["Stats"]["Trophy"].asInt = ProgressManager.Trophy;
             publicData["Stats"]["XP"].asInt = ProgressManager.XP;
-
-            // 🟢 ۳. اضافه کردن آمار تعداد بازی و برد از روی پروفایل
             publicData["Stats"]["TotalGames"].asInt = TetraServer.ProfileFlexData["Stats"]["TotalGames"].asIntDef(0);
             publicData["Stats"]["TotalWins"].asInt = TetraServer.ProfileFlexData["Stats"]["TotalWins"].asIntDef(0);
 
-            // کل این پکیج به عنوان دیتای عمومی فرستاده می‌شود
             TetraServer.SetAvatar(publicData);
         }
         catch (Exception e)
         {
             Debug.Log($"Tetra SetAvatar internal call failed: {e.Message}");
         }
+    }
+
+    // 🟢 متد جدید برای دریافت اطلاعات پروفایل از سرور از طریق انتیتی Profile
+    public static void FetchUserProfileNetwork(string targetAccountId, Action<FlexData> onComplete)
+    {
+        Entity profileEntity = TetraServer.EntityManager.GetEntity("Profile", "Manager");
+
+        if (profileEntity == null)
+        {
+            Debug.LogError("[ProfileManager] Entity Manager>Profile not found!");
+            onComplete?.Invoke(null);
+            return;
+        }
+
+        profileEntity.RPC("Get", (callBack) =>
+        {
+            if (callBack.Success && !string.IsNullOrEmpty(callBack.Value))
+            {
+                try
+                {
+                    JObject jsonResult = JObject.Parse(callBack.Value);
+                    FlexData responseData = FlexData.Parse(jsonResult);
+
+                    if (responseData["success"].asBool)
+                    {
+                        onComplete?.Invoke(responseData);
+                    }
+                    else
+                    {
+                        Debug.LogWarning($"[ProfileManager] Fetch Error: {responseData["error_message"].asString}");
+                        onComplete?.Invoke(null);
+                    }
+                }
+                catch (Exception e)
+                {
+                    Debug.LogError($"[ProfileManager] Parse Error: {e.Message}");
+                    onComplete?.Invoke(null);
+                }
+            }
+            else
+            {
+                Debug.LogError($"[ProfileManager] RPC Failed or empty. Error: {callBack.Error}");
+                onComplete?.Invoke(null);
+            }
+        }, targetAccountId);
     }
 }
