@@ -43,7 +43,7 @@ public class PlayerProfileUILogic
 
     public void Dispose() { }
 
-    // === متد جدید برای محاسبه و نمایش لول تمام بازیکن‌ها در بازی ===
+    // === متد محاسبه و نمایش لول تمام بازیکن‌ها در بازی ===
     public void UpdateAllPlayersLevels()
     {
         if (session.Members == null || ui.playerLevelTexts == null) return;
@@ -88,29 +88,16 @@ public class PlayerProfileUILogic
         if (playerIndex >= 0 && playerIndex < session.Members.Count)
         {
             var member = session.Members[playerIndex];
+
+            // جلوگیری از کلیک روی پروفایل خودمان (یا در صورت نیاز می‌تونی این شرط رو برداری تا پروفایل خودش رو هم ببینه)
             if (member == null || playerIndex == session.MyPlayerIndex) return;
 
             if (ProfilePanelUI.Instance != null)
             {
                 string accountId = member.AccountId;
-                string uniqueId = "";
-                string nickname = member.Nickname ?? "Unknown";
-                FlexData avatarData = member.Avatar;
-                int level = 1, trophy = 0;
 
-                if (avatarData != null)
-                {
-                    try
-                    {
-                        int xp = avatarData["Stats"]["XP"].asIntDef(0);
-                        if (xp > 0) level = ProgressManager.GetLevelFromTotalXP(xp);
-                        trophy = avatarData["Stats"]["Trophy"].asIntDef(0);
-                    }
-                    catch { }
-                }
-
-                var friendState = ProfilePanelUI.GetFriendState(accountId);
-                ProfilePanelUI.Instance.ShowLeaderboardProfile(accountId, uniqueId, nickname, avatarData, friendState, level, trophy);
+                // 🟢 فراخوانی مستقیم سیستم شبکه‌ای جدید برای دریافت و نمایش پروفایل کامل
+                ProfilePanelUI.Instance.OpenProfileFromNetwork(accountId);
             }
         }
     }
