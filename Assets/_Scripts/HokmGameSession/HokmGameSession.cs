@@ -70,6 +70,9 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     public int Team1MatchScore => team1MatchScore;
     public int RedealCount => redealCountInCurrentHand;
 
+    // ══ Bot Memory ══
+    private List<Card> playedCardsThisRound = new List<Card>();
+
     public int MyPlayerIndex
     {
         get
