@@ -15,8 +15,8 @@ public enum BotDifficulty
 public partial class HokmGameSession
 {
     [Header("=== Bot Settings ===")]
-    [SerializeField] private float botMinDelay = 0.8f;
-    [SerializeField] private float botMaxDelay = 2.0f;
+    [SerializeField] private float botMinDelay = 1.0f;
+    [SerializeField] private float botMaxDelay = 6.0f;
     [SerializeField] private BotDifficulty defaultBotDifficulty = BotDifficulty.Medium;
 
     private bool[] isBot;
