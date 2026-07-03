@@ -107,6 +107,7 @@ public partial class HokmGameSession
     private IEnumerator IE_StartRound()
     {
         team0Tricks = team1Tricks = trickNumber = 0;
+        playedCardsThisRound.Clear();
         for (int i = 0; i < PLAYER_COUNT; i++) players[i].ClearHand();
 
         if (initialBaseSeed == -1) initialBaseSeed = roundSeed;
