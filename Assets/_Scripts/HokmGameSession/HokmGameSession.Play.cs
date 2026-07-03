@@ -153,6 +153,7 @@ public partial class HokmGameSession
 
         player.PlayCard(card);
         currentTrick.AddCard(playerIndex, card);
+        playedCardsThisRound.Add(card);
         TurnTimerManager.I.Stop();
 
         OnCardPlayed?.Invoke(playerIndex, card, currentCutLevel);

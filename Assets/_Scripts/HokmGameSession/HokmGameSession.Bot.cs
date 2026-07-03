@@ -180,32 +180,109 @@ public partial class HokmGameSession
 
     private Card GetHardBotCard(List<Card> playable, int botIndex)
     {
-        if (CurrentTrick.PlayedCards.Count == 0)
+        int cardsPlayedSoFar = CurrentTrick.PlayedCards.Count;
+        var botHand = players[botIndex].Hand;
+        int partnerIndex = (botIndex + 2) % 4;
+
+        // ==========================================
+        // ۱. نفر اول هستیم (شروع کننده دست)
+        // ==========================================
+        if (cardsPlayedSoFar == 0)
         {
-            return playable.OrderByDescending(c => (int)c.Rank).First();
+            // الف) آیا یار ما حاکم است؟ اگر بله، حکم‌کشی می‌کنیم!
+            if (hakemIndex == partnerIndex)
+            {
+                var trumps = playable.Where(c => c.Suit == TrumpSuit).ToList();
+                if (trumps.Count > 0)
+                {
+                    // بزرگترین حکم را می‌زنیم تا حکم‌های حریف را بیرون بکشیم
+                    return trumps.OrderByDescending(c => (int)c.Rank).First();
+                }
+            }
+
+            // ب) پیدا کردن کارت‌های «سر» (Boss Cards)
+            var bossNonTrumps = playable.Where(c => c.Suit != TrumpSuit && IsCardBoss(c, botHand)).ToList();
+            if (bossNonTrumps.Count > 0)
+                return bossNonTrumps.OrderByDescending(c => (int)c.Rank).ThenBy(c => (int)c.Suit).First();
+
+            var bossTrumps = playable.Where(c => c.Suit == TrumpSuit && IsCardBoss(c, botHand)).ToList();
+            if (bossTrumps.Count > 0)
+                return bossTrumps.OrderByDescending(c => (int)c.Rank).ThenBy(c => (int)c.Suit).First();
+
+            // ج) اگر هیچ کارت سری نداریم، محتاطانه یک کارت بی‌ارزش می‌زنیم
+            return GetBestDiscardCard(playable);
         }
 
-        int partnerIndex = (botIndex + 2) % 4;
+        // ==========================================
+        // بازی در وسط دست (Turn 2, 3, 4)
+        // ==========================================
         bool isPartnerWinning = CurrentTrick.GetCurrentWinningPlayerIndex() == partnerIndex;
 
+        // ۲. یار ما در حال حاضر سر است
         if (isPartnerWinning)
         {
-            return playable.OrderBy(c => (int)c.Rank).First();
+            return GetBestDiscardCard(playable);
         }
         else
         {
+            // ۳ و ۴. حریف سر است
             Card currentWinningCard = CurrentTrick.GetCurrentWinningCard();
             var winningCards = playable.Where(c => CanBeatCard(c, currentWinningCard, TrumpSuit)).ToList();
 
             if (winningCards.Count > 0)
             {
-                return winningCards.OrderBy(c => (int)c.Rank).First();
+                if (cardsPlayedSoFar == 3)
+                {
+                    // نفر چهارم (آخرین نفر): اقتصادی‌ترین برد ممکن
+                    return winningCards.OrderBy(c => (int)c.Rank).ThenBy(c => (int)c.Suit).First();
+                }
+                else
+                {
+                    // نفر دوم یا سوم: بزرگترین کارتی که حریف را می‌برد
+                    return winningCards.OrderByDescending(c => (int)c.Rank).ThenBy(c => (int)c.Suit).First();
+                }
             }
             else
             {
-                return playable.OrderBy(c => (int)c.Rank).First();
+                // ۵. توان بردن نداریم (رد دادن)
+                return GetBestDiscardCard(playable);
             }
         }
+    }
+
+    // ========================================================
+    // متدهای کمکی برای هوش مصنوعی (کاملاً دترمینستیک و ریاضی)
+    // ========================================================
+
+    private bool IsCardBoss(Card card, List<Card> botHand)
+    {
+        int expectedHigherCards = 14 - (int)card.Rank;
+        if (expectedHigherCards == 0) return true;
+
+        int higherPlayed = playedCardsThisRound.Count(c => c.Suit == card.Suit && (int)c.Rank > (int)card.Rank);
+        int higherInHand = botHand.Count(c => c.Suit == card.Suit && (int)c.Rank > (int)card.Rank);
+
+        return (higherPlayed + higherInHand) == expectedHigherCards;
+    }
+
+    private Card GetBestDiscardCard(List<Card> playable)
+    {
+        var nonTrumpCards = playable.Where(c => c.Suit != TrumpSuit).ToList();
+
+        if (nonTrumpCards.Count > 0)
+        {
+            var suitGroups = nonTrumpCards.GroupBy(c => c.Suit)
+                                          .OrderBy(g => g.Count())
+                                          .ThenBy(g => (int)g.Key);
+
+            var targetSuit = suitGroups.First().Key;
+
+            return nonTrumpCards.Where(c => c.Suit == targetSuit)
+                                .OrderBy(c => (int)c.Rank)
+                                .First();
+        }
+
+        return playable.OrderBy(c => (int)c.Rank).ThenBy(c => (int)c.Suit).First();
     }
 
     private int GetMaxIndex(int[] array)
