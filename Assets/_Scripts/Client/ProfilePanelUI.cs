@@ -16,6 +16,10 @@ public class ProfilePanelUI : MonoBehaviour
     [Header("Panel")]
     [SerializeField] private GameObject profilePanel;
 
+    [Header("Loading UI")]
+    [SerializeField] private GameObject loadingObj;
+    [SerializeField] private GameObject contentObj; // محتوای پروفایل که هنگام لود شدن باید مخفی باشد
+
     [Header("Profile Info")]
     [SerializeField] private RTLTextMeshPro nicknameText;
     [SerializeField] private RTLTextMeshPro uniqueIdText;
@@ -67,26 +71,26 @@ public class ProfilePanelUI : MonoBehaviour
         Close();
     }
 
-    // 🟢 متد یکپارچه جدید: دریافت پروفایل از شبکه و نمایش آن
     public void OpenProfileFromNetwork(string accountId)
     {
         if (string.IsNullOrEmpty(accountId)) return;
 
-        if (accountId == TetraServer.AccountId)
-        {
-            ShowSelfProfile();
-            return;
-        }
+        // 🟢 بخش if (accountId == TetraServer.AccountId) کاملاً حذف شد 
+        // تا پروفایل خودمان هم مستقیم برود سمت سرور
 
-        // نکته: اینجا می‌توانی یک UI Loading روشن کنی
+        profilePanel.SetActive(true);
+
+        if (loadingObj != null) loadingObj.SetActive(true);
+        if (contentObj != null) contentObj.SetActive(false);
 
         ProfileManager.FetchUserProfileNetwork(accountId, (networkData) =>
         {
-            // نکته: اینجا UI Loading را خاموش کن
+            if (loadingObj != null) loadingObj.SetActive(false);
 
             if (networkData != null)
             {
-                isSelfProfile = false;
+                // 🟢 اینجا بررسی می‌کنیم که آیا این پروفایلی که از سرور آمده مال خودمان است؟
+                isSelfProfile = (accountId == TetraServer.AccountId);
                 targetAccountId = accountId;
 
                 FlexData profileFlex = networkData["user"]["profile"];
@@ -104,18 +108,19 @@ public class ProfilePanelUI : MonoBehaviour
                 int totalWins = profileFlex["Stats"]["TotalWins"].asIntDef(0);
                 SetStats(totalGames, totalWins);
 
-                // 🟢 ---> فراخوانی متد بج سن با استفاده از دیتای سرور <--- 🟢
                 int dayOld = networkData["user"]["day_old"].asIntDef(1);
                 SetAgeBadge(dayOld);
 
                 FriendState state = GetFriendState(accountId);
-                RefreshButtons(state, false);
+                // 🟢 متغیر isSelfProfile را به عنوان ورودی دوم می‌فرستیم تا دکمه‌ها درست چیده شوند
+                RefreshButtons(state, isSelfProfile);
 
-                profilePanel.SetActive(true);
+                if (contentObj != null) contentObj.SetActive(true);
             }
             else
             {
                 Debug.LogWarning("[ProfilePanelUI] Failed to load profile from network.");
+                Close();
             }
         });
     }
@@ -124,6 +129,9 @@ public class ProfilePanelUI : MonoBehaviour
     {
         isSelfProfile = true;
         targetAccountId = TetraServer.AccountId;
+
+        if (loadingObj != null) loadingObj.SetActive(false);
+        if (contentObj != null) contentObj.SetActive(true);
 
         SetNickname(TetraServer.Nickname);
         SetUniqueId(TetraServer.UniqueId);
@@ -135,8 +143,6 @@ public class ProfilePanelUI : MonoBehaviour
         int totalWins = TetraServer.ProfileFlexData["Stats"]["TotalWins"].asIntDef(0);
         SetStats(totalGames, totalWins);
 
-        // ⚠️ توجه: برای خود کاربر فعلاً عدد ثابت گذاشتیم. 
-        // اگر می‌خوای دقیق باشه، باید تاریخ نصب کلاینت رو یه جا ذخیره کنی یا این رو هم از شبکه بگیری
         SetAgeBadge(1);
 
         RefreshButtons(FriendState.NotRelate, true);
@@ -243,7 +249,7 @@ public class ProfilePanelUI : MonoBehaviour
 
     public void Open()
     {
-        ShowSelfProfile();
+        OpenProfileFromNetwork(TetraServer.AccountId);
     }
 
     public void Close()
