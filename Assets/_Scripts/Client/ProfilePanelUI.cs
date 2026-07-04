@@ -47,6 +47,9 @@ public class ProfilePanelUI : MonoBehaviour
     [SerializeField] private RTLTextMeshPro ageNumberText;
     [SerializeField] private RTLTextMeshPro ageUnitText;
 
+    [Header("Badges")]
+    [SerializeField] private ProfileBadgeSlot[] allBadgeSlots;
+
     private bool isSelfProfile;
     private string targetAccountId;
     private FriendState currentFriendState;
@@ -74,9 +77,6 @@ public class ProfilePanelUI : MonoBehaviour
     public void OpenProfileFromNetwork(string accountId)
     {
         if (string.IsNullOrEmpty(accountId)) return;
-
-        // 🟢 بخش if (accountId == TetraServer.AccountId) کاملاً حذف شد 
-        // تا پروفایل خودمان هم مستقیم برود سمت سرور
 
         profilePanel.SetActive(true);
 
@@ -111,6 +111,8 @@ public class ProfilePanelUI : MonoBehaviour
                 int dayOld = networkData["user"]["day_old"].asIntDef(1);
                 SetAgeBadge(dayOld);
 
+                UpdateBadgesUI(profileFlex["Badges"]);
+
                 FriendState state = GetFriendState(accountId);
                 // 🟢 متغیر isSelfProfile را به عنوان ورودی دوم می‌فرستیم تا دکمه‌ها درست چیده شوند
                 RefreshButtons(state, isSelfProfile);
@@ -144,6 +146,8 @@ public class ProfilePanelUI : MonoBehaviour
         SetStats(totalGames, totalWins);
 
         SetAgeBadge(1);
+
+        UpdateBadgesUI(TetraServer.ProfileFlexData["Badges"]);
 
         RefreshButtons(FriendState.NotRelate, true);
         profilePanel.SetActive(true);
@@ -356,5 +360,43 @@ public class ProfilePanelUI : MonoBehaviour
 
         if (ageUnitText != null)
             ageUnitText.text = unit;
+    }
+
+    // 🟢 متد جدید برای رندر کردن بج‌ها در پروفایل
+    private void UpdateBadgesUI(FlexData badgesData)
+    {
+        // 1. اول تمام اسلات‌ها رو خاموش می‌کنیم تا دیتای کاربر قبلی پاک بشه
+        if (allBadgeSlots != null)
+        {
+            foreach (var slot in allBadgeSlots)
+            {
+                if (slot != null) slot.gameObject.SetActive(false);
+            }
+        }
+
+        if (badgesData == null) return;
+
+        // 2. تبدیل فلکس‌دیتا به جیسون برای حلقه زدن
+        JObject badgesJson = badgesData.ToJObject();
+        if (badgesJson == null) return;
+
+        // 3. پیدا کردن و روشن کردن بج‌هایی که کاربر داره
+        foreach (var badge in badgesJson)
+        {
+            string badgeId = badge.Key;
+            int count = badge.Value != null ? badge.Value.Value<int>() : 0;
+
+            if (count > 0 && allBadgeSlots != null)
+            {
+                foreach (var slot in allBadgeSlots)
+                {
+                    if (slot != null && slot.badgeId == badgeId)
+                    {
+                        slot.Setup(count);
+                        break;
+                    }
+                }
+            }
+        }
     }
 }
