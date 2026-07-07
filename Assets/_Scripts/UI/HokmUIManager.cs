@@ -22,6 +22,7 @@ public class HokmUIManager : MonoBehaviour
     [Header("Player Info")]
     public TextMeshProUGUI[] playerNameTexts;
     public TextMeshProUGUI[] playerLevelTexts;
+    public TextMeshProUGUI[] playerAgeTexts;
     public Image[] playerAvatarImages;
     public AvatarDatabase avatarDatabase;
     public Button[] playerProfileButtons;
@@ -290,6 +291,9 @@ public class HokmUIManager : MonoBehaviour
         {
             profileLogic.UpdateAllPlayersLevels();
         }
+
+        // 🟢 فراخوانی دریافت سن اکانت بازیکنان
+        FetchAndSetPlayersAge();
     }
 
     public void SetupFriendButtons()
@@ -494,6 +498,72 @@ public class HokmUIManager : MonoBehaviour
                 playerCutEffects[seatIndex].gameObject.SetActive(true);
                 playerCutEffects[seatIndex].PlayFromStart();
             }
+        }
+    }
+
+    // 🟢 متد تبدیل روز به متن (دقیقاً مشابه منطق پروفایل)
+    private string GetFormattedAgeText(int totalDays)
+    {
+        int number;
+        string unit;
+
+        if (totalDays < 30)
+        {
+            number = Mathf.Max(1, totalDays);
+            unit = "روز";
+        }
+        else if (totalDays < 365)
+        {
+            number = totalDays / 30;
+            unit = "ماه";
+        }
+        else
+        {
+            number = totalDays / 365;
+            unit = "سال";
+        }
+
+        return $"{number} {unit}"; // خروجی: مثلاً "5 ماه" یا "12 روز"
+    }
+
+    // 🟢 متد دریافت اطلاعات از سرور و ست کردن روی UI
+    public void FetchAndSetPlayersAge()
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            int seatIndex = i;
+            int playerIndex = ToPlayerIndex(seatIndex);
+
+            if (playerAgeTexts[seatIndex] == null) continue;
+
+            string accountId = GetPlayerAccountId(playerIndex);
+
+            if (string.IsNullOrEmpty(accountId))
+            {
+                playerAgeTexts[seatIndex].text = "";
+                continue;
+            }
+
+            // در حال لودینگ
+            playerAgeTexts[seatIndex].text = "...";
+
+            // استفاده از همان متد پروفایل برای دریافت day_old
+            ProfileManager.FetchUserProfileNetwork(accountId, (networkData) =>
+            {
+                // چک می‌کنیم تکست از بین نرفته باشد (مثلاً بازیکن از صحنه خارج نشده باشد)
+                if (playerAgeTexts[seatIndex] != null)
+                {
+                    if (networkData != null)
+                    {
+                        int dayOld = networkData["user"]["day_old"].asIntDef(1);
+                        playerAgeTexts[seatIndex].text = GetFormattedAgeText(dayOld);
+                    }
+                    else
+                    {
+                        playerAgeTexts[seatIndex].text = ""; // اگر نتوانست بگیرد، خالی می‌گذارد
+                    }
+                }
+            });
         }
     }
 }

@@ -19,7 +19,7 @@ namespace Tetra
 
         public void CheckAndClaimPendingBadges()
         {
-            Entity entity = TetraServer.EntityManager.GetEntity("Economy", "Manager"); // آدرس کد اکونومی سرور
+            Entity entity = TetraServer.EntityManager.GetEntity("Leaderboard", "Manager"); // آدرس کد اکونومی سرور
             if (entity == null) return;
 
             entity.RPC("CheckAndClaimBadges", (RPCCallBack cb) =>
