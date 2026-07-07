@@ -42,6 +42,7 @@ public class ProfilePanelUI : MonoBehaviour
 
     [Header("Database")]
     [SerializeField] private AvatarDatabase avatarDatabase;
+    [SerializeField] private Tetra.BadgeDatabase badgeDatabase;
 
     [Header("Age Badge")]
     [SerializeField] private RTLTextMeshPro ageNumberText;
@@ -362,41 +363,44 @@ public class ProfilePanelUI : MonoBehaviour
             ageUnitText.text = unit;
     }
 
-    // 🟢 متد جدید برای رندر کردن بج‌ها در پروفایل
     private void UpdateBadgesUI(FlexData badgesData)
     {
-        // 1. اول تمام اسلات‌ها رو خاموش می‌کنیم تا دیتای کاربر قبلی پاک بشه
-        if (allBadgeSlots != null)
+        if (allBadgeSlots == null) return;
+
+        JObject badgesJson = null;
+        if (badgesData != null)
         {
-            foreach (var slot in allBadgeSlots)
-            {
-                if (slot != null) slot.gameObject.SetActive(false);
-            }
+            badgesJson = badgesData.ToJObject();
         }
 
-        if (badgesData == null) return;
-
-        // 2. تبدیل فلکس‌دیتا به جیسون برای حلقه زدن
-        JObject badgesJson = badgesData.ToJObject();
-        if (badgesJson == null) return;
-
-        // 3. پیدا کردن و روشن کردن بج‌هایی که کاربر داره
-        foreach (var badge in badgesJson)
+        foreach (var slot in allBadgeSlots)
         {
-            string badgeId = badge.Key;
-            int count = badge.Value != null ? badge.Value.Value<int>() : 0;
+            if (slot == null) continue;
 
-            if (count > 0 && allBadgeSlots != null)
+            int count = 0;
+
+            if (badgesJson != null && badgesJson[slot.badgeId] != null)
             {
-                foreach (var slot in allBadgeSlots)
+                count = badgesJson[slot.badgeId].Value<int>();
+            }
+
+            // 🟢 پیدا کردن عکس بج از روی دیتابیس
+            Sprite badgeSprite = null;
+            if (badgeDatabase != null)
+            {
+                var badgeDefinition = badgeDatabase.GetBadge(slot.badgeId);
+                if (badgeDefinition != null)
                 {
-                    if (slot != null && slot.badgeId == badgeId)
-                    {
-                        slot.Setup(count);
-                        break;
-                    }
+                    badgeSprite = badgeDefinition.BadgeIcon;
+                }
+                else
+                {
+                    Debug.LogWarning($"Badge with ID '{slot.badgeId}' not found in BadgeDatabase!");
                 }
             }
+
+            // 🟢 ارسال هر دو (تعداد و عکس) به اسلات
+            slot.Setup(count, badgeSprite);
         }
     }
 }
