@@ -359,12 +359,21 @@ public partial class HokmGameSession
 
         if (!string.IsNullOrEmpty(chatRoomId))
         {
-            // فقط درخواست باز شدن چت رو می‌دیم
-            ChatRoomUI.Instance.OpenMatchChat($"match_{chatRoomId}");
+            int realPlayerCount = 0;
+            for (int i = 0; i < PLAYER_COUNT; i++)
+            {
+                if (!IsBot(i)) realPlayerCount++;
+            }
 
-            // چک کردن تعداد پلیرها و تزریق پیام ویس رو می‌بریم داخل کوروتین!
-            // دقت کن که chatRoomId رو داریم به عنوان ورودی می‌فرستیم به کوروتین
-            StartCoroutine(IE_BotGoodbyeChatSequence(chatRoomId));
+            if (realPlayerCount > 1)
+            {
+                ChatRoomUI.Instance.OpenMatchChat($"match_{chatRoomId}");
+                StartCoroutine(IE_BotGoodbyeChatSequence(chatRoomId));
+            }
+            else
+            {
+                Debug.Log("[Chat] Not enough real players to open match chat.");
+            }
         }
 
         FinishInfo finishInfo = new FinishInfo();
@@ -399,35 +408,13 @@ public partial class HokmGameSession
 
         yield return new WaitForSeconds(0.5f);
 
-        int realPlayerCount = 0;
-        for (int i = 0; i < PLAYER_COUNT; i++)
+        if (MatchVoiceController.Instance != null)
         {
-            if (!IsBot(i)) realPlayerCount++;
+            MatchVoiceController.Instance.ActivateVoiceChatInScene(chatRoomId);
         }
 
-        if (realPlayerCount > 1)
-        {
-            if (MatchVoiceController.Instance != null)
-            {
-                MatchVoiceController.Instance.ActivateVoiceChatInScene(chatRoomId);
-            }
-            yield return new WaitForSeconds(0.5f); 
-        }
+        yield return new WaitForSeconds(0.5f);
 
-        for (int i = 0; i < PLAYER_COUNT; i++)
-        {
-            if (IsBot(i))
-            {
-                yield return new WaitForSeconds(UnityEngine.Random.Range(1.0f, 2.0f));
-
-                string botName = players[i].DisplayName;
-                string botAccountId = $"bot_{i}";
-
-                string msg = BotChatDatabase.GetRandomGoodbye();
-
-                ChatRoomManager.Instance.InjectBotFakeMessage(botAccountId, botName, msg);
-            }
-        }
     }
 
     public void RequestMatchReward(GameModeConfig modeConfig, bool isWinner, int myPoints)
