@@ -51,6 +51,13 @@ public class ProfilePanelUI : MonoBehaviour
     [Header("Badges")]
     [SerializeField] private ProfileBadgeSlot[] allBadgeSlots;
 
+    // 🟢 متغیرهای جدید برای سیستم گزارش تخلف
+    [Header("Report System")]
+    [SerializeField] private Button btnOptions;       // دکمه سه نقطه
+    [SerializeField] private GameObject optionsMenu;  // منوی کوچکی که شامل دکمه گزارش است
+    [SerializeField] private Button btnReport;        // دکمه "گزارش تخلف" داخل منو
+    [SerializeField] private GameObject reportToast;  // پنل یا تکست پیغامی که میگه "گزارش ثبت شد"
+
     private bool isSelfProfile;
     private string targetAccountId;
     private FriendState currentFriendState;
@@ -66,6 +73,17 @@ public class ProfilePanelUI : MonoBehaviour
     {
         if (avatarChangeButton != null)
             avatarChangeButton.onClick.AddListener(OpenAvatarSelection);
+
+        // 🟢 بایند کردن دکمه‌های گزارش
+        if (btnOptions != null)
+            btnOptions.onClick.AddListener(OnClick_Options);
+
+        if (btnReport != null)
+            btnReport.onClick.AddListener(OnClick_Report);
+
+        // مخفی کردن منوها در شروع
+        if (optionsMenu != null) optionsMenu.SetActive(false);
+        if (reportToast != null) reportToast.SetActive(false);
     }
 
     public void OpenAvatarSelection()
@@ -81,6 +99,9 @@ public class ProfilePanelUI : MonoBehaviour
 
         profilePanel.SetActive(true);
 
+        // 🟢 قبل از لود، مطمئن می‌شویم منوی گزینه‌ها بسته است
+        if (optionsMenu != null) optionsMenu.SetActive(false);
+
         if (loadingObj != null) loadingObj.SetActive(true);
         if (contentObj != null) contentObj.SetActive(false);
 
@@ -90,7 +111,6 @@ public class ProfilePanelUI : MonoBehaviour
 
             if (networkData != null)
             {
-                // 🟢 اینجا بررسی می‌کنیم که آیا این پروفایلی که از سرور آمده مال خودمان است؟
                 isSelfProfile = (accountId == TetraServer.AccountId);
                 targetAccountId = accountId;
 
@@ -115,7 +135,6 @@ public class ProfilePanelUI : MonoBehaviour
                 UpdateBadgesUI(profileFlex["Badges"]);
 
                 FriendState state = GetFriendState(accountId);
-                // 🟢 متغیر isSelfProfile را به عنوان ورودی دوم می‌فرستیم تا دکمه‌ها درست چیده شوند
                 RefreshButtons(state, isSelfProfile);
 
                 if (contentObj != null) contentObj.SetActive(true);
@@ -132,6 +151,9 @@ public class ProfilePanelUI : MonoBehaviour
     {
         isSelfProfile = true;
         targetAccountId = TetraServer.AccountId;
+
+        // 🟢 اطمینان از بسته بودن منوی گزینه‌ها
+        if (optionsMenu != null) optionsMenu.SetActive(false);
 
         if (loadingObj != null) loadingObj.SetActive(false);
         if (contentObj != null) contentObj.SetActive(true);
@@ -166,6 +188,10 @@ public class ProfilePanelUI : MonoBehaviour
         if (avatarChangeButton != null)
             avatarChangeButton.gameObject.SetActive(selfMode);
 
+        // 🟢 دکمه سه نقطه فقط زمانی نشان داده می‌شود که پروفایل متعلق به خودمان نباشد
+        if (btnOptions != null)
+            btnOptions.gameObject.SetActive(!selfMode);
+
         if (selfMode)
         {
             btnEdit.SetActive(true);
@@ -187,6 +213,40 @@ public class ProfilePanelUI : MonoBehaviour
                 btnSendRequest.SetActive(true);
                 break;
         }
+    }
+
+    // 🟢 متد باز و بسته کردن منوی سه نقطه
+    public void OnClick_Options()
+    {
+        if (optionsMenu != null)
+        {
+            optionsMenu.SetActive(!optionsMenu.activeSelf);
+        }
+    }
+
+    // 🟢 متد اجرای گزارش و نمایش پیغام
+    public void OnClick_Report()
+    {
+        // ۱. بستن منوی گزینه‌ها
+        if (optionsMenu != null) optionsMenu.SetActive(false);
+
+        // ۲. نمایش پیغام گزارش ثبت شد
+        if (reportToast != null)
+        {
+            reportToast.SetActive(true);
+
+            // لغو دستورات قبلی (اگر کاربر پشت سر هم کلیک کرد)
+            LeanTween.cancel(reportToast);
+
+            // ۳. مخفی کردن پیغام بعد از ۱ ثانیه
+            LeanTween.delayedCall(reportToast, 1f, () =>
+            {
+                if (reportToast != null) reportToast.SetActive(false);
+            });
+        }
+
+        // در اینجا می‌توانی کد مربوط به ارسال درخواست گزارش به سرور تترا را هم اضافه کنی
+        // مثال: TetraServer.ReportUser(targetAccountId, "Violation");
     }
 
     public void OnClick_Edit()
@@ -384,23 +444,18 @@ public class ProfilePanelUI : MonoBehaviour
                 count = badgesJson[slot.badgeId].Value<int>();
             }
 
-            // 🟢 پیدا کردن عکس بج از روی دیتابیس
-            Sprite badgeSprite = null;
+            Tetra.BadgeDefinition badgeDef = null;
             if (badgeDatabase != null)
             {
-                var badgeDefinition = badgeDatabase.GetBadge(slot.badgeId);
-                if (badgeDefinition != null)
-                {
-                    badgeSprite = badgeDefinition.BadgeIcon;
-                }
-                else
+                badgeDef = badgeDatabase.GetBadge(slot.badgeId);
+
+                if (badgeDef == null)
                 {
                     Debug.LogWarning($"Badge with ID '{slot.badgeId}' not found in BadgeDatabase!");
                 }
             }
 
-            // 🟢 ارسال هر دو (تعداد و عکس) به اسلات
-            slot.Setup(count, badgeSprite);
+            slot.Setup(count, badgeDef);
         }
     }
 }

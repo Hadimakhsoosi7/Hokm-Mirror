@@ -50231,6 +50231,10 @@ MonoBehaviour:
   - {fileID: 877820659}
   - {fileID: 877820658}
   - {fileID: 529890998}
+  btnOptions: {fileID: 1464629911}
+  optionsMenu: {fileID: 1464629910}
+  btnReport: {fileID: 1464629909}
+  reportToast: {fileID: 1464629908}
 --- !u!114 &968669919
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -52462,7 +52466,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MenuManager
   gameModes:
   - tableBackgroundSprite: {fileID: 21300000, guid: 593bf942b11a3fc429a447b594ac054d, type: 3}
-    modeName: Table_1
+    modeName: Table_1_v2
     entryCost: 100
     rewardAmount: 250
     entryType: 0
@@ -52475,9 +52479,9 @@ MonoBehaviour:
     mediumBotCount: 0
     hardBotCount: 3
   - tableBackgroundSprite: {fileID: 21300000, guid: b499319c7763811458290ec5f30760dc, type: 3}
-    modeName: Table_2
-    entryCost: 500
-    rewardAmount: 1000
+    modeName: Table_2_v2
+    entryCost: 1000
+    rewardAmount: 2000
     entryType: 0
     rewardType: 0
     handsPerRound: 3
@@ -75931,6 +75935,38 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1460891786}
   m_CullTransparentMesh: 1
+--- !u!1 &1464629908 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5787483160810929541, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+  m_PrefabInstance: {fileID: 7766339204200598271}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1464629909 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 9038207109130488417, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+  m_PrefabInstance: {fileID: 7766339204200598271}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1464629910}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+--- !u!1 &1464629910 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5306723922362196484, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+  m_PrefabInstance: {fileID: 7766339204200598271}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1464629911 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7399935518454320689, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+  m_PrefabInstance: {fileID: 7766339204200598271}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
 --- !u!1 &1464676657
 GameObject:
   m_ObjectHideFlags: 0
@@ -113479,6 +113515,10 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 609326216430795103, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_fontSize
+      value: 22.7
+      objectReference: {fileID: 0}
     - target: {fileID: 789816656911258136, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
       propertyPath: m_IsActive
       value: 0
@@ -113491,13 +113531,21 @@ PrefabInstance:
       propertyPath: m_fontSize
       value: 42.75
       objectReference: {fileID: 0}
+    - target: {fileID: 1118107457635776915, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_fontSize
+      value: 22.7
+      objectReference: {fileID: 0}
     - target: {fileID: 1173283807290379624, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
       propertyPath: m_fontSize
       value: 27.3
       objectReference: {fileID: 0}
+    - target: {fileID: 1210741443854599949, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_fontSize
+      value: 22.7
+      objectReference: {fileID: 0}
     - target: {fileID: 1318084710191146055, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
       propertyPath: m_fontSize
-      value: 41.65
+      value: 38
       objectReference: {fileID: 0}
     - target: {fileID: 1318084710191146055, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
       propertyPath: m_TextStyleHashCode
@@ -113526,6 +113574,18 @@ PrefabInstance:
     - target: {fileID: 1548044435519624521, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
       propertyPath: m_fontSize
       value: 44.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 1548044435519624521, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_fontAsset
+      value: 
+      objectReference: {fileID: 11400000, guid: ce8a68bea36140144920723b6176bdfe, type: 2}
+    - target: {fileID: 1548044435519624521, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_sharedMaterial
+      value: 
+      objectReference: {fileID: 1228165567129890610, guid: ce8a68bea36140144920723b6176bdfe, type: 2}
+    - target: {fileID: 1548044435519624521, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_hasFontAssetChanged
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1627965682862782287, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
       propertyPath: m_SizeDelta.x
@@ -113587,9 +113647,25 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 2421942522233835117, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_fontSize
+      value: 22.7
+      objectReference: {fileID: 0}
     - target: {fileID: 2514768440288256033, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
       propertyPath: m_fontSize
       value: 108.45
+      objectReference: {fileID: 0}
+    - target: {fileID: 2514768440288256033, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_fontAsset
+      value: 
+      objectReference: {fileID: 11400000, guid: ce8a68bea36140144920723b6176bdfe, type: 2}
+    - target: {fileID: 2514768440288256033, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_sharedMaterial
+      value: 
+      objectReference: {fileID: 1228165567129890610, guid: ce8a68bea36140144920723b6176bdfe, type: 2}
+    - target: {fileID: 2514768440288256033, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_hasFontAssetChanged
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2531167958845992459, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
       propertyPath: m_SizeDelta.y
@@ -113651,6 +113727,14 @@ PrefabInstance:
       propertyPath: m_fontSize
       value: 27.3
       objectReference: {fileID: 0}
+    - target: {fileID: 4478453507248546845, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_fontSize
+      value: 22.7
+      objectReference: {fileID: 0}
+    - target: {fileID: 4622034442262439856, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_fontSize
+      value: 22.7
+      objectReference: {fileID: 0}
     - target: {fileID: 4657283124514958805, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
       propertyPath: m_fontSize
       value: 27.3
@@ -113679,6 +113763,14 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 5263686813503271308, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5306723922362196484, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 5501502845806644903, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
       propertyPath: m_fontSize
       value: 40.8
@@ -113686,6 +113778,10 @@ PrefabInstance:
     - target: {fileID: 5829016301597278588, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
       propertyPath: m_SizeDelta.x
       value: 5.8609977
+      objectReference: {fileID: 0}
+    - target: {fileID: 5856814699519518008, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_fontSize
+      value: 22.7
       objectReference: {fileID: 0}
     - target: {fileID: 6347918546552361863, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
       propertyPath: m_fontSize
@@ -113794,6 +113890,26 @@ PrefabInstance:
     - target: {fileID: 7788557850482034770, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
       propertyPath: m_fontSize
       value: 44.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 7788557850482034770, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_fontAsset
+      value: 
+      objectReference: {fileID: 11400000, guid: ce8a68bea36140144920723b6176bdfe, type: 2}
+    - target: {fileID: 7788557850482034770, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_sharedMaterial
+      value: 
+      objectReference: {fileID: 1228165567129890610, guid: ce8a68bea36140144920723b6176bdfe, type: 2}
+    - target: {fileID: 7788557850482034770, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_hasFontAssetChanged
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7865659674188599513, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_fontSize
+      value: 22.7
+      objectReference: {fileID: 0}
+    - target: {fileID: 7876162489398660570, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
+      propertyPath: m_fontSize
+      value: 22.7
       objectReference: {fileID: 0}
     - target: {fileID: 7896595448610692378, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
       propertyPath: m_SizeDelta.x
