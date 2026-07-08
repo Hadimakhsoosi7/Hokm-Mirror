@@ -187,16 +187,7 @@ public class ChatRoomUI : MonoBehaviour
 
     private void OnCloseMatchClicked()
     {
-        if (closeMatchBtn != null) closeMatchBtn.interactable = false;
-
-        string randomMsg = randomGoodbyes[UnityEngine.Random.Range(0, randomGoodbyes.Length)];
-
-        ChatRoomManager.Instance.SendMessage(randomMsg, (success) =>
-        {
-            CloseChatUI();
-
-            if (closeMatchBtn != null) closeMatchBtn.interactable = true;
-        });
+        CloseChatUI();
     }
 
     private void OnNewMessage(TetraServer.ChatRoom.Message msg)
