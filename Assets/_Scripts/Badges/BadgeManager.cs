@@ -9,7 +9,6 @@ namespace Tetra
     {
         public static BadgeManager Instance { get; private set; }
 
-        // ذخیره بج‌های خود بازیکن
         public Dictionary<string, int> MyBadges { get; private set; } = new Dictionary<string, int>();
 
         private void Awake()
@@ -19,7 +18,7 @@ namespace Tetra
 
         public void CheckAndClaimPendingBadges()
         {
-            Entity entity = TetraServer.EntityManager.GetEntity("Leaderboard", "Manager"); // آدرس کد اکونومی سرور
+            Entity entity = TetraServer.EntityManager.GetEntity("Leaderboard", "Manager"); 
             if (entity == null) return;
 
             entity.RPC("CheckAndClaimBadges", (RPCCallBack cb) =>
@@ -38,9 +37,6 @@ namespace Tetra
                             {
                                 MyBadges.Add(badge.Key, badge.Value.Value<int>());
                             }
-
-                            // اینجا می‌توانید یک ایونت فایر کنید تا اگر کاربر بج جدیدی گرفته بود، 
-                            // یک پاپ‌آپ انیمیشن‌دار (تبریک!) به او نمایش دهید.
                         }
                     }
                 }

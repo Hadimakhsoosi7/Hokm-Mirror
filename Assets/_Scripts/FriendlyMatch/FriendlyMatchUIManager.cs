@@ -4,6 +4,7 @@ using TMPro;
 using Tetra;
 using Tetra.Data;
 using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
 
 [System.Serializable]
 public class PlayerLobbySlot
@@ -26,7 +27,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
     public GameObject lobbyPanel;
 
     [Header("Main Menu Navigation")]
-    public GameObject mainMenuPanel;      // <--- این فیلد جدید اضافه شد (برای مخفی کردن منوی اصلی)
+    public GameObject mainMenuPanel;
     public Button openFriendlyMenuButton;
     public Button backToMainMenuButton;
 
@@ -45,10 +46,21 @@ public class FriendlyMatchUIManager : MonoBehaviour
     public Toggle toggle5Hands;
     public Toggle toggle7Hands;
 
+    [Header("Resume Active Room Elements")]
+    public GameObject resumeRoomPanel;
+    public TMP_Text resumeRoomCodeText;
+    public Button resumeRoomButton;
+    public Button clearResumeButton;
+
     [Header("Player Slots")]
     public PlayerLobbySlot[] playerSlots;
     public Sprite defaultAvatar;
     public AvatarDatabase avatarDatabase;
+
+    // متغیرهای خصوصی سیستم بازگشت به میز
+    private string lastActiveRoomCode = "";
+    private bool isHostActiveRoom = false; // برای اینکه بفهمیم موقع بازگشت دکمه شروع را نشان بدهیم یا نه
+    private Entity friendlyMatchEntity;
 
     private void Start()
     {
@@ -64,33 +76,78 @@ public class FriendlyMatchUIManager : MonoBehaviour
         leaveRoomButton.onClick.AddListener(OnLeaveClicked);
         startGameButton.onClick.AddListener(OnStartGameClicked);
 
-        // در شروع بازی، پنل دوستانه کامل خاموش باشه
+        if (resumeRoomButton != null)
+            resumeRoomButton.onClick.AddListener(OnResumeRoomClicked);
+
+        if (clearResumeButton != null)
+            clearResumeButton.onClick.AddListener(ClearActiveRoom);
+
         createJoinPanel.SetActive(false);
         lobbyPanel.SetActive(false);
+        if (resumeRoomPanel != null) resumeRoomPanel.SetActive(false);
     }
 
-    // باز کردن صفحه بازی دوستانه از منوی اصلی
+    private void InitEntity()
+    {
+        if (friendlyMatchEntity == null)
+        {
+            friendlyMatchEntity = TetraServer.EntityManager.GetEntity("FriendlyMatch", "Manager");
+        }
+    }
+
     public void OpenFriendlyMenu()
     {
-        // 1. مخفی کردن منوی اصلی
-        if (mainMenuPanel != null)
-            mainMenuPanel.SetActive(false);
+        if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
 
-        // 2. نمایش پنل ساخت/پیوستن
         ShowPanel(createJoinPanel);
 
         if (joinCodeInput != null) joinCodeInput.text = "";
+
+        CheckForActiveRoom();
     }
 
-    // بستن کامل بخش دوستانه و برگشت به منوی اصلی
+    private void CheckForActiveRoom()
+    {
+        InitEntity();
+        if (friendlyMatchEntity == null) return;
+
+        friendlyMatchEntity.RPC("GetActiveRoomCode", (callback) =>
+        {
+            if (callback.Success)
+            {
+                JObject json = JObject.Parse(callback.Value);
+                if ((bool)json["success"])
+                {
+                    lastActiveRoomCode = (string)json["roomCode"];
+
+                    // گرفتن وضعیت هاست از دیتای قبلی
+                    if (json["isHost"] != null)
+                        isHostActiveRoom = (bool)json["isHost"];
+
+                    if (!string.IsNullOrEmpty(lastActiveRoomCode))
+                    {
+                        if (resumeRoomPanel != null) resumeRoomPanel.SetActive(true);
+                        if (resumeRoomCodeText != null) resumeRoomCodeText.text = "کد میز: " + lastActiveRoomCode;
+                    }
+                    else
+                    {
+                        if (resumeRoomPanel != null) resumeRoomPanel.SetActive(false);
+                    }
+                }
+            }
+            else
+            {
+                Debug.LogError("خطا در دریافت کد میز از سرور: " + callback.Error);
+            }
+        });
+    }
+
     public void CloseFriendlyMenu()
     {
         createJoinPanel.SetActive(false);
         lobbyPanel.SetActive(false);
 
-        // نمایش مجدد منوی اصلی
-        if (mainMenuPanel != null)
-            mainMenuPanel.SetActive(true);
+        if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
     }
 
     private void OnCreateClicked()
@@ -99,11 +156,31 @@ public class FriendlyMatchUIManager : MonoBehaviour
         if (toggle3Hands != null && toggle3Hands.isOn) handsCount = 3;
         if (toggle7Hands != null && toggle7Hands.isOn) handsCount = 7;
 
-        string randomCode = UnityEngine.Random.Range(1000, 9999).ToString();
-        roomCodeDisplay.text = randomCode;
+        startGameButton.gameObject.SetActive(true);
+        SetTogglesInteractable(true);
 
-        ShowPanel(lobbyPanel);
-        networkManager.StartFriendlyMatchNetwork(randomCode, handsCount, true, OnLobbyUpdated);
+        InitEntity();
+        if (friendlyMatchEntity != null)
+        {
+            friendlyMatchEntity.RPC("GenerateRoomCode", (callback) =>
+            {
+                if (callback.Success)
+                {
+                    JObject json = JObject.Parse(callback.Value);
+                    if ((bool)json["success"])
+                    {
+                        string generatedCode = (string)json["roomCode"];
+                        roomCodeDisplay.text = generatedCode;
+
+                        // ثبت این کاربر به عنوان هاست (مهم برای لاجیک Resume)
+                        isHostActiveRoom = true;
+
+                        ShowPanel(lobbyPanel);
+                        networkManager.StartFriendlyMatchNetwork(generatedCode, handsCount, true, OnLobbyUpdated);
+                    }
+                }
+            });
+        }
     }
 
     private void OnJoinClicked()
@@ -115,20 +192,108 @@ public class FriendlyMatchUIManager : MonoBehaviour
             return;
         }
 
-        roomCodeDisplay.text = code;
+        InitEntity();
+        if (friendlyMatchEntity == null) return;
 
-        if (toggle3Hands != null) toggle3Hands.interactable = false;
-        if (toggle5Hands != null) toggle5Hands.interactable = false;
-        if (toggle7Hands != null) toggle7Hands.interactable = false;
+        // موقتاً دکمه را غیرفعال می‌کنیم تا جواب سرور بیاید (جلوگیری از اسپم)
+        joinButton.interactable = false;
 
-        ShowPanel(lobbyPanel);
-        networkManager.StartFriendlyMatchNetwork(code, 5, false, OnLobbyUpdated);
+        // ابتدا اعتبارسنجی کد
+        friendlyMatchEntity.RPC("ValidateRoomCode", (callback) =>
+        {
+            joinButton.interactable = true;
+
+            if (callback.Success)
+            {
+                JObject json = JObject.Parse(callback.Value);
+                if ((bool)json["success"])
+                {
+                    // کد معتبر است، جوین می‌شویم
+                    roomCodeDisplay.text = code;
+                    startGameButton.gameObject.SetActive(false);
+                    SetTogglesInteractable(false);
+
+                    // ثبت در پروفایل به عنوان مهمان (isHost = false)
+                    friendlyMatchEntity.RPC("SaveActiveRoomCode", code, false);
+                    isHostActiveRoom = false;
+
+                    ShowPanel(lobbyPanel);
+                    networkManager.StartFriendlyMatchNetwork(code, 5, false, OnLobbyUpdated);
+                }
+                else
+                {
+                    Debug.LogWarning("کد وارد شده معتبر نیست یا سازنده میز را لغو کرده است!");
+                    // در اینجا می‌توانید یک متن ارور قرمز رنگ روی UI هم نشان دهید
+                }
+            }
+        }, code); // ارسال کد به سرور برای بررسی
+    }
+
+    private void OnResumeRoomClicked()
+    {
+        if (string.IsNullOrEmpty(lastActiveRoomCode)) return;
+
+        InitEntity();
+        if (friendlyMatchEntity == null) return;
+
+        resumeRoomButton.interactable = false;
+
+        // بررسی می‌کنیم که آیا در زمان غیبت ما میز پودر شده یا نه؟
+        friendlyMatchEntity.RPC("ValidateRoomCode", (callback) =>
+        {
+            resumeRoomButton.interactable = true;
+
+            if (callback.Success)
+            {
+                JObject json = JObject.Parse(callback.Value);
+                if ((bool)json["success"])
+                {
+                    // میز هنوز زنده است
+                    roomCodeDisplay.text = lastActiveRoomCode;
+
+                    // دکمه‌ها را بر اساس وضعیت سازنده بودن خودش تنظیم می‌کنیم
+                    startGameButton.gameObject.SetActive(isHostActiveRoom);
+                    SetTogglesInteractable(isHostActiveRoom);
+
+                    ShowPanel(lobbyPanel);
+                    networkManager.StartFriendlyMatchNetwork(lastActiveRoomCode, 5, false, OnLobbyUpdated);
+                }
+                else
+                {
+                    // میز در زمان غیبت ما از بین رفته
+                    Debug.LogWarning("میز قبلی شما دیگر معتبر نیست.");
+                    ClearActiveRoom();
+                }
+            }
+        }, lastActiveRoomCode);
+    }
+
+    private void ClearActiveRoom()
+    {
+        InitEntity();
+        if (friendlyMatchEntity != null && !string.IsNullOrEmpty(lastActiveRoomCode))
+        {
+            friendlyMatchEntity.RPC("DestroyRoom", lastActiveRoomCode);
+        }
+
+        lastActiveRoomCode = "";
+        isHostActiveRoom = false;
+
+        if (resumeRoomPanel != null) resumeRoomPanel.SetActive(false);
+    }
+
+    private void SetTogglesInteractable(bool state)
+    {
+        if (toggle3Hands != null) toggle3Hands.interactable = state;
+        if (toggle5Hands != null) toggle5Hands.interactable = state;
+        if (toggle7Hands != null) toggle7Hands.interactable = state;
     }
 
     private void OnLeaveClicked()
     {
         networkManager.CancelMatchmaking();
         ShowPanel(createJoinPanel);
+        ClearActiveRoom();
     }
 
     private void OnStartGameClicked()
@@ -138,6 +303,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
     public void OnLobbyUpdated(TetraServer.Lobby lobby)
     {
+        // ۱. ابتدا ظاهر بازیکنان و آواتارها را دقیقاً مثل قبل آپدیت می‌کنیم
         List<TetraServer.Lobby.Member> members = lobby.Members;
 
         for (int i = 0; i < 4; i++)
@@ -169,6 +335,29 @@ public class FriendlyMatchUIManager : MonoBehaviour
                 if (playerSlots[i].trophyText != null) playerSlots[i].trophyText.text = "";
                 if (playerSlots[i].xpText != null) playerSlots[i].xpText.text = "";
                 if (playerSlots[i].hostIcon != null) playerSlots[i].hostIcon.SetActive(false);
+            }
+        }
+
+        // ۲. بررسی زنده بودن میز از طریق RPC سرور (جایگزین CustomData)
+        string currentCode = roomCodeDisplay.text;
+        if (!string.IsNullOrEmpty(currentCode))
+        {
+            InitEntity();
+            if (friendlyMatchEntity != null)
+            {
+                friendlyMatchEntity.RPC("ValidateRoomCode", (callback) =>
+                {
+                    if (callback.Success)
+                    {
+                        JObject json = JObject.Parse(callback.Value);
+                        if (!(bool)json["success"])
+                        {
+                            // سرور تایید کرد که کد این میز پاک شده است
+                            Debug.LogWarning("سازنده از میز خارج شد. لابی متلاشی گردید.");
+                            OnLeaveClicked();
+                        }
+                    }
+                }, currentCode);
             }
         }
     }
