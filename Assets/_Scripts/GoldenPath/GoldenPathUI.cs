@@ -214,11 +214,11 @@ public class GoldenPathUI : MonoBehaviour
         }
 
         if (progressText != null)
-            progressText.text = $"{GoldenPathManager.Instance.ProgressToNextLevel} / 5";
+            progressText.text = $"{GoldenPathManager.Instance.ProgressToNextLevel} / 2";
 
         if (progressBar != null)
         {
-            progressBar.maxValue = 5;
+            progressBar.maxValue = 2;
             progressBar.value = GoldenPathManager.Instance.ProgressToNextLevel;
         }
 

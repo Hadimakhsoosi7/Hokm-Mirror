@@ -20,9 +20,9 @@ public class GoldenPathManager : MonoBehaviour
     private string ClaimedFreeStr => TetraServer.ClientFlexData[CATEGORY]["ClaimedFree"].asStringDef(",");
     private string ClaimedPremiumStr => TetraServer.ClientFlexData[CATEGORY]["ClaimedPremium"].asStringDef(",");
 
-    public int CurrentLevel => Mathf.FloorToInt(HandsWon / 5f);
+    public int CurrentLevel => Mathf.FloorToInt(HandsWon / 2f);
 
-    public int ProgressToNextLevel => HandsWon % 5;
+    public int ProgressToNextLevel => HandsWon % 2;
 
     private bool _isProcessing;
 
