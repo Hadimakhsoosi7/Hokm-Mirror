@@ -18,7 +18,7 @@ public class ProfilePanelUI : MonoBehaviour
 
     [Header("Loading UI")]
     [SerializeField] private GameObject loadingObj;
-    [SerializeField] private GameObject contentObj; // محتوای پروفایل که هنگام لود شدن باید مخفی باشد
+    [SerializeField] private GameObject contentObj; 
 
     [Header("Profile Info")]
     [SerializeField] private RTLTextMeshPro nicknameText;
@@ -27,6 +27,7 @@ public class ProfilePanelUI : MonoBehaviour
     [SerializeField] private RTLTextMeshPro trophyText;
     [SerializeField] private RTLTextMeshPro totalGamesText;
     [SerializeField] private RTLTextMeshPro totalWinsText;
+    [SerializeField] private GoldenPlayerName goldenNameEffect;
 
     [SerializeField] private Image avatarImage;
 
@@ -116,7 +117,8 @@ public class ProfilePanelUI : MonoBehaviour
 
                 FlexData profileFlex = networkData["user"]["profile"];
 
-                SetNickname(networkData["user"]["nickname"].asString);
+                bool isPremium = profileFlex["GoldenPath"]["IsPremium"].asIntDef(0) == 1;
+                SetNickname(networkData["user"]["nickname"].asString, isPremium);
                 SetUniqueId(networkData["user"]["id"].asString);
                 SetAvatarFromFlexData(profileFlex);
 
@@ -158,7 +160,8 @@ public class ProfilePanelUI : MonoBehaviour
         if (loadingObj != null) loadingObj.SetActive(false);
         if (contentObj != null) contentObj.SetActive(true);
 
-        SetNickname(TetraServer.Nickname);
+        bool isSelfPremium = TetraServer.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) == 1;
+        SetNickname(TetraServer.Nickname, isSelfPremium);
         SetUniqueId(TetraServer.UniqueId);
         SetAvatar(ProfileManager.CurrentAvatarKey);
 
@@ -333,10 +336,21 @@ public class ProfilePanelUI : MonoBehaviour
         }
     }
 
-    private void SetNickname(string nickname)
+    private void SetNickname(string nickname, bool isPremium = false)
     {
         if (nicknameText != null)
             nicknameText.text = string.IsNullOrEmpty(nickname) ? "---" : nickname;
+
+        if (goldenNameEffect != null)
+        {
+            goldenNameEffect.SetGoldenStatus(isPremium);
+        }
+        else if (nicknameText != null)
+        {
+            var fallbackEffect = nicknameText.GetComponent<GoldenPlayerName>();
+            if (fallbackEffect != null)
+                fallbackEffect.SetGoldenStatus(isPremium);
+        }
     }
 
     private void SetUniqueId(string uniqueId)

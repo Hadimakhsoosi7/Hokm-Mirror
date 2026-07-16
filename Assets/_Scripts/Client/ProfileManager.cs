@@ -4,7 +4,7 @@ using System.Linq;
 using UnityEngine;
 using Tetra;
 using Tetra.Data;
-using Newtonsoft.Json.Linq; // 🟢 اضافه شدن فضای نام برای پارس کردن جیسون سرور
+using Newtonsoft.Json.Linq;
 
 public static class ProfileManager
 {
@@ -145,7 +145,6 @@ public static class ProfileManager
         }
     }
 
-    // 🟢 متد جدید برای دریافت اطلاعات پروفایل از سرور از طریق انتیتی Profile
     public static void FetchUserProfileNetwork(string targetAccountId, Action<FlexData> onComplete)
     {
         Entity profileEntity = TetraServer.EntityManager.GetEntity("Profile", "Manager");
