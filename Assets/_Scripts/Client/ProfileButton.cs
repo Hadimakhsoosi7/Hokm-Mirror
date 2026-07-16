@@ -62,7 +62,6 @@ public class ProfileButton : MonoBehaviour
         if (!isReady || string.IsNullOrEmpty(targetAccountId)) return;
         if (ProfilePanelUI.Instance == null) return;
 
-        // 🟢 ارسال مستقیم آیدی برای گرفتن دیتای تازه از شبکه
         ProfilePanelUI.Instance.OpenProfileFromNetwork(targetAccountId);
     }
 }
