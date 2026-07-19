@@ -18,7 +18,7 @@ public class ProfilePanelUI : MonoBehaviour
 
     [Header("Loading UI")]
     [SerializeField] private GameObject loadingObj;
-    [SerializeField] private GameObject contentObj; 
+    [SerializeField] private GameObject contentObj;
 
     [Header("Profile Info")]
     [SerializeField] private RTLTextMeshPro nicknameText;
@@ -32,14 +32,13 @@ public class ProfilePanelUI : MonoBehaviour
     [SerializeField] private Image avatarImage;
 
     [Header("Buttons")]
-    [SerializeField] private GameObject btnEdit;
+    [SerializeField] private GameObject btnEditProfile; // 🟢 دکمه جدید برای باز کردن پنل ویرایش
     [SerializeField] private GameObject btnRemoveFriend;
     [SerializeField] private GameObject btnSendRequest;
     [SerializeField] private GameObject btnRequestSent;
-    [SerializeField] private Button avatarChangeButton;
 
     [Header("Sub Panels")]
-    [SerializeField] private GameObject avatarSelectionPanel;
+    [SerializeField] private GameObject editProfilePanel; // 🟢 پنل جدید ویرایش پروفایل که به یک اسکریپت دیگر متصل می‌شود
 
     [Header("Database")]
     [SerializeField] private AvatarDatabase avatarDatabase;
@@ -54,7 +53,7 @@ public class ProfilePanelUI : MonoBehaviour
 
     // 🟢 متغیرهای جدید برای سیستم گزارش تخلف
     [Header("Report System")]
-    [SerializeField] private Button btnOptions;       // دکمه سه نقطه
+    [SerializeField] private Button btnOptions;        // دکمه سه نقطه
     [SerializeField] private GameObject optionsMenu;  // منوی کوچکی که شامل دکمه گزارش است
     [SerializeField] private Button btnReport;        // دکمه "گزارش تخلف" داخل منو
     [SerializeField] private GameObject reportToast;  // پنل یا تکست پیغامی که میگه "گزارش ثبت شد"
@@ -72,9 +71,6 @@ public class ProfilePanelUI : MonoBehaviour
 
     private void Start()
     {
-        if (avatarChangeButton != null)
-            avatarChangeButton.onClick.AddListener(OpenAvatarSelection);
-
         // 🟢 بایند کردن دکمه‌های گزارش
         if (btnOptions != null)
             btnOptions.onClick.AddListener(OnClick_Options);
@@ -85,13 +81,6 @@ public class ProfilePanelUI : MonoBehaviour
         // مخفی کردن منوها در شروع
         if (optionsMenu != null) optionsMenu.SetActive(false);
         if (reportToast != null) reportToast.SetActive(false);
-    }
-
-    public void OpenAvatarSelection()
-    {
-        if (avatarSelectionPanel != null)
-            avatarSelectionPanel.SetActive(true);
-        Close();
     }
 
     public void OpenProfileFromNetwork(string accountId)
@@ -183,13 +172,10 @@ public class ProfilePanelUI : MonoBehaviour
     {
         currentFriendState = state;
 
-        btnEdit.SetActive(false);
+        if (btnEditProfile != null) btnEditProfile.SetActive(false);
         btnRemoveFriend.SetActive(false);
         btnSendRequest.SetActive(false);
         btnRequestSent.SetActive(false);
-
-        if (avatarChangeButton != null)
-            avatarChangeButton.gameObject.SetActive(selfMode);
 
         // 🟢 دکمه سه نقطه فقط زمانی نشان داده می‌شود که پروفایل متعلق به خودمان نباشد
         if (btnOptions != null)
@@ -197,7 +183,7 @@ public class ProfilePanelUI : MonoBehaviour
 
         if (selfMode)
         {
-            btnEdit.SetActive(true);
+            if (btnEditProfile != null) btnEditProfile.SetActive(true);
             return;
         }
 
@@ -247,15 +233,20 @@ public class ProfilePanelUI : MonoBehaviour
                 if (reportToast != null) reportToast.SetActive(false);
             });
         }
-
-        // در اینجا می‌توانی کد مربوط به ارسال درخواست گزارش به سرور تترا را هم اضافه کنی
-        // مثال: TetraServer.ReportUser(targetAccountId, "Violation");
     }
 
-    public void OnClick_Edit()
+    // 🟢 متد جدید برای باز کردن پنل ویرایش پروفایل
+    public void OnClick_OpenEditProfile()
     {
         if (!isSelfProfile) return;
-        OpenAvatarSelection();
+
+        if (editProfilePanel != null)
+        {
+            editProfilePanel.SetActive(true);
+
+            // اگر نیاز داری پنل اصلی پروفایل همزمان بسته بشه، خط زیر رو از کامنت خارج کن:
+            // Close(); 
+        }
     }
 
     public void OnClick_SendFriendRequest()
