@@ -16,6 +16,17 @@ namespace Tetra
             Instance = this;
         }
 
+        // 🟢 این تابع اضافه شد: به محض لود شدن صحنه منو، خودش ریکوئست رو می‌فرسته
+        private void Start()
+        {
+            // مطمئن میشیم که به سرور وصلیم و بعد چک می‌کنیم
+            if (TetraServer.IsConnected)
+            {
+                Debug.Log("<color=white>[BadgeManager] صحنه منو لود شد. در حال بررسی بج‌های جدید...</color>");
+                CheckAndClaimPendingBadges();
+            }
+        }
+
         public void CheckAndClaimPendingBadges()
         {
             Entity entity = TetraServer.EntityManager.GetEntity("Leaderboard", "Manager");
@@ -23,6 +34,19 @@ namespace Tetra
 
             entity.RPC("CheckAndClaimBadges", (RPCCallBack cb) =>
             {
+                // چاپ پاسخ سرور
+                Debug.Log("<color=cyan>[Badge-Client] پاسخ خام سرور:</color> " + cb.Value);
+
+                // چاپ گزارش مخفی سرور (برای خطایابی)
+                if (TetraServer.ClientFlexData != null && TetraServer.ClientFlexData["Meta"] != null)
+                {
+                    string secretLog = TetraServer.ClientFlexData["Meta"]["LastBadgeDebug"].asString;
+                    if (!string.IsNullOrEmpty(secretLog))
+                    {
+                        Debug.Log("<color=yellow>[Badge-Server-Log] گزارش مخفی سرور:</color> " + secretLog);
+                    }
+                }
+
                 if (cb.Success && !string.IsNullOrEmpty(cb.Value))
                 {
                     JObject json = JObject.Parse(cb.Value);
@@ -33,7 +57,6 @@ namespace Tetra
 
                         if (badgesJson != null)
                         {
-                            // 🟢 ایجاد مسیر بج‌ها در پروفایل لوکال اگر وجود نداشت
                             if (TetraServer.ProfileFlexData["Badges"] == null)
                             {
                                 TetraServer.ProfileFlexData["Badges"] = new FlexData();
@@ -44,12 +67,11 @@ namespace Tetra
                                 int badgeCount = badge.Value.Value<int>();
                                 string badgeName = badge.Key;
 
-                                // ذخیره در دیکشنری
                                 MyBadges.Add(badgeName, badgeCount);
-
-                                // 🟢 تزریق مستقیم دیتا به پروفایل بازیکن برای نمایش در UI
                                 TetraServer.ProfileFlexData["Badges"][badgeName].asInt = badgeCount;
                             }
+
+                            // اینجا می‌تونی یه رویداد (Event) صدا بزنی تا UI بج‌ها آپدیت بشه یا پاپ‌آپ جایزه نشون داده بشه
                         }
                     }
                 }
