@@ -51,6 +51,11 @@ public class ProfilePanelUI : MonoBehaviour
     [Header("Badges")]
     [SerializeField] private ProfileBadgeSlot[] allBadgeSlots;
 
+    [Header("Social Media")]
+    [SerializeField] private Button btnTelegramProfile;
+    [SerializeField] private Button btnInstagramProfile;
+    [SerializeField] private Button btnRubikaProfile;
+
     // 🟢 متغیرهای جدید برای سیستم گزارش تخلف
     [Header("Report System")]
     [SerializeField] private Button btnOptions;        // دکمه سه نقطه
@@ -61,6 +66,10 @@ public class ProfilePanelUI : MonoBehaviour
     private bool isSelfProfile;
     private string targetAccountId;
     private FriendState currentFriendState;
+
+    private string currentTelegramId = "";
+    private string currentInstagramId = "";
+    private string currentRubikaId = "";
 
     public static ProfilePanelUI Instance { get; private set; }
 
@@ -81,6 +90,30 @@ public class ProfilePanelUI : MonoBehaviour
         // مخفی کردن منوها در شروع
         if (optionsMenu != null) optionsMenu.SetActive(false);
         if (reportToast != null) reportToast.SetActive(false);
+
+        if (btnTelegramProfile != null) btnTelegramProfile.onClick.AddListener(OnClick_Telegram);
+        if (btnInstagramProfile != null) btnInstagramProfile.onClick.AddListener(OnClick_Instagram);
+        if (btnRubikaProfile != null) btnRubikaProfile.onClick.AddListener(OnClick_Rubika);
+    }
+
+    private void LoadSocialMediaData(FlexData socialData, bool isPremium)
+    {
+        if (socialData != null && isPremium)
+        {
+            currentTelegramId = socialData["Telegram"].asStringDef("").Trim();
+            currentInstagramId = socialData["Instagram"].asStringDef("").Trim();
+            currentRubikaId = socialData["Rubika"].asStringDef("").Trim();
+        }
+        else
+        {
+            currentTelegramId = "";
+            currentInstagramId = "";
+            currentRubikaId = "";
+        }
+
+        if (btnTelegramProfile != null) btnTelegramProfile.gameObject.SetActive(!string.IsNullOrEmpty(currentTelegramId));
+        if (btnInstagramProfile != null) btnInstagramProfile.gameObject.SetActive(!string.IsNullOrEmpty(currentInstagramId));
+        if (btnRubikaProfile != null) btnRubikaProfile.gameObject.SetActive(!string.IsNullOrEmpty(currentRubikaId));
     }
 
     public void OpenProfileFromNetwork(string accountId)
@@ -125,6 +158,8 @@ public class ProfilePanelUI : MonoBehaviour
 
                 UpdateBadgesUI(profileFlex["Badges"]);
 
+                LoadSocialMediaData(profileFlex["SocialMedia"], isPremium);
+
                 FriendState state = GetFriendState(accountId);
                 RefreshButtons(state, isSelfProfile);
 
@@ -164,8 +199,31 @@ public class ProfilePanelUI : MonoBehaviour
 
         UpdateBadgesUI(TetraServer.ProfileFlexData["Badges"]);
 
+        LoadSocialMediaData(TetraServer.ProfileFlexData["SocialMedia"], isSelfPremium);
+
         RefreshButtons(FriendState.NotRelate, true);
         profilePanel.SetActive(true);
+    }
+
+    private void OnClick_Telegram()
+    {
+        if (string.IsNullOrEmpty(currentTelegramId)) return;
+        string cleanId = currentTelegramId.Replace("@", "");
+        Application.OpenURL("https://t.me/" + cleanId);
+    }
+
+    private void OnClick_Instagram()
+    {
+        if (string.IsNullOrEmpty(currentInstagramId)) return;
+        string cleanId = currentInstagramId.Replace("@", "");
+        Application.OpenURL("https://instagram.com/" + cleanId);
+    }
+
+    private void OnClick_Rubika()
+    {
+        if (string.IsNullOrEmpty(currentRubikaId)) return;
+        string cleanId = currentRubikaId.Replace("@", "");
+        Application.OpenURL("https://rubika.ir/" + cleanId);
     }
 
     private void RefreshButtons(FriendState state, bool selfMode)

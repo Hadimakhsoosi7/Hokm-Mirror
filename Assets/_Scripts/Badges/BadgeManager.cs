@@ -18,7 +18,7 @@ namespace Tetra
 
         public void CheckAndClaimPendingBadges()
         {
-            Entity entity = TetraServer.EntityManager.GetEntity("Leaderboard", "Manager"); 
+            Entity entity = TetraServer.EntityManager.GetEntity("Leaderboard", "Manager");
             if (entity == null) return;
 
             entity.RPC("CheckAndClaimBadges", (RPCCallBack cb) =>
@@ -33,9 +33,22 @@ namespace Tetra
 
                         if (badgesJson != null)
                         {
+                            // 🟢 ایجاد مسیر بج‌ها در پروفایل لوکال اگر وجود نداشت
+                            if (TetraServer.ProfileFlexData["Badges"] == null)
+                            {
+                                TetraServer.ProfileFlexData["Badges"] = new FlexData();
+                            }
+
                             foreach (var badge in badgesJson)
                             {
-                                MyBadges.Add(badge.Key, badge.Value.Value<int>());
+                                int badgeCount = badge.Value.Value<int>();
+                                string badgeName = badge.Key;
+
+                                // ذخیره در دیکشنری
+                                MyBadges.Add(badgeName, badgeCount);
+
+                                // 🟢 تزریق مستقیم دیتا به پروفایل بازیکن برای نمایش در UI
+                                TetraServer.ProfileFlexData["Badges"][badgeName].asInt = badgeCount;
                             }
                         }
                     }

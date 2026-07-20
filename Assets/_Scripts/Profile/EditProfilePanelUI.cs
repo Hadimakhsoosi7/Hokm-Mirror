@@ -32,6 +32,9 @@ public class EditProfilePanelUI : MonoBehaviour
     [SerializeField] private TMP_InputField rubikaInput;
     [SerializeField] private Button btnSaveSocialIds;
 
+    [Header("Premium Section")]
+    [SerializeField] private GameObject buyPremiumPanel;
+
     const int MIN_CHAR = 3;
     const int MAX_CHAR = 12;
     const string ENTITY_GROUP = "Manager";
@@ -120,20 +123,16 @@ public class EditProfilePanelUI : MonoBehaviour
 
         UpdateSubmitButton(usernameInput.text.Trim());
 
-        // --- 🟢 بخش شبکه‌های اجتماعی ---
-        // دیتای فعلی شبکه‌های اجتماعی رو باید از سرور بخونی و اینجا ست کنی
-        /*
         if (TetraServer.ProfileFlexData != null)
         {
-            string currentInsta = TetraServer.ProfileFlexData["Socials"]["Instagram"].asString;
-            string currentTele = TetraServer.ProfileFlexData["Socials"]["Telegram"].asString;
-            string currentRubika = TetraServer.ProfileFlexData["Socials"]["Rubika"].asString;
+            string currentInsta = TetraServer.ProfileFlexData["SocialMedia"]["Instagram"].asStringDef("");
+            string currentTele = TetraServer.ProfileFlexData["SocialMedia"]["Telegram"].asStringDef("");
+            string currentRubika = TetraServer.ProfileFlexData["SocialMedia"]["Rubika"].asStringDef("");
 
             if (instagramInput != null) instagramInput.text = currentInsta;
             if (telegramInput != null) telegramInput.text = currentTele;
             if (rubikaInput != null) rubikaInput.text = currentRubika;
         }
-        */
     }
 
     private void UpdateAvatarUI(string key)
@@ -234,10 +233,30 @@ public class EditProfilePanelUI : MonoBehaviour
 
     private void OnClick_SaveSocialIds()
     {
+        // ۱. بررسی وضعیت پریمیوم بودن کاربر
+        bool isPremium = TetraServer.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) == 1;
+
+        if (!isPremium)
+        {
+            // اگر کاربر پریمیوم نبود، پنل خرید اشتراک باز شده و پروسه متوقف می‌شود
+            if (buyPremiumPanel != null)
+            {
+                buyPremiumPanel.SetActive(true);
+            }
+            else
+            {
+                Debug.LogWarning("Buy Premium Panel is not assigned in the inspector!");
+            }
+
+            return; // جلوگیری از اجرای کدهای پایین و ارسال ریکوئست
+        }
+
+        // ۲. دریافت مقادیر آیدی‌ها
         string instaId = instagramInput != null ? instagramInput.text.Trim() : "";
         string teleId = telegramInput != null ? telegramInput.text.Trim() : "";
         string rubikaId = rubikaInput != null ? rubikaInput.text.Trim() : "";
 
+        // ۳. گرفتن انتیتی منیجر
         Entity socialMediaEntity = TetraServer.EntityManager.GetEntity("SocialMedia", "Manager");
         if (socialMediaEntity == null)
         {
@@ -245,11 +264,13 @@ public class EditProfilePanelUI : MonoBehaviour
             return;
         }
 
+        // ۴. غیرفعال کردن دکمه حین ارسال درخواست
         if (btnSaveSocialIds != null) btnSaveSocialIds.interactable = false;
 
         int pendingRequests = 3;
         bool hasError = false;
 
+        // ۵. تعریف اکشن برای ارسال RPC
         System.Action<string, string> sendSocialRpc = (platform, id) =>
         {
             socialMediaEntity.RPC("SetSocialMedia", (callback) =>
@@ -266,6 +287,7 @@ public class EditProfilePanelUI : MonoBehaviour
                     Debug.Log($"[{platform}] ID successfully saved: {id}");
                 }
 
+                // وقتی پاسخ هر ۳ درخواست برگشت
                 if (pendingRequests == 0)
                 {
                     if (btnSaveSocialIds != null) btnSaveSocialIds.interactable = true;
@@ -278,6 +300,7 @@ public class EditProfilePanelUI : MonoBehaviour
             }, platform, id);
         };
 
+        // ۶. ارسال هر سه ریکوئست
         sendSocialRpc("Instagram", instaId);
         sendSocialRpc("Telegram", teleId);
         sendSocialRpc("Rubika", rubikaId);
