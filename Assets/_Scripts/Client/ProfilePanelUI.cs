@@ -245,7 +245,7 @@ public class ProfilePanelUI : MonoBehaviour
             editProfilePanel.SetActive(true);
 
             // اگر نیاز داری پنل اصلی پروفایل همزمان بسته بشه، خط زیر رو از کامنت خارج کن:
-            // Close(); 
+            Close(); 
         }
     }
 

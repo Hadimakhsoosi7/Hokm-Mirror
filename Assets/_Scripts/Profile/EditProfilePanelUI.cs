@@ -8,6 +8,8 @@ using System.Collections;
 
 public class EditProfilePanelUI : MonoBehaviour
 {
+    private bool initialized = false;
+
     [Header("Main Panel")]
     [SerializeField] private GameObject editProfilePanel;
     [SerializeField] private Button btnClose;
@@ -56,17 +58,52 @@ public class EditProfilePanelUI : MonoBehaviour
 
     private void OnEnable()
     {
-        LoadCurrentUserData();
+        // ثبت‌نام در رویداد تغییر آواتار
+        ProfileManager.OnAvatarChanged += UpdateAvatarUI;
+
+        if (TetraServer.IsOnline)
+        {
+            if (!initialized)
+                InitializeProfile();
+            else
+                RefreshProfileData();
+        }
+        else
+        {
+            TetraServer.OnLoginToServer += OnServerReady;
+        }
     }
 
-    private void LoadCurrentUserData()
+    private void OnDisable()
     {
-        if (avatarDatabase != null)
-        {
-            // string currentAvatarKey = ProfileManager.CurrentAvatarKey; 
-            // Sprite sprite = avatarDatabase.GetSprite(currentAvatarKey);
-            // if (sprite != null) currentAvatarImage.sprite = sprite;
-        }
+        // لغو ثبت‌نام رویدادها
+        ProfileManager.OnAvatarChanged -= UpdateAvatarUI;
+        TetraServer.OnLoginToServer -= OnServerReady;
+    }
+
+    private void OnServerReady()
+    {
+        TetraServer.OnLoginToServer -= OnServerReady;
+        InitializeProfile();
+    }
+
+    private void InitializeProfile()
+    {
+        if (initialized) return;
+        initialized = true;
+
+        // نکته: اگر لود اولیه پروفایل قبلاً در جای دیگری مثل ProfileUI انجام شده، 
+        // خط زیر صرفاً جهت اطمینان از مقداردهی است و دیتای آواتار را تغییر نمی‌دهد.
+        ProfileManager.Initialize("Player", ProfileManager.CurrentAvatarKey);
+        RefreshProfileData();
+    }
+
+    private void RefreshProfileData()
+    {
+        // لود آواتار با متد استاندارد جدید
+        string key = ProfileManager.CurrentAvatarKey;
+        if (!string.IsNullOrEmpty(key))
+            UpdateAvatarUI(key);
 
         if (usernameInput != null)
         {
@@ -99,6 +136,19 @@ public class EditProfilePanelUI : MonoBehaviour
         */
     }
 
+    private void UpdateAvatarUI(string key)
+    {
+        if (string.IsNullOrEmpty(key)) return;
+
+        if (currentAvatarImage != null && avatarDatabase != null)
+        {
+            Sprite sprite = avatarDatabase.GetSprite(key);
+            if (sprite != null)
+            {
+                currentAvatarImage.sprite = sprite;
+            }
+        }
+    }
     public void ClosePanel()
     {
         if (editProfilePanel != null)
