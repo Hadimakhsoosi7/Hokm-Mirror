@@ -10213,12 +10213,11 @@ MonoBehaviour:
   totalWinsText: {fileID: 213272899}
   goldenNameEffect: {fileID: 0}
   avatarImage: {fileID: 1430185498}
-  btnEdit: {fileID: 1430185497}
+  btnEditProfile: {fileID: 0}
   btnRemoveFriend: {fileID: 1430185496}
   btnSendRequest: {fileID: 1430185495}
   btnRequestSent: {fileID: 1430185494}
-  avatarChangeButton: {fileID: 0}
-  avatarSelectionPanel: {fileID: 0}
+  editProfilePanel: {fileID: 0}
   avatarDatabase: {fileID: 11400000, guid: 2d31dee68edc47b41bf576e1a29d52d1, type: 2}
   badgeDatabase: {fileID: 11400000, guid: e386cf84d5d16b242aa93becb72420de, type: 2}
   ageNumberText: {fileID: 1673977680}
@@ -13714,7 +13713,6 @@ GameObject:
   - component: {fileID: 806421727}
   - component: {fileID: 806421729}
   - component: {fileID: 806421728}
-  - component: {fileID: 806421730}
   - component: {fileID: 806421731}
   m_Layer: 5
   m_Name: Text - RTLTMP
@@ -13847,19 +13845,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 806421726}
   m_CullTransparentMesh: 1
---- !u!114 &806421730
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 806421726}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 31a19414c41e5ae4aae2af33fee712f6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Mask
-  m_ShowMaskGraphic: 1
 --- !u!114 &806421731
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13867,7 +13852,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 806421726}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3f013d8c5c094894ab1c182962cc887e, type: 3}
   m_Name: 
@@ -15196,7 +15181,6 @@ GameObject:
   - component: {fileID: 861350902}
   - component: {fileID: 861350904}
   - component: {fileID: 861350903}
-  - component: {fileID: 861350905}
   - component: {fileID: 861350906}
   m_Layer: 5
   m_Name: Text - RTLTMP
@@ -15329,19 +15313,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 861350901}
   m_CullTransparentMesh: 1
---- !u!114 &861350905
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 861350901}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 31a19414c41e5ae4aae2af33fee712f6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Mask
-  m_ShowMaskGraphic: 1
 --- !u!114 &861350906
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -15349,7 +15320,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 861350901}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3f013d8c5c094894ab1c182962cc887e, type: 3}
   m_Name: 
@@ -23445,7 +23416,6 @@ GameObject:
   - component: {fileID: 1324483369}
   - component: {fileID: 1324483371}
   - component: {fileID: 1324483370}
-  - component: {fileID: 1324483372}
   - component: {fileID: 1324483373}
   m_Layer: 5
   m_Name: Text - RTLTMP
@@ -23578,19 +23548,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1324483368}
   m_CullTransparentMesh: 1
---- !u!114 &1324483372
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1324483368}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 31a19414c41e5ae4aae2af33fee712f6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Mask
-  m_ShowMaskGraphic: 0
 --- !u!114 &1324483373
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -23598,7 +23555,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1324483368}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3f013d8c5c094894ab1c182962cc887e, type: 3}
   m_Name: 
@@ -24443,7 +24400,6 @@ GameObject:
   - component: {fileID: 1371152242}
   - component: {fileID: 1371152244}
   - component: {fileID: 1371152243}
-  - component: {fileID: 1371152245}
   - component: {fileID: 1371152246}
   m_Layer: 5
   m_Name: Text - RTLTMP
@@ -24576,19 +24532,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1371152241}
   m_CullTransparentMesh: 1
---- !u!114 &1371152245
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1371152241}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 31a19414c41e5ae4aae2af33fee712f6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Mask
-  m_ShowMaskGraphic: 1
 --- !u!114 &1371152246
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -24596,7 +24539,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1371152241}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3f013d8c5c094894ab1c182962cc887e, type: 3}
   m_Name: 
@@ -26243,11 +26186,6 @@ GameObject:
 --- !u!1 &1430185496 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 6901550029258455977, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
-  m_PrefabInstance: {fileID: 1430185492}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &1430185497 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 1221733890067989402, guid: 2baaec66509a27346a9a694c31c90d99, type: 3}
   m_PrefabInstance: {fileID: 1430185492}
   m_PrefabAsset: {fileID: 0}
 --- !u!114 &1430185498 stripped
