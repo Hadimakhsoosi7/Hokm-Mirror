@@ -89,6 +89,25 @@ public static class QuickChatManager
 
                         if (status == "Success")
                         {
+                            string boughtPackId = response["PackId"]?.ToString();
+                            string newExpiry = response["ExpiryDate"]?.ToString();
+
+                            if (!string.IsNullOrEmpty(boughtPackId) && !string.IsNullOrEmpty(newExpiry))
+                            {
+                                if (boughtPackId == "AllPacks_Premium")
+                                {
+                                    string[] allPacks = { "GeneralMessages", "KalKalMessages", "FriendlyMessages", "HokmBazMessages" };
+                                    foreach (string p in allPacks)
+                                    {
+                                        TetraServer.ClientFlexData[CATEGORY_INVENTORY][SUB_CATEGORY_PACKS][p].asString = newExpiry;
+                                    }
+                                }
+                                else
+                                {
+                                    TetraServer.ClientFlexData[CATEGORY_INVENTORY][SUB_CATEGORY_PACKS][boughtPackId].asString = newExpiry;
+                                }
+                            }
+
                             TetraServer.CheckSyncClientFlexData(() =>
                             {
                                 Debug.Log("<color=lime>[SUCCESS]</color> Chat Pack bought successfully!");

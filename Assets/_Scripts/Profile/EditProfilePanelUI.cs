@@ -221,7 +221,7 @@ public class EditProfilePanelUI : MonoBehaviour
                 UpdateSubmitButton(newUsername);
 
                 if (gameObject.activeInHierarchy)
-                    StartCoroutine(ShowSuccessMessage(".نام شما با موفقیت تغییر یافت"));
+                    StartCoroutine(ShowSuccessMessage("نام شما با موفقیت تغییر یافت"));
             }
             else
             {
@@ -294,7 +294,7 @@ public class EditProfilePanelUI : MonoBehaviour
 
                     if (!hasError && gameObject.activeInHierarchy)
                     {
-                        StartCoroutine(ShowSuccessMessage(".آیدی‌ها با موفقیت ذخیره شدند"));
+                        StartCoroutine(ShowSuccessMessage("آیدی ‌ها با موفقیت ذخیره شدند"));
                     }
                 }
             }, platform, id);
