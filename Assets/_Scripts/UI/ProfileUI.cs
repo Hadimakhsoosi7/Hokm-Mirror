@@ -18,6 +18,11 @@ public class ProfileUI : MonoBehaviour
     [SerializeField] private string avatarKey = "Avatar01";
     [SerializeField] private AvatarDatabase avatarDatabase;
 
+    [Header("Premium Banner")]
+    [SerializeField] private Image bannerImage;          
+    [SerializeField] private Sprite normalBannerSprite;  
+    [SerializeField] private Sprite premiumBannerSprite; 
+
     private bool initialized = false;
 
     private void OnEnable()
@@ -71,6 +76,9 @@ public class ProfileUI : MonoBehaviour
         string key = ProfileManager.CurrentAvatarKey;
         if (!string.IsNullOrEmpty(key))
             UpdateAvatarUI(key);
+
+        // 🟢 فراخوانی متد آپدیت بنر در زمان رفرش شدن اطلاعات
+        UpdateBannerUI();
     }
 
     private void OnNicknameConfirm()
@@ -98,6 +106,23 @@ public class ProfileUI : MonoBehaviour
                 avatarImage.sprite = sprite;
             }
         }
+    }
+
+    // 🟢 متد جدید برای بررسی وضعیت کاربر و تغییر عکس بنر
+    private void UpdateBannerUI()
+    {
+        if (bannerImage == null) return;
+
+        bool isPremium = false;
+
+        // بررسی اینکه آیا دیتای پروفایل لود شده است و آیا کاربر پریمیوم است
+        if (TetraServer.ProfileFlexData != null)
+        {
+            isPremium = TetraServer.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) == 1;
+        }
+
+        // تنظیم اسپرایت متناسب با وضعیت کاربر
+        bannerImage.sprite = isPremium ? premiumBannerSprite : normalBannerSprite;
     }
 
     public void ApplyAvatar()

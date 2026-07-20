@@ -523,10 +523,9 @@ public class HokmUIManager : MonoBehaviour
             unit = "سال";
         }
 
-        return $"{number} {unit}"; // خروجی: مثلاً "5 ماه" یا "12 روز"
+        return $"{number} {unit}"; 
     }
 
-    // 🟢 متد دریافت اطلاعات از سرور و ست کردن روی UI
     public void FetchAndSetPlayersAge()
     {
         for (int i = 0; i < 4; i++)
@@ -541,29 +540,47 @@ public class HokmUIManager : MonoBehaviour
             if (string.IsNullOrEmpty(accountId))
             {
                 playerAgeTexts[seatIndex].text = "";
+                SetPlayerGoldenStatus(seatIndex, false); 
                 continue;
             }
 
-            // در حال لودینگ
             playerAgeTexts[seatIndex].text = "...";
+            SetPlayerGoldenStatus(seatIndex, false); 
 
-            // استفاده از همان متد پروفایل برای دریافت day_old
             ProfileManager.FetchUserProfileNetwork(accountId, (networkData) =>
             {
-                // چک می‌کنیم تکست از بین نرفته باشد (مثلاً بازیکن از صحنه خارج نشده باشد)
                 if (playerAgeTexts[seatIndex] != null)
                 {
                     if (networkData != null)
                     {
                         int dayOld = networkData["user"]["day_old"].asIntDef(1);
                         playerAgeTexts[seatIndex].text = GetFormattedAgeText(dayOld);
+
+                        FlexData profileFlex = networkData["user"]["profile"];
+                        bool isPremium = profileFlex["GoldenPath"]["IsPremium"].asIntDef(0) == 1;
+
+                        SetPlayerGoldenStatus(seatIndex, isPremium);
                     }
                     else
                     {
-                        playerAgeTexts[seatIndex].text = ""; // اگر نتوانست بگیرد، خالی می‌گذارد
+                        playerAgeTexts[seatIndex].text = "";
+                        SetPlayerGoldenStatus(seatIndex, false);
                     }
                 }
             });
+        }
+    }
+
+    private void SetPlayerGoldenStatus(int seatIndex, bool isPremium)
+    {
+        if (playerNameTexts != null && seatIndex < playerNameTexts.Length && playerNameTexts[seatIndex] != null)
+        {
+            GoldenPlayerName goldenEffect = playerNameTexts[seatIndex].GetComponent<GoldenPlayerName>();
+
+            if (goldenEffect != null)
+            {
+                goldenEffect.SetGoldenStatus(isPremium);
+            }
         }
     }
 }
