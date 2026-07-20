@@ -328,6 +328,7 @@ GameObject:
   - component: {fileID: 1867768120625768513}
   - component: {fileID: 3944732593704506979}
   - component: {fileID: 1274311910064525626}
+  - component: {fileID: 80004608097975578}
   m_Layer: 5
   m_Name: PlayerName
   m_TagString: Untagged
@@ -459,6 +460,28 @@ MonoBehaviour:
   originalText: "\u0627\u0631\u0634\u06CC\u0627"
   fixTags: 1
   forceFix: 0
+--- !u!114 &80004608097975578
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4082166230878604597}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f013d8c5c094894ab1c182962cc887e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoldenPlayerName
+  isGoldenPlayer: 0
+  reflectionObject: {fileID: 0}
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
+  goldenGradient:
+    topLeft: {r: 1, g: 0.9819897, b: 0.9339622, a: 1}
+    topRight: {r: 1, g: 0.8584906, b: 0.48113203, a: 1}
+    bottomLeft: {r: 0.93207544, g: 0.83014506, b: 0.5680384, a: 1}
+    bottomRight: {r: 0.5471698, g: 0.45779383, b: 0.23435386, a: 1}
+  animationDuration: 1
+  repeatInterval: 5
 --- !u!1 &4252872159341717721
 GameObject:
   m_ObjectHideFlags: 0
