@@ -209,7 +209,8 @@ public class ProfilePanelUI : MonoBehaviour
     {
         if (string.IsNullOrEmpty(currentTelegramId)) return;
         string cleanId = currentTelegramId.Replace("@", "");
-        Application.OpenURL("https://t.me/" + cleanId);
+
+        Application.OpenURL("tg://resolve?domain=" + cleanId);
     }
 
     private void OnClick_Instagram()
