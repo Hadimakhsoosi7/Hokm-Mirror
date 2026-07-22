@@ -9,6 +9,9 @@ public class TrumpUILogic
     private HokmUIManager ui;
     private HokmGameSession session;
 
+    private int currentReDealCostCoin = 0;
+    private int currentReDealCostCash = 0;
+
     public TrumpUILogic(HokmUIManager uiManager, HokmGameSession gameSession)
     {
         this.ui = uiManager;
@@ -26,6 +29,18 @@ public class TrumpUILogic
         {
             ui.btnReDeal.onClick.AddListener(() =>
             {
+                if (currentReDealCostCoin > 0 && !CurrencyManager.HasEnoughCoin(currentReDealCostCoin))
+                {
+                    ui.ShowWarningToast("موجودی سکه شما کافی نمی باشد!");
+                    return;
+                }
+
+                if (currentReDealCostCash > 0 && !CurrencyManager.HasEnoughCash(currentReDealCostCash))
+                {
+                    ui.ShowWarningToast("موجودی اسکناس شما کافی نمی باشد!");
+                    return;
+                }
+
                 ui.btnReDeal.interactable = false;
                 session.RequestReDeal();
             });
@@ -215,16 +230,25 @@ public class TrumpUILogic
 
                 if (costCash > 0)
                 {
+                    currentReDealCostCash = costCash;  
+                    currentReDealCostCoin = 0;        
+
                     if (ui.reDealCostText != null) ui.reDealCostText.text = costCash.ToString();
                     if (ui.reDealCurrencyIcon != null) ui.reDealCurrencyIcon.sprite = ui.cashSprite;
                 }
                 else if (costCoin > 0)
                 {
+                    currentReDealCostCoin = costCoin;  
+                    currentReDealCostCash = 0;
+
                     if (ui.reDealCostText != null) ui.reDealCostText.text = costCoin.ToString();
                     if (ui.reDealCurrencyIcon != null) ui.reDealCurrencyIcon.sprite = ui.coinSprite;
                 }
                 else
                 {
+                    currentReDealCostCoin = 0;        
+                    currentReDealCostCash = 0;
+
                     if (ui.reDealCostText != null) ui.reDealCostText.text = "رایگان";
                     if (ui.reDealCurrencyIcon != null) ui.reDealCurrencyIcon.gameObject.SetActive(false);
                 }

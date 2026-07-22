@@ -56,6 +56,8 @@ public class HokmUIManager : MonoBehaviour
     public Image reDealCurrencyIcon;
     public Sprite coinSprite;
     public Sprite cashSprite;
+    public GameObject warningToastPanel;    
+    public TextMeshProUGUI warningToastText;
 
     [Header("Trump Selection Extras")]
     public GameObject waitingForHakemPanel;
@@ -569,6 +571,22 @@ public class HokmUIManager : MonoBehaviour
                 }
             });
         }
+    }
+
+    public void ShowWarningToast(string message)
+    {
+        if (warningToastPanel == null || warningToastText == null) return;
+
+        warningToastText.text = message;
+        warningToastPanel.SetActive(true);
+
+        LeanTween.cancel(warningToastPanel);
+
+        LeanTween.delayedCall(warningToastPanel, 2f, () =>
+        {
+            if (warningToastPanel != null)
+                warningToastPanel.SetActive(false);
+        });
     }
 
     private void SetPlayerGoldenStatus(int seatIndex, bool isPremium)

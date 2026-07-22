@@ -464,19 +464,19 @@ public class ProfilePanelUI : MonoBehaviour
         int number;
         string unit;
 
-        if (totalDays < 30)
+        if (totalDays < 45)
         {
-            number = Mathf.Max(1, totalDays);
-            unit = "روز";
+            number = 1;
+            unit = "ماه";
         }
         else if (totalDays < 365)
         {
-            number = totalDays / 30;
+            number = Mathf.CeilToInt(totalDays / 30f);
             unit = "ماه";
         }
         else
         {
-            number = totalDays / 365;
+            number = Mathf.CeilToInt(totalDays / 365f);
             unit = "سال";
         }
 
