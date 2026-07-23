@@ -6,19 +6,16 @@ namespace Tetra
 {
     public class LeaderboardDevTools : MonoBehaviour
     {
-        // اختصاص این متد به دکمه "اول شدن در دیروز"
         public void Btn_MakeMeFirstYesterday()
         {
             SendLeaderboardTestRequest("MakeFirst", "Yesterday");
         }
 
-        // اختصاص این متد به دکمه "حذف من از لیدربرد دیروز"
         public void Btn_RemoveMeYesterday()
         {
             SendLeaderboardTestRequest("Remove", "Yesterday");
         }
 
-        // در صورت نیاز برای تست لیدربرد امروز:
         public void Btn_MakeMeFirstToday()
         {
             SendLeaderboardTestRequest("MakeFirst", "Today");
@@ -47,6 +44,12 @@ namespace Tetra
                     if (json["Status"]?.ToString() == "Success")
                     {
                         Debug.Log($"<color=green>SUCCESS:</color> {action} applied to {json["TargetLeaderboard"]}");
+
+                        // 🟢 چاپ کردن لاگ‌های دیباگ سرور در کنسول
+                        if (json["ServerLogs"] != null)
+                        {
+                            Debug.Log($"<color=cyan>--- SERVER DEBUG LOGS ---</color>\n{json["ServerLogs"].ToString()}");
+                        }
                     }
                     else
                     {
