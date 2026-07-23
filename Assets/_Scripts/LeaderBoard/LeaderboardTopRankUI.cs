@@ -15,6 +15,9 @@ public class LeaderboardTopRankUI : MonoBehaviour
     [SerializeField] private Image avatarImage;
     [SerializeField] private AvatarDatabase avatarDatabase;
 
+    // 🟢 رفرنس کامپوننت اسم طلایی برای نفرات برتر
+    [SerializeField] private GoldenPlayerName goldenNameEffect;
+
     public void Setup(Tetra.LeaderboardRow row)
     {
         if (nicknameText != null)
@@ -23,42 +26,50 @@ public class LeaderboardTopRankUI : MonoBehaviour
         if (scoreText != null)
             scoreText.text = row.Score.ToString("N0");
 
-        SetAvatarAndLevelFromData(row.AvatarFlexData);
+        // 🟢 استخراج وضعیت طلایی بودن و اعمال آن
+        bool shouldBeGolden = SetAvatarAndLevelFromData(row.AvatarFlexData);
+
+        if (goldenNameEffect != null)
+        {
+            goldenNameEffect.SetGoldenStatus(shouldBeGolden);
+        }
     }
 
-    private void SetAvatarAndLevelFromData(string avatarDataStr)
+    private bool SetAvatarAndLevelFromData(string avatarDataStr)
     {
         // مقادیر پیش‌فرض
         string avatarKey = "Avatar01";
         int level = 1;
+        bool isPremium = false; // 🟢 مقدار پیش‌فرض پرمیوم
 
         if (!string.IsNullOrEmpty(avatarDataStr) && avatarDataStr != "{}" && avatarDataStr != "null")
         {
             try
             {
-                // بررسی می‌کنیم که آیا دیتا جیسون است یا فقط یک متن ساده
                 if (avatarDataStr.Trim().StartsWith("{"))
                 {
-                    // 🟢 فرمت جدید ما (دارای جیسون)
                     FlexData fd = FlexData.Parse(avatarDataStr);
 
-                    // ۱. خواندن آواتار از گروه Appearance
                     string parsedAvatar = fd["Appearance"]["Selected"].asString;
                     if (!string.IsNullOrEmpty(parsedAvatar))
                     {
                         avatarKey = parsedAvatar;
                     }
 
-                    // ۲. خواندن XP از گروه Stats و تبدیل به لول
                     int xp = fd["Stats"]["XP"].asIntDef(0);
                     if (xp > 0)
                     {
                         level = ProgressManager.GetLevelFromTotalXP(xp);
                     }
+
+                    // 🟢 خواندن وضعیت گلدن پس برای تاپ رنک‌ها
+                    if (fd["GoldenPath"] != null)
+                    {
+                        isPremium = fd["GoldenPath"]["IsPremium"].asInt == 1;
+                    }
                 }
                 else
                 {
-                    // 🟠 فرمت قدیمی/ساده (سرور فقط اسم آواتار را فرستاده است)
                     avatarKey = avatarDataStr.Trim();
                 }
             }
@@ -76,6 +87,8 @@ public class LeaderboardTopRankUI : MonoBehaviour
         {
             levelText.text = level.ToString();
         }
+
+        return isPremium; // 🟢 برگرداندن وضعیت
     }
 
     private void SetAvatar(string avatarKey)

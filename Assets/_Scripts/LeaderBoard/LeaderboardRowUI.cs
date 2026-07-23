@@ -17,6 +17,9 @@ public class LeaderboardRowUI : MonoBehaviour
     [SerializeField] private Image avatarImage;
     [SerializeField] private Image backgroundImage;
 
+    // 🟢 رفرنس کامپوننت اسم طلایی
+    [SerializeField] private GoldenPlayerName goldenNameEffect;
+
     [Header("Colors")]
     [SerializeField] private Color normalColor = Color.white;
     [SerializeField] private Color selfColor = new Color(1f, 0.9f, 0.5f, 0.3f);
@@ -53,7 +56,14 @@ public class LeaderboardRowUI : MonoBehaviour
             backgroundImage.color = isSelf ? selfColor : normalColor;
         }
 
-        SetAvatarAndLevelFromData(row.AvatarFlexData);
+        // 🟢 استخراج وضعیت طلایی بودن بازیکن از دیتا
+        bool shouldBeGolden = SetAvatarAndLevelFromData(row.AvatarFlexData);
+
+        // 🟢 اعمال وضعیت روی کامپوننت افکت
+        if (goldenNameEffect != null)
+        {
+            goldenNameEffect.SetGoldenStatus(shouldBeGolden);
+        }
 
         if (profileButton != null)
         {
@@ -61,10 +71,11 @@ public class LeaderboardRowUI : MonoBehaviour
         }
     }
 
-    private void SetAvatarAndLevelFromData(string avatarDataStr)
+    private bool SetAvatarAndLevelFromData(string avatarDataStr)
     {
         string avatarKey = "Avatar01";
         int level = 1;
+        bool isPremium = false; // 🟢 مقدار پیش‌فرض
 
         if (!string.IsNullOrEmpty(avatarDataStr) && avatarDataStr != "{}" && avatarDataStr != "null")
         {
@@ -72,18 +83,22 @@ public class LeaderboardRowUI : MonoBehaviour
             {
                 FlexData fd = FlexData.Parse(avatarDataStr);
 
-                // 🟢 اصلاح شد: خواندن آواتار از ساختار جدید و اصولی
                 string parsedAvatar = fd["Appearance"]["Selected"].asString;
                 if (!string.IsNullOrEmpty(parsedAvatar))
                 {
                     avatarKey = parsedAvatar;
                 }
 
-                // 🟢 اصلاح شد: خواندن تجربه (XP) از ساختار جدید و اصولی
                 int xp = fd["Stats"]["XP"].asIntDef(0);
                 if (xp > 0)
                 {
                     level = ProgressManager.GetLevelFromTotalXP(xp);
+                }
+
+                // 🟢 استخراج وضعیت گلدن پس
+                if (fd["GoldenPath"] != null)
+                {
+                    isPremium = fd["GoldenPath"]["IsPremium"].asInt == 1;
                 }
             }
             catch (Exception e)
@@ -98,6 +113,8 @@ public class LeaderboardRowUI : MonoBehaviour
         {
             levelText.text = level.ToString();
         }
+
+        return isPremium; // 🟢 برگرداندن نتیجه
     }
 
     private void SetAvatar(string avatarKey)
