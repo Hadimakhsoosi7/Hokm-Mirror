@@ -6,6 +6,7 @@ using Tetra.Data;
 
 namespace Tetra
 {
+    // ساختار داده‌ای برای نگهداری اطلاعات هر ردیف از لیدربرد
     [Serializable]
     public class LeaderboardRow
     {
@@ -15,6 +16,8 @@ namespace Tetra
         public string AccountId;
         public string UniqueId;
         public string Nickname;
+
+        // صرفاً داده‌های نمایشی آواتار برای خواندن از سرور
         public string AvatarFlexData;
     }
 
@@ -22,84 +25,77 @@ namespace Tetra
     {
         public static LeaderboardManager Instance { get; private set; }
 
-        // لیست لیدربرد فعلی
+        // لیست لیدربرد فعلی و رویداد مربوط به آپدیت آن
         public List<LeaderboardRow> Rows { get; private set; } = new List<LeaderboardRow>();
         public event Action OnLeaderboardUpdated;
 
-        // ---> جدید: لیست 3 نفر برتر دوره قبل
+        // لیست 3 نفر برتر دوره قبل و رویداد مربوط به آپدیت آن
         public List<LeaderboardRow> PreviousTop3Rows { get; private set; } = new List<LeaderboardRow>();
         public event Action OnPreviousTop3Updated;
 
         private void Awake()
         {
+            // پیاده‌سازی صحیح الگوی Singleton برای جلوگیری از ایجاد چند نمونه در صحنه
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
             Instance = this;
         }
 
-        // گرفتن لیدربرد فعلی
+        /// <summary>
+        /// دریافت لیدربرد فعلی از سرور
+        /// </summary>
+        /// <param name="boardType">نوع لیدربرد (مثلا monthly یا weekly)</param>
         public void FetchLeaderboard(string boardType = "monthly")
         {
-            Entity entity = TetraServer.EntityManager.GetEntity("Leaderboard", "Manager");
-            if (entity == null) return;
-
-            FlexData requestData = new FlexData();
-            requestData["Type"].asString = boardType;
-
-            entity.RPC("Global", (RPCCallBack cb) =>
-            {
-                if (!cb.Success || string.IsNullOrEmpty(cb.Value))
-                {
-                    Rows.Clear();
-                    OnLeaderboardUpdated?.Invoke();
-                    return;
-                }
-
-                try
-                {
-                    JObject json = JObject.Parse(cb.Value);
-                    JArray rowsArray = json["rows"] as JArray;
-
-                    Rows.Clear();
-                    if (rowsArray != null)
-                    {
-                        foreach (JObject row in rowsArray)
-                        {
-                            JObject info = row["PlayerInfo"] as JObject;
-                            if (info == null) continue;
-
-                            Rows.Add(new LeaderboardRow
-                            {
-                                Rank = row["Rank"]?.Value<int>() ?? 0,
-                                Delta = row["Delta"]?.Value<int>() ?? 0,
-                                Score = row["Score"]?.Value<int>() ?? 0,
-                                AccountId = info["AccountId"]?.ToString() ?? "",
-                                UniqueId = info["UniqueId"]?.ToString() ?? "",
-                                Nickname = info["Nickname"]?.ToString() ?? "Unknown",
-                                AvatarFlexData = info["AvatarFlexData"]?.ToString() ?? "{}"
-                            });
-                        }
-                    }
-                    OnLeaderboardUpdated?.Invoke();
-                }
-                catch (Exception e) { Debug.LogError(e.Message); }
-            }, requestData);
+            // ارسال درخواست بدون محدودیت تعداد (-1 یعنی همه ردیف‌های دریافتی خوانده شوند)
+            SendLeaderboardRequest(boardType, Rows, OnLeaderboardUpdated, -1);
         }
 
-        // ---> جدید: گرفتن 3 نفر برتر دوره گذشته
+        /// <summary>
+        /// دریافت 3 نفر برتر از لیدربرد دوره گذشته
+        /// </summary>
+        /// <param name="period">دوره زمانی (مثلا monthly)</param>
         public void FetchPreviousTop3(string period = "monthly")
         {
             string requestType = "previous_" + period;
-            Entity entity = TetraServer.EntityManager.GetEntity("Leaderboard", "Manager");
-            if (entity == null) return;
+            // ارسال درخواست با محدودیت خواندن نهایتاً 3 ردیف
+            SendLeaderboardRequest(requestType, PreviousTop3Rows, OnPreviousTop3Updated, 3);
+        }
 
+        /// <summary>
+        /// متد متمرکز برای ارسال درخواست RPC و پردازش داده‌های لیدربرد (جلوگیری از تکرار کد)
+        /// </summary>
+        /// <param name="requestType">نوع درخواست ارسالی به سرور</param>
+        /// <param name="targetList">لیستی که باید اطلاعات در آن پر شود</param>
+        /// <param name="onCompleteEvent">رویدادی که بعد از پایان کار باید فراخوانی شود</param>
+        /// <param name="maxRows">حداکثر تعداد ردیف برای خواندن (اگر -1 باشد، همه را می‌خواند)</param>
+        private void SendLeaderboardRequest(string requestType, List<LeaderboardRow> targetList, Action onCompleteEvent, int maxRows)
+        {
+            // دریافت انتیتی لیدربرد از سمت کلاینت SDK
+            Entity entity = TetraServer.EntityManager.GetEntity("Leaderboard", "Manager");
+            if (entity == null)
+            {
+                Debug.LogWarning("[LeaderboardManager] Entity 'Leaderboard/Manager' not found!");
+                return;
+            }
+
+            // آماده‌سازی دیتای درخواست
             FlexData requestData = new FlexData();
             requestData["Type"].asString = requestType;
 
+            // فراخوانی متد سمت سرور
             entity.RPC("Global", (RPCCallBack cb) =>
             {
+                // پاکسازی لیست هدف قبل از پر کردن مجدد
+                targetList.Clear();
+
                 if (!cb.Success || string.IsNullOrEmpty(cb.Value))
                 {
-                    PreviousTop3Rows.Clear();
-                    OnPreviousTop3Updated?.Invoke();
+                    Debug.LogWarning($"[LeaderboardManager] RPC Failed or empty value for type: {requestType}");
+                    onCompleteEvent?.Invoke();
                     return;
                 }
 
@@ -108,18 +104,19 @@ namespace Tetra
                     JObject json = JObject.Parse(cb.Value);
                     JArray rowsArray = json["rows"] as JArray;
 
-                    PreviousTop3Rows.Clear();
                     if (rowsArray != null)
                     {
-                        // فقط 3 نفر اول رو میخونیم
-                        int count = Mathf.Min(rowsArray.Count, 3);
+                        // تعیین تعداد ردیف‌هایی که باید خوانده شوند
+                        int count = maxRows == -1 ? rowsArray.Count : Mathf.Min(rowsArray.Count, maxRows);
+
                         for (int i = 0; i < count; i++)
                         {
                             JObject row = rowsArray[i] as JObject;
-                            JObject info = row["PlayerInfo"] as JObject;
+                            JObject info = row?["PlayerInfo"] as JObject;
+
                             if (info == null) continue;
 
-                            PreviousTop3Rows.Add(new LeaderboardRow
+                            targetList.Add(new LeaderboardRow
                             {
                                 Rank = row["Rank"]?.Value<int>() ?? 0,
                                 Delta = row["Delta"]?.Value<int>() ?? 0,
@@ -131,9 +128,17 @@ namespace Tetra
                             });
                         }
                     }
-                    OnPreviousTop3Updated?.Invoke();
                 }
-                catch (Exception e) { Debug.LogError(e.Message); }
+                catch (Exception e)
+                {
+                    Debug.LogError($"[LeaderboardManager] JSON Parse Error: {e.Message}");
+                }
+                finally
+                {
+                    // در هر صورت (موفقیت یا خطا در پردازش) رویداد آپدیت UI فراخوانی شود
+                    onCompleteEvent?.Invoke();
+                }
+
             }, requestData);
         }
     }
