@@ -6,6 +6,12 @@ namespace Tetra
 {
     public class LeaderboardDevTools : MonoBehaviour
     {
+        // 🟢 متد جدید برای وصل کردن به دکمه انتقال در یونیتی
+        public void Btn_MigrateLeaderboards()
+        {
+            SendLeaderboardTestRequest("Migrate", "Today");
+        }
+
         public void Btn_MakeMeFirstYesterday()
         {
             SendLeaderboardTestRequest("MakeFirst", "Yesterday");
@@ -43,9 +49,17 @@ namespace Tetra
                     JObject json = JObject.Parse(cb.Value);
                     if (json["Status"]?.ToString() == "Success")
                     {
-                        Debug.Log($"<color=green>SUCCESS:</color> {action} applied to {json["TargetLeaderboard"]}");
+                        // بررسی اینکه آیا سرور پیغام اختصاصی دارد (مثل حالت مایگریشن)
+                        if (json["Message"] != null)
+                        {
+                            Debug.Log($"<color=green>SUCCESS:</color> {json["Message"]}");
+                        }
+                        else
+                        {
+                            Debug.Log($"<color=green>SUCCESS:</color> {action} applied to {json["TargetLeaderboard"]}");
+                        }
 
-                        // 🟢 چاپ کردن لاگ‌های دیباگ سرور در کنسول
+                        // چاپ کردن لاگ‌های دیباگ سرور در کنسول
                         if (json["ServerLogs"] != null)
                         {
                             Debug.Log($"<color=cyan>--- SERVER DEBUG LOGS ---</color>\n{json["ServerLogs"].ToString()}");
