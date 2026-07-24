@@ -4,13 +4,23 @@ using UnityEngine;
 
 namespace Tetra
 {
+    public enum BadgePriority
+    {
+        Monthly = 1,
+        Weekly = 2,
+        Daily = 3,
+        Normal = 4
+    }
+
     [Serializable]
     public class BadgeDefinition
     {
-        public string BadgeId;        // مثلا: Daily_1 یا Weekly_3
-        public string DisplayName;    // مثلا: قهرمان روزانه
-        public Sprite BadgeIcon;      // آیکون بج
-        public Color FrameColor = Color.white; // رنگ قاب (اختیاری)
+        public string BadgeId;
+        public string DisplayName;
+        public Sprite BadgeIcon;
+        public Color FrameColor = Color.white;
+
+        public BadgePriority Priority = BadgePriority.Normal;
     }
 
     [CreateAssetMenu(fileName = "BadgeDatabase", menuName = "Tetra/Badge Database")]
@@ -18,7 +28,6 @@ namespace Tetra
     {
         public List<BadgeDefinition> Badges;
 
-        // یک متد سریع برای پیدا کردن اطلاعات بج
         public BadgeDefinition GetBadge(string badgeId)
         {
             return Badges.Find(b => b.BadgeId == badgeId);
