@@ -43,6 +43,7 @@ public class MatchmakingManager : MonoBehaviour
 
     void Start()
     {
+        // ارسال پیام به لابی در صورتی که کاربر هاست است و تیک را تغییر می‌دهد
         if (matchmakingPanel != null)
             matchmakingPanel.SetActive(false);
 
@@ -182,16 +183,35 @@ public class MatchmakingManager : MonoBehaviour
         {
             currentLobby.OnEnterMember -= OnPlayerJoined;
             currentLobby.OnExitMember -= OnPlayerLeft;
+            currentLobby.OnReceivedMessage -= OnLobbyMessageReceived; // پاک کردن اشتراک قبلی پیام‌ها
         }
 
         currentLobby = lobby;
         currentLobby.OnEnterMember += OnPlayerJoined;
         currentLobby.OnExitMember += OnPlayerLeft;
+        currentLobby.OnReceivedMessage += OnLobbyMessageReceived; // گوش دادن به پیام‌های جدید لابی
 
         UpdateUISlots(currentLobby.Members.Count);
         onLobbyUpdatedCallback?.Invoke(currentLobby); // آپدیت صفحه دوستانه
     }
 
+    private void OnLobbyMessageReceived(TetraServer.Lobby.Member member, string message)
+    {
+        if (message.StartsWith("SYNC_HANDS_"))
+        {
+            // گرفتن عدد دست از پیام
+            int hands = int.Parse(message.Replace("SYNC_HANDS_", ""));
+
+            // آپدیت کردن کانفیگ بازی برای مهمان‌ها
+            HokmMatchConfig.I.WinsNeeded = hands;
+
+            // پیدا کردن منیجر بازی دوستانه و آپدیت کردن ظاهر تیک‌ها
+            // نکته: مطمئن شو متد SyncHandsUI رو که در پیام‌های قبلی گفتم، در FriendlyMatchUIManager ساخته باشی
+            FindObjectOfType<FriendlyMatchUIManager>()?.SyncHandsUI(hands);
+        }
+    }
+    // این متد برای همگام‌سازی زنده تیک‌ها با سرور استفاده می‌شود
+    
     private void OnPlayerJoined(TetraServer.Lobby.Member member)
     {
         UpdateUISlots(currentLobby.Members.Count);
@@ -309,7 +329,6 @@ public class MatchmakingManager : MonoBehaviour
         timerStarted = false;
         matchTimer = 0f;
 
-        // --- توقف و ریست رولت‌ها هنگام لغو کردن مچ‌میکینگ ---
         if (playerAvatarRoulettes != null)
         {
             for (int i = 0; i < playerAvatarRoulettes.Length; i++)
@@ -318,13 +337,28 @@ public class MatchmakingManager : MonoBehaviour
                     playerAvatarRoulettes[i].ResetSlot(defaultAvatarSprite);
             }
         }
-        // -------------------------------------------------
 
         if (matchmakingPanel != null)
         {
-            AutoPanelAnimator animator = matchmakingPanel.GetComponent<AutoPanelAnimator>();
-            if (animator != null) animator.ClosePanel();
-            else matchmakingPanel.SetActive(false);
+            try
+            {
+                // فقط اگر پنل مچ‌میکینگ عادی واقعاً باز بود انیمیشن رو پخش کن
+                if (matchmakingPanel.activeInHierarchy)
+                {
+                    AutoPanelAnimator animator = matchmakingPanel.GetComponent<AutoPanelAnimator>();
+                    if (animator != null) animator.ClosePanel();
+                    else matchmakingPanel.SetActive(false);
+                }
+                else
+                {
+                    matchmakingPanel.SetActive(false);
+                }
+            }
+            catch (System.Exception)
+            {
+                // اگر انیماتور ارور داد، فقط پنل رو خاموش کن و اجازه بده کد ادامه پیدا کنه
+                matchmakingPanel.SetActive(false);
+            }
         }
 
         CleanupLobby();
@@ -337,7 +371,22 @@ public class MatchmakingManager : MonoBehaviour
         {
             currentLobby.OnEnterMember -= OnPlayerJoined;
             currentLobby.OnExitMember -= OnPlayerLeft;
+            currentLobby.OnReceivedMessage -= OnLobbyMessageReceived; // متوقف کردن دریافت پیام
             currentLobby = null;
+        }
+    }
+
+    public void SendLobbyMessage(string message)
+    {
+        if (currentLobby != null)
+        {
+            currentLobby.SendMessage(message);
+
+            Debug.Log($"[Matchmaking] Lobby message sent: {message}");
+        }
+        else
+        {
+            Debug.LogWarning("[Matchmaking] Cannot send message: No active lobby found!");
         }
     }
 

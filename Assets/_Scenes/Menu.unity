@@ -18851,9 +18851,10 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 1013617987}
+  - {fileID: 1943185792}
   - {fileID: 516264851}
   - {fileID: 968669916}
-  - {fileID: 1943185792}
   - {fileID: 1901208916}
   - {fileID: 197350646}
   - {fileID: 1353501413}
@@ -18863,7 +18864,6 @@ Transform:
   - {fileID: 1769204429}
   - {fileID: 597222735}
   - {fileID: 967598934}
-  - {fileID: 1013617987}
   - {fileID: 2058257382}
   - {fileID: 147319029}
   - {fileID: 855233131}
@@ -32259,19 +32259,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 603260219}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 1812060170}
-        m_TargetAssemblyTypeName: ComingSoonController, Assembly-CSharp
-        m_MethodName: CheckFeatureAccess
-        m_Mode: 3
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 5
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
 --- !u!114 &603260219
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -108020,7 +108008,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1943185791}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cf1733bd93645434b8c53403f11f9c5f, type: 3}
   m_Name: 
