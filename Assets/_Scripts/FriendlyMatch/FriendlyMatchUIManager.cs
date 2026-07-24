@@ -46,6 +46,10 @@ public class FriendlyMatchUIManager : MonoBehaviour
     public Toggle toggle5Hands;
     public Toggle toggle7Hands;
 
+    [Header("Swap Settings (Host Only)")]
+    public Button swapButtonRight;
+    public Button swapButtonLeft;
+
     [Header("Resume Active Room Elements")]
     public GameObject resumeRoomPanel;
     public TMP_Text resumeRoomCodeText;
@@ -90,6 +94,15 @@ public class FriendlyMatchUIManager : MonoBehaviour
         if (toggle5Hands != null) toggle5Hands.onValueChanged.AddListener((isOn) => { if (isOn && isHostActiveRoom && networkManager != null) networkManager.SendLobbyMessage("SYNC_HANDS_5"); });
         if (toggle7Hands != null) toggle7Hands.onValueChanged.AddListener((isOn) => { if (isOn && isHostActiveRoom && networkManager != null) networkManager.SendLobbyMessage("SYNC_HANDS_7"); });
 
+        if (swapButtonRight != null) swapButtonRight.onClick.AddListener(() => OnSwapClicked(1));
+        if (swapButtonLeft != null) swapButtonLeft.onClick.AddListener(() => OnSwapClicked(2));
+    }
+
+    private void OnSwapClicked(int swapType)
+    {
+        if (!isHostActiveRoom || networkManager == null) return;
+
+        networkManager.SendLobbyMessage("SWAP_PLAYERS_" + swapType);
     }
 
     private void InitEntity()
@@ -164,10 +177,13 @@ public class FriendlyMatchUIManager : MonoBehaviour
         startGameButton.gameObject.SetActive(true);
         SetTogglesInteractable(true);
 
+        // --- نمایش دکمه‌های جابجایی برای هاست ---
+        if (swapButtonRight != null) swapButtonRight.gameObject.SetActive(true);
+        if (swapButtonLeft != null) swapButtonLeft.gameObject.SetActive(true);
+
         InitEntity();
         if (friendlyMatchEntity != null)
         {
-            // اضافه شدن handsCount به انتهای درخواست RPC
             friendlyMatchEntity.RPC("GenerateRoomCode", (callback) =>
             {
                 if (callback.Success)
@@ -178,17 +194,14 @@ public class FriendlyMatchUIManager : MonoBehaviour
                         string generatedCode = (string)json["roomCode"];
                         roomCodeDisplay.text = generatedCode;
 
-                        // درست‌ترین جا برای ذخیره کد میز (حل باگ خروج)
                         lastActiveRoomCode = generatedCode;
-
-                        // ثبت این کاربر به عنوان هاست (مهم برای لاجیک Resume)
                         isHostActiveRoom = true;
 
                         ShowPanel(lobbyPanel);
                         networkManager.StartFriendlyMatchNetwork(generatedCode, handsCount, true, OnLobbyUpdated);
                     }
                 }
-            }, handsCount); // <-- پارامتر در اینجا ارسال می‌شود
+            }, handsCount);
         }
     }
 
@@ -201,7 +214,6 @@ public class FriendlyMatchUIManager : MonoBehaviour
             return;
         }
 
-        // درست‌ترین جا برای ذخیره کد میز (حل باگ خروج)
         lastActiveRoomCode = code;
 
         InitEntity();
@@ -222,7 +234,10 @@ public class FriendlyMatchUIManager : MonoBehaviour
                     startGameButton.gameObject.SetActive(false);
                     SetTogglesInteractable(false);
 
-                    // --- دریافت تعداد دست‌ها از سرور ---
+                    // --- مخفی کردن دکمه‌های جابجایی برای مهمان ---
+                    if (swapButtonRight != null) swapButtonRight.gameObject.SetActive(false);
+                    if (swapButtonLeft != null) swapButtonLeft.gameObject.SetActive(false);
+
                     int serverHands = 5;
                     if (json["handsCount"] != null)
                     {
@@ -231,18 +246,14 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
                     Hokm.HokmMatchConfig.I.WinsNeeded = serverHands;
 
-                    // روشن کردن تیک درست در گوشی مهمان
                     if (serverHands == 3 && toggle3Hands != null) toggle3Hands.isOn = true;
                     else if (serverHands == 5 && toggle5Hands != null) toggle5Hands.isOn = true;
                     else if (serverHands == 7 && toggle7Hands != null) toggle7Hands.isOn = true;
-                    // -----------------------------------
 
                     friendlyMatchEntity.RPC("SaveActiveRoomCode", code, false);
                     isHostActiveRoom = false;
 
                     ShowPanel(lobbyPanel);
-
-                    // ارسال serverHands به جای عدد ۵
                     networkManager.StartFriendlyMatchNetwork(code, serverHands, false, OnLobbyUpdated);
                 }
                 else
@@ -275,7 +286,10 @@ public class FriendlyMatchUIManager : MonoBehaviour
                     startGameButton.gameObject.SetActive(isHostActiveRoom);
                     SetTogglesInteractable(isHostActiveRoom);
 
-                    // --- دریافت تعداد دست‌ها از سرور برای حالت بازگشت (Resume) ---
+                    // --- نمایش یا مخفی کردن دکمه‌های جابجایی بر اساس وضعیت کاربر ---
+                    if (swapButtonRight != null) swapButtonRight.gameObject.SetActive(isHostActiveRoom);
+                    if (swapButtonLeft != null) swapButtonLeft.gameObject.SetActive(isHostActiveRoom);
+
                     int serverHands = 5;
                     if (json["handsCount"] != null)
                     {
@@ -287,11 +301,8 @@ public class FriendlyMatchUIManager : MonoBehaviour
                     if (serverHands == 3 && toggle3Hands != null) toggle3Hands.isOn = true;
                     else if (serverHands == 5 && toggle5Hands != null) toggle5Hands.isOn = true;
                     else if (serverHands == 7 && toggle7Hands != null) toggle7Hands.isOn = true;
-                    // -------------------------------------------------------------
 
                     ShowPanel(lobbyPanel);
-
-                    // ارسال serverHands به جای عدد ۵
                     networkManager.StartFriendlyMatchNetwork(lastActiveRoomCode, serverHands, false, OnLobbyUpdated);
                 }
                 else
@@ -369,42 +380,46 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
     public void OnLobbyUpdated(TetraServer.Lobby lobby)
     {
-        // ۱. ابتدا ظاهر بازیکنان و آواتارها را دقیقاً مثل قبل آپدیت می‌کنیم
         List<TetraServer.Lobby.Member> members = lobby.Members;
 
         for (int i = 0; i < 4; i++)
         {
-            if (i < members.Count)
-            {
-                var member = members[i];
-                var info = member.AccountInfo;
-
-                playerSlots[i].slotRoot.SetActive(true);
-                playerSlots[i].playerNameText.text = info?.Nickname ?? "بازیکن";
-
-                if (info?.Avatar != null)
-                {
-                    string avatarKey = info.Avatar["Appearance"]["Selected"].asString;
-                    playerSlots[i].playerAvatarImage.sprite = avatarDatabase.GetSprite(avatarKey) ?? defaultAvatar;
-                }
-
-                if (playerSlots[i].trophyText != null) playerSlots[i].trophyText.text = "0";
-                if (playerSlots[i].xpText != null) playerSlots[i].xpText.text = "XP: 0";
-
-                if (playerSlots[i].hostIcon != null)
-                    playerSlots[i].hostIcon.SetActive(i == 0);
-            }
-            else
-            {
-                playerSlots[i].playerNameText.text = "در حال انتظار...";
-                playerSlots[i].playerAvatarImage.sprite = defaultAvatar;
-                if (playerSlots[i].trophyText != null) playerSlots[i].trophyText.text = "";
-                if (playerSlots[i].xpText != null) playerSlots[i].xpText.text = "";
-                if (playerSlots[i].hostIcon != null) playerSlots[i].hostIcon.SetActive(false);
-            }
+            playerSlots[i].playerNameText.text = "در حال انتظار...";
+            playerSlots[i].playerAvatarImage.sprite = defaultAvatar;
+            if (playerSlots[i].trophyText != null) playerSlots[i].trophyText.text = "";
+            if (playerSlots[i].xpText != null) playerSlots[i].xpText.text = "";
+            if (playerSlots[i].hostIcon != null) playerSlots[i].hostIcon.SetActive(false);
         }
 
-        // ۲. بررسی زنده بودن میز از طریق RPC سرور (جایگزین CustomData)
+        for (int i = 0; i < members.Count; i++)
+        {
+            var member = members[i];
+            var info = member.AccountInfo;
+
+            int seat = i;
+            //if (member.InputFlexData != null && member.InputFlexData.ContainsKey("Seat"))
+            {
+                seat = member.InputFlexData["Seat"].asInt;
+            }
+
+            if (seat < 0 || seat > 3) seat = i;
+
+            playerSlots[seat].slotRoot.SetActive(true);
+            playerSlots[seat].playerNameText.text = info?.Nickname ?? "بازیکن";
+
+            if (info?.Avatar != null)
+            {
+                string avatarKey = info.Avatar["Appearance"]["Selected"].asString;
+                playerSlots[seat].playerAvatarImage.sprite = avatarDatabase.GetSprite(avatarKey) ?? defaultAvatar;
+            }
+
+            if (playerSlots[seat].trophyText != null) playerSlots[seat].trophyText.text = "0";
+            if (playerSlots[seat].xpText != null) playerSlots[seat].xpText.text = "XP: 0";
+
+            if (playerSlots[seat].hostIcon != null)
+                playerSlots[seat].hostIcon.SetActive(i == 0);
+        }
+
         string currentCode = roomCodeDisplay.text;
         if (!string.IsNullOrEmpty(currentCode))
         {
@@ -418,7 +433,6 @@ public class FriendlyMatchUIManager : MonoBehaviour
                         JObject json = JObject.Parse(callback.Value);
                         if (!(bool)json["success"])
                         {
-                            // سرور تایید کرد که کد این میز پاک شده است
                             Debug.LogWarning("سازنده از میز خارج شد. لابی متلاشی گردید.");
                             OnLeaveClicked();
                         }
