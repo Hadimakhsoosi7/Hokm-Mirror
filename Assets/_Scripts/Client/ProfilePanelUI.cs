@@ -1,6 +1,8 @@
 ﻿using Newtonsoft.Json.Linq;
 using RTLTMPro;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Tetra;
 using Tetra.Data;
 using UnityEngine;
@@ -489,7 +491,7 @@ public class ProfilePanelUI : MonoBehaviour
 
     private void UpdateBadgesUI(FlexData badgesData)
     {
-        if (allBadgeSlots == null) return;
+        if (allBadgeSlots == null || badgeDatabase == null) return;
 
         JObject badgesJson = null;
         if (badgesData != null)
@@ -497,29 +499,37 @@ public class ProfilePanelUI : MonoBehaviour
             badgesJson = badgesData.ToJObject();
         }
 
-        foreach (var slot in allBadgeSlots)
+        var badgesToSort = new List<(Tetra.BadgeDefinition Def, int Count)>();
+
+        foreach (var badgeDef in badgeDatabase.Badges)
         {
-            if (slot == null) continue;
-
             int count = 0;
-
-            if (badgesJson != null && badgesJson[slot.badgeId] != null)
+            if (badgesJson != null && badgesJson[badgeDef.BadgeId] != null)
             {
-                count = badgesJson[slot.badgeId].Value<int>();
+                count = badgesJson[badgeDef.BadgeId].Value<int>();
             }
+            badgesToSort.Add((badgeDef, count));
+        }
 
-            Tetra.BadgeDefinition badgeDef = null;
-            if (badgeDatabase != null)
+        var sortedBadges = badgesToSort
+            .OrderByDescending(b => b.Count > 0)
+            .ThenBy(b => b.Def.Priority)
+            .ToList();
+
+        for (int i = 0; i < allBadgeSlots.Length; i++)
+        {
+            if (i < sortedBadges.Count)
             {
-                badgeDef = badgeDatabase.GetBadge(slot.badgeId);
+                allBadgeSlots[i].gameObject.SetActive(true);
 
-                if (badgeDef == null)
-                {
-                    Debug.LogWarning($"Badge with ID '{slot.badgeId}' not found in BadgeDatabase!");
-                }
+                allBadgeSlots[i].badgeId = sortedBadges[i].Def.BadgeId;
+
+                allBadgeSlots[i].Setup(sortedBadges[i].Count, sortedBadges[i].Def);
             }
-
-            slot.Setup(count, badgeDef);
+            else
+            {
+                allBadgeSlots[i].gameObject.SetActive(false);
+            }
         }
     }
 }

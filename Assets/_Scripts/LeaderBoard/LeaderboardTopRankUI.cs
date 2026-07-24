@@ -18,6 +18,10 @@ public class LeaderboardTopRankUI : MonoBehaviour
     // 🟢 رفرنس کامپوننت اسم طلایی برای نفرات برتر
     [SerializeField] private GoldenPlayerName goldenNameEffect;
 
+    // 🟢 رفرنس دکمه پروفایل (جدید)
+    [Header("References")]
+    [SerializeField] private ProfileButton profileButton;
+
     public void Setup(Tetra.LeaderboardRow row)
     {
         if (nicknameText != null)
@@ -26,12 +30,18 @@ public class LeaderboardTopRankUI : MonoBehaviour
         if (scoreText != null)
             scoreText.text = row.Score.ToString("N0");
 
-        // 🟢 استخراج وضعیت طلایی بودن و اعمال آن
+        // استخراج وضعیت طلایی بودن و اعمال آن
         bool shouldBeGolden = SetAvatarAndLevelFromData(row.AvatarFlexData);
 
         if (goldenNameEffect != null)
         {
             goldenNameEffect.SetGoldenStatus(shouldBeGolden);
+        }
+
+        // 🟢 تنظیم دکمه پروفایل با اطلاعات ردیف لیدربرد
+        if (profileButton != null)
+        {
+            profileButton.SetLeaderboardRow(row);
         }
     }
 
@@ -40,8 +50,9 @@ public class LeaderboardTopRankUI : MonoBehaviour
         // مقادیر پیش‌فرض
         string avatarKey = "Avatar01";
         int level = 1;
-        bool isPremium = false; // 🟢 مقدار پیش‌فرض پرمیوم
+        bool isPremium = false; // مقدار پیش‌فرض پرمیوم
 
+        // اینجا دیتای آواتار فقط خوانده (Parse) می‌شود و هیچ‌گونه ذخیره‌سازی یا تغییر دیتایی داخل ساختار آواتار انجام نمی‌شود
         if (!string.IsNullOrEmpty(avatarDataStr) && avatarDataStr != "{}" && avatarDataStr != "null")
         {
             try
@@ -62,7 +73,7 @@ public class LeaderboardTopRankUI : MonoBehaviour
                         level = ProgressManager.GetLevelFromTotalXP(xp);
                     }
 
-                    // 🟢 خواندن وضعیت گلدن پس برای تاپ رنک‌ها
+                    // خواندن وضعیت گلدن پس برای تاپ رنک‌ها
                     if (fd["GoldenPath"] != null)
                     {
                         isPremium = fd["GoldenPath"]["IsPremium"].asInt == 1;
@@ -88,7 +99,7 @@ public class LeaderboardTopRankUI : MonoBehaviour
             levelText.text = level.ToString();
         }
 
-        return isPremium; // 🟢 برگرداندن وضعیت
+        return isPremium; // برگرداندن وضعیت
     }
 
     private void SetAvatar(string avatarKey)
