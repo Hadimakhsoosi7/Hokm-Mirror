@@ -16,13 +16,11 @@ namespace Tetra
             Instance = this;
         }
 
-        // 🟢 این تابع اضافه شد: به محض لود شدن صحنه منو، خودش ریکوئست رو می‌فرسته
         private void Start()
         {
-            // مطمئن میشیم که به سرور وصلیم و بعد چک می‌کنیم
             if (TetraServer.IsConnected)
             {
-                Debug.Log("<color=white>[BadgeManager] صحنه منو لود شد. در حال بررسی بج‌های جدید...</color>");
+                //Debug.Log("<color=white>[BadgeManager] صحنه منو لود شد. در حال بررسی بج‌های جدید...</color>");
                 CheckAndClaimPendingBadges();
             }
         }
@@ -34,16 +32,14 @@ namespace Tetra
 
             entity.RPC("CheckAndClaimBadges", (RPCCallBack cb) =>
             {
-                // چاپ پاسخ سرور
-                Debug.Log("<color=cyan>[Badge-Client] پاسخ خام سرور:</color> " + cb.Value);
+                //Debug.Log("<color=cyan>[Badge-Client] پاسخ خام سرور:</color> " + cb.Value);
 
-                // چاپ گزارش مخفی سرور (برای خطایابی)
                 if (TetraServer.ClientFlexData != null && TetraServer.ClientFlexData["Meta"] != null)
                 {
                     string secretLog = TetraServer.ClientFlexData["Meta"]["LastBadgeDebug"].asString;
                     if (!string.IsNullOrEmpty(secretLog))
                     {
-                        Debug.Log("<color=yellow>[Badge-Server-Log] گزارش مخفی سرور:</color> " + secretLog);
+                        //Debug.Log("<color=yellow>[Badge-Server-Log] گزارش مخفی سرور:</color> " + secretLog);
                     }
                 }
 
@@ -71,7 +67,6 @@ namespace Tetra
                                 TetraServer.ProfileFlexData["Badges"][badgeName].asInt = badgeCount;
                             }
 
-                            // اینجا می‌تونی یه رویداد (Event) صدا بزنی تا UI بج‌ها آپدیت بشه یا پاپ‌آپ جایزه نشون داده بشه
                         }
                     }
                 }
