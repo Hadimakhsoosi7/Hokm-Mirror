@@ -23,7 +23,7 @@ public class LeaderboardUI : MonoBehaviour
     [SerializeField] private TextMeshProUGUI timerText;
 
     [Header("Top 3 Podium UI")]
-    [SerializeField] private TextMeshProUGUI podiumTitleText; // <--- جدید: متنی که می‌خواهید تغییر کند
+    [SerializeField] private TextMeshProUGUI podiumTitleText;
     [SerializeField] private LeaderboardTopRankUI rank1Holder;
     [SerializeField] private LeaderboardTopRankUI rank2Holder;
     [SerializeField] private LeaderboardTopRankUI rank3Holder;
@@ -31,6 +31,8 @@ public class LeaderboardUI : MonoBehaviour
     private bool _needsRefresh = false;
     private bool _needsPodiumRefresh = false;
     private string _currentTab = "monthly";
+
+    private System.Globalization.PersianCalendar pc = new System.Globalization.PersianCalendar();
 
     private void Awake()
     {
@@ -197,37 +199,67 @@ public class LeaderboardUI : MonoBehaviour
 
     private void UpdateTimerUI()
     {
-        DateTime now = TetraServer.ServerTime_utc;
-        TimeSpan timeLeft = TimeSpan.Zero;
+        try
+        {
+            DateTime nowIran = TetraServer.ServerTime_utc.AddMinutes(270);
+            TimeSpan timeLeft = TimeSpan.Zero;
 
-        if (_currentTab == "daily")
-        {
-            DateTime nextDay = now.Date.AddDays(1);
-            timeLeft = nextDay - now;
-        }
-        else if (_currentTab == "weekly")
-        {
-            int daysUntilMonday = ((int)DayOfWeek.Monday - (int)now.DayOfWeek + 7) % 7;
-            if (daysUntilMonday == 0) daysUntilMonday = 7;
+            if (_currentTab == "daily")
+            {
+                // روزانه: بامداد فردا
+                DateTime nextDay = nowIran.Date.AddDays(1);
+                timeLeft = nextDay - nowIran;
+            }
+            else if (_currentTab == "weekly")
+            {
+                // هفتگی: محاسبه روزهای باقی‌مانده تا بامداد شنبه (Saturday)
+                int daysUntilReset = ((int)DayOfWeek.Saturday - (int)nowIran.DayOfWeek + 7) % 7;
+                if (daysUntilReset == 0) daysUntilReset = 7;
 
-            DateTime nextMonday = now.Date.AddDays(daysUntilMonday);
-            timeLeft = nextMonday - now;
-        }
-        else if (_currentTab == "monthly")
-        {
-            DateTime firstOfNextMonth = new DateTime(now.Year, now.Month, 1).AddMonths(1);
-            timeLeft = firstOfNextMonth - now;
-        }
+                DateTime nextResetDay = nowIran.Date.AddDays(daysUntilReset);
+                timeLeft = nextResetDay - nowIran;
+            }
+            else if (_currentTab == "monthly")
+            {
+                // ماهانه: محاسبه روز اول ماه بعدیِ شمسی
+                int currentYear = pc.GetYear(nowIran);
+                int currentMonth = pc.GetMonth(nowIran);
 
-        if (timeLeft.TotalDays >= 1)
-        {
-            timerText.text = string.Format("{0}d {1:D2}:{2:D2}:{3:D2}",
-                timeLeft.Days, timeLeft.Hours, timeLeft.Minutes, timeLeft.Seconds);
+                int nextMonth = currentMonth + 1;
+                int nextYear = currentYear;
+
+                if (nextMonth > 12)
+                {
+                    nextMonth = 1;
+                    nextYear++;
+                }
+
+                // 🟢 روش بسیار ایمن‌تر برای ساخت تاریخ شمسی در یونیتی که ارور ToDateTime را دور می‌زند
+                DateTime firstOfNextMonth = new DateTime(nextYear, nextMonth, 1, pc);
+                timeLeft = firstOfNextMonth - nowIran;
+            }
+
+            // جلوگیری از نمایش اعداد منفی در زمان‌هایی که کلاینت لگ دارد
+            if (timeLeft.TotalSeconds < 0)
+            {
+                timeLeft = TimeSpan.Zero;
+            }
+
+            // نمایش تایمر
+            if (timeLeft.TotalDays >= 1)
+            {
+                timerText.text = string.Format("{0}d {1:D2}:{2:D2}:{3:D2}",
+                    timeLeft.Days, timeLeft.Hours, timeLeft.Minutes, timeLeft.Seconds);
+            }
+            else
+            {
+                timerText.text = string.Format("{0:D2}:{1:D2}:{2:D2}",
+                    timeLeft.Hours, timeLeft.Minutes, timeLeft.Seconds);
+            }
         }
-        else
+        catch (System.Exception ex)
         {
-            timerText.text = string.Format("{0:D2}:{1:D2}:{2:D2}",
-                timeLeft.Hours, timeLeft.Minutes, timeLeft.Seconds);
+            Debug.LogError("🛑 [Leaderboard Timer Error] " + ex.Message);
         }
     }
 }
