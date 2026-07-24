@@ -85,6 +85,11 @@ public class FriendlyMatchUIManager : MonoBehaviour
         createJoinPanel.SetActive(false);
         lobbyPanel.SetActive(false);
         if (resumeRoomPanel != null) resumeRoomPanel.SetActive(false);
+
+        if (toggle3Hands != null) toggle3Hands.onValueChanged.AddListener((isOn) => { if (isOn && isHostActiveRoom && networkManager != null) networkManager.SendLobbyMessage("SYNC_HANDS_3"); });
+        if (toggle5Hands != null) toggle5Hands.onValueChanged.AddListener((isOn) => { if (isOn && isHostActiveRoom && networkManager != null) networkManager.SendLobbyMessage("SYNC_HANDS_5"); });
+        if (toggle7Hands != null) toggle7Hands.onValueChanged.AddListener((isOn) => { if (isOn && isHostActiveRoom && networkManager != null) networkManager.SendLobbyMessage("SYNC_HANDS_7"); });
+
     }
 
     private void InitEntity()
@@ -162,6 +167,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
         InitEntity();
         if (friendlyMatchEntity != null)
         {
+            // اضافه شدن handsCount به انتهای درخواست RPC
             friendlyMatchEntity.RPC("GenerateRoomCode", (callback) =>
             {
                 if (callback.Success)
@@ -172,6 +178,9 @@ public class FriendlyMatchUIManager : MonoBehaviour
                         string generatedCode = (string)json["roomCode"];
                         roomCodeDisplay.text = generatedCode;
 
+                        // درست‌ترین جا برای ذخیره کد میز (حل باگ خروج)
+                        lastActiveRoomCode = generatedCode;
+
                         // ثبت این کاربر به عنوان هاست (مهم برای لاجیک Resume)
                         isHostActiveRoom = true;
 
@@ -179,7 +188,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
                         networkManager.StartFriendlyMatchNetwork(generatedCode, handsCount, true, OnLobbyUpdated);
                     }
                 }
-            });
+            }, handsCount); // <-- پارامتر در اینجا ارسال می‌شود
         }
     }
 
@@ -192,13 +201,14 @@ public class FriendlyMatchUIManager : MonoBehaviour
             return;
         }
 
+        // درست‌ترین جا برای ذخیره کد میز (حل باگ خروج)
+        lastActiveRoomCode = code;
+
         InitEntity();
         if (friendlyMatchEntity == null) return;
 
-        // موقتاً دکمه را غیرفعال می‌کنیم تا جواب سرور بیاید (جلوگیری از اسپم)
         joinButton.interactable = false;
 
-        // ابتدا اعتبارسنجی کد
         friendlyMatchEntity.RPC("ValidateRoomCode", (callback) =>
         {
             joinButton.interactable = true;
@@ -208,25 +218,39 @@ public class FriendlyMatchUIManager : MonoBehaviour
                 JObject json = JObject.Parse(callback.Value);
                 if ((bool)json["success"])
                 {
-                    // کد معتبر است، جوین می‌شویم
                     roomCodeDisplay.text = code;
                     startGameButton.gameObject.SetActive(false);
                     SetTogglesInteractable(false);
 
-                    // ثبت در پروفایل به عنوان مهمان (isHost = false)
+                    // --- دریافت تعداد دست‌ها از سرور ---
+                    int serverHands = 5;
+                    if (json["handsCount"] != null)
+                    {
+                        serverHands = (int)json["handsCount"];
+                    }
+
+                    Hokm.HokmMatchConfig.I.WinsNeeded = serverHands;
+
+                    // روشن کردن تیک درست در گوشی مهمان
+                    if (serverHands == 3 && toggle3Hands != null) toggle3Hands.isOn = true;
+                    else if (serverHands == 5 && toggle5Hands != null) toggle5Hands.isOn = true;
+                    else if (serverHands == 7 && toggle7Hands != null) toggle7Hands.isOn = true;
+                    // -----------------------------------
+
                     friendlyMatchEntity.RPC("SaveActiveRoomCode", code, false);
                     isHostActiveRoom = false;
 
                     ShowPanel(lobbyPanel);
-                    networkManager.StartFriendlyMatchNetwork(code, 5, false, OnLobbyUpdated);
+
+                    // ارسال serverHands به جای عدد ۵
+                    networkManager.StartFriendlyMatchNetwork(code, serverHands, false, OnLobbyUpdated);
                 }
                 else
                 {
                     Debug.LogWarning("کد وارد شده معتبر نیست یا سازنده میز را لغو کرده است!");
-                    // در اینجا می‌توانید یک متن ارور قرمز رنگ روی UI هم نشان دهید
                 }
             }
-        }, code); // ارسال کد به سرور برای بررسی
+        }, code);
     }
 
     private void OnResumeRoomClicked()
@@ -238,7 +262,6 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
         resumeRoomButton.interactable = false;
 
-        // بررسی می‌کنیم که آیا در زمان غیبت ما میز پودر شده یا نه؟
         friendlyMatchEntity.RPC("ValidateRoomCode", (callback) =>
         {
             resumeRoomButton.interactable = true;
@@ -248,38 +271,81 @@ public class FriendlyMatchUIManager : MonoBehaviour
                 JObject json = JObject.Parse(callback.Value);
                 if ((bool)json["success"])
                 {
-                    // میز هنوز زنده است
                     roomCodeDisplay.text = lastActiveRoomCode;
-
-                    // دکمه‌ها را بر اساس وضعیت سازنده بودن خودش تنظیم می‌کنیم
                     startGameButton.gameObject.SetActive(isHostActiveRoom);
                     SetTogglesInteractable(isHostActiveRoom);
 
+                    // --- دریافت تعداد دست‌ها از سرور برای حالت بازگشت (Resume) ---
+                    int serverHands = 5;
+                    if (json["handsCount"] != null)
+                    {
+                        serverHands = (int)json["handsCount"];
+                    }
+
+                    Hokm.HokmMatchConfig.I.WinsNeeded = serverHands;
+
+                    if (serverHands == 3 && toggle3Hands != null) toggle3Hands.isOn = true;
+                    else if (serverHands == 5 && toggle5Hands != null) toggle5Hands.isOn = true;
+                    else if (serverHands == 7 && toggle7Hands != null) toggle7Hands.isOn = true;
+                    // -------------------------------------------------------------
+
                     ShowPanel(lobbyPanel);
-                    networkManager.StartFriendlyMatchNetwork(lastActiveRoomCode, 5, false, OnLobbyUpdated);
+
+                    // ارسال serverHands به جای عدد ۵
+                    networkManager.StartFriendlyMatchNetwork(lastActiveRoomCode, serverHands, false, OnLobbyUpdated);
                 }
                 else
                 {
-                    // میز در زمان غیبت ما از بین رفته
                     Debug.LogWarning("میز قبلی شما دیگر معتبر نیست.");
                     ClearActiveRoom();
                 }
             }
         }, lastActiveRoomCode);
     }
+    public void SyncHandsUI(int hands)
+    {
+        if (hands == 3 && toggle3Hands != null) toggle3Hands.isOn = true;
+        else if (hands == 5 && toggle5Hands != null) toggle5Hands.isOn = true;
+        else if (hands == 7 && toggle7Hands != null) toggle7Hands.isOn = true;
+    }
+    private void OnLeaveClicked()
+    {
+        // ۱. توقف سرچ در شبکه (داخل try-catch تا اگر ارور داد بقیه کدها متوقف نشوند)
+        try
+        {
+            if (networkManager != null) networkManager.CancelMatchmaking();
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning("Network cancel skipped: " + e.Message);
+        }
+
+        // ۲. از بین بردن میز در سرور و پاک کردن دیتای لوکال
+        ClearActiveRoom();
+
+        // ۳. بستن پنل‌های بازی دوستانه (حالا ۱۰۰٪ اجرا می‌شود)
+        CloseFriendlyMenu();
+    }
 
     private void ClearActiveRoom()
     {
         InitEntity();
+
         if (friendlyMatchEntity != null && !string.IsNullOrEmpty(lastActiveRoomCode))
         {
-            friendlyMatchEntity.RPC("DestroyRoom", lastActiveRoomCode);
+            friendlyMatchEntity.RPC("DestroyRoom", (callback) =>
+            {
+                Debug.Log("میز با موفقیت در سرور از بین رفت.");
+            }, lastActiveRoomCode);
         }
 
         lastActiveRoomCode = "";
         isHostActiveRoom = false;
 
-        if (resumeRoomPanel != null) resumeRoomPanel.SetActive(false);
+        if (resumeRoomPanel != null)
+        {
+            resumeRoomPanel.SetActive(false);
+        }
     }
 
     private void SetTogglesInteractable(bool state)
@@ -289,16 +355,16 @@ public class FriendlyMatchUIManager : MonoBehaviour
         if (toggle7Hands != null) toggle7Hands.interactable = state;
     }
 
-    private void OnLeaveClicked()
-    {
-        networkManager.CancelMatchmaking();
-        ShowPanel(createJoinPanel);
-        ClearActiveRoom();
-    }
-
     private void OnStartGameClicked()
     {
-        Debug.Log("درخواست شروع بازی...");
+        Debug.Log("درخواست شروع بازی ارسال شد...");
+
+        if (networkManager != null)
+        {
+            startGameButton.interactable = false;
+
+            networkManager.SendLobbyMessage("PLAY_WITH_BOT");
+        }
     }
 
     public void OnLobbyUpdated(TetraServer.Lobby lobby)
