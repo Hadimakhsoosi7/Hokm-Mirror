@@ -144,6 +144,10 @@ public class HokmUIManager : MonoBehaviour
     [Header("Cut Effects")]
     public UIFlipbook[] playerCutEffects;
 
+    [Header("Throwable System")]
+    public ThrowableAnimator throwableAnimator;
+    public ThrowableDatabase throwableDatabase;
+
     private void Awake()
     {
         LeanTween.init(2000);
@@ -447,14 +451,19 @@ public class HokmUIManager : MonoBehaviour
 
     private void OnEnable()
     {
-        Tetra.TetraServer.Friends.OnFriendRequest += HandleIncomingFriendRequest;
+        if (session != null)
+        {
+            session.OnThrowableReceived += HandleThrowableReceived;
+        }
     }
 
     private void OnDisable()
     {
-        Tetra.TetraServer.Friends.OnFriendRequest -= HandleIncomingFriendRequest;
+        if (session != null)
+        {
+            session.OnThrowableReceived -= HandleThrowableReceived;
+        }
     }
-
     private void HandleIncomingFriendRequest(Tetra.TetraServer.Friends.Friend friend)
     {
         Tetra.TetraServer.Friends.GetInBoxFriendRequests((result) =>
@@ -487,6 +496,23 @@ public class HokmUIManager : MonoBehaviour
                 ShowIncomingFriendRequest(senderAccountId, senderName);
             }
         }, 1, 10, this);
+    }
+
+    private void HandleThrowableReceived(int senderPlayerIndex, int targetPlayerIndex, string itemId)
+    {
+        if (throwableAnimator == null || throwableDatabase == null) return;
+
+        int senderSeat = ToSeatIndex(senderPlayerIndex);
+        int targetSeat = ToSeatIndex(targetPlayerIndex);
+
+        var itemData = throwableDatabase.GetItem(itemId);
+        if (itemData != null && itemData.icon != null)
+        {
+            throwableAnimator.PlayThrowAnimation(senderSeat, targetSeat, itemData.icon, () =>
+            {
+                Debug.Log($"Item {itemId} hit the target!");
+            });
+        }
     }
 
     public void PlayCutEffectForPlayer(int serverPlayerIndex)

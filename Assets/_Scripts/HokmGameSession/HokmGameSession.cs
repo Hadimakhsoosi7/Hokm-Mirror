@@ -50,6 +50,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     public event System.Action OnCatchupCompletedEvent;
     public event System.Action<int, List<Card>, bool> OnPlayableCardsUpdated;
     public event System.Action<bool> OnLocalPlayerAfkStateChanged;
+    public event System.Action<int, int, string> OnThrowableReceived;
 
     // ══ NEW: Deal Events ══
     public event System.Action OnDealClearAll;
@@ -222,4 +223,15 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         }
     }
 
+    public void RequestThrowItem(int targetPlayerIndex, string itemId)
+    {
+        if (!hasSessionStarted || MyPlayerIndex == -1) return;
+
+        NetCall("Net_ThrowItem", MyPlayerIndex, targetPlayerIndex, itemId);
+    }
+
+    public void Net_ThrowItem(int senderIndex, int targetIndex, string itemId)
+    {
+        OnThrowableReceived?.Invoke(senderIndex, targetIndex, itemId);
+    }
 }
