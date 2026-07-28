@@ -1,6 +1,9 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
 using Tetra;
+using TMPro;
+using UnityEditor;
+using UnityEditor.PackageManager;
 
 public class RateManager : MonoBehaviour
 {
@@ -12,6 +15,8 @@ public class RateManager : MonoBehaviour
     public Image[] starImages;
     public Sprite emptyStarSprite;
     public Sprite filledStarSprite;
+    public Color FilledStarColor = Color.white;
+    public Color EmptyStarColor;
 
     [Header("Action Buttons")]
     public Button submitButton;
@@ -63,11 +68,13 @@ public class RateManager : MonoBehaviour
         {
             if (i < starIndex)
             {
-                starImages[i].sprite = filledStarSprite;
+                // starImages[i].sprite = filledStarSprite;
+                starImages[i].color = FilledStarColor;
             }
             else
             {
-                starImages[i].sprite = emptyStarSprite;
+                // starImages[i].sprite = emptyStarSprite;
+                starImages[i].color = EmptyStarColor;
             }
         }
     }
