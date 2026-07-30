@@ -255,10 +255,25 @@ public class HokmUIManager : MonoBehaviour
 
     public string GetPlayerNickname(int playerIndex)
     {
+        string rawName = $"P{playerIndex}";
+
         if (session.Members != null && playerIndex < session.Members.Count)
-            return session.Members[playerIndex].Nickname ?? $"P{playerIndex}";
-        return (session.Players != null && playerIndex < session.Players.Length)
-            ? session.Players[playerIndex].DisplayName : $"P{playerIndex}";
+        {
+            rawName = session.Members[playerIndex].Nickname ?? rawName;
+        }
+        else if (session.Players != null && playerIndex < session.Players.Length)
+        {
+            rawName = session.Players[playerIndex].DisplayName ?? rawName;
+        }
+
+        bool isFriendlyMatch = PlayerPrefs.GetString("ActiveTableModeName", "") == "Friendly";
+
+        if (isFriendlyMatch && rawName.ToLower().StartsWith("player"))
+        {
+            return "ربات";
+        }
+
+        return rawName;
     }
 
     public Sprite GetAvatarSprite(FlexData avatarData)

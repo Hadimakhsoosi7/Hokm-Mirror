@@ -199,19 +199,18 @@ public class MatchmakingManager : MonoBehaviour
     {
         if (message.StartsWith("SYNC_HANDS_"))
         {
-            // گرفتن عدد دست از پیام
             int hands = int.Parse(message.Replace("SYNC_HANDS_", ""));
-
-            // آپدیت کردن کانفیگ بازی برای مهمان‌ها
             HokmMatchConfig.I.WinsNeeded = hands;
-
-            // پیدا کردن منیجر بازی دوستانه و آپدیت کردن ظاهر تیک‌ها
-            // نکته: مطمئن شو متد SyncHandsUI رو که در پیام‌های قبلی گفتم، در FriendlyMatchUIManager ساخته باشی
             FindObjectOfType<FriendlyMatchUIManager>()?.SyncHandsUI(hands);
+        }
+        else if (message == "REFRESH_SEATS" || message.StartsWith("SWAP_PLAYERS_"))
+        {
+            UpdateUISlots(currentLobby.Members.Count);
+            onLobbyUpdatedCallback?.Invoke(currentLobby);
         }
     }
     // این متد برای همگام‌سازی زنده تیک‌ها با سرور استفاده می‌شود
-    
+
     private void OnPlayerJoined(TetraServer.Lobby.Member member)
     {
         UpdateUISlots(currentLobby.Members.Count);
