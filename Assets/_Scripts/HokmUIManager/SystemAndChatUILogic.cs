@@ -68,15 +68,35 @@ public class SystemAndChatUILogic
     {
         if (ui.giveUpConfirmPanel != null) ui.giveUpConfirmPanel.SetActive(false);
 
-        if (MatchmakingManager.CurrentMode != null && session != null)
+        bool isFriendlyMatch = PlayerPrefs.GetString("ActiveTableModeName", "") == "Friendly";
+
+        if (isFriendlyMatch)
         {
-            session.RequestMatchReward(MatchmakingManager.CurrentMode, false, 0);
-            Debug.Log("[UI] User clicked Give Up. Sent lose penalty request.");
+            // --- منطق تسلیم در بازی دوستانه ---
+            var friendlyMatchEntity = TetraServer.EntityManager.GetEntity("FriendlyMatch", "Manager");
+            if (friendlyMatchEntity != null)
+            {
+                // 🟢 اسم دقیق متد سرور شما اینجا قرار گرفت
+                friendlyMatchEntity.RPC("ClearActiveRoomCode", (callback) =>
+                {
+                    Debug.Log("وضعیت میز دوستانه از پروفایل شما پاک شد.");
+                });
+            }
+
+            session?.Giveup();
+        }
+        else
+        {
+            // --- منطق تسلیم در بازی معمولی ---
+            if (MatchmakingManager.CurrentMode != null && session != null)
+            {
+                session.RequestMatchReward(MatchmakingManager.CurrentMode, false, 0);
+            }
+
+            session?.Giveup();
         }
 
-        session?.Giveup();
-
-        // فقط و فقط همین یک خط! مستقیم میریم منو
+        // بازگشت به منوی اصلی
         UnityEngine.SceneManagement.SceneManager.LoadScene(ui.mainMenuSceneName);
     }
 }
