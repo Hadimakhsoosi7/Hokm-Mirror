@@ -41,6 +41,9 @@ public class FriendlyMatchUIManager : MonoBehaviour
     public Button startGameButton;
     public Button leaveRoomButton;
 
+    // 🟢 دکمه جدید اشتراک‌گذاری کد
+    public Button shareCodeButton;
+
     [Header("Game Settings (Host Only)")]
     public Toggle toggle3Hands;
     public Toggle toggle5Hands;
@@ -80,6 +83,10 @@ public class FriendlyMatchUIManager : MonoBehaviour
         leaveRoomButton.onClick.AddListener(OnLeaveClicked);
         startGameButton.onClick.AddListener(OnStartGameClicked);
 
+        // 🟢 وصل کردن دکمه اشتراک‌گذاری
+        if (shareCodeButton != null)
+            shareCodeButton.onClick.AddListener(OnShareClicked);
+
         if (resumeRoomButton != null)
             resumeRoomButton.onClick.AddListener(OnResumeRoomClicked);
 
@@ -96,6 +103,26 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
         if (swapButtonRight != null) swapButtonRight.onClick.AddListener(() => OnSwapClicked(1));
         if (swapButtonLeft != null) swapButtonLeft.onClick.AddListener(() => OnSwapClicked(2));
+    }
+
+    // 🟢 متد جدید برای باز کردن منوی Share گوشی
+    private void OnShareClicked()
+    {
+        string currentCode = roomCodeDisplay.text;
+
+        // اگر هنوز کدی نداریم، کاری انجام نده
+        if (string.IsNullOrEmpty(currentCode)) return;
+
+        // 💡 فراموش نکنید لینک مایکت بازی خودتان را جایگزین لینک فرضی کنید
+        string shareMessage = $"سلام! بیا تو بازی من با هم حکم بازی کنیم.\nکد میز دوستانه من: {currentCode}\n\nدانلود بازی از مایکت: https://myket.ir/app/com.avringames.hokm";
+
+        // فراخوانی NativeShare
+        new NativeShare()
+            .SetSubject("دعوت به بازی دوستانه")
+            .SetText(shareMessage)
+            .Share();
+
+        Debug.Log("منوی اشتراک‌گذاری گوشی باز شد.");
     }
 
     private void OnSwapClicked(int swapType)
@@ -313,12 +340,14 @@ public class FriendlyMatchUIManager : MonoBehaviour
             }
         }, lastActiveRoomCode);
     }
+
     public void SyncHandsUI(int hands)
     {
         if (hands == 3 && toggle3Hands != null) toggle3Hands.isOn = true;
         else if (hands == 5 && toggle5Hands != null) toggle5Hands.isOn = true;
         else if (hands == 7 && toggle7Hands != null) toggle7Hands.isOn = true;
     }
+
     private void OnLeaveClicked()
     {
         // ۱. توقف سرچ در شبکه (داخل try-catch تا اگر ارور داد بقیه کدها متوقف نشوند)
@@ -384,7 +413,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
         for (int i = 0; i < 4; i++)
         {
-            playerSlots[i].playerNameText.text = "در حال انتظار...";
+            playerSlots[i].playerNameText.text = "ربات";
             playerSlots[i].playerAvatarImage.sprite = defaultAvatar;
             if (playerSlots[i].trophyText != null) playerSlots[i].trophyText.text = "";
             if (playerSlots[i].xpText != null) playerSlots[i].xpText.text = "";
@@ -396,16 +425,39 @@ public class FriendlyMatchUIManager : MonoBehaviour
             var member = members[i];
             var info = member.AccountInfo;
 
-            int seat = i;
-            //if (member.InputFlexData != null && member.InputFlexData.ContainsKey("Seat"))
-            {
-                seat = member.InputFlexData["Seat"].asInt;
-            }
+            int seat = i; // پیش‌فرض همون ایندکس لیست است (۰، ۱، ۲، ۳)
 
-            if (seat < 0 || seat > 3) seat = i;
+            // --- این بخش ایمن جایگزین کدهای کامنت شده شما می‌شود ---
+            try
+            {
+                if (member.InputFlexData != null)
+                {
+                    // با دستور asIntDef، اگر متغیر Seat در سرور هنوز ساخته نشده باشه یا نال باشه،
+                    // ارور نمی‌ده و همون مقدار i رو برمی‌گردونه.
+                    int tempSeat = member.InputFlexData["Seat"].asIntDef(i);
+
+                    if (tempSeat >= 0 && tempSeat <= 3)
+                    {
+                        seat = tempSeat;
+                    }
+                }
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogWarning("خطا در خواندن جایگاه صندلی بازیکن: " + ex.Message);
+                seat = i; // در صورت بروز هر مشکلی، بازیکن در جای امن خودش می‌نشیند
+            }
+            // -------------------------------------------------------
 
             playerSlots[seat].slotRoot.SetActive(true);
-            playerSlots[seat].playerNameText.text = info?.Nickname ?? "بازیکن";
+            string pName = info?.Nickname ?? "بازیکن";
+
+            if (pName.ToLower().StartsWith("player"))
+            {
+                pName = "ربات";
+            }
+
+            playerSlots[seat].playerNameText.text = pName;
 
             if (info?.Avatar != null)
             {

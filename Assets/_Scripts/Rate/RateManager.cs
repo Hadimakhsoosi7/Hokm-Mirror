@@ -1,9 +1,6 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
 using Tetra;
-using TMPro;
-using UnityEditor;
-using UnityEditor.PackageManager;
 
 public class RateManager : MonoBehaviour
 {
