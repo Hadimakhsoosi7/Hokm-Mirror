@@ -10,7 +10,8 @@ namespace Hokm.UI
         public static System.Action OnForceUpdateBadges;
 
         [Header("References")]
-        [SerializeField] private Button friendsButton;
+        [SerializeField] private Button firstFriendsButton;  // 🟢 دکمه اول برای باز کردن پنل
+        [SerializeField] private Button secondFriendsButton; // 🟢 دکمه دوم برای باز کردن پنل
         [SerializeField] private Button closeButton;
         [SerializeField] private GameObject friendsPanel;
 
@@ -20,8 +21,15 @@ namespace Hokm.UI
 
         private void Awake()
         {
-            friendsButton.onClick.AddListener(OnFriendsButtonClicked);
-            closeButton.onClick.AddListener(CloseFriendsPanel);
+            // 🟢 متصل کردن هر دو دکمه به یک متد واحد
+            if (firstFriendsButton != null)
+                firstFriendsButton.onClick.AddListener(OnFriendsButtonClicked);
+
+            if (secondFriendsButton != null)
+                secondFriendsButton.onClick.AddListener(OnFriendsButtonClicked);
+
+            if (closeButton != null)
+                closeButton.onClick.AddListener(CloseFriendsPanel);
         }
 
         private void OnEnable()
@@ -42,6 +50,7 @@ namespace Hokm.UI
 
         private void OnFriendsButtonClicked()
         {
+            // این متد حالا توسط هر دو دکمه صدا زده می‌شود
             if (!friendsPanel.activeSelf)
             {
                 friendsPanel.SetActive(true);

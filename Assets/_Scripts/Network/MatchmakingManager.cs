@@ -12,6 +12,7 @@ using System;
 
 public class MatchmakingManager : MonoBehaviour
 {
+    public static bool IsFriendlyMatch { get; private set; }
     public static GameModeConfig CurrentMode { get; private set; }
 
     [Header("Available Game Modes")]
@@ -69,6 +70,7 @@ public class MatchmakingManager : MonoBehaviour
         if (!TetraServer.IsConnected || isMatching) return;
 
         isMatching = true;
+        IsFriendlyMatch = true;
         onLobbyUpdatedCallback = uiCallback;
 
         HokmMatchConfig.I.WinsNeeded = handsCount;
@@ -139,6 +141,7 @@ public class MatchmakingManager : MonoBehaviour
     private void StartActualMatch()
     {
         isMatching = true;
+        IsFriendlyMatch = false;
         matchmakingPanel.SetActive(true);
         UpdateUISlots(0);
         matchTimer = 0f;
@@ -325,6 +328,7 @@ public class MatchmakingManager : MonoBehaviour
     private void ResetMatchmaking()
     {
         isMatching = false;
+        IsFriendlyMatch = false;
         timerStarted = false;
         matchTimer = 0f;
 
