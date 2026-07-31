@@ -69,7 +69,7 @@ public class ThrowableAnimator : MonoBehaviour
     /// فراخوانی اصلی برای پخش انیمیشن پرتاب
     /// توجه: ورودی سوم از Sprite به GameObject تغییر کرد
     /// </summary>
-    public void PlayThrowAnimation(int senderSeat, int targetSeat, GameObject itemPrefab, Action onHitCallback = null)
+    public void PlayThrowAnimation(int senderSeat, int targetSeat, GameObject itemPrefab, AudioClip hitSound, Action onHitCallback = null)
     {
         if (senderSeat < 0 || senderSeat >= profileAnchors.Length || targetSeat < 0 || targetSeat >= profileAnchors.Length) return;
         if (profileAnchors[senderSeat] == null || profileAnchors[targetSeat] == null || itemPrefab == null) return;
@@ -80,7 +80,7 @@ public class ThrowableAnimator : MonoBehaviour
         flyingItem.transform.SetAsLastSibling();
 
         RectTransform rt = flyingItem.GetComponent<RectTransform>();
-        if (rt == null) rt = flyingItem.AddComponent<RectTransform>(); // در صورتی که پریفب رکت ترانسفورم نداشت
+        if (rt == null) rt = flyingItem.AddComponent<RectTransform>(); 
 
         // ۲. استخراج مختصات جهانی (World Space) از انکرها
         Vector3 startWorldPos = profileAnchors[senderSeat].position;
@@ -101,7 +101,7 @@ public class ThrowableAnimator : MonoBehaviour
 
         LeanTween.move(flyingItem, bezierPath.pts, flightDuration).setEase(LeanTweenType.easeInOutQuad).setOnComplete(() =>
         {
-            HitTarget(flyingItem, profileAnchors[targetSeat].gameObject, onHitCallback);
+            HitTarget(flyingItem, profileAnchors[targetSeat].gameObject, hitSound, onHitCallback);
         });
 
         // چرخش در هوا (Tumble)
@@ -113,8 +113,12 @@ public class ThrowableAnimator : MonoBehaviour
     /// <summary>
     /// منطق برخورد به پروفایل هدف و پخش انیمیشن نهایی
     /// </summary>
-    private void HitTarget(GameObject flyingItem, GameObject targetProfile, Action onHitCallback)
+    private void HitTarget(GameObject flyingItem, GameObject targetProfile, AudioClip hitSound, Action onHitCallback)
     {
+        if (hitSound != null && HokmAudioManager.Instance != null)
+        {
+            HokmAudioManager.Instance.PlayCustomSound(hitSound);
+        }
         // 1. متوقف کردن چرخش آیتم و صاف کردن زاویه آن (تا انیمیشن کج پخش نشه)
         LeanTween.cancel(flyingItem);
         flyingItem.transform.localRotation = Quaternion.identity;
