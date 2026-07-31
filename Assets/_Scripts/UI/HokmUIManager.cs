@@ -522,11 +522,10 @@ public class HokmUIManager : MonoBehaviour
 
         var itemData = throwableDatabase.GetItem(itemId);
 
-        // در اینجا به جای icon بررسی می‌کنیم که flyPrefab وجود داشته باشد
         if (itemData != null && itemData.flyPrefab != null)
         {
-            // حالا به جای itemData.icon، خودِ itemData.flyPrefab را می‌فرستیم
-            throwableAnimator.PlayThrowAnimation(senderSeat, targetSeat, itemData.flyPrefab, () =>
+            // اضافه کردن itemData.hitSound به ورودی‌ها
+            throwableAnimator.PlayThrowAnimation(senderSeat, targetSeat, itemData.flyPrefab, itemData.hitSound, () =>
             {
                 Debug.Log($"Item {itemId} hit the target!");
             });

@@ -14,9 +14,9 @@ public class HokmAudioManager : MonoBehaviour
     [Header("Audio Clips (SFX)")]
     [SerializeField] private AudioClip cardDealSound;
     [SerializeField] private AudioClip cardPlaySound;
-    [SerializeField] private AudioClip cardCut1Sound; // برش اول
-    [SerializeField] private AudioClip cardCut2Sound; // رو دست بریدن (دوم)
-    [SerializeField] private AudioClip cardCut3Sound; // رو دست بریدن (سوم)
+    [SerializeField] private AudioClip cardCut1Sound; 
+    [SerializeField] private AudioClip cardCut2Sound; 
+    [SerializeField] private AudioClip cardCut3Sound; 
     [SerializeField] private AudioClip trickEndSound;
     [SerializeField] private AudioClip trumpSelectedSound;
     [SerializeField] private AudioClip roundStartSound;
@@ -24,7 +24,6 @@ public class HokmAudioManager : MonoBehaviour
     [SerializeField] private AudioClip winSound;
     [SerializeField] private AudioClip loseSound;
 
-    // متغیرهایی برای ذخیره وضعیت فعلی صدا
     public bool IsMusicMuted { get; private set; } = false;
     public bool IsSFXMuted { get; private set; } = false;
 
@@ -99,6 +98,10 @@ public class HokmAudioManager : MonoBehaviour
     public void PlayWin() => PlaySound(winSound);
     public void PlayLose() => PlaySound(loseSound);
 
+    public void PlayCustomSound(AudioClip clip)
+    {
+        PlaySound(clip);
+    }
     private void PlaySound(AudioClip clip)
     {
         // فقط در صورتی پخش کن که SFX قطع نباشد

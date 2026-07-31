@@ -7,11 +7,12 @@ public class ThrowableDatabase : ScriptableObject
     [System.Serializable]
     public class ThrowableItem
     {
-        public string itemId;          // مثلا: Tomato, Egg, Kiss, Heart
-        public string displayName;     // نام نمایشی برای UI
-        public Sprite icon;            // آیکون برای نمایش در منوی خرید
-        public GameObject flyPrefab;   // شیء یا افکتی که در هوا پرتاب می‌شود
-        public GameObject hitEffect;   // افکتی که موقع برخورد به پروفایل پخش می‌شود
+        public string itemId;
+        public string displayName;
+        public Sprite icon;
+        public GameObject flyPrefab;
+        public GameObject hitEffect;
+        public AudioClip hitSound; 
     }
 
     public List<ThrowableItem> items = new List<ThrowableItem>();
