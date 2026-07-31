@@ -6,8 +6,17 @@ public class ThrowablePanelUI : MonoBehaviour
 {
     [Header("Panel Settings")]
     public GameObject panelContainer;       // خود پنل که خاموش و روشن می‌شود
-    public RectTransform panelRect;         // (جدید) ترانسفورم پنل برای جابجایی
-    public Vector2 panelOffset = new Vector2(0f, 150f); // (جدید) مقدار فاصله‌ای که پنل باید از دکمه بالاتر بره
+    public RectTransform panelRect;         // ترانسفورم پنل برای جابجایی
+
+    // (تغییر جدید): آرایه‌ای برای ۴ بازیکن تا بتوانی مکان پنل را برای هرکدام جداگانه تنظیم کنی
+    public Vector2[] panelOffsets = new Vector2[4] {
+        new Vector2(0f, 150f),   // جایگاه 0 (معمولاً پایین)
+        new Vector2(-150f, 0f),  // جایگاه 1 (معمولاً راست)
+        new Vector2(0f, -150f),  // جایگاه 2 (معمولاً بالا)
+        new Vector2(150f, 0f)    // جایگاه 3 (معمولاً چپ)
+    };
+
+    public Button backgroundCloseButton;    // (جدید): دکمه نامرئی پس‌زمینه برای بستن پنل
 
     public Transform itemsParent;
     public ThrowableItemUI itemPrefab;
@@ -18,7 +27,6 @@ public class ThrowablePanelUI : MonoBehaviour
     public Sprite cashSprite;
 
     [Header("Profile Add Buttons")]
-    // عکس دکمه‌های + یا کادو روی پروفایل هر ۴ بازیکن (ایندکس 0 تا 3)
     public Image[] profileAddButtonImages;
 
     [Header("Animation")]
@@ -33,42 +41,47 @@ public class ThrowablePanelUI : MonoBehaviour
     {
         panelContainer.SetActive(false);
 
-        // اگر در اینسپکتور ست نکرده بودی، خودش پیدا می‌کنه
         if (panelRect == null && panelContainer != null)
         {
             panelRect = panelContainer.GetComponent<RectTransform>();
         }
 
-        // دریافت قیمت‌ها از سرور در ابتدای بازی
+        // --- تنظیم دکمه بستن ---
+        if (backgroundCloseButton != null)
+        {
+            backgroundCloseButton.onClick.RemoveAllListeners();
+            backgroundCloseButton.onClick.AddListener(ClosePanel);
+        }
+
         ThrowableNetworkManager.FetchThrowablePrices((prices) =>
         {
             currentPrices = prices;
         });
     }
 
-    /// <summary>
-    /// این متد را به رویداد کلیک دکمه کادو در پروفایل هر بازیکن متصل کنید
-    /// </summary>
     public void OpenPanel(int targetSeatIndex)
     {
         activeTargetSeatIndex = targetSeatIndex;
         panelContainer.SetActive(true);
 
-        // --- منطق جدید جابجایی پنل ---
+        // --- منطق جدید جابجایی پنل با آفست‌های مجزا ---
         if (panelRect != null && targetSeatIndex >= 0 && targetSeatIndex < profileAddButtonImages.Length)
         {
             Image targetButton = profileAddButtonImages[targetSeatIndex];
             if (targetButton != null)
             {
-                // ۱. ابتدا پنل را دقیقاً روی موقعیت جهانی (World Position) دکمه کادو قرار می‌دهیم
                 panelRect.position = targetButton.rectTransform.position;
 
-                // ۲. سپس با استفاده از anchoredPosition پنل را بالاتر می‌بریم 
-                // استفاده از anchoredPosition باعث می‌شود انکرهای چهارگوشه شما به هم نریزند
-                panelRect.anchoredPosition += panelOffset;
+                // گرفتن آفست مخصوص همان Seat Index
+                Vector2 currentOffset = Vector2.zero;
+                if (targetSeatIndex < panelOffsets.Length)
+                {
+                    currentOffset = panelOffsets[targetSeatIndex];
+                }
+
+                panelRect.anchoredPosition += currentOffset;
             }
         }
-        // ------------------------------
 
         GenerateItems();
     }
@@ -81,19 +94,16 @@ public class ThrowablePanelUI : MonoBehaviour
 
     private void GenerateItems()
     {
-        // پاک کردن آیتم‌های قبلی
         foreach (Transform child in itemsParent)
         {
             Destroy(child.gameObject);
         }
 
-        // ساخت آیتم‌های جدید از دیتابیس
         foreach (var item in database.items)
         {
             int price = 0;
             Sprite currSprite = coinSprite;
 
-            // پیدا کردن قیمت این آیتم
             if (currentPrices.ContainsKey(item.itemId))
             {
                 int coinCost = currentPrices[item.itemId][0];
@@ -111,30 +121,27 @@ public class ThrowablePanelUI : MonoBehaviour
                 }
             }
 
-            // نمونه‌سازی پریفب
             ThrowableItemUI uiItem = Instantiate(itemPrefab, itemsParent);
             uiItem.Setup(item, price, currSprite, activeTargetSeatIndex, OnItemSelected);
         }
     }
 
-    /// <summary>
-    /// وقتی بازیکن روی یکی از آیتم‌های داخل پنل کلیک می‌کند
-    /// </summary>
     private void OnItemSelected(string itemId, int targetSeat, Sprite itemIcon)
     {
         int targetPlayerIndex = ToPlayerIndex(targetSeat);
 
-        // --- کد جدید: پیدا کردن پریفب اصلی از دیتابیس ---
         GameObject targetPrefab = null;
+        AudioClip targetSound = null;
+
         foreach (var item in database.items)
         {
             if (item.itemId == itemId)
             {
-                targetPrefab = item.flyPrefab; // استفاده از پریفبِ ست شده در دیتابیس
+                targetPrefab = item.flyPrefab;
+                targetSound = item.hitSound; 
                 break;
             }
         }
-        // ---------------------------------------------
 
         ThrowableNetworkManager.BuyAndThrowItem(itemId, targetSeat,
             onSuccess: () =>
@@ -142,8 +149,7 @@ public class ThrowablePanelUI : MonoBehaviour
                 if (throwableAnimator != null && targetPrefab != null)
                 {
                     int myUISeatIndex = 0;
-                    // حالا به جای itemIcon، خود targetPrefab رو می‌فرستیم
-                    throwableAnimator.PlayThrowAnimation(myUISeatIndex, targetSeat, targetPrefab);
+                    throwableAnimator.PlayThrowAnimation(myUISeatIndex, targetSeat, targetPrefab, targetSound);
                 }
 
                 if (session != null)
