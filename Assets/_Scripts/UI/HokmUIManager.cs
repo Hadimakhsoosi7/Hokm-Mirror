@@ -8,6 +8,13 @@ using UnityEngine.UI;
 
 public class HokmUIManager : MonoBehaviour
 {
+    [Header("Friendly Match End Screen")]
+    public GameObject[] friendlyMatchHideElements; 
+    public GameObject friendlyWinMessageObject;   
+    public GameObject friendlyLoseMessageObject;   
+    public TextMeshProUGUI friendlyWinText;        
+    public TextMeshProUGUI friendlyLoseText;
+
     [Header("End Game Voice Chat")]
     public MatchVoiceController matchVoiceController;
 

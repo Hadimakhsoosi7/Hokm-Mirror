@@ -19,6 +19,12 @@ public class PlayerLobbySlot
 
 public class FriendlyMatchUIManager : MonoBehaviour
 {
+    [Header("Level Lock Settings")]
+    public int requiredLevel = 3;
+    public GameObject lockedWarningPanel; 
+    public TMP_Text lockedTitleText; 
+    public TMP_Text lockedStatusText;
+
     [Header("Network Manager Reference")]
     public MatchmakingManager networkManager;
 
@@ -113,16 +119,18 @@ public class FriendlyMatchUIManager : MonoBehaviour
         // اگر هنوز کدی نداریم، کاری انجام نده
         if (string.IsNullOrEmpty(currentCode)) return;
 
-        // 💡 فراموش نکنید لینک مایکت بازی خودتان را جایگزین لینک فرضی کنید
-        string shareMessage = $"سلام! بیا تو بازی من با هم حکم بازی کنیم.\nکد میز دوستانه من: {currentCode}\n\nدانلود بازی از مایکت: https://myket.ir/app/com.avringames.hokm";
+        // متن جذاب، داینامیک و همراه با ایموجی برای دعوت دوستان
+        string shareMessage = $"🎮 سلام! بیا تو میز من با هم یه دست حکم مشتی بزنیم! 🃏\n\n" +
+                              $"✨ کد میز دوستانه من: {currentCode}\n\n" +
+                              $"منتظرتم، زود بیا! 🏃‍♂️\n\n" +
+                              $"📥 دانلود «حکم باز» از بازار:\nhttps://cafebazaar.ir/app/Com.awringames.Hokmbaz\n\n" +
+                              $"📥 دانلود «حکم باز» از مایکت:\nhttps://myket.ir/app/com.avringames.hokm";
 
         // فراخوانی NativeShare
         new NativeShare()
-            .SetSubject("دعوت به بازی دوستانه")
+            .SetSubject("دعوت به بازی حکم باز 🃏")
             .SetText(shareMessage)
             .Share();
-
-        Debug.Log("منوی اشتراک‌گذاری گوشی باز شد.");
     }
 
     private void OnSwapClicked(int swapType)
@@ -142,6 +150,33 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
     public void OpenFriendlyMenu()
     {
+        // 🟢 ۱. بررسی سطح بازیکن قبل از هر کاری
+        if (ProgressManager.CurrentLevel < requiredLevel)
+        {
+            if (lockedWarningPanel != null)
+            {
+                lockedWarningPanel.SetActive(true);
+
+                if (lockedTitleText != null)
+                    lockedTitleText.text = "نیازمند سطح بیشتر";
+
+                if (lockedStatusText != null)
+                    lockedStatusText.text = $"بخش بازی دوستانه در سطح {requiredLevel} باز می‌شود.";
+
+                AutoPanelAnimator animator = lockedWarningPanel.GetComponent<AutoPanelAnimator>();
+                if (animator != null)
+                {
+                    animator.animType = AutoPanelAnimator.AnimType.PopBounce;
+                }
+            }
+            else
+            {
+                Debug.LogWarning("پنل اخطار سطح (LockedWarningPanel) به UIManager متصل نشده است!");
+            }
+
+            return; 
+        }
+
         if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
 
         ShowPanel(createJoinPanel);
@@ -171,8 +206,29 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
                     if (!string.IsNullOrEmpty(lastActiveRoomCode))
                     {
-                        if (resumeRoomPanel != null) resumeRoomPanel.SetActive(true);
-                        if (resumeRoomCodeText != null) resumeRoomCodeText.text = "کد میز: " + lastActiveRoomCode;
+                        // 🟢 جدید: بررسی می‌کنیم که آیا این میز هنوز توی سرور وجود داره یا استارت خورده و پاک شده؟
+                        friendlyMatchEntity.RPC("ValidateRoomCode", (valCallback) =>
+                        {
+                            if (valCallback.Success)
+                            {
+                                JObject valJson = JObject.Parse(valCallback.Value);
+                                if ((bool)valJson["success"])
+                                {
+                                    // میز هنوز باز و معتبره
+                                    if (resumeRoomPanel != null) resumeRoomPanel.SetActive(true);
+                                    if (resumeRoomCodeText != null) resumeRoomCodeText.text = "کد میز: " + lastActiveRoomCode;
+                                }
+                                else
+                                {
+                                    // میز توی سرور پاک شده (بازی قبلاً استارت خورده بوده)
+                                    // پس حافظه لوکال سرور این کاربر رو هم پاک می‌کنیم
+                                    friendlyMatchEntity.RPC("ClearActiveRoomCode");
+                                    lastActiveRoomCode = "";
+                                    isHostActiveRoom = false;
+                                    if (resumeRoomPanel != null) resumeRoomPanel.SetActive(false);
+                                }
+                            }
+                        }, lastActiveRoomCode);
                     }
                     else
                     {
@@ -404,6 +460,11 @@ public class FriendlyMatchUIManager : MonoBehaviour
             startGameButton.interactable = false;
 
             networkManager.SendLobbyMessage("PLAY_WITH_BOT");
+
+            if (isHostActiveRoom && friendlyMatchEntity != null && !string.IsNullOrEmpty(lastActiveRoomCode))
+            {
+                friendlyMatchEntity.RPC("DestroyRoom", null, lastActiveRoomCode);
+            }
         }
     }
 
