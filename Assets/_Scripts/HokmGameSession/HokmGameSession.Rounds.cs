@@ -350,7 +350,14 @@ public partial class HokmGameSession
 
         if (MatchmakingManager.CurrentMode != null)
         {
-            RequestMatchReward(MatchmakingManager.CurrentMode, isWinner, myPoints);
+            if (!MatchmakingManager.IsFriendlyMatch)
+            {
+                RequestMatchReward(MatchmakingManager.CurrentMode, isWinner, myPoints);
+            }
+            else
+            {
+                Debug.Log("[MATCH] بازی دوستانه به پایان رسید. بدون تخصیص پاداش یا کسر سکه/کاپ.");
+            }
         }
 
         OnMatchOver?.Invoke(winnerTeam);
