@@ -67,78 +67,88 @@ public class ThrowableAnimator : MonoBehaviour
 
     /// <summary>
     /// فراخوانی اصلی برای پخش انیمیشن پرتاب
+    /// توجه: ورودی سوم از Sprite به GameObject تغییر کرد
     /// </summary>
-    public void PlayThrowAnimation(int senderSeat, int targetSeat, Sprite itemSprite, Action onHitCallback = null)
+    public void PlayThrowAnimation(int senderSeat, int targetSeat, GameObject itemPrefab, Action onHitCallback = null)
     {
         if (senderSeat < 0 || senderSeat >= profileAnchors.Length || targetSeat < 0 || targetSeat >= profileAnchors.Length) return;
-        if (profileAnchors[senderSeat] == null || profileAnchors[targetSeat] == null) return;
+        if (profileAnchors[senderSeat] == null || profileAnchors[targetSeat] == null || itemPrefab == null) return;
 
-        // ۱. آماده‌سازی شیء پرتابی
-        GameObject flyingItem = Instantiate(_dummyItemPrefab, throwableParent);
+        // ۱. ساخت خود پریفب (به جای دامّی)
+        GameObject flyingItem = Instantiate(itemPrefab, throwableParent);
         flyingItem.SetActive(true);
-        flyingItem.transform.SetAsLastSibling(); // تا روی همه کارت‌ها و UIها بیفتد
-
-        Image img = flyingItem.GetComponent<Image>();
-        img.sprite = itemSprite;
-        img.SetNativeSize(); // اختیاری: اگر می‌خواهید نسبت تصویر دقیق حفظ شود
+        flyingItem.transform.SetAsLastSibling();
 
         RectTransform rt = flyingItem.GetComponent<RectTransform>();
+        if (rt == null) rt = flyingItem.AddComponent<RectTransform>(); // در صورتی که پریفب رکت ترانسفورم نداشت
 
         // ۲. استخراج مختصات جهانی (World Space) از انکرها
         Vector3 startWorldPos = profileAnchors[senderSeat].position;
         Vector3 endWorldPos = profileAnchors[targetSeat].position;
 
-        // قرار دادن در مبدا
         rt.position = startWorldPos;
-        rt.localScale = Vector3.zero; // با اسکیل صفر شروع می‌شود تا پاپ‌آپ شود
+        rt.localScale = Vector3.zero;
 
         // ۳. محاسبات مسیر منحنی (Bezier Curve)
         float currentArcHeight = GetResponsiveArcHeight();
-
-        // ایجاد دو نقطه کنترل برای انحنای طبیعی‌تر به سمت بالا
         Vector3 controlPoint1 = startWorldPos + (Vector3.up * currentArcHeight) + ((endWorldPos - startWorldPos) * 0.25f);
         Vector3 controlPoint2 = endWorldPos + (Vector3.up * currentArcHeight) - ((endWorldPos - startWorldPos) * 0.25f);
 
         LTBezierPath bezierPath = new LTBezierPath(new Vector3[] { startWorldPos, controlPoint1, controlPoint2, endWorldPos });
 
         // ۴. اجرای زنجیره انیمیشن‌ها
-
-        // صدا در لحظه پرتاب (می‌توانید با AudioManager خود جایگزین کنید)
-        // HokmAudioManager.Instance?.PlayThrowSound();
-
-        // پاپ‌آپ شدن اولیه
         LeanTween.scale(flyingItem, Vector3.one, 0.15f).setEaseOutBack();
 
-        // حرکت روی منحنی بزیه
         LeanTween.move(flyingItem, bezierPath.pts, flightDuration).setEase(LeanTweenType.easeInOutQuad).setOnComplete(() =>
         {
-            // رسیدن به هدف
             HitTarget(flyingItem, profileAnchors[targetSeat].gameObject, onHitCallback);
         });
 
         // چرخش در هوا (Tumble)
         float targetRotation = (startWorldPos.x < endWorldPos.x) ? -360f * tumbleRotations : 360f * tumbleRotations;
-        LeanTween.rotateZ(flyingItem, targetRotation, flightDuration).setEase(LeanTweenType.linear);
+        // آیدی این انیمیشن رو ذخیره می‌کنیم تا وقتی به هدف رسید، چرخش رو متوقف کنیم
+        LeanTween.rotateZ(flyingItem, targetRotation, flightDuration).setEase(LeanTweenType.linear).setIgnoreTimeScale(true);
     }
 
     /// <summary>
-    /// منطق برخورد به پروفایل هدف
+    /// منطق برخورد به پروفایل هدف و پخش انیمیشن نهایی
     /// </summary>
     private void HitTarget(GameObject flyingItem, GameObject targetProfile, Action onHitCallback)
     {
-        // پخش صدای برخورد
-        // HokmAudioManager.Instance?.PlayHitSound();
+        // 1. متوقف کردن چرخش آیتم و صاف کردن زاویه آن (تا انیمیشن کج پخش نشه)
+        LeanTween.cancel(flyingItem);
+        flyingItem.transform.localRotation = Quaternion.identity;
 
-        // انیمیشن محو شدن و بزرگ شدن خود آیتم
-        LeanTween.scale(flyingItem, Vector3.one * 1.5f, 0.2f).setEaseOutQuad();
-        LeanTween.alpha(flyingItem.GetComponent<RectTransform>(), 0f, 0.2f).setEaseOutQuad().setOnComplete(() =>
+        // 2. پخش انیمیشنِ روی پریفب
+        Animator anim = flyingItem.GetComponentInChildren<Animator>();
+        if (anim != null)
         {
-            Destroy(flyingItem);
-            onHitCallback?.Invoke();
-        });
+            // انیماتور شما باید یک پارامتر از نوع Trigger به اسم Hit داشته باشد
+            anim.SetTrigger("Hit");
+        }
 
-        // افکت لرزش (Shake) روی پروفایل هدف
+        // 3. افکت لرزش روی پروفایل هدف
         ShakeProfile(targetProfile);
+
+        // 4. صبر کردن روی فریم آخر انیمیشن و سپس محو شدن
+        float waitTime = 1.0f; // این عدد رو می‌تونی نسبت به طول انیمیشن‌هات تغییر بدی (مثلا ۱ ثانیه)
+
+        LeanTween.delayedCall(waitTime, () =>
+        {
+            if (flyingItem != null)
+            {
+                // از CanvasGroup استفاده می‌کنیم تا کل محتویات پریفب به نرمی محو بشن
+                CanvasGroup cg = flyingItem.GetComponent<CanvasGroup>();
+                if (cg == null) cg = flyingItem.AddComponent<CanvasGroup>();
+
+                // در عرض 0.3 ثانیه نامرئی میشه و بعد Destroy میشه
+                LeanTween.alphaCanvas(cg, 0f, 0.3f).setEaseOutQuad().setOnComplete(() =>
+                {
+                    Destroy(flyingItem);
+                    onHitCallback?.Invoke();
+                });
+            }
+        });
     }
 
     private void ShakeProfile(GameObject profile)

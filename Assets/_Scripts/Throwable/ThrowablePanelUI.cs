@@ -6,7 +6,10 @@ public class ThrowablePanelUI : MonoBehaviour
 {
     [Header("Panel Settings")]
     public GameObject panelContainer;       // خود پنل که خاموش و روشن می‌شود
-    public Transform itemsParent;           // والدی که پریفب‌ها داخلش ساخته میشن (مثلا یک ScrollRect/Grid)
+    public RectTransform panelRect;         // (جدید) ترانسفورم پنل برای جابجایی
+    public Vector2 panelOffset = new Vector2(0f, 150f); // (جدید) مقدار فاصله‌ای که پنل باید از دکمه بالاتر بره
+
+    public Transform itemsParent;
     public ThrowableItemUI itemPrefab;
     public ThrowableDatabase database;
 
@@ -15,8 +18,11 @@ public class ThrowablePanelUI : MonoBehaviour
     public Sprite cashSprite;
 
     [Header("Profile Add Buttons")]
-    // عکس دکمه‌های + روی پروفایل هر ۴ بازیکن (ایندکس 0 تا 3)
+    // عکس دکمه‌های + یا کادو روی پروفایل هر ۴ بازیکن (ایندکس 0 تا 3)
     public Image[] profileAddButtonImages;
+
+    [Header("Animation")]
+    public ThrowableAnimator throwableAnimator;
 
     private int activeTargetSeatIndex = -1;
     private Dictionary<string, int[]> currentPrices = new Dictionary<string, int[]>();
@@ -27,6 +33,12 @@ public class ThrowablePanelUI : MonoBehaviour
     {
         panelContainer.SetActive(false);
 
+        // اگر در اینسپکتور ست نکرده بودی، خودش پیدا می‌کنه
+        if (panelRect == null && panelContainer != null)
+        {
+            panelRect = panelContainer.GetComponent<RectTransform>();
+        }
+
         // دریافت قیمت‌ها از سرور در ابتدای بازی
         ThrowableNetworkManager.FetchThrowablePrices((prices) =>
         {
@@ -35,12 +47,29 @@ public class ThrowablePanelUI : MonoBehaviour
     }
 
     /// <summary>
-    /// این متد را به رویداد کلیک دکمه + در پروفایل هر بازیکن متصل کنید
+    /// این متد را به رویداد کلیک دکمه کادو در پروفایل هر بازیکن متصل کنید
     /// </summary>
     public void OpenPanel(int targetSeatIndex)
     {
         activeTargetSeatIndex = targetSeatIndex;
         panelContainer.SetActive(true);
+
+        // --- منطق جدید جابجایی پنل ---
+        if (panelRect != null && targetSeatIndex >= 0 && targetSeatIndex < profileAddButtonImages.Length)
+        {
+            Image targetButton = profileAddButtonImages[targetSeatIndex];
+            if (targetButton != null)
+            {
+                // ۱. ابتدا پنل را دقیقاً روی موقعیت جهانی (World Position) دکمه کادو قرار می‌دهیم
+                panelRect.position = targetButton.rectTransform.position;
+
+                // ۲. سپس با استفاده از anchoredPosition پنل را بالاتر می‌بریم 
+                // استفاده از anchoredPosition باعث می‌شود انکرهای چهارگوشه شما به هم نریزند
+                panelRect.anchoredPosition += panelOffset;
+            }
+        }
+        // ------------------------------
+
         GenerateItems();
     }
 
@@ -93,35 +122,40 @@ public class ThrowablePanelUI : MonoBehaviour
     /// </summary>
     private void OnItemSelected(string itemId, int targetSeat, Sprite itemIcon)
     {
-        // 1. تبدیل Seat Index هدف به Player Index سروری
         int targetPlayerIndex = ToPlayerIndex(targetSeat);
 
-        // 2. درخواست پرداخت از سرور (RPC)
+        // --- کد جدید: پیدا کردن پریفب اصلی از دیتابیس ---
+        GameObject targetPrefab = null;
+        foreach (var item in database.items)
+        {
+            if (item.itemId == itemId)
+            {
+                targetPrefab = item.flyPrefab; // استفاده از پریفبِ ست شده در دیتابیس
+                break;
+            }
+        }
+        // ---------------------------------------------
+
         ThrowableNetworkManager.BuyAndThrowItem(itemId, targetSeat,
             onSuccess: () =>
             {
-                // 3. در صورت موفقیت کسر پول، آیکون دکمه را عوض می‌کنیم
-                if (targetSeat >= 0 && targetSeat < profileAddButtonImages.Length)
+                if (throwableAnimator != null && targetPrefab != null)
                 {
-                    if (profileAddButtonImages[targetSeat] != null)
-                    {
-                        profileAddButtonImages[targetSeat].sprite = itemIcon;
-                    }
+                    int myUISeatIndex = 0;
+                    // حالا به جای itemIcon، خود targetPrefab رو می‌فرستیم
+                    throwableAnimator.PlayThrowAnimation(myUISeatIndex, targetSeat, targetPrefab);
                 }
 
-                // 4. به شبکه خبر می‌دهیم تا انیمیشن برای همه (و خودمان) پخش شود
                 if (session != null)
                 {
                     session.RequestThrowItem(targetPlayerIndex, itemId);
                 }
 
-                // 5. بستن پنل
                 ClosePanel();
             },
             onError: (errorMsg) =>
             {
                 Debug.LogWarning($"Throw Failed: {errorMsg}");
-                // نمایش پیام خطا به کاربر
             });
     }
 
