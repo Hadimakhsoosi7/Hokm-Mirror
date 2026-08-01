@@ -70,9 +70,14 @@ public class FriendlyMatchUIManager : MonoBehaviour
     public Sprite defaultAvatar;
     public AvatarDatabase avatarDatabase;
 
-    // متغیرهای خصوصی سیستم بازگشت به میز
+    [Header("Free Rooms Display")]
+    public TMP_Text freeRoomsCountText;
+
+    [Header("Premium Settings")]
+    public GameObject goldenPathPanel;
+
     private string lastActiveRoomCode = "";
-    private bool isHostActiveRoom = false; // برای اینکه بفهمیم موقع بازگشت دکمه شروع را نشان بدهیم یا نه
+    private bool isHostActiveRoom = false; 
     private Entity friendlyMatchEntity;
 
     private void Start()
@@ -183,6 +188,8 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
         if (joinCodeInput != null) joinCodeInput.text = "";
 
+        UpdateFreeRoomsDisplay();
+
         CheckForActiveRoom();
     }
 
@@ -260,7 +267,6 @@ public class FriendlyMatchUIManager : MonoBehaviour
         startGameButton.gameObject.SetActive(true);
         SetTogglesInteractable(true);
 
-        // --- نمایش دکمه‌های جابجایی برای هاست ---
         if (swapButtonRight != null) swapButtonRight.gameObject.SetActive(true);
         if (swapButtonLeft != null) swapButtonLeft.gameObject.SetActive(true);
 
@@ -272,6 +278,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
                 if (callback.Success)
                 {
                     JObject json = JObject.Parse(callback.Value);
+
                     if ((bool)json["success"])
                     {
                         string generatedCode = (string)json["roomCode"];
@@ -282,6 +289,27 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
                         ShowPanel(lobbyPanel);
                         networkManager.StartFriendlyMatchNetwork(generatedCode, handsCount, true, OnLobbyUpdated);
+
+                        UpdateFreeRoomsDisplay();
+                    }
+                    else
+                    {
+                        if (json["error"] != null && (string)json["error"] == "PremiumRequired")
+                        {
+                            Debug.Log("محدودیت میز رایگان تمام شده است. در حال باز کردن پنل اشتراک طلایی...");
+
+                            if (goldenPathPanel != null)
+                            {
+                                goldenPathPanel.SetActive(true);
+                            }
+                            else
+                            {
+                                Debug.LogWarning("پنل اشتراک طلایی (goldenPathPanel) در اینسپکتور اختصاص داده نشده است!");
+                            }
+
+                            startGameButton.gameObject.SetActive(false);
+                            SetTogglesInteractable(false);
+                        }
                     }
                 }
             }, handsCount);
@@ -465,6 +493,40 @@ public class FriendlyMatchUIManager : MonoBehaviour
             {
                 friendlyMatchEntity.RPC("DestroyRoom", null, lastActiveRoomCode);
             }
+        }
+    }
+
+    private void UpdateFreeRoomsDisplay()
+    {
+        if (freeRoomsCountText == null) return;
+
+        try
+        {
+            bool isPremium = TetraServer.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) > 0;
+
+            if (isPremium)
+            {
+                freeRoomsCountText.text = "";
+            }
+            else
+            {
+                int freeRoomsCreated = TetraServer.ClientFlexData["FriendlyRoom"]["FreeRoomsCreated"].asIntDef(0);
+                int remaining = 5 - freeRoomsCreated;
+
+                if (remaining <= 0)
+                {
+                    freeRoomsCountText.text = "";
+                }
+                else
+                {
+                    freeRoomsCountText.text = $"میزهای رایگان باقیمانده: {remaining}";
+                }
+            }
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogWarning("خطا در خواندن اطلاعات پریمیوم/میز: " + e.Message);
+            freeRoomsCountText.text = "";
         }
     }
 
