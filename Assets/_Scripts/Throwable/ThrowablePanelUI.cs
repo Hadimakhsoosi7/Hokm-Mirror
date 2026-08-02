@@ -128,35 +128,74 @@ public class ThrowablePanelUI : MonoBehaviour
 
     private void OnItemSelected(string itemId, int targetSeat, Sprite itemIcon)
     {
-        int targetPlayerIndex = ToPlayerIndex(targetSeat);
+        int coinCost = 0;
+        int cashCost = 0;
 
-        GameObject targetPrefab = null;
-        AudioClip targetSound = null;
-
-        foreach (var item in database.items)
+        if (currentPrices.ContainsKey(itemId))
         {
-            if (item.itemId == itemId)
-            {
-                targetPrefab = item.flyPrefab;
-                targetSound = item.hitSound; 
-                break;
-            }
+            coinCost = currentPrices[itemId][0];
+            cashCost = currentPrices[itemId][1];
         }
+
+        if (coinCost > 0 && !CurrencyManager.HasEnoughCoin(coinCost))
+        {
+            if (NotEnoughCurrencyManager.Instance != null)
+            {
+                NotEnoughCurrencyManager.Instance.HandleCoinShortage(coinCost,
+                    onPayWithCashConfirmed: (requiredCash) =>
+                    {
+                        CurrencyManager.ExchangeCashForCoin(requiredCash,
+                            onSuccess: () => ProceedToThrow(itemId, targetSeat),
+                            onError: (error) => Debug.LogError("تبدیل پول ناموفق بود: " + error)
+                        );
+                    },
+                    onGoToStoreClicked: () =>
+                    {
+                        var uiManager = FindObjectOfType<HokmUIManager>();
+                        if (uiManager != null)
+                        {
+                            uiManager.ShowWarningToast("اسکناس کافی نیست! لطفاً بعد از بازی به فروشگاه مراجعه کنید.");
+                        }
+                        ClosePanel();
+                    }
+                );
+            }
+            return;
+        }
+
+        if (cashCost > 0 && !CurrencyManager.HasEnoughCash(cashCost))
+        {
+            if (NotEnoughCurrencyManager.Instance != null)
+            {
+                NotEnoughCurrencyManager.Instance.HandleCashShortage(cashCost,
+                    onGoToStoreClicked: () =>
+                    {
+                        var uiManager = FindObjectOfType<HokmUIManager>();
+                        if (uiManager != null)
+                        {
+                            uiManager.ShowWarningToast("اسکناس کافی نیست! لطفاً بعد از بازی به فروشگاه مراجعه کنید.");
+                        }
+                        ClosePanel();
+                    }
+                );
+            }
+            return;
+        }
+
+        ProceedToThrow(itemId, targetSeat);
+    }
+
+    private void ProceedToThrow(string itemId, int targetSeat)
+    {
+        int targetPlayerIndex = ToPlayerIndex(targetSeat);
 
         ThrowableNetworkManager.BuyAndThrowItem(itemId, targetSeat,
             onSuccess: () =>
             {
-                if (throwableAnimator != null && targetPrefab != null)
-                {
-                    int myUISeatIndex = 0;
-                    throwableAnimator.PlayThrowAnimation(myUISeatIndex, targetSeat, targetPrefab, targetSound);
-                }
-
                 if (session != null)
                 {
                     session.RequestThrowItem(targetPlayerIndex, itemId);
                 }
-
                 ClosePanel();
             },
             onError: (errorMsg) =>
