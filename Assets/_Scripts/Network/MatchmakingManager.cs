@@ -198,6 +198,47 @@ public class MatchmakingManager : MonoBehaviour
         onLobbyUpdatedCallback?.Invoke(currentLobby); // آپدیت صفحه دوستانه
     }
 
+    // 🟢 این متد جدید رو اضافه کن تا جابجایی هم برای هاست و هم مهمان انجام بشه
+    public void ProcessLocalSwap(int swapType)
+    {
+        if (currentLobby == null) return;
+
+        int targetSeatA = -1;
+        int targetSeatB = -1;
+
+        if (swapType == 1) { targetSeatA = 1; targetSeatB = 2; } // فلش راست
+        else if (swapType == 2) { targetSeatA = 1; targetSeatB = 3; } // فلش چپ
+
+        if (targetSeatA != -1 && targetSeatB != -1)
+        {
+            // پیدا کردن بازیکن صندلی A
+            var playerA = currentLobby.Members.Find(m =>
+                (m.InputFlexData != null ? m.InputFlexData["Seat"].asIntDef(currentLobby.Members.IndexOf(m)) : currentLobby.Members.IndexOf(m)) == targetSeatA);
+
+            // پیدا کردن بازیکن صندلی B
+            var playerB = currentLobby.Members.Find(m =>
+                (m.InputFlexData != null ? m.InputFlexData["Seat"].asIntDef(currentLobby.Members.IndexOf(m)) : currentLobby.Members.IndexOf(m)) == targetSeatB);
+
+            // اعمال جابجایی در دیتای محلی
+            if (playerA != null)
+            {
+                if (playerA.InputFlexData == null) playerA.InputFlexData = new FlexData();
+                playerA.InputFlexData["Seat"].asInt = targetSeatB;
+            }
+
+            if (playerB != null)
+            {
+                if (playerB.InputFlexData == null) playerB.InputFlexData = new FlexData();
+                playerB.InputFlexData["Seat"].asInt = targetSeatA;
+            }
+
+            // دستور رفرش شدن گرافیک صندلی‌ها
+            UpdateUISlots(currentLobby.Members.Count);
+            onLobbyUpdatedCallback?.Invoke(currentLobby);
+        }
+    }
+
+    // متد دریافت پیام آپدیت شد تا از متد بالا استفاده کنه
     private void OnLobbyMessageReceived(TetraServer.Lobby.Member member, string message)
     {
         if (message.StartsWith("SYNC_HANDS_"))
@@ -206,13 +247,18 @@ public class MatchmakingManager : MonoBehaviour
             HokmMatchConfig.I.WinsNeeded = hands;
             FindObjectOfType<FriendlyMatchUIManager>()?.SyncHandsUI(hands);
         }
-        else if (message == "REFRESH_SEATS" || message.StartsWith("SWAP_PLAYERS_"))
+        else if (message.StartsWith("SWAP_PLAYERS_"))
+        {
+            // این کد برای مهمان‌ها اجرا می‌شود که پیام را از شبکه دریافت می‌کنند
+            int swapType = int.Parse(message.Replace("SWAP_PLAYERS_", ""));
+            ProcessLocalSwap(swapType);
+        }
+        else if (message == "REFRESH_SEATS")
         {
             UpdateUISlots(currentLobby.Members.Count);
             onLobbyUpdatedCallback?.Invoke(currentLobby);
         }
     }
-    // این متد برای همگام‌سازی زنده تیک‌ها با سرور استفاده می‌شود
 
     private void OnPlayerJoined(TetraServer.Lobby.Member member)
     {
