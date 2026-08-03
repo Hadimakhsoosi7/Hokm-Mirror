@@ -7,6 +7,7 @@ using UnityEngine.UI;
 
 public class ChatRoomUI : MonoBehaviour
 {
+    private string pendingInviteText = "";
     private readonly string[] randomGoodbyes = new string[]
     {
         "بازی خیلی خوبی بود، خسته نباشید!",
@@ -183,6 +184,8 @@ public class ChatRoomUI : MonoBehaviour
         }
 
         UpdateCurrentList(ChatRoomManager.Instance.Messages);
+
+        StartCoroutine(ApplyPendingTextRoutine());
     }
 
     private void OnCloseMatchClicked()
@@ -291,6 +294,115 @@ public class ChatRoomUI : MonoBehaviour
         if (mainChatRedDot != null)
         {
             mainChatRedDot.SetActive(hasUnreadMessages);
+        }
+    }
+
+    // 🟢 متد جدید برای ثبت دعوت‌نامه و باز کردن چت
+    public void OpenChatWithInvite(string roomCode)
+    {
+        pendingInviteText = $"[INVITE]:{roomCode}";
+
+        OpenChat();
+
+        // بررسی اتصال به چت
+        if (ChatRoomManager.Instance != null && !ChatRoomManager.Instance.IsConnected)
+        {
+            // اگر وصل نیستیم، دستور اتصال را می‌دهیم. 
+            // بعد از اتصال موفق، خود سیستم تابع OnRoomJoined را صدا می‌زند.
+            ChatRoomManager.Instance.JoinGlobalChat();
+        }
+        else
+        {
+            // اگر از قبل وصل بودیم، خودمان دستی پنل‌ها را روشن می‌کنیم و متن را می‌نویسیم
+            ShowActiveChatPanel();
+            StartCoroutine(ApplyPendingTextRoutine());
+        }
+    }
+
+    // متد کمکی برای نمایش پنل
+    private void ShowActiveChatPanel()
+    {
+        if (ChatRoomManager.Instance == null) return;
+        bool isPV = ChatRoomManager.Instance.IsPrivateChat;
+        bool isMatch = ChatRoomManager.Instance.IsMatchChat;
+
+        if (isPV && privateChatPanel != null) privateChatPanel.SetActive(true);
+        else if (isMatch)
+        {
+            if (matchChatPanel != null) matchChatPanel.SetActive(true);
+            if (matchFooterPanel != null) matchFooterPanel.SetActive(true);
+        }
+        else if (globalChatPanel != null) globalChatPanel.SetActive(true);
+    }
+
+    // 🟢 کوروتین نهایی برای تزریق بی‌نقص متن به اینپوت فیلد
+    private IEnumerator ApplyPendingTextRoutine()
+    {
+        if (string.IsNullOrEmpty(pendingInviteText)) yield break;
+
+        // دو فریم صبر می‌کنیم تا یونیتی گرافیک پنل‌ها را کاملاً لود کند
+        yield return new WaitForEndOfFrame();
+        yield return new WaitForEndOfFrame();
+
+        // پیدا کردن پنل روشن و تزریق متن (هم به UMI و هم به TMP_InputField پایه برای اطمینان ۱۰۰٪)
+        if (globalMessageInput != null && globalChatPanel != null && globalChatPanel.activeInHierarchy)
+        {
+            globalMessageInput.Text = pendingInviteText;
+            ForceTMPTextUpdate(globalMessageInput, pendingInviteText);
+        }
+        else if (privateMessageInput != null && privateChatPanel != null && privateChatPanel.activeInHierarchy)
+        {
+            privateMessageInput.Text = pendingInviteText;
+            ForceTMPTextUpdate(privateMessageInput, pendingInviteText);
+        }
+        else if (matchMessageInput != null && matchChatPanel != null && matchChatPanel.activeInHierarchy)
+        {
+            matchMessageInput.Text = pendingInviteText;
+            ForceTMPTextUpdate(matchMessageInput, pendingInviteText);
+        }
+
+        // پاک کردن حافظه تا پیام تکراری نشود
+        pendingInviteText = "";
+    }
+
+    // این متد اجازه نمی‌دهد پلاگین UMI باگ گرافیکی ایجاد کند
+    private void ForceTMPTextUpdate(MobileInputField mobileInput, string text)
+    {
+        if (mobileInput != null)
+        {
+            var tmp = mobileInput.GetComponent<TMP_InputField>();
+            if (tmp != null)
+            {
+                tmp.text = text;
+            }
+        }
+    }
+
+    public void OpenPrivateChatWithInvite(string targetAccountId, string targetUsername, Sprite targetAvatar, string roomCode)
+    {
+        pendingInviteText = $"[INVITE]:{roomCode}";
+
+        OpenPrivateChat(targetAccountId, targetUsername, targetAvatar);
+    }
+
+    public void ClearInviteText()
+    {
+        pendingInviteText = "";
+
+        if (globalMessageInput != null)
+        {
+            globalMessageInput.Text = "";
+            ForceTMPTextUpdate(globalMessageInput, "");
+        }
+        if (privateMessageInput != null)
+        {
+            privateMessageInput.Text = "";
+            ForceTMPTextUpdate(privateMessageInput, "");
+        }
+        if (matchMessageInput != null)
+        {
+            matchMessageInput.Text = "";
+            ForceTMPTextUpdate(matchMessageInput, "");
         }
     }
 }

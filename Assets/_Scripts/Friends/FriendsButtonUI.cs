@@ -6,12 +6,15 @@ namespace Hokm.UI
 {
     public class FriendsButtonUI : MonoBehaviour
     {
-        // 🟢 ساخت یک رویداد سراسری برای آپدیت دستی بج‌ها
+        // رویداد سراسری برای آپدیت دستی بج‌ها
         public static System.Action OnForceUpdateBadges;
 
+        // 🟢 متغیر جدید برای تشخیص اینکه آیا در حالت دعوت هستیم یا نه
+        public static bool IsInviteModeActive = false;
+
         [Header("References")]
-        [SerializeField] private Button firstFriendsButton;  // 🟢 دکمه اول برای باز کردن پنل
-        [SerializeField] private Button secondFriendsButton; // 🟢 دکمه دوم برای باز کردن پنل
+        [SerializeField] private Button firstFriendsButton;  // دکمه منوی اصلی (بدون دعوت)
+        [SerializeField] private Button secondFriendsButton; // دکمه داخل میز (با دعوت)
         [SerializeField] private Button closeButton;
         [SerializeField] private GameObject friendsPanel;
 
@@ -21,12 +24,13 @@ namespace Hokm.UI
 
         private void Awake()
         {
-            // 🟢 متصل کردن هر دو دکمه به یک متد واحد
+            // 🟢 دکمه اول: false می‌فرستد (دعوت خاموش)
             if (firstFriendsButton != null)
-                firstFriendsButton.onClick.AddListener(OnFriendsButtonClicked);
+                firstFriendsButton.onClick.AddListener(() => OnFriendsButtonClicked(false));
 
+            // 🟢 دکمه دوم: true می‌فرستد (دعوت روشن)
             if (secondFriendsButton != null)
-                secondFriendsButton.onClick.AddListener(OnFriendsButtonClicked);
+                secondFriendsButton.onClick.AddListener(() => OnFriendsButtonClicked(true));
 
             if (closeButton != null)
                 closeButton.onClick.AddListener(CloseFriendsPanel);
@@ -35,22 +39,28 @@ namespace Hokm.UI
         private void OnEnable()
         {
             Tetra.TetraServer.Friends.OnFriendRequest += OnNewFriendRequest;
-            // 🟢 گوش دادن به رویداد آپدیت دستی
             OnForceUpdateBadges += UpdateBadge;
-
             UpdateBadge();
         }
 
         private void OnDisable()
         {
             Tetra.TetraServer.Friends.OnFriendRequest -= OnNewFriendRequest;
-            // 🟢 قطع گوش دادن
             OnForceUpdateBadges -= UpdateBadge;
         }
 
-        private void OnFriendsButtonClicked()
+        private void OnFriendsButtonClicked(bool isInviteMode)
         {
-            // این متد حالا توسط هر دو دکمه صدا زده می‌شود
+            IsInviteModeActive = isInviteMode;
+
+            if (!isInviteMode)
+            {
+                if (ChatRoomUI.Instance != null)
+                {
+                    ChatRoomUI.Instance.ClearInviteText();
+                }
+            }
+
             if (!friendsPanel.activeSelf)
             {
                 friendsPanel.SetActive(true);

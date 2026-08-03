@@ -19,10 +19,12 @@ public class PlayerLobbySlot
 
 public class FriendlyMatchUIManager : MonoBehaviour
 {
+    public static FriendlyMatchUIManager Instance { get; private set; }
+
     [Header("Level Lock Settings")]
     public int requiredLevel = 3;
-    public GameObject lockedWarningPanel; 
-    public TMP_Text lockedTitleText; 
+    public GameObject lockedWarningPanel;
+    public TMP_Text lockedTitleText;
     public TMP_Text lockedStatusText;
 
     [Header("Network Manager Reference")]
@@ -47,8 +49,12 @@ public class FriendlyMatchUIManager : MonoBehaviour
     public Button startGameButton;
     public Button leaveRoomButton;
 
-    // 🟢 دکمه جدید اشتراک‌گذاری کد
+    // دکمه اشتراک‌گذاری کد خارج از بازی (Native Share)
     public Button shareCodeButton;
+
+    // 🟢 دکمه جدید اشتراک‌گذاری در چت داخل بازی
+    [Header("In-Game Chat Share")]
+    public Button shareToInGameChatButton;
 
     [Header("Game Settings (Host Only)")]
     public Toggle toggle3Hands;
@@ -77,8 +83,25 @@ public class FriendlyMatchUIManager : MonoBehaviour
     public GameObject goldenPathPanel;
 
     private string lastActiveRoomCode = "";
-    private bool isHostActiveRoom = false; 
+    private bool isHostActiveRoom = false;
     private Entity friendlyMatchEntity;
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+        Instance = this;
+    }
+
+    public void JoinFromInvite(string code)
+    {
+        if (ChatRoomUI.Instance != null)
+            ChatRoomUI.Instance.CloseChatUI();
+
+        OpenFriendlyMenu();
+
+        if (joinCodeInput != null) joinCodeInput.text = code;
+        OnJoinClicked();
+    }
 
     private void Start()
     {
@@ -94,9 +117,13 @@ public class FriendlyMatchUIManager : MonoBehaviour
         leaveRoomButton.onClick.AddListener(OnLeaveClicked);
         startGameButton.onClick.AddListener(OnStartGameClicked);
 
-        // 🟢 وصل کردن دکمه اشتراک‌گذاری
+        // دکمه دعوت خارج از بازی
         if (shareCodeButton != null)
             shareCodeButton.onClick.AddListener(OnShareClicked);
+
+        // 🟢 وصل کردن دکمه دعوت داخل بازی به متد مربوطه
+        if (shareToInGameChatButton != null)
+            shareToInGameChatButton.onClick.AddListener(OnShareToInGameChatClicked);
 
         if (resumeRoomButton != null)
             resumeRoomButton.onClick.AddListener(OnResumeRoomClicked);
@@ -114,24 +141,43 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
         if (swapButtonRight != null) swapButtonRight.onClick.AddListener(() => OnSwapClicked(1));
         if (swapButtonLeft != null) swapButtonLeft.onClick.AddListener(() => OnSwapClicked(2));
+
+        if (swapButtonRight != null) swapButtonRight.gameObject.SetActive(false);
+        if (swapButtonLeft != null) swapButtonLeft.gameObject.SetActive(false);
     }
 
-    // 🟢 متد جدید برای باز کردن منوی Share گوشی
+    // 🟢 متد جدید برای دکمه دعوت داخل چت بازی
+    private void OnShareToInGameChatClicked()
+    {
+        string currentCode = roomCodeDisplay.text;
+
+        // اگر هنوز کدی نداریم کاری نکن
+        if (string.IsNullOrEmpty(currentCode)) return;
+
+        // فراخوانی متدی که در ChatRoomUI نوشتیم تا چت را باز کند و متن را جایگذاری کند
+        if (ChatRoomUI.Instance != null)
+        {
+            ChatRoomUI.Instance.OpenChatWithInvite(currentCode);
+        }
+        else
+        {
+            Debug.LogWarning("ChatRoomUI Instance is null! مطمئن شوید سیستم چت در صحنه وجود دارد.");
+        }
+    }
+
+    // این همون متد قبلی برای دعوت خارج از بازیه که تغییرش ندادیم
     private void OnShareClicked()
     {
         string currentCode = roomCodeDisplay.text;
 
-        // اگر هنوز کدی نداریم، کاری انجام نده
         if (string.IsNullOrEmpty(currentCode)) return;
 
-        // متن جذاب، داینامیک و همراه با ایموجی برای دعوت دوستان
         string shareMessage = $"🎮 سلام! بیا تو میز من با هم یه دست حکم مشتی بزنیم! 🃏\n\n" +
                               $"✨ کد میز دوستانه من: {currentCode}\n\n" +
                               $"منتظرتم، زود بیا! 🏃‍♂️\n\n" +
                               $"📥 دانلود «حکم باز» از بازار:\nhttps://cafebazaar.ir/app/Com.awringames.Hokmbaz\n\n" +
                               $"📥 دانلود «حکم باز» از مایکت:\nhhttps://myket.ir/app/Com.awringames.Hokmbaz";
 
-        // فراخوانی NativeShare
         new NativeShare()
             .SetSubject("دعوت به بازی حکم باز 🃏")
             .SetText(shareMessage)
@@ -142,10 +188,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
     {
         if (!isHostActiveRoom || networkManager == null) return;
 
-        // ۱. ارسال پیام به سرور و بقیه بازیکن‌ها
         networkManager.SendLobbyMessage("SWAP_PLAYERS_" + swapType);
-
-        // ۲. 🟢 انجام آنی عملیات جابجایی روی گوشی خود هاست (چون فرستنده پیام خودش را دریافت نمی‌کند!)
         networkManager.ProcessLocalSwap(swapType);
     }
 
@@ -159,33 +202,6 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
     public void OpenFriendlyMenu()
     {
-        // 🟢 ۱. بررسی سطح بازیکن قبل از هر کاری
-        if (ProgressManager.CurrentLevel < requiredLevel)
-        {
-            if (lockedWarningPanel != null)
-            {
-                lockedWarningPanel.SetActive(true);
-
-                if (lockedTitleText != null)
-                    lockedTitleText.text = "نیازمند سطح بیشتر";
-
-                if (lockedStatusText != null)
-                    lockedStatusText.text = $"بخش بازی دوستانه در سطح {requiredLevel} باز می‌شود.";
-
-                AutoPanelAnimator animator = lockedWarningPanel.GetComponent<AutoPanelAnimator>();
-                if (animator != null)
-                {
-                    animator.animType = AutoPanelAnimator.AnimType.PopBounce;
-                }
-            }
-            else
-            {
-                Debug.LogWarning("پنل اخطار سطح (LockedWarningPanel) به UIManager متصل نشده است!");
-            }
-
-            return; 
-        }
-
         if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
 
         ShowPanel(createJoinPanel);
@@ -211,13 +227,11 @@ public class FriendlyMatchUIManager : MonoBehaviour
                 {
                     lastActiveRoomCode = (string)json["roomCode"];
 
-                    // گرفتن وضعیت هاست از دیتای قبلی
                     if (json["isHost"] != null)
                         isHostActiveRoom = (bool)json["isHost"];
 
                     if (!string.IsNullOrEmpty(lastActiveRoomCode))
                     {
-                        // 🟢 جدید: بررسی می‌کنیم که آیا این میز هنوز توی سرور وجود داره یا استارت خورده و پاک شده؟
                         friendlyMatchEntity.RPC("ValidateRoomCode", (valCallback) =>
                         {
                             if (valCallback.Success)
@@ -225,14 +239,11 @@ public class FriendlyMatchUIManager : MonoBehaviour
                                 JObject valJson = JObject.Parse(valCallback.Value);
                                 if ((bool)valJson["success"])
                                 {
-                                    // میز هنوز باز و معتبره
                                     if (resumeRoomPanel != null) resumeRoomPanel.SetActive(true);
                                     if (resumeRoomCodeText != null) resumeRoomCodeText.text = "کد میز: " + lastActiveRoomCode;
                                 }
                                 else
                                 {
-                                    // میز توی سرور پاک شده (بازی قبلاً استارت خورده بوده)
-                                    // پس حافظه لوکال سرور این کاربر رو هم پاک می‌کنیم
                                     friendlyMatchEntity.RPC("ClearActiveRoomCode");
                                     lastActiveRoomCode = "";
                                     isHostActiveRoom = false;
@@ -264,15 +275,38 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
     private void OnCreateClicked()
     {
+        if (ProgressManager.CurrentLevel < requiredLevel)
+        {
+            if (lockedWarningPanel != null)
+            {
+                lockedWarningPanel.SetActive(true);
+
+                if (lockedTitleText != null)
+                    lockedTitleText.text = "نیازمند سطح بیشتر";
+
+                if (lockedStatusText != null)
+                    lockedStatusText.text = $"ساخت میز دوستانه در سطح {requiredLevel} باز می ‌شود.";
+
+                AutoPanelAnimator animator = lockedWarningPanel.GetComponent<AutoPanelAnimator>();
+                if (animator != null)
+                {
+                    animator.animType = AutoPanelAnimator.AnimType.PopBounce;
+                }
+            }
+            else
+            {
+                Debug.LogWarning("پنل اخطار سطح (LockedWarningPanel) به UIManager متصل نشده است!");
+            }
+
+            return;
+        }
+
         int handsCount = 5;
         if (toggle3Hands != null && toggle3Hands.isOn) handsCount = 3;
         if (toggle7Hands != null && toggle7Hands.isOn) handsCount = 7;
 
         startGameButton.gameObject.SetActive(true);
         SetTogglesInteractable(true);
-
-        if (swapButtonRight != null) swapButtonRight.gameObject.SetActive(true);
-        if (swapButtonLeft != null) swapButtonLeft.gameObject.SetActive(true);
 
         InitEntity();
         if (friendlyMatchEntity != null)
@@ -349,7 +383,6 @@ public class FriendlyMatchUIManager : MonoBehaviour
                     startGameButton.gameObject.SetActive(false);
                     SetTogglesInteractable(false);
 
-                    // --- مخفی کردن دکمه‌های جابجایی برای مهمان ---
                     if (swapButtonRight != null) swapButtonRight.gameObject.SetActive(false);
                     if (swapButtonLeft != null) swapButtonLeft.gameObject.SetActive(false);
 
@@ -401,10 +434,6 @@ public class FriendlyMatchUIManager : MonoBehaviour
                     startGameButton.gameObject.SetActive(isHostActiveRoom);
                     SetTogglesInteractable(isHostActiveRoom);
 
-                    // --- نمایش یا مخفی کردن دکمه‌های جابجایی بر اساس وضعیت کاربر ---
-                    if (swapButtonRight != null) swapButtonRight.gameObject.SetActive(isHostActiveRoom);
-                    if (swapButtonLeft != null) swapButtonLeft.gameObject.SetActive(isHostActiveRoom);
-
                     int serverHands = 5;
                     if (json["handsCount"] != null)
                     {
@@ -438,7 +467,6 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
     private void OnLeaveClicked()
     {
-        // ۱. توقف سرچ در شبکه (داخل try-catch تا اگر ارور داد بقیه کدها متوقف نشوند)
         try
         {
             if (networkManager != null) networkManager.CancelMatchmaking();
@@ -448,10 +476,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
             Debug.LogWarning("Network cancel skipped: " + e.Message);
         }
 
-        // ۲. از بین بردن میز در سرور و پاک کردن دیتای لوکال
         ClearActiveRoom();
-
-        // ۳. بستن پنل‌های بازی دوستانه (حالا ۱۰۰٪ اجرا می‌شود)
         CloseFriendlyMenu();
     }
 
@@ -552,15 +577,12 @@ public class FriendlyMatchUIManager : MonoBehaviour
             var member = members[i];
             var info = member.AccountInfo;
 
-            int seat = i; // پیش‌فرض همون ایندکس لیست است (۰، ۱، ۲، ۳)
+            int seat = i;
 
-            // --- این بخش ایمن جایگزین کدهای کامنت شده شما می‌شود ---
             try
             {
                 if (member.InputFlexData != null)
                 {
-                    // با دستور asIntDef، اگر متغیر Seat در سرور هنوز ساخته نشده باشه یا نال باشه،
-                    // ارور نمی‌ده و همون مقدار i رو برمی‌گردونه.
                     int tempSeat = member.InputFlexData["Seat"].asIntDef(i);
 
                     if (tempSeat >= 0 && tempSeat <= 3)
@@ -572,9 +594,8 @@ public class FriendlyMatchUIManager : MonoBehaviour
             catch (System.Exception ex)
             {
                 Debug.LogWarning("خطا در خواندن جایگاه صندلی بازیکن: " + ex.Message);
-                seat = i; // در صورت بروز هر مشکلی، بازیکن در جای امن خودش می‌نشیند
+                seat = i;
             }
-            // -------------------------------------------------------
 
             playerSlots[seat].slotRoot.SetActive(true);
             string pName = info?.Nickname ?? "بازیکن";

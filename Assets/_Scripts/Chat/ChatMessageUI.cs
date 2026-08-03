@@ -17,6 +17,10 @@ public class ChatMessageUI : EnhancedScrollerCellView
     [SerializeField] private Image avatarImage;
     [SerializeField] private RectTransform bubbleRect;
 
+    [Header("Invite Feature")]
+    [SerializeField] private Button joinInviteButton; 
+    [SerializeField] private GameObject inviteIcon;
+
     [Header("Alignment")]
     [SerializeField] private RectTransform avatarContainer;
     [SerializeField] private RectTransform bubbleContainer;
@@ -29,6 +33,7 @@ public class ChatMessageUI : EnhancedScrollerCellView
 
     [SerializeField] private Color normalColor = new Color(1f, 1f, 1f, 0.05f);
     [SerializeField] private Color myMessageColor = new Color(0.2f, 0.6f, 1f, 0.15f);
+    [SerializeField] private Color inviteColor = new Color(1f, 0.8f, 0.2f, 0.2f);
 
     private TetraServer.ChatRoom.Message message;
     private RectTransform rectTransform;
@@ -50,9 +55,16 @@ public class ChatMessageUI : EnhancedScrollerCellView
         if (msg == null || msg.User == null) return;
 
         message = msg;
-
         bool isSameIndex = (currentDataIndex == dataIndex && dataIndex != -1);
         currentDataIndex = dataIndex;
+
+        bool isInvite = !string.IsNullOrEmpty(msg.Body) && msg.Body.StartsWith("[INVITE]:");
+        string inviteCode = "";
+
+        if (isInvite)
+        {
+            inviteCode = msg.Body.Replace("[INVITE]:", "");
+        }
 
         if (usernameText != null)
         {
@@ -62,8 +74,40 @@ public class ChatMessageUI : EnhancedScrollerCellView
 
         if (messageText != null)
         {
-            messageText.text = msg.Body ?? "";
+            //بیا تو میز من با هم بازی کنیم! (کد: {inviteCode})
+            messageText.text = isInvite ? $"" : (msg.Body ?? "");
             messageText.alignment = isMyMessage ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
+        }
+
+        if (joinInviteButton != null)
+        {
+            if (isInvite)
+            {
+                joinInviteButton.gameObject.SetActive(true);
+                joinInviteButton.onClick.RemoveAllListeners();
+
+                if (!isMyMessage)
+                {
+                    joinInviteButton.interactable = true;
+                    joinInviteButton.onClick.AddListener(() => {
+                        if (FriendlyMatchUIManager.Instance != null)
+                            FriendlyMatchUIManager.Instance.JoinFromInvite(inviteCode);
+                    });
+                }
+                else
+                {
+                    joinInviteButton.interactable = false;
+                }
+            }
+            else
+            {
+                joinInviteButton.gameObject.SetActive(false);
+            }
+        }
+
+        if (inviteIcon != null)
+        {
+            inviteIcon.SetActive(isInvite);
         }
 
         if (timeText != null)
@@ -74,7 +118,7 @@ public class ChatMessageUI : EnhancedScrollerCellView
 
         if (bubbleRect != null && bubbleRect.TryGetComponent<Image>(out var bgImage))
         {
-            bgImage.color = isMyMessage ? myMessageColor : normalColor;
+            bgImage.color = isInvite ? inviteColor : (isMyMessage ? myMessageColor : normalColor);
         }
 
         if (avatarImage != null)
@@ -94,7 +138,7 @@ public class ChatMessageUI : EnhancedScrollerCellView
         {
             messageClickButton.onClick.RemoveAllListeners();
 
-            if (!isMyMessage)
+            if (!isMyMessage && !isInvite)
             {
                 messageClickButton.enabled = true;
                 messageClickButton.onClick.AddListener(OnMessageClicked);
