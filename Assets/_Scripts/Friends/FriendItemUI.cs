@@ -16,9 +16,10 @@ namespace Hokm.UI
         [SerializeField] private Button removeButton;
         [SerializeField] private Button chatButton;
 
-        // 🟢 این دکمه جایگزین ProfileButton شد. این کامپوننت رو به دکمه‌ای که می‌خوای باهاش پروفایل باز بشه متصل کن
-        [SerializeField] private Button openProfileButton;
+        // 🟢 دکمه جدید برای دعوت مستقیم به بازی دوستانه
+        [SerializeField] private Button inviteButton;
 
+        [SerializeField] private Button openProfileButton;
         [SerializeField] private AvatarDatabase avatarDatabase;
 
         [Header("Notification")]
@@ -36,9 +37,11 @@ namespace Hokm.UI
             if (chatButton != null)
                 chatButton.onClick.AddListener(OnChatClicked);
 
-            // 🟢 اضافه کردن لیسنر برای باز کردن پروفایل
             if (openProfileButton != null)
                 openProfileButton.onClick.AddListener(OnProfileClicked);
+
+            if (inviteButton != null)
+                inviteButton.onClick.AddListener(OnInviteClicked);
         }
 
         private void Start()
@@ -46,6 +49,14 @@ namespace Hokm.UI
             if (ChatRoomManager.Instance != null)
             {
                 ChatRoomManager.Instance.OnUnreadPrivateMessage += HandleUnreadMessage;
+            }
+        }
+
+        private void OnEnable()
+        {
+            if (inviteButton != null)
+            {
+                inviteButton.gameObject.SetActive(FriendsButtonUI.IsInviteModeActive);
             }
         }
 
@@ -66,15 +77,54 @@ namespace Hokm.UI
             }
         }
 
-        // 🟢 متد جدید برای باز کردن پروفایل
         private void OnProfileClicked()
         {
             if (friend == null || string.IsNullOrEmpty(friend.Info.AccountId)) return;
 
             if (ProfilePanelUI.Instance != null)
             {
-                // فراخوانی مستقیم سیستم شبکه‌ای جدید برای دریافت و نمایش پروفایل کامل
                 ProfilePanelUI.Instance.OpenProfileFromNetwork(friend.Info.AccountId);
+            }
+        }
+
+        // 🟢 متد جدید که وقتی کاربر روی دکمه دعوت دوست کلیک می‌کند اجرا می‌شود
+        private void OnInviteClicked()
+        {
+            if (friend == null) return;
+
+            // ۱. گرفتن کد میز فعلی از منیجر بازی دوستانه
+            string roomCode = "";
+            if (FriendlyMatchUIManager.Instance != null && FriendlyMatchUIManager.Instance.roomCodeDisplay != null)
+            {
+                roomCode = FriendlyMatchUIManager.Instance.roomCodeDisplay.text;
+            }
+
+            // ۲. بررسی اینکه آیا واقعا میزی ساخته شده یا خیر
+            if (string.IsNullOrEmpty(roomCode))
+            {
+                Debug.LogWarning("برای دعوت کردن این شخص، ابتدا باید یک میز دوستانه بسازید!");
+                // اگر سیستم Toast پیام دارید می‌توانید اینجا به کاربر خطا نشان دهید
+                return;
+            }
+
+            // ۳. خاموش کردن نقطه قرمز نوتیفیکیشن
+            if (unreadDotIndicator != null)
+                unreadDotIndicator.SetActive(false);
+
+            if (ChatRoomManager.Instance != null)
+                ChatRoomManager.Instance.MarkAsRead(friend.Info.AccountId);
+
+            Sprite avatarSprite = avatarImage != null ? avatarImage.sprite : null;
+
+            // ۴. فراخوانی متد جدید برای باز کردن PV به همراه دعوت‌نامه!
+            if (ChatRoomUI.Instance != null)
+            {
+                ChatRoomUI.Instance.OpenPrivateChatWithInvite(
+                    friend.Info.AccountId,
+                    friend.Info.Nickname,
+                    avatarSprite,
+                    roomCode
+                );
             }
         }
 
@@ -116,6 +166,11 @@ namespace Hokm.UI
             {
                 bool hasUnread = ChatRoomManager.Instance.UnreadSenders.Contains(friend.Info.AccountId);
                 unreadDotIndicator.SetActive(hasUnread);
+            }
+
+            if (inviteButton != null)
+            {
+                inviteButton.gameObject.SetActive(FriendsButtonUI.IsInviteModeActive);
             }
         }
 
