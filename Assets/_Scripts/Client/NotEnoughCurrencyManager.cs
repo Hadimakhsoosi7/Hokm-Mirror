@@ -92,7 +92,7 @@ public class NotEnoughCurrencyManager : MonoBehaviour
     private void ShowPayWithCashPanel(int requiredCash, int coinShortage, Action<int> onConfirm)
     {
         if (coinShortageText != null)
-            coinShortageText.text = $"{coinShortage} سکه؟";
+            coinShortageText.text = $"{coinShortage} سکه کم داری!";
 
         if (cashCostText != null)
             cashCostText.text = requiredCash.ToString();
