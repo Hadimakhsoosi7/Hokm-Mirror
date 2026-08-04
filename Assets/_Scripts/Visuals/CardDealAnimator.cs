@@ -346,12 +346,11 @@ public class CardDealAnimator : MonoBehaviour
         {
             interaction.SetPlayable(false);
             interaction.Deselect();
-            if (!isCatchingUp)
-            {
-                interaction.AnimateToTable(slot.position, slot.eulerAngles.z, 0.3f, () => Destroy(interaction));
-                goto SkipStandardTween;
-            }
+
+            // فورا کامپوننت را پاک می‌کنیم تا با انیمیشن استاندارد تداخل نکند
             Destroy(interaction);
+
+            // کدهای مربوط به interaction.AnimateToTable و goto SkipStandardTween را کاملا پاک کنید!
         }
 
         if (isCatchingUp)
@@ -387,14 +386,14 @@ public class CardDealAnimator : MonoBehaviour
     private void HandleCardPlayed(CardInteraction interaction)
     {
         if (interaction?.CardView?.Card == null) return;
-
         Card card = interaction.CardView.Card;
-        PlayCardVisualCore(_localPlayerIndex, card, false, 0, false);
-        UpdatePlayableState(_localPlayerIndex, null, false);
+
         FindObjectOfType<HokmGameSession>()?.RequestPlayCard(card.Id);
+
+        UpdatePlayableState(_localPlayerIndex, null, false);
     }
 
-    public void ApplyLocalCutImpact(Card card, int cutLevel, bool isCatchingUp = false)
+    /*public void ApplyLocalCutImpact(Card card, int cutLevel, bool isCatchingUp = false)
     {
         if (cutLevel <= 0 || isCatchingUp) return;
 
@@ -407,7 +406,7 @@ public class CardDealAnimator : MonoBehaviour
         }
 
         UIShakeTest.Instance?.PlayShake(cutLevel == 1 ? 1.0f : (cutLevel == 2 ? 1.5f : 2.0f));
-    }
+    }*/
 
     #endregion
 

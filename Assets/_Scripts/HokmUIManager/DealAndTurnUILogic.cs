@@ -162,11 +162,12 @@ public class DealAndTurnUILogic
         if (ui.dealAnimator != null)
         {
             if (!isLocal)
+            {
                 ui.dealAnimator.PlayRemoteCard(playerIndex, card, true, cutLevel, session.IsCatchingUp);
+            }
             else
             {
                 ui.dealAnimator.ForcePlayLocalCardVisual(card, session.IsCatchingUp);
-                ui.dealAnimator.ApplyLocalCutImpact(card, cutLevel, session.IsCatchingUp);
             }
         }
     }
