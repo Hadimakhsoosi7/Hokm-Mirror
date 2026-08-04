@@ -295,7 +295,7 @@ public class CardInteraction : MonoBehaviour,
         if (_currentSelected == this)
             _currentSelected = null;
 
-        LeanTween.cancel(gameObject);
+        //LeanTween.cancel(gameObject);
     }
 
     public static void DeselectCurrent()
