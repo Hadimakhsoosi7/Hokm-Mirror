@@ -55,21 +55,20 @@ public partial class HokmGameSession
                         }
                     }
 
+                    int localCutLevel = 0;
                     if (isOverCutLocal)
                     {
-                        int localCutLevel = validCutsInCurrentTrick + 1;
-                        float cardTravelTime = 0.3f; 
-                        LeanTween.delayedCall(gameObject, cardTravelTime, () =>
-                        {
-                            HokmAudioManager.Instance?.PlayCardCut(localCutLevel);
-                            FindObjectOfType<CardDealAnimator>()?.ApplyLocalCutImpact(randomCard, localCutLevel);
-                            FindObjectOfType<HokmUIManager>()?.PlayCutEffectForPlayer(MyPlayerIndex);
-                        });
+                        localCutLevel = validCutsInCurrentTrick + 1;
+                        HokmAudioManager.Instance?.PlayCardCut(localCutLevel);
+                        FindObjectOfType<HokmUIManager>()?.PlayCutEffectForPlayer(MyPlayerIndex);
                     }
                     else
                     {
                         HokmAudioManager.Instance?.PlayCardPlay();
                     }
+
+                    // فورا انیمیشن پرتاب کارت اتوماتیک را روی میز کاربر پخش می‌کنیم
+                    FindObjectOfType<CardDealAnimator>()?.PlayRemoteCard(MyPlayerIndex, randomCard, false, localCutLevel, false);
 
                     NetCall("Net_PlayCard", MyPlayerIndex, randomCard.Id);
                 }

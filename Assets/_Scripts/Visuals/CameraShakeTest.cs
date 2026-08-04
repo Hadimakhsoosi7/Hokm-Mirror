@@ -18,11 +18,11 @@ public enum ShakeStyle
 
 public class UIShakeTest : MonoBehaviour
 {
-    public static UIShakeTest Instance { get; private set; } // 👈 الگوی سینگلتون برای دسترسی آسان
+    public static UIShakeTest Instance { get; private set; } // 👈 الگوی سینگلتون
 
     [Header("References")]
-    [Tooltip("آبجکت میز بازی یا همان Container که درست کردی را اینجا بنداز")]
-    public RectTransform targetUI;
+    [Tooltip("آبجکت‌هایی که می‌خواهید بلرزند (مثل میز، بک‌گراند و...) را اینجا بندازید")]
+    public RectTransform[] targetUIs; // 🔴 تبدیل به آرایه شد
     public Button testButton;
 
     [Header("Style Select")]
@@ -39,7 +39,6 @@ public class UIShakeTest : MonoBehaviour
 
     private void Awake()
     {
-        // مقداردهی سینگلتون
         if (Instance != null && Instance != this)
         {
             Destroy(this.gameObject);
@@ -58,16 +57,15 @@ public class UIShakeTest : MonoBehaviour
         }
     }
 
-    // متد فراخوانی بدون آرگومان (برای دکمه تست)
     public void TriggerShake()
     {
-        PlayShake(1.0f); // ضریب پیش‌فرض
+        PlayShake(1.0f);
     }
 
-    // 🔴 متد جدید برای فراخوانی از سمت بازی با قابلیت تنظیم شدت (Multiplier) 🔴
     public void PlayShake(float intensityMultiplier = 1.0f)
     {
-        if (targetUI == null) return;
+        // بررسی اینکه آیا آرایه خالی است یا نه
+        if (targetUIs == null || targetUIs.Length == 0) return;
 
         if (shakeCoroutine != null) StopCoroutine(shakeCoroutine);
         shakeCoroutine = StartCoroutine(ShakeRoutine(intensityMultiplier));
@@ -75,12 +73,20 @@ public class UIShakeTest : MonoBehaviour
 
     private IEnumerator ShakeRoutine(float intensityMultiplier)
     {
-        Vector3 originalPos = targetUI.localPosition;
-        Quaternion originalRot = targetUI.localRotation;
+        // 🔴 ساخت آرایه برای ذخیره پوزیشن و روتیشن اولیه تک‌تک آبجکت‌ها
+        Vector3[] originalPositions = new Vector3[targetUIs.Length];
+        Quaternion[] originalRotations = new Quaternion[targetUIs.Length];
+
+        for (int i = 0; i < targetUIs.Length; i++)
+        {
+            if (targetUIs[i] != null)
+            {
+                originalPositions[i] = targetUIs[i].localPosition;
+                originalRotations[i] = targetUIs[i].localRotation;
+            }
+        }
 
         float elapsed = 0f;
-
-        // اعمال ضریب روی مقدار اصلی Magnitude
         float currentMagnitude = magnitude * intensityMultiplier;
 
         while (elapsed < duration)
@@ -92,66 +98,72 @@ public class UIShakeTest : MonoBehaviour
             float y = 0f;
             float zRot = 0f;
 
+            // محاسبه لرزش (مثل قبل)
             switch (shakeStyle)
             {
                 case ShakeStyle.StandardRandom:
                     x = Random.Range(-1f, 1f) * currentMagnitude;
                     y = Random.Range(-1f, 1f) * currentMagnitude;
                     break;
-
                 case ShakeStyle.HorizontalOnly:
                     x = Mathf.Sign(Random.Range(-1f, 1f)) * currentMagnitude * damper;
                     break;
-
                 case ShakeStyle.VerticalSlam:
                     y = Mathf.Sign(Random.Range(-1f, 1f)) * currentMagnitude * damper;
                     break;
-
                 case ShakeStyle.ExplosiveDecay:
                     float explosiveDamper = Mathf.Pow(1f - percentComplete, 2f);
                     x = Random.Range(-1f, 1f) * currentMagnitude * explosiveDamper;
                     y = Random.Range(-1f, 1f) * currentMagnitude * explosiveDamper;
                     break;
-
                 case ShakeStyle.SmoothSineWave:
                     x = Mathf.Sin(elapsed * speed) * currentMagnitude * damper;
                     y = Mathf.Cos(elapsed * speed) * (currentMagnitude * 0.5f) * damper;
                     break;
-
                 case ShakeStyle.SharpDiagonal:
                     float diag = Random.Range(-1f, 1f) * currentMagnitude * damper;
                     x = diag;
                     y = diag;
                     break;
-
                 case ShakeStyle.RotationalWiggle:
                     zRot = Mathf.Sin(elapsed * speed) * (currentMagnitude * 0.5f) * damper;
                     break;
-
                 case ShakeStyle.OrbitalCircle:
                     x = Mathf.Sin(elapsed * speed) * currentMagnitude;
                     y = Mathf.Cos(elapsed * speed) * currentMagnitude;
                     break;
-
                 case ShakeStyle.DoubleThump:
                     float thumpWave = Mathf.Sin(elapsed * speed);
                     y = -Mathf.Abs(thumpWave) * currentMagnitude * damper;
                     break;
-
                 case ShakeStyle.JerkAndReturn:
                     x = Mathf.Lerp(currentMagnitude, 0f, percentComplete);
                     y = Mathf.Sin(elapsed * speed) * (currentMagnitude * 0.3f) * damper;
                     break;
             }
 
-            targetUI.localPosition = new Vector3(originalPos.x + x, originalPos.y + y, originalPos.z);
-            targetUI.localRotation = originalRot * Quaternion.Euler(0f, 0f, zRot);
+            // 🔴 اعمال لرزش به تک‌تک آبجکت‌های داخل آرایه
+            for (int i = 0; i < targetUIs.Length; i++)
+            {
+                if (targetUIs[i] != null)
+                {
+                    targetUIs[i].localPosition = new Vector3(originalPositions[i].x + x, originalPositions[i].y + y, originalPositions[i].z);
+                    targetUIs[i].localRotation = originalRotations[i] * Quaternion.Euler(0f, 0f, zRot);
+                }
+            }
 
             elapsed += Time.deltaTime;
             yield return null;
         }
 
-        targetUI.localPosition = originalPos;
-        targetUI.localRotation = originalRot;
+        // 🔴 برگرداندن تک‌تک آبجکت‌ها به جایگاه و چرخش دقیق اولیه‌شان
+        for (int i = 0; i < targetUIs.Length; i++)
+        {
+            if (targetUIs[i] != null)
+            {
+                targetUIs[i].localPosition = originalPositions[i];
+                targetUIs[i].localRotation = originalRotations[i];
+            }
+        }
     }
 }

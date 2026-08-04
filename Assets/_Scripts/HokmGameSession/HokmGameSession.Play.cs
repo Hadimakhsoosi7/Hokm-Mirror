@@ -34,6 +34,7 @@ public partial class HokmGameSession
 
         isActionPending = true;
 
+        // محاسبه اینکه آیا برش است یا نه
         bool isOverCutLocal = false;
         if (currentTrick.LeadSuit.HasValue && currentTrick.LeadSuit.Value != trumpSuit)
         {
@@ -41,34 +42,29 @@ public partial class HokmGameSession
             {
                 Card currentWinningCard = currentTrick.GetCurrentWinningCard();
                 if (currentWinningCard != null && currentWinningCard.Suit != trumpSuit)
-                {
                     isOverCutLocal = true;
-                }
                 else if (currentWinningCard != null && currentWinningCard.Suit == trumpSuit && card.Rank > currentWinningCard.Rank)
-                {
                     isOverCutLocal = true;
-                }
             }
         }
 
+        // پخش صدا و افکت فوری بر اساس نوع بازی
+        int localCutLevel = 0;
         if (isOverCutLocal)
         {
-            int localCutLevel = validCutsInCurrentTrick + 1;
-
-            float cardTravelTime = 0.3f;
-
-            LeanTween.delayedCall(gameObject, cardTravelTime, () =>
-            {
-                HokmAudioManager.Instance?.PlayCardCut(localCutLevel);
-                FindObjectOfType<CardDealAnimator>()?.ApplyLocalCutImpact(card, localCutLevel);
-                FindObjectOfType<HokmUIManager>()?.PlayCutEffectForPlayer(MyPlayerIndex);
-            });
+            localCutLevel = validCutsInCurrentTrick + 1;
+            HokmAudioManager.Instance?.PlayCardCut(localCutLevel);
+            FindObjectOfType<HokmUIManager>()?.PlayCutEffectForPlayer(MyPlayerIndex);
         }
         else
         {
             HokmAudioManager.Instance?.PlayCardPlay();
         }
 
+        // === مهمترین بخش: انیمیشن را فوراً با دیتای صحیح روی کلاینت اجرا می‌کنیم ===
+        FindObjectOfType<CardDealAnimator>()?.PlayRemoteCard(MyPlayerIndex, card, false, localCutLevel, false);
+
+        // ارسال پکِت به سرور تترا
         NetCall("Net_PlayCard", MyPlayerIndex, cardId);
     }
 
