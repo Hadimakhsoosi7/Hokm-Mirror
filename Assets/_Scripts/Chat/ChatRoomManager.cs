@@ -247,7 +247,11 @@ public class ChatRoomManager : MonoBehaviour
 
         lastSendTime = Time.time;
 
-        CurrentRoom.SendMessage(message, (result) =>
+        bool isPremium = TetraServer.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) == 1;
+
+        string messageType = isPremium ? "golden" : "normal";
+
+        CurrentRoom.SendMessage(messageType, message, (result) =>
         {
             if (result.Success && IsPrivateChat)
             {
