@@ -11,6 +11,7 @@ public class ChatMessageUI : EnhancedScrollerCellView
 {
     [Header("Message Info")]
     [SerializeField] private TextMeshProUGUI usernameText;
+    [SerializeField] private GoldenPlayerName goldenNameEffect;
     [SerializeField] private TextMeshProUGUI messageText;
     [SerializeField] private TextMeshProUGUI timeText;
     [SerializeField] private Button messageClickButton;
@@ -70,11 +71,22 @@ public class ChatMessageUI : EnhancedScrollerCellView
         {
             usernameText.text = msg.User.Nickname ?? "Unknown";
             usernameText.alignment = isMyMessage ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
+
+            bool isPremiumMsg = !string.IsNullOrEmpty(msg.Type) && msg.Type == "golden";
+
+            if (goldenNameEffect != null)
+            {
+                goldenNameEffect.SetGoldenStatus(isPremiumMsg);
+            }
+            else
+            {
+                var fallbackEffect = usernameText.GetComponent<GoldenPlayerName>();
+                if (fallbackEffect != null) fallbackEffect.SetGoldenStatus(isPremiumMsg);
+            }
         }
 
         if (messageText != null)
         {
-            //بیا تو میز من با هم بازی کنیم! (کد: {inviteCode})
             messageText.text = isInvite ? $"" : (msg.Body ?? "");
             messageText.alignment = isMyMessage ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
         }
