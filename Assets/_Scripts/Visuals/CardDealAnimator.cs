@@ -347,10 +347,7 @@ public class CardDealAnimator : MonoBehaviour
             interaction.SetPlayable(false);
             interaction.Deselect();
 
-            // فورا کامپوننت را پاک می‌کنیم تا با انیمیشن استاندارد تداخل نکند
             Destroy(interaction);
-
-            // کدهای مربوط به interaction.AnimateToTable و goto SkipStandardTween را کاملا پاک کنید!
         }
 
         if (isCatchingUp)
@@ -360,27 +357,78 @@ public class CardDealAnimator : MonoBehaviour
         }
         else
         {
-            float moveDur = cutLevel > 0 ? (cutLevel == 1 ? 0.2f : 0.15f) : 0.3f;
-            LeanTween.move(cardObj, slot.position, moveDur).setEaseOutQuad();
-            LeanTween.rotateZ(cardObj, slot.eulerAngles.z, moveDur).setEaseOutQuad();
-
             if (cutLevel == 0)
             {
-                LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutQuad();
+                // حالت عادی: حرکت نرم و استاندارد
+                float moveDur = 0.3f;
+                LeanTween.move(cardObj, slot.position, moveDur).setEaseOutCubic();
+                LeanTween.rotateZ(cardObj, slot.eulerAngles.z, moveDur).setEaseOutCubic();
+                LeanTween.scale(cardObj, Vector3.one, moveDur).setEaseOutCubic();
             }
             else
             {
-                float targetScale = cutLevel == 1 ? 1.3f : 1.5f;
-                LeanTween.scale(cardObj, Vector3.one * targetScale, 0.1f).setEaseOutQuad().setDelay(moveDur).setOnComplete(() =>
+                // حالت برش (Cut): حس وزن، ارتفاع گرفتن و کوبیده شدن روی میز
+                float liftDuration = 0.15f; // زمان بالا آمدن کارت
+                float slamDuration = 0.1f;  // زمان کوبیده شدن (بسیار سریع)
+
+                // بر اساس سطح برش، کارت رو بزرگتر می‌کنیم تا حس خطر بیشتری بده
+                float targetScale = cutLevel == 1 ? 1.4f : 1.7f;
+                float extraSpin = cutLevel == 1 ? 15f : 25f;
+
+                // نقطه میانی برای ایجاد مکث در هوا
+                Vector3 midPoint = Vector3.Lerp(cardObj.transform.position, slot.position, 0.4f);
+
+                // فاز دوم: کوبیدن کارت روی میز با شتاب بالا (Impact)
+                LeanTween.move(cardObj, slot.position, slamDuration).setEaseInExpo();
+                LeanTween.rotateZ(cardObj, slot.eulerAngles.z, slamDuration).setEaseInExpo();
+                LeanTween.scale(cardObj, Vector3.one, slamDuration).setEaseInExpo().setOnComplete(() =>
                 {
-                    LeanTween.scale(cardObj, Vector3.one, 0.2f).setEaseOutBounce();
+                    // بازخورد فیزیکی کارت اصلی و دوربین
                     UIShakeTest.Instance?.PlayShake(cutLevel == 1 ? 1.0f : (cutLevel == 2 ? 1.5f : 2.0f));
+                    LeanTween.scale(cardObj, Vector3.one * 1.05f, 0.05f).setLoopPingPong(1);
+
+                    // افکت شوک (Shockwave) روی کارت‌های میز
+                    foreach (var tableCard in _tableCards)
+                    {
+                        if (tableCard == null || tableCard == cardObj) continue;
+
+                        // متوقف کردن انیمیشن‌های احتمالی قبلی روی این کارت‌ها
+                        LeanTween.cancel(tableCard);
+
+                        Vector3 originalPos = tableCard.transform.position;
+                        float originalRot = tableCard.transform.eulerAngles.z;
+
+                        float shockTime = 0.05f;  // زمان بسیار کوتاه برای پرتاب شدن
+                        float settleTime = 0.25f; // زمان برگشتن روی میز با حالت فنری
+
+                        // یک جهت پرتاب رندوم اما ریز (پخش شدن روی میز) + کمی حرکت به سمت بالا (Y)
+                        Vector2 randomKick = UnityEngine.Random.insideUnitCircle * 20f;
+                        Vector3 kickPos = originalPos + new Vector3(randomKick.x, randomKick.y + 15f, 0);
+
+                        // چرخش نامنظم
+                        float kickRot = originalRot + UnityEngine.Random.Range(-15f, 15f);
+
+                        // پرش سریع (Position)
+                        LeanTween.move(tableCard, kickPos, shockTime).setEaseOutExpo().setOnComplete(() => {
+                            LeanTween.move(tableCard, originalPos, settleTime).setEaseOutBounce();
+                        });
+
+                        // چرخش سریع (Rotation)
+                        LeanTween.rotateZ(tableCard, kickRot, shockTime).setEaseOutExpo().setOnComplete(() => {
+                            LeanTween.rotateZ(tableCard, originalRot, settleTime).setEaseOutBounce();
+                        });
+
+                        // بزرگ شدن سریع (القای حس ارتفاع گرفتن از میز)
+                        LeanTween.scale(tableCard, Vector3.one * 1.15f, shockTime).setEaseOutExpo().setOnComplete(() => {
+                            LeanTween.scale(tableCard, Vector3.one, settleTime).setEaseOutBounce();
+                        });
+                    }
                 });
             }
         }
 
-    SkipStandardTween:
-        RepositionHand(playerIndex, isCatchingUp);
+        SkipStandardTween:
+            RepositionHand(playerIndex, isCatchingUp);
     }
 
     private void HandleCardPlayed(CardInteraction interaction)
@@ -670,6 +718,72 @@ public class CardDealAnimator : MonoBehaviour
         if (!enableTestMode) return;
         StopAllCoroutines();
         ClearAll();
+    }
+
+    public void UI_TestGiveCardForCut()
+    {
+        if (!enableTestMode) return;
+
+        // پاک کردن میز قبلی برای اینکه شلوغ نشه
+        ClearTableInstant();
+
+        // چیدن کارت موقت برای ۳ بازیکن دیگر روی میز
+        for (int i = 1; i < 4; i++)
+        {
+            Transform slot = GetTableSlot(i);
+            if (slot != null)
+            {
+                Card dummyTableCard = Card.FromId(UnityEngine.Random.Range(1, 14));
+                Transform p = cardParent != null ? cardParent : deckSpawnPoint.parent;
+
+                CardView tableCv = Instantiate(cardPrefab, p);
+                if (tableCv.GetComponent<CanvasGroup>() == null) tableCv.gameObject.AddComponent<CanvasGroup>();
+
+                RectTransform tableRt = tableCv.GetComponent<RectTransform>();
+                ResetAnchorsForAnimation(tableRt);
+
+                // قرار دادن کارت مستقیماً در جایگاه حریف روی میز
+                tableRt.position = slot.position;
+                tableRt.rotation = Quaternion.Euler(0, 0, slot.eulerAngles.z);
+                tableRt.localScale = Vector3.one;
+
+                tableCv.Init(dummyTableCard, cardSpriteData, true);
+                _tableCards.Add(tableCv.gameObject);
+            }
+        }
+
+        // دادن یک کارت به بازیکن لوکال برای اجرای برش
+        Card dummyCard = Card.FromId(UnityEngine.Random.Range(1, 14));
+        Transform parent = cardParent != null ? cardParent : deckSpawnPoint.parent;
+
+        CardView cv = Instantiate(cardPrefab, parent);
+        if (cv.GetComponent<CanvasGroup>() == null) cv.gameObject.AddComponent<CanvasGroup>();
+
+        RectTransform rt = cv.GetComponent<RectTransform>();
+        ResetAnchorsForAnimation(rt);
+
+        rt.position = handCenters[0] != null ? handCenters[0].position : deckSpawnPoint.position;
+        rt.localScale = Vector3.one;
+
+        cv.Init(dummyCard, cardSpriteData, true);
+        _handCards[_localPlayerIndex].Add(cv);
+
+        var interaction = cv.gameObject.GetComponent<CardInteraction>();
+        if (interaction == null) interaction = cv.gameObject.AddComponent<CardInteraction>();
+
+        interaction.Setup(cv, tableDropZone, canvas);
+
+        interaction.OnCardPlayed += (inter) =>
+        {
+            PlayCardVisualCore(_localPlayerIndex, inter.CardView.Card, true, 1, false);
+        };
+
+        _isLocalTurn = true;
+        _playableCardIds.Add(dummyCard.Id);
+        cv.SetPlayable(true);
+        interaction.SetPlayable(true);
+
+        RepositionHand(_localPlayerIndex, false);
     }
 
     private IEnumerator TestDealRoutine()
