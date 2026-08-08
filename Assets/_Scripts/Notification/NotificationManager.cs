@@ -64,15 +64,26 @@ public class NotificationManager : MonoBehaviour
     private void Start()
     {
         RequestNotificationPermission();
+        // ثبت اولیه نوتیف‌ها در صورت اجرای مجدد بازی بعد از فورس کلوز
+        ScheduleAllNotifications();
     }
 
     private void RequestNotificationPermission()
     {
-        string permissionName = "android.permission.POST_NOTIFICATIONS";
-        if (!Permission.HasUserAuthorizedPermission(permissionName))
+#if UNITY_ANDROID
+        // درخواست پرمیشن فقط برای اندروید ۱۳ (API 33) و بالاتر
+        using (var version = new AndroidJavaClass("android.os.Build$VERSION"))
         {
-            Permission.RequestUserPermission(permissionName);
+            if (version.GetStatic<int>("SDK_INT") >= 33)
+            {
+                string permissionName = "android.permission.POST_NOTIFICATIONS";
+                if (!Permission.HasUserAuthorizedPermission(permissionName))
+                {
+                    Permission.RequestUserPermission(permissionName);
+                }
+            }
         }
+#endif
     }
 
     private void InitializeNotifications()
@@ -87,26 +98,35 @@ public class NotificationManager : MonoBehaviour
         AndroidNotificationCenter.RegisterNotificationChannel(channel);
     }
 
-    private void OnApplicationPause(bool isPaused)
+    // جایگزین OnApplicationQuit برای دور زدن Swipe To Kill
+    private void OnApplicationFocus(bool hasFocus)
     {
-        if (isPaused)
+        if (!hasFocus)
         {
+            // کاربر از بازی خارج شده یا برنامه را مینیمایز کرده است
             ScheduleAllNotifications();
         }
         else
         {
-            AndroidNotificationCenter.CancelAllNotifications();
+            // کاربر به بازی برگشته است
+            AndroidNotificationCenter.CancelAllScheduledNotifications(); // جلوگیری از دریافت نوتیف حین بازی
+            AndroidNotificationCenter.CancelAllDisplayedNotifications(); // پاک کردن نوتیف‌های قبلی از استاتوس بار
         }
     }
 
-    private void OnApplicationQuit()
+    private void OnApplicationPause(bool isPaused)
     {
-        ScheduleAllNotifications();
+        // پشتیبان برای گوشی‌هایی که Focus در آن‌ها درست عمل نمی‌کند
+        if (isPaused)
+        {
+            ScheduleAllNotifications();
+        }
     }
 
     private void ScheduleAllNotifications()
     {
-        AndroidNotificationCenter.CancelAllNotifications();
+        // ابتدا تمام زمان‌بندی‌های قبلی را لغو می‌کنیم تا تکراری نشوند
+        AndroidNotificationCenter.CancelAllScheduledNotifications();
 
         DateTime installDate = DateTime.Parse(PlayerPrefs.GetString("InstallDate", DateTime.Now.ToString("o")));
         TimeSpan timeSinceInstall = DateTime.Now - installDate;
@@ -125,7 +145,6 @@ public class NotificationManager : MonoBehaviour
 
     private void ScheduleOnboardingLoop()
     {
-        // زمان‌های حیاتی برای درگیر کردن کاربر در هفته اول
         int[] hoursDelay = { 4, 12, 24, 48, 72, 168 };
 
         for (int i = 0; i < hoursDelay.Length; i++)
@@ -136,13 +155,11 @@ public class NotificationManager : MonoBehaviour
 
     private void ScheduleCompetitiveLoop()
     {
-        // رزرو نوتیفیکیشن برای ۵ روز آینده (هر ۸ ساعت)
-        // این کار باعث میشه اگه کاربر چند روز نیومد، بازم نوتیف بگیره
         int totalNotifications = 15;
 
         for (int i = 1; i <= totalNotifications; i++)
         {
-            int hoursDelay = i * 8; // روزی ۳ بار
+            int hoursDelay = i * 8;
             string randomText = competitiveTexts[Random.Range(0, competitiveTexts.Length)];
 
             SendNotification("حکم باز", randomText, DateTime.Now.AddHours(hoursDelay));
@@ -167,8 +184,6 @@ public class NotificationManager : MonoBehaviour
 
     private void SendNotification(string title, string text, DateTime fireTime)
     {
-        if (!Permission.HasUserAuthorizedPermission("android.permission.POST_NOTIFICATIONS")) return;
-
         var notification = new AndroidNotification
         {
             Title = title,
@@ -181,10 +196,15 @@ public class NotificationManager : MonoBehaviour
         AndroidNotificationCenter.SendNotification(notification, CHANNEL_ID);
     }
 
+    public void UpdateSchedulesSilently()
+    {
+        ScheduleAllNotifications();
+    }
+
     public void UIButton_TestNotification()
     {
         string testText = competitiveTexts[Random.Range(0, competitiveTexts.Length)];
         SendNotification("System Test", testText, DateTime.Now.AddSeconds(10));
-        Debug.Log("Test notification scheduled for 10 seconds from now. Close the game to see it.");
+        Debug.Log("Test notification scheduled for 10 seconds from now. Minimized the game to see it.");
     }
 }
