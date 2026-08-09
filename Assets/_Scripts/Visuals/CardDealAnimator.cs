@@ -175,8 +175,9 @@ public class CardDealAnimator : MonoBehaviour
                 if (cv.GetComponent<CanvasGroup>() == null) cv.gameObject.AddComponent<CanvasGroup>();
                 RectTransform rt = cv.GetComponent<RectTransform>();
                 ResetAnchorsForAnimation(rt);
+
                 rt.position = deckSpawnPoint.position;
-                rt.localScale = Vector3.one;
+                rt.localScale = Vector3.one * 0.5f;
             }
 
             cv.Init(cards[i], cardSpriteData, false);
@@ -195,45 +196,53 @@ public class CardDealAnimator : MonoBehaviour
             }
         }
 
-        for (int i = 0; i < newlySpawnedCards.Count; i++)
-        {
-            CardView cv = newlySpawnedCards[i];
+        int totalCards = _handCards[playerIndex].Count;
 
-            if (faceUp || debugShowAllFaceUp)
+        for (int i = 0; i < totalCards; i++)
+        {
+            CardView cv = _handCards[playerIndex][i];
+            bool isNewCard = newlySpawnedCards.Contains(cv);
+
+            if (isNewCard && (faceUp || debugShowAllFaceUp))
                 cv.SetFaceUp(true);
 
-            int indexOfCard = _handCards[playerIndex].IndexOf(cv);
-            int totalCards = _handCards[playerIndex].Count;
-
-            EvaluateFanWorld(playerIndex, indexOfCard, totalCards, out var worldTarget, out var targetRot);
-            Vector3 localTarget = parent.InverseTransformPoint(worldTarget);
+            EvaluateFanWorld(playerIndex, i, totalCards, out var worldTarget, out var targetRot);
 
             if (isCatchingUp)
             {
-                cv.transform.SetLocalPositionAndRotation(localTarget, Quaternion.Euler(0, 0, targetRot));
+                cv.transform.SetPositionAndRotation(worldTarget, Quaternion.Euler(0, 0, targetRot));
                 cv.transform.localScale = Vector3.one;
             }
             else
             {
-                LeanTween.moveLocal(cv.gameObject, localTarget, dealDuration).setEase(dealEase);
-                LeanTween.rotateZ(cv.gameObject, targetRot, dealDuration).setEase(dealEase);
+                LeanTween.cancel(cv.gameObject);
 
-                HokmAudioManager.Instance?.PlayCardDeal();
-                yield return new WaitForSeconds(delayBetweenCards);
+                if (isNewCard)
+                {
+                    int newCardIndex = newlySpawnedCards.IndexOf(cv);
+                    float delay = newCardIndex * delayBetweenCards;
+
+                    LeanTween.move(cv.gameObject, worldTarget, dealDuration).setDelay(delay).setEase(dealEase);
+                    LeanTween.rotateZ(cv.gameObject, targetRot, dealDuration).setDelay(delay).setEase(dealEase);
+                    LeanTween.scale(cv.gameObject, Vector3.one, dealDuration).setDelay(delay).setEase(LeanTweenType.easeOutBack); // افکت پرش نرم
+
+                    LeanTween.delayedCall(cv.gameObject, delay, () => HokmAudioManager.Instance?.PlayCardDeal());
+                }
+                else
+                {
+                    LeanTween.move(cv.gameObject, worldTarget, dealDuration).setEase(LeanTweenType.easeOutQuart);
+                    LeanTween.rotateZ(cv.gameObject, targetRot, dealDuration).setEase(LeanTweenType.easeOutQuart);
+                }
             }
         }
 
         if (!isCatchingUp)
         {
-            float remainingTime = dealDuration - delayBetweenCards;
-            if (remainingTime > 0) yield return new WaitForSeconds(remainingTime);
-
             _dealtCardsCounter += cards.Count;
 
             if (_dealtCardsCounter >= 52)
             {
                 _dealtCardsCounter = 0;
-
                 if (_dynamicDeckVisual != null)
                 {
                     LeanTween.cancel(_dynamicDeckVisual.gameObject);
@@ -241,16 +250,17 @@ public class CardDealAnimator : MonoBehaviour
                     _dynamicDeckVisual = null;
                 }
             }
-        }
 
-        RepositionHand(playerIndex, isCatchingUp);
+            float totalWaitTime = (newlySpawnedCards.Count * delayBetweenCards) + dealDuration;
+            yield return new WaitForSeconds(totalWaitTime);
+        }
     }
 
     public void RepositionHand(int playerIndex, bool isCatchingUp = false)
     {
         int seat = ToSeatIndex(playerIndex);
         List<CardView> hand = _handCards[playerIndex];
-        float animDuration = isCatchingUp ? 0f : 0.25f;
+        float animDuration = isCatchingUp ? 0f : 0.2f; // سریع‌تر شد
         int totalCards = hand.Count;
 
         bool shouldPopUp = playerIndex == _localPlayerIndex &&
@@ -285,9 +295,10 @@ public class CardDealAnimator : MonoBehaviour
             }
             else
             {
-                LeanTween.move(cardObj, worldTarget, animDuration).setEase(LeanTweenType.easeInOutQuad);
-                LeanTween.rotateZ(cardObj, targetRot, animDuration).setEase(LeanTweenType.easeInOutQuad);
-                LeanTween.scale(cardObj, Vector3.one, animDuration).setEase(LeanTweenType.easeInOutQuad);
+                // تغییر انحنا به easeOutQuart برای از بین بردن حس رباتی
+                LeanTween.move(cardObj, worldTarget, animDuration).setEase(LeanTweenType.easeOutQuart);
+                LeanTween.rotateZ(cardObj, targetRot, animDuration).setEase(LeanTweenType.easeOutQuart);
+                LeanTween.scale(cardObj, Vector3.one, animDuration).setEase(LeanTweenType.easeOutQuart);
             }
 
             if (playerIndex == _localPlayerIndex)
@@ -300,7 +311,6 @@ public class CardDealAnimator : MonoBehaviour
             }
         }
     }
-
     #endregion
 
     #region Playing Cards (Core Consolidation)
@@ -333,7 +343,13 @@ public class CardDealAnimator : MonoBehaviour
         CardView target = hand[targetIdx];
         hand.RemoveAt(targetIdx);
 
-        if (flipToFaceUp || debugShowAllFaceUp) target.SetFaceUp(true);
+        bool isLocal = playerIndex == _localPlayerIndex;
+        bool shouldBeFaceUp = flipToFaceUp || debugShowAllFaceUp;
+
+        if (shouldBeFaceUp && (isLocal || isCatchingUp))
+        {
+            target.SetFaceUp(true);
+        }
 
         GameObject cardObj = target.gameObject;
         _tableCards.Add(cardObj);
@@ -346,7 +362,6 @@ public class CardDealAnimator : MonoBehaviour
         {
             interaction.SetPlayable(false);
             interaction.Deselect();
-
             Destroy(interaction);
         }
 
@@ -354,81 +369,108 @@ public class CardDealAnimator : MonoBehaviour
         {
             cardObj.transform.SetPositionAndRotation(slot.position, Quaternion.Euler(0, 0, slot.eulerAngles.z));
             cardObj.transform.localScale = Vector3.one;
+            cardObj.transform.localRotation = Quaternion.Euler(0, 0, slot.eulerAngles.z);
         }
         else
         {
             if (cutLevel == 0)
             {
-                // حالت عادی: حرکت نرم و استاندارد
-                float moveDur = 0.3f;
-                LeanTween.move(cardObj, slot.position, moveDur).setEaseOutCubic();
-                LeanTween.rotateZ(cardObj, slot.eulerAngles.z, moveDur).setEaseOutCubic();
-                LeanTween.scale(cardObj, Vector3.one, moveDur).setEaseOutCubic();
+                // ==========================================
+                // === حالت عادی (حرکت مستقیم و تمیز) ===
+                // ==========================================
+                float moveDur = 0.4f;
+
+                if (isLocal)
+                {
+                    LeanTween.move(cardObj, slot.position, moveDur).setEaseOutQuart();
+                    LeanTween.rotateZ(cardObj, slot.eulerAngles.z, moveDur).setEaseOutQuart();
+                    LeanTween.scale(cardObj, Vector3.one, moveDur).setEaseOutQuart();
+                }
+                else
+                {
+                    LeanTween.move(cardObj, slot.position, moveDur).setEaseOutQuad();
+                    LeanTween.rotateZ(cardObj, slot.eulerAngles.z, moveDur).setEaseOutQuad();
+                    LeanTween.scale(cardObj, Vector3.one, moveDur).setEaseOutQuad();
+
+                    if (shouldBeFaceUp)
+                    {
+                        float flipHalfDuration = 0.08f;
+                        LeanTween.rotateY(cardObj, 90f, flipHalfDuration).setEaseInQuad().setOnComplete(() => {
+                            target.SetFaceUp(true);
+                            LeanTween.rotateY(cardObj, 0f, flipHalfDuration).setEaseOutQuad();
+                        });
+                    }
+                }
             }
             else
             {
-                // حالت برش (Cut): حس وزن، ارتفاع گرفتن و کوبیده شدن روی میز
-                float liftDuration = 0.15f; // زمان بالا آمدن کارت
-                float slamDuration = 0.1f;  // زمان کوبیده شدن (بسیار سریع)
+                // ==========================================
+                // === حالت برش (ارتفاع گرفتن + فشار هوا + کوبیدن) ===
+                // ==========================================
+                float cutMoveDur = 0.28f; // کمی زمان بیشتر برای دیده شدن افکت ارتفاع
 
-                // بر اساس سطح برش، کارت رو بزرگتر می‌کنیم تا حس خطر بیشتری بده
-                float targetScale = cutLevel == 1 ? 1.4f : 1.7f;
-                float extraSpin = cutLevel == 1 ? 15f : 25f;
-
-                // نقطه میانی برای ایجاد مکث در هوا
-                Vector3 midPoint = Vector3.Lerp(cardObj.transform.position, slot.position, 0.4f);
-
-                // فاز دوم: کوبیدن کارت روی میز با شتاب بالا (Impact)
-                LeanTween.move(cardObj, slot.position, slamDuration).setEaseInExpo();
-                LeanTween.rotateZ(cardObj, slot.eulerAngles.z, slamDuration).setEaseInExpo();
-                LeanTween.scale(cardObj, Vector3.one, slamDuration).setEaseInExpo().setOnComplete(() =>
+                if (!isLocal && shouldBeFaceUp)
                 {
-                    // بازخورد فیزیکی کارت اصلی و دوربین
-                    UIShakeTest.Instance?.PlayShake(cutLevel == 1 ? 1.0f : (cutLevel == 2 ? 1.5f : 2.0f));
-                    LeanTween.scale(cardObj, Vector3.one * 1.05f, 0.05f).setLoopPingPong(1);
+                    float flipHalfDuration = 0.08f;
+                    LeanTween.rotateY(cardObj, 90f, flipHalfDuration).setEaseInQuad().setOnComplete(() => {
+                        target.SetFaceUp(true);
+                        LeanTween.rotateY(cardObj, 0f, flipHalfDuration).setEaseOutQuad();
+                    });
+                }
 
-                    // افکت شوک (Shockwave) روی کارت‌های میز
+                // ۱. افکت ارتفاع: ۴۰ درصد زمان اول بزرگ می‌شود، ۶۰ درصد زمان دوم محکم روی میز کوبیده می‌شود
+                float targetScale = cutLevel == 1 ? 1.35f : 1.6f;
+                LeanTween.scale(cardObj, Vector3.one * targetScale, cutMoveDur * 0.4f).setEaseOutQuad().setOnComplete(() => {
+                    LeanTween.scale(cardObj, Vector3.one, cutMoveDur * 0.6f).setEaseInCubic();
+                });
+
+                LeanTween.rotateZ(cardObj, slot.eulerAngles.z, cutMoveDur).setEase(LeanTweenType.easeInCubic);
+
+                // ۲. حرکت اصلی: شتاب گرفتن در انتهای مسیر (کوبیده شدن)
+                LeanTween.move(cardObj, slot.position, cutMoveDur).setEase(LeanTweenType.easeInCubic).setOnComplete(() =>
+                {
+                    // لرزش دوربین دقیقا در لحظه اصابت فیزیکی
+                    UIShakeTest.Instance?.PlayShake(cutLevel == 1 ? 0.8f : 1.2f);
+
+                    // پرش ریز خود کارت بعد از ضربه
+                    LeanTween.scale(cardObj, Vector3.one * 1.05f, 0.05f).setLoopPingPong(1);
+                });
+
+                // ۳. تریک طلایی (فشار هوا): اجرای شوک روی سایر کارت‌ها ۰.۰۷ ثانیه "قبل" از برخورد
+                float preImpactTime = 0.07f;
+                LeanTween.delayedCall(cardObj, cutMoveDur - preImpactTime, () =>
+                {
                     foreach (var tableCard in _tableCards)
                     {
                         if (tableCard == null || tableCard == cardObj) continue;
-
-                        // متوقف کردن انیمیشن‌های احتمالی قبلی روی این کارت‌ها
                         LeanTween.cancel(tableCard);
 
                         Vector3 originalPos = tableCard.transform.position;
                         float originalRot = tableCard.transform.eulerAngles.z;
 
-                        float shockTime = 0.05f;  // زمان بسیار کوتاه برای پرتاب شدن
-                        float settleTime = 0.25f; // زمان برگشتن روی میز با حالت فنری
+                        float shockTime = 0.08f;
+                        float settleTime = 0.35f;
 
-                        // یک جهت پرتاب رندوم اما ریز (پخش شدن روی میز) + کمی حرکت به سمت بالا (Y)
-                        Vector2 randomKick = UnityEngine.Random.insideUnitCircle * 20f;
-                        Vector3 kickPos = originalPos + new Vector3(randomKick.x, randomKick.y + 15f, 0);
+                        Vector2 randomKick = UnityEngine.Random.insideUnitCircle * (cutLevel == 1 ? 12f : 18f);
+                        Vector3 kickPos = originalPos + new Vector3(randomKick.x, randomKick.y, 0);
+                        float kickRot = originalRot + UnityEngine.Random.Range(-10f, 10f);
 
-                        // چرخش نامنظم
-                        float kickRot = originalRot + UnityEngine.Random.Range(-15f, 15f);
-
-                        // پرش سریع (Position)
-                        LeanTween.move(tableCard, kickPos, shockTime).setEaseOutExpo().setOnComplete(() => {
-                            LeanTween.move(tableCard, originalPos, settleTime).setEaseOutBounce();
+                        LeanTween.move(tableCard, kickPos, shockTime).setEaseOutQuad().setOnComplete(() => {
+                            LeanTween.move(tableCard, originalPos, settleTime).setEaseOutBack();
                         });
-
-                        // چرخش سریع (Rotation)
-                        LeanTween.rotateZ(tableCard, kickRot, shockTime).setEaseOutExpo().setOnComplete(() => {
-                            LeanTween.rotateZ(tableCard, originalRot, settleTime).setEaseOutBounce();
+                        LeanTween.rotateZ(tableCard, kickRot, shockTime).setEaseOutQuad().setOnComplete(() => {
+                            LeanTween.rotateZ(tableCard, originalRot, settleTime).setEaseOutBack();
                         });
-
-                        // بزرگ شدن سریع (القای حس ارتفاع گرفتن از میز)
-                        LeanTween.scale(tableCard, Vector3.one * 1.15f, shockTime).setEaseOutExpo().setOnComplete(() => {
-                            LeanTween.scale(tableCard, Vector3.one, settleTime).setEaseOutBounce();
+                        LeanTween.scale(tableCard, Vector3.one * 1.08f, shockTime).setEaseOutQuad().setOnComplete(() => {
+                            LeanTween.scale(tableCard, Vector3.one, settleTime).setEaseOutBack();
                         });
                     }
                 });
             }
         }
 
-        SkipStandardTween:
-            RepositionHand(playerIndex, isCatchingUp);
+    SkipStandardTween:
+        RepositionHand(playerIndex, isCatchingUp);
     }
 
     private void HandleCardPlayed(CardInteraction interaction)
