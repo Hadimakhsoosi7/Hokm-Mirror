@@ -7,6 +7,7 @@ public class CardView : MonoBehaviour
     [SerializeField] private Image cardImage;
     [SerializeField] private Image disabledOverlay;
     [SerializeField] private Image AOImage;
+    [SerializeField] private GameObject haloEffect;
 
     private Card _card;
     private CardSpriteData _spriteData;
@@ -24,6 +25,9 @@ public class CardView : MonoBehaviour
         if (disabledOverlay != null) disabledOverlay.sprite = cardImage.sprite;
         if (AOImage != null) AOImage.sprite = cardImage.sprite;
 
+        if (haloEffect != null)
+            haloEffect.SetActive(false);
+
         SetPlayable(true);
     }
 
@@ -37,5 +41,11 @@ public class CardView : MonoBehaviour
     {
         if (disabledOverlay != null)
             disabledOverlay.gameObject.SetActive(!playable);
+    }
+
+    public void SetPickedUp(bool isPickedUp)
+    {
+        if (haloEffect != null)
+            haloEffect.SetActive(isPickedUp);
     }
 }

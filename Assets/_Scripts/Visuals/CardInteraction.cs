@@ -138,6 +138,8 @@ public class CardInteraction : MonoBehaviour,
         _isSelected = true;
         _currentSelected = this;
 
+        _cardView.SetPickedUp(true);
+
         LeanTween.cancel(gameObject);
         LeanTween.moveLocal(gameObject, _selectedLocalPos, selectAnimDuration)
             .setEase(selectEase);
@@ -152,6 +154,8 @@ public class CardInteraction : MonoBehaviour,
         _isSelected = false;
         if (_currentSelected == this)
             _currentSelected = null;
+
+        _cardView.SetPickedUp(false);
 
         LeanTween.cancel(gameObject);
         LeanTween.moveLocal(gameObject, _originalLocalPos, selectAnimDuration)
@@ -179,6 +183,9 @@ public class CardInteraction : MonoBehaviour,
 
             _dragConfirmed = true;
             _isDragging = true;
+
+            _cardView.SetPickedUp(true);
+
             _dragStartLocalPos = _isSelected ? _selectedLocalPos : _originalLocalPos;
 
             _originalSiblingIndex = _rt.GetSiblingIndex();
@@ -250,6 +257,8 @@ public class CardInteraction : MonoBehaviour,
 
         _isInteractable = false;
 
+        _cardView.SetPickedUp(false);
+
         LeanTween.cancel(gameObject);
 
         OnCardPlayed?.Invoke(this);
@@ -282,10 +291,12 @@ public class CardInteraction : MonoBehaviour,
             .setOnComplete(() =>
             {
                 if (!_isSelected)
+                {
                     _rt.SetSiblingIndex(_originalSiblingIndex);
+                    _cardView.SetPickedUp(false);
+                }
             });
 
-        // تغییر جدید: برگرداندن نرم روتیشن کارت به زاویه اولیه‌ای که توی دست داشت
         LeanTween.rotateLocal(gameObject, _originalLocalRotation.eulerAngles, returnAnimDuration)
             .setEase(LeanTweenType.easeOutQuad);
     }
@@ -294,8 +305,6 @@ public class CardInteraction : MonoBehaviour,
     {
         if (_currentSelected == this)
             _currentSelected = null;
-
-        //LeanTween.cancel(gameObject);
     }
 
     public static void DeselectCurrent()
