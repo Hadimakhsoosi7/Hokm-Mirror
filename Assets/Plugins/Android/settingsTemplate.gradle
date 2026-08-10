@@ -21,6 +21,12 @@ dependencyResolutionManagement {
         maven {
             url "https://jitpack.io" // Assets/Bazaar/Poolakey/Scripts/Editor/CafeBazaarPlugin_Dependencies.xml:7
         }
+        
+        // 👇 این خط برای دانلود ابزارهای صوتی لایوکیت اضافه شد 👇
+        maven { url "https://jitpack.io" }
+        
+// Android Resolver Repos Start
+        def unityProjectPath = $/file:///**DIR_UNITYPROJECT**/$.replace("\\", "/")
         mavenLocal()
 // Android Resolver Repos End
         flatDir {
