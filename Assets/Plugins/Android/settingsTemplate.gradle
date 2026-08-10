@@ -20,6 +20,10 @@ dependencyResolutionManagement {
         // 👇 این خط برای دانلود ابزارهای صوتی لایوکیت اضافه شد 👇
         maven { url "https://jitpack.io" }
         
+// Android Resolver Repos Start
+        def unityProjectPath = $/file:///**DIR_UNITYPROJECT**/$.replace("\\", "/")
+        mavenLocal()
+// Android Resolver Repos End
         flatDir {
             dirs "${project(':unityLibrary').projectDir}/libs"
         }
