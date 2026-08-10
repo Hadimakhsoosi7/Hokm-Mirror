@@ -515,7 +515,8 @@ public class CardDealAnimator : MonoBehaviour
 
     private IEnumerator CollectCardsRoutine(Vector3 targetPosition, Action onComplete, float delay)
     {
-        yield return new WaitForSeconds(delay * 0.7f);
+        // ۱. مکث اولیه بیشتر شد (ضریب 0.5 حذف شد) تا کارت چهارم کاملاً روی میز بنشیند و کوبیده شود
+        yield return new WaitForSeconds(delay);
 
         var validCards = _tableCards.Where(c => c != null && c.gameObject != null).ToList();
 
@@ -527,30 +528,69 @@ public class CardDealAnimator : MonoBehaviour
         }
 
         Vector3 centerPos = validCards.Aggregate(Vector3.zero, (acc, obj) => acc + obj.transform.position) / validCards.Count;
-        float stackDuration = 0.25f;
 
-        foreach (var obj in validCards)
+        List<GameObject> orderedCards = new List<GameObject>(validCards);
+
+        // تنظیم Z-Order برای نمایش درست (اولین کارتِ بازی شده، روی بقیه قرار می‌گیرد)
+        for (int i = orderedCards.Count - 1; i >= 0; i--)
         {
-            LeanTween.cancel(obj);
+            if (orderedCards[i] != null)
+            {
+                orderedCards[i].transform.SetAsLastSibling();
+            }
+        }
 
+        float stackDuration = 0.25f;
+        float sequenceDelay = 0.06f;
+
+        // ۲. جمع شدن کارت‌ها در هوا (اسکیل 1.25)
+        for (int i = 0; i < orderedCards.Count; i++)
+        {
+            GameObject obj = orderedCards[i];
+            float currentDelay = i * sequenceDelay;
+
+            LeanTween.cancel(obj);
             var interaction = obj.GetComponent<CardInteraction>();
             if (interaction != null) Destroy(interaction);
 
-            obj.transform.SetAsLastSibling();
-            LeanTween.move(obj, centerPos, stackDuration).setEaseOutBack();
-            LeanTween.rotateZ(obj, UnityEngine.Random.Range(-5f, 5f), stackDuration).setEaseOutBack();
-            LeanTween.scale(obj, Vector3.one * 0.8f, stackDuration).setEaseOutBack();
+            LeanTween.move(obj, centerPos, stackDuration).setDelay(currentDelay).setEase(LeanTweenType.easeInOutSine);
+            LeanTween.rotateZ(obj, UnityEngine.Random.Range(-5f, 5f), stackDuration).setDelay(currentDelay).setEaseOutBack();
+            LeanTween.scale(obj, Vector3.one * 1.25f, stackDuration).setDelay(currentDelay).setEase(LeanTweenType.easeOutQuad);
+
+            CardView cv = obj.GetComponent<CardView>();
+            if (cv != null)
+            {
+                float flipHalf = stackDuration / 2f;
+                LeanTween.rotateY(obj, 90f, flipHalf).setDelay(currentDelay).setEaseInQuad().setOnComplete(() =>
+                {
+                    if (cv != null) cv.SetFaceUp(false);
+                    if (obj != null) LeanTween.rotateY(obj, 0f, flipHalf).setEaseOutQuad();
+                });
+            }
         }
 
-        yield return new WaitForSeconds(stackDuration + 0.1f);
+        // ۳. حذف مکث اضافی با محاسبه دقیقِ ثانیه‌ای که انیمیشن آخرین کارت تمام می‌شود
+        float totalStackWait = 0f;
+        if (orderedCards.Count > 0)
+        {
+            // زمان شروع آخرین کارت + مدت زمان انیمیشن آن (بدون هیچ بافر اضافه‌ای)
+            totalStackWait = ((orderedCards.Count - 1) * sequenceDelay) + stackDuration;
+        }
+
+        yield return new WaitForSeconds(totalStackWait);
+
+        // =========================================================================
+        // ۴. پرواز سریع و بدون وقفه به سمت برنده
+        // =========================================================================
 
         try { HokmAudioManager.Instance?.PlayTrickEnd(); } catch { }
 
-        float flyDuration = 0.3f;
+        float flyDuration = 0.25f;
 
         foreach (var obj in validCards)
         {
             if (obj == null) continue;
+
             LeanTween.move(obj, targetPosition, flyDuration).setEaseInBack();
             LeanTween.scale(obj, Vector3.zero, flyDuration).setEaseInBack();
             LeanTween.rotateZ(obj, obj.transform.localEulerAngles.z + UnityEngine.Random.Range(-20f, 20f), flyDuration).setEaseInBack();
