@@ -13,14 +13,6 @@ public class SettingsPopup : MonoBehaviour
     [SerializeField] private Button openButton;
     [SerializeField] private Button closeButton;
 
-    [Header("Change Name")]
-    [SerializeField] private GameObject changeNamePanel;
-    [SerializeField] private Button openChangeNameButton;
-    [SerializeField] private Button closeChangeNameButton;
-    [SerializeField] private TMP_InputField nameInput;
-    [SerializeField] private Button confirmButton;
-    [SerializeField] private TMP_Text confirmButtonText;
-
     [Header("Support Panel")]
     [SerializeField] private GameObject supportPanel;
     [SerializeField] private Button openSupportButton;
@@ -53,20 +45,13 @@ public class SettingsPopup : MonoBehaviour
     {
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
         panel.SetActive(false);
-        changeNamePanel.SetActive(false);
         supportPanel.SetActive(false);
 
-        nameInput.characterLimit = MAX_CHAR;
-        confirmButton.interactable = false;
 
         LoadAudioSettings();
 
         openButton.onClick.AddListener(() => panel.SetActive(true));
         closeButton.onClick.AddListener(() => ClosePanelWithAnimation(panel));
-        openChangeNameButton.onClick.AddListener(OpenChangeNamePanel);
-        closeChangeNameButton.onClick.AddListener(() => ClosePanelWithAnimation(changeNamePanel));
-        confirmButton.onClick.AddListener(ChangeName);
-        nameInput.onValueChanged.AddListener(OnNameInputChanged);
 
         openSupportButton.onClick.AddListener(() => supportPanel.SetActive(true));
         closeSupportButton.onClick.AddListener(() => ClosePanelWithAnimation(supportPanel));
@@ -78,19 +63,6 @@ public class SettingsPopup : MonoBehaviour
         {
             PlayerPrefs.SetInt("HasCompletedFirstGame", 0);
             PlayerPrefs.Save();
-
-            StartCoroutine(ShowNamePanelAfterLoad());
-        }
-    }
-
-    IEnumerator ShowNamePanelAfterLoad()
-    {
-        yield return new WaitForSeconds(0.5f);
-
-        SettingsPopup settings = FindObjectOfType<SettingsPopup>();
-        if (settings != null)
-        {
-            settings.OpenChangeNameForFirstGame();
         }
     }
 
@@ -144,67 +116,7 @@ public class SettingsPopup : MonoBehaviour
         }
     }
 
-    void OpenChangeNamePanel()
-    {
-        changeNamePanel.SetActive(true);
-        nameInput.text = ProfileManager.Nickname;
 
-        isFirstTimeFree = !TetraServer.ClientFlexData["Meta"]["HasChangedName"].asBoolDef(false);
-
-        if (confirmButtonText != null)
-            confirmButtonText.text = isFirstTimeFree ? "تایید (رایگان)" : "تایید (۱۰۰۰ سکه)";
-
-        UpdateConfirmButton(nameInput.text.Trim());
-    }
-
-    void OnNameInputChanged(string input)
-    {
-        UpdateConfirmButton(input.Trim());
-    }
-
-    void UpdateConfirmButton(string name)
-    {
-        bool validLength = name.Length >= MIN_CHAR;
-        bool notSameName = name != ProfileManager.Nickname;
-
-        if (!validLength || !notSameName)
-        {
-            confirmButton.interactable = false;
-            return;
-        }
-
-        if (!isFirstTimeFree && CurrencyManager.Coin < 1000)
-        {
-            confirmButton.interactable = false;
-            return;
-        }
-
-        confirmButton.interactable = true;
-    }
-
-    void ChangeName()
-    {
-        string newName = nameInput.text.Trim();
-
-        if (newName.Length < MIN_CHAR || newName.Length > MAX_CHAR)
-            return;
-
-        Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
-
-        entity.RPC("ChangeName", (RPCCallBack cb) =>
-        {
-            if (cb.Success)
-            {
-                ProfileManager.SetNickname(newName);
-                CurrencyManager.Refresh();
-
-                ClosePanelWithAnimation(changeNamePanel);
-                nameInput.text = "";
-
-                StartCoroutine(ShowSuccessMessage());
-            }
-        });
-    }
 
     IEnumerator ShowSuccessMessage()
     {
@@ -232,7 +144,7 @@ public class SettingsPopup : MonoBehaviour
 
     void OnDestroy()
     {
-        nameInput.onValueChanged.RemoveListener(OnNameInputChanged);
+        
     }
 
     private void ClosePanelWithAnimation(GameObject targetPanel)
@@ -248,10 +160,5 @@ public class SettingsPopup : MonoBehaviour
         {
             targetPanel.SetActive(false);
         }
-    }
-
-    public void OpenChangeNameForFirstGame()
-    {
-        OpenChangeNamePanel();
     }
 }
