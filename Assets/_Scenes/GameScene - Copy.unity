@@ -671,7 +671,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 64.5
+  m_fontSize: 64.2
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -2315,7 +2315,7 @@ RectTransform:
   m_AnchorMin: {x: 0.1888109, y: 0.17992002}
   m_AnchorMax: {x: 0.33118913, y: 0.7684}
   m_AnchoredPosition: {x: 0.43237305, y: 0}
-  m_SizeDelta: {x: 0.0000052055343, y: -0.00000166893}
+  m_SizeDelta: {x: 0.000010637445, y: -0.00000166893}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &141292515
 MonoBehaviour:
@@ -2670,7 +2670,7 @@ RectTransform:
   m_AnchorMin: {x: 0.11401936, y: 0.45491537}
   m_AnchorMax: {x: 0.35092524, y: 0.61475694}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0.05966396, y: 0}
+  m_SizeDelta: {x: -2.07594, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &160110975
 MonoBehaviour:
@@ -4469,7 +4469,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 65
+  m_fontSize: 64.75
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -4647,7 +4647,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &250749803
 RectTransform:
   m_ObjectHideFlags: 0
@@ -4710,7 +4710,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 250749805}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 766688579}
+        m_TargetAssemblyTypeName: QuickChatPanelUI, Assembly-CSharp
+        m_MethodName: OpenTab
+        m_Mode: 5
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: GeneralMessages
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &250749805
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6201,7 +6213,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 72.35
+  m_fontSize: 72.4
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -6819,19 +6831,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 360687457}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 766688579}
-        m_TargetAssemblyTypeName: QuickChatPanelUI, Assembly-CSharp
-        m_MethodName: OpenTab
-        m_Mode: 5
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: GeneralMessages
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
 --- !u!114 &360687457
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7120,7 +7120,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 34.4
+  m_fontSize: 34.25
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -8130,7 +8130,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 64.15
+  m_fontSize: 63.3
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -8337,7 +8337,7 @@ RectTransform:
   m_AnchorMin: {x: 0.64922607, y: 0.45491537}
   m_AnchorMax: {x: 0.8858292, y: 0.61475694}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0.059578944, y: 0}
+  m_SizeDelta: {x: -2.0732994, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &442011651
 MonoBehaviour:
@@ -8910,7 +8910,7 @@ RectTransform:
   m_AnchorMin: {x: 0.09184864, y: 0.8384025}
   m_AnchorMax: {x: 0.23595062, y: 0.93518156}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0.00012698714, y: 0}
+  m_SizeDelta: {x: -1.298785, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &458903283
 MonoBehaviour:
@@ -9168,7 +9168,7 @@ RectTransform:
   m_AnchorMin: {x: 0.2635369, y: 0.04875553}
   m_AnchorMax: {x: 0.74015313, y: 0.12680316}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0.11997229, y: 0}
+  m_SizeDelta: {x: -4.1766286, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &498054412
 MonoBehaviour:
@@ -9911,59 +9911,59 @@ MonoBehaviour:
     m_EditModeType: 1
     m_Knots:
     - Position:
-        x: -405.4907
-        y: -9.114502
+        x: -407.34497
+        y: -9.072998
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -41.501698
+        z: -41.674366
       TangentOut:
         x: 0
         y: 0
-        z: 41.501698
+        z: 41.674366
       Rotation:
         value:
-          x: -0.07575288
-          y: 0.7030374
-          z: 0.07575288
-          w: 0.7030374
+          x: -0.075087965
+          y: 0.70310867
+          z: 0.075087965
+          w: 0.70310867
     - Position:
         x: -0.000030517578
-        y: 79.2959
+        y: 78.93494
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -134.36073
+        z: -134.97577
       TangentOut:
         x: 0
         y: 0
-        z: 132.91252
+        z: 133.5197
       Rotation:
         value:
-          x: 0.00084495125
-          y: 0.70710623
-          z: -0.00084495125
-          w: 0.70710623
+          x: 0.0008379783
+          y: 0.7071063
+          z: -0.0008379783
+          w: 0.7071063
     - Position:
-        x: 396.3785
-        y: -9.114502
+        x: 398.1911
+        y: -9.072998
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -40.611866
+        z: -40.78009
       TangentOut:
         x: 0
         y: 0
-        z: 40.611866
+        z: 40.78009
       Rotation:
         value:
-          x: 0.07743283
-          y: 0.70285434
-          z: -0.07743283
-          w: 0.70285434
+          x: 0.07675424
+          y: 0.7029287
+          z: -0.07675424
+          w: 0.7029287
     m_MetaData:
     - Mode: 0
       Tension: 0.5
@@ -10009,59 +10009,59 @@ MonoBehaviour:
   - m_EditModeType: 1
     m_Knots:
     - Position:
-        x: -405.4907
-        y: -9.114502
+        x: -407.34497
+        y: -9.072998
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -41.501698
+        z: -41.674366
       TangentOut:
         x: 0
         y: 0
-        z: 41.501698
+        z: 41.674366
       Rotation:
         value:
-          x: -0.07575288
-          y: 0.7030374
-          z: 0.07575288
-          w: 0.7030374
+          x: -0.075087965
+          y: 0.70310867
+          z: 0.075087965
+          w: 0.70310867
     - Position:
         x: -0.000030517578
-        y: 79.2959
+        y: 78.93494
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -134.36073
+        z: -134.97577
       TangentOut:
         x: 0
         y: 0
-        z: 132.91252
+        z: 133.5197
       Rotation:
         value:
-          x: 0.00084495125
-          y: 0.70710623
-          z: -0.00084495125
-          w: 0.70710623
+          x: 0.0008379783
+          y: 0.7071063
+          z: -0.0008379783
+          w: 0.7071063
     - Position:
-        x: 396.3785
-        y: -9.114502
+        x: 398.1911
+        y: -9.072998
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -40.611866
+        z: -40.78009
       TangentOut:
         x: 0
         y: 0
-        z: 40.611866
+        z: 40.78009
       Rotation:
         value:
-          x: 0.07743283
-          y: 0.70285434
-          z: -0.07743283
-          w: 0.70285434
+          x: 0.07675424
+          y: 0.7029287
+          z: -0.07675424
+          w: 0.7029287
     m_MetaData:
     - Mode: 0
       Tension: 0.5
@@ -10807,7 +10807,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 53.95
+  m_fontSize: 53.75
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -12472,7 +12472,7 @@ RectTransform:
   m_AnchorMin: {x: 0.38107225, y: 0.6110106}
   m_AnchorMax: {x: 0.6189278, y: 0.77085215}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0.059802946, y: 0}
+  m_SizeDelta: {x: -2.0844238, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &670166580
 MonoBehaviour:
@@ -13189,7 +13189,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 46.9
+  m_fontSize: 46.65
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -13615,7 +13615,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 46.9
+  m_fontSize: 46.65
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -14368,7 +14368,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 33.9
+  m_fontSize: 33.75
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -15079,6 +15079,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 25690c3fea4a01d42b51314097e3d553, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::QuickChatPanelUI
+  tabButtons:
+  - packId: RecentMessages
+    darkOverlay: {fileID: 1216618790}
+  - packId: GeneralMessages
+    darkOverlay: {fileID: 250749802}
+  - packId: KalKalMessages
+    darkOverlay: {fileID: 1293204300}
+  - packId: FriendlyMessages
+    darkOverlay: {fileID: 1297416520}
+  - packId: HokmBazMessages
+    darkOverlay: {fileID: 1315581867}
+  remainingTimeContainer: {fileID: 1647447884}
+  remainingTimeText: {fileID: 1314372314}
   chatDatabase: {fileID: 11400000, guid: b3e2eb17346ec2e47b3b3e0b502d1164, type: 2}
   gameSession: {fileID: 14935752}
   panelRoot: {fileID: 1532149920}
@@ -16474,7 +16487,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 43.55
+  m_fontSize: 43.35
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -16772,8 +16785,8 @@ MonoBehaviour:
   m_ChildAlignment: 1
   m_StartCorner: 0
   m_StartAxis: 0
-  m_CellSize: {x: 448.14, y: 448.14}
-  m_Spacing: {x: 27.72, y: -246.47702}
+  m_CellSize: {x: 448.405, y: 448.405}
+  m_Spacing: {x: 27.736391, y: -246.62276}
   m_Constraint: 0
   m_ConstraintCount: 2
 --- !u!114 &809563514
@@ -17207,7 +17220,7 @@ RectTransform:
   m_AnchorMin: {x: 0.3544459, y: 0.11596834}
   m_AnchorMax: {x: 0.64434844, y: 0.162531}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -0.0000564456, y: 0}
+  m_SizeDelta: {x: -3.095171, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &828575678
 MonoBehaviour:
@@ -18129,7 +18142,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 55.8
+  m_fontSize: 55.55
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -18808,7 +18821,7 @@ MonoBehaviour:
   crownAnimator: {fileID: 425698805}
   centerCrownObject: {fileID: 425698800}
   trumpTimerFillImage: {fileID: 0}
-  trumpTimerText: {fileID: 0}
+  trumpTimerText: {fileID: 2005686489}
   trumpSelectionTime: 15
   trumpAnimatorController: {fileID: 879301797}
   delayBeforeTrumpAnimation: 0.5
@@ -19132,59 +19145,59 @@ MonoBehaviour:
     m_EditModeType: 1
     m_Knots:
     - Position:
-        x: 368.4106
-        y: -63.240936
+        x: 366.7359
+        y: -63.535645
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -36.963734
+        z: -36.804745
       TangentOut:
         x: 0
         y: 0
-        z: 36.963734
+        z: 36.804745
       Rotation:
         value:
-          x: -0.05859661
-          y: -0.70467466
-          z: -0.05859661
-          w: 0.70467466
+          x: -0.0591235
+          y: -0.70463073
+          z: -0.0591235
+          w: 0.70463073
     - Position:
-        x: 3.8500144
-        y: -2.1893425
+        x: 3.8346376
+        y: -2.2038734
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -121.523315
+        z: -120.970184
       TangentOut:
         x: 0
         y: 0
-        z: 121.52921
+        z: 120.97591
       Rotation:
         value:
-          x: -0.0000030635654
+          x: -0.0000039075
           y: -0.70710677
-          z: -0.0000030635654
+          z: -0.0000039075
           w: 0.70710677
     - Position:
-        x: -360.74704
-        y: -63.24054
+        x: -359.10233
+        y: -63.533417
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -36.96732
+        z: -36.808228
       TangentOut:
         x: 0
         y: 0
-        z: 36.96732
+        z: 36.808228
       Rotation:
         value:
-          x: 0.058590505
-          y: -0.7046752
-          z: 0.058590505
-          w: 0.7046752
+          x: 0.059115708
+          y: -0.7046313
+          z: 0.059115708
+          w: 0.7046313
     m_MetaData:
     - Mode: 0
       Tension: 0.5
@@ -19230,59 +19243,59 @@ MonoBehaviour:
   - m_EditModeType: 1
     m_Knots:
     - Position:
-        x: 368.4106
-        y: -63.240936
+        x: 366.7359
+        y: -63.535645
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -36.963734
+        z: -36.804745
       TangentOut:
         x: 0
         y: 0
-        z: 36.963734
+        z: 36.804745
       Rotation:
         value:
-          x: -0.05859661
-          y: -0.70467466
-          z: -0.05859661
-          w: 0.70467466
+          x: -0.0591235
+          y: -0.70463073
+          z: -0.0591235
+          w: 0.70463073
     - Position:
-        x: 3.8500144
-        y: -2.1893425
+        x: 3.8346376
+        y: -2.2038734
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -121.523315
+        z: -120.970184
       TangentOut:
         x: 0
         y: 0
-        z: 121.52921
+        z: 120.97591
       Rotation:
         value:
-          x: -0.0000030635654
+          x: -0.0000039075
           y: -0.70710677
-          z: -0.0000030635654
+          z: -0.0000039075
           w: 0.70710677
     - Position:
-        x: -360.74704
-        y: -63.24054
+        x: -359.10233
+        y: -63.533417
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -36.96732
+        z: -36.808228
       TangentOut:
         x: 0
         y: 0
-        z: 36.96732
+        z: 36.808228
       Rotation:
         value:
-          x: 0.058590505
-          y: -0.7046752
-          z: 0.058590505
-          w: 0.7046752
+          x: 0.059115708
+          y: -0.7046313
+          z: 0.059115708
+          w: 0.7046313
     m_MetaData:
     - Mode: 0
       Tension: 0.5
@@ -19879,59 +19892,59 @@ MonoBehaviour:
     m_EditModeType: 1
     m_Knots:
     - Position:
-        x: 363.87015
-        y: -62.727448
+        x: 362.32468
+        y: -63.0177
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -36.962128
+        z: -36.80298
       TangentOut:
         x: 0
         y: 0
-        z: 36.962128
+        z: 36.80298
       Rotation:
         value:
-          x: -0.058511175
-          y: -0.70468175
-          z: -0.058511175
-          w: 0.70468175
+          x: -0.05903323
+          y: -0.70463824
+          z: -0.05903323
+          w: 0.70463824
     - Position:
-        x: -0.6894529
-        y: -1.7669023
+        x: -0.5748448
+        y: -1.7818565
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -121.52128
+        z: -120.967896
       TangentOut:
         x: 0
         y: 0
-        z: 121.53091
+        z: 120.97786
       Rotation:
         value:
-          x: 0.000058712252
+          x: 0.00006251948
           y: -0.70710677
-          z: 0.000058712252
+          z: 0.00006251948
           w: 0.70710677
     - Position:
-        x: -365.28644
-        y: -62.858185
+        x: -363.51254
+        y: -63.15616
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -36.96797
+        z: -36.809044
       TangentOut:
         x: 0
         y: 0
-        z: 36.96797
+        z: 36.809044
       Rotation:
         value:
-          x: 0.058628205
-          y: -0.7046721
-          z: 0.058628205
-          w: 0.7046721
+          x: 0.05915783
+          y: -0.7046278
+          z: 0.05915783
+          w: 0.7046278
     m_MetaData:
     - Mode: 0
       Tension: 0.5
@@ -19977,59 +19990,59 @@ MonoBehaviour:
   - m_EditModeType: 1
     m_Knots:
     - Position:
-        x: 363.87015
-        y: -62.727448
+        x: 362.32468
+        y: -63.0177
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -36.962128
+        z: -36.80298
       TangentOut:
         x: 0
         y: 0
-        z: 36.962128
+        z: 36.80298
       Rotation:
         value:
-          x: -0.058511175
-          y: -0.70468175
-          z: -0.058511175
-          w: 0.70468175
+          x: -0.05903323
+          y: -0.70463824
+          z: -0.05903323
+          w: 0.70463824
     - Position:
-        x: -0.6894529
-        y: -1.7669023
+        x: -0.5748448
+        y: -1.7818565
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -121.52128
+        z: -120.967896
       TangentOut:
         x: 0
         y: 0
-        z: 121.53091
+        z: 120.97786
       Rotation:
         value:
-          x: 0.000058712252
+          x: 0.00006251948
           y: -0.70710677
-          z: 0.000058712252
+          z: 0.00006251948
           w: 0.70710677
     - Position:
-        x: -365.28644
-        y: -62.858185
+        x: -363.51254
+        y: -63.15616
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -36.96797
+        z: -36.809044
       TangentOut:
         x: 0
         y: 0
-        z: 36.96797
+        z: 36.809044
       Rotation:
         value:
-          x: 0.058628205
-          y: -0.7046721
-          z: 0.058628205
-          w: 0.7046721
+          x: 0.05915783
+          y: -0.7046278
+          z: 0.05915783
+          w: 0.7046278
     m_MetaData:
     - Mode: 0
       Tension: 0.5
@@ -22026,7 +22039,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 46.9
+  m_fontSize: 46.65
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -22370,7 +22383,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 63.95
+  m_fontSize: 63.65
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -23281,7 +23294,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 63.95
+  m_fontSize: 63.65
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -24193,7 +24206,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 44.55
+  m_fontSize: 44.35
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -24478,7 +24491,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 68.05
+  m_fontSize: 67.7
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -25589,7 +25602,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 46.9
+  m_fontSize: 46.65
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -25860,59 +25873,59 @@ MonoBehaviour:
     m_EditModeType: 1
     m_Knots:
     - Position:
-        x: 364.48615
-        y: -63.800827
+        x: 366.1529
+        y: -63.510414
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -37.002804
+        z: -37.16202
       TangentOut:
         x: 0
         y: 0
-        z: 37.002804
+        z: 37.16202
       Rotation:
         value:
-          x: -0.061189786
-          y: -0.7044543
-          z: -0.061189786
-          w: 0.7044543
+          x: -0.06064647
+          y: -0.7045012
+          z: -0.06064647
+          w: 0.7045012
     - Position:
-        x: -0.000061035156
-        y: -3.6015985e-10
+        x: -0.000049819282
+        y: 0.00024414033
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -121.49533
+        z: -122.05092
       TangentOut:
         x: 0
         y: 0
-        z: 121.49524
+        z: 122.050835
       Rotation:
         value:
-          x: 0.0000004684801
+          x: 0.000000360315
           y: -0.70710677
-          z: 0.0000004684801
+          z: 0.000000360315
           w: 0.70710677
     - Position:
-        x: -364.4856
-        y: -63.801712
+        x: -366.1524
+        y: -63.51107
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -37.002754
+        z: -37.161972
       TangentOut:
         x: 0
         y: 0
-        z: 37.002754
+        z: 37.161972
       Rotation:
         value:
-          x: 0.061190717
-          y: -0.7044542
-          z: 0.061190717
-          w: 0.7044542
+          x: 0.06064718
+          y: -0.70450115
+          z: 0.06064718
+          w: 0.70450115
     m_MetaData:
     - Mode: 0
       Tension: 0.5
@@ -25958,59 +25971,59 @@ MonoBehaviour:
   - m_EditModeType: 1
     m_Knots:
     - Position:
-        x: 364.48615
-        y: -63.800827
+        x: 366.1529
+        y: -63.510414
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -37.002804
+        z: -37.16202
       TangentOut:
         x: 0
         y: 0
-        z: 37.002804
+        z: 37.16202
       Rotation:
         value:
-          x: -0.061189786
-          y: -0.7044543
-          z: -0.061189786
-          w: 0.7044543
+          x: -0.06064647
+          y: -0.7045012
+          z: -0.06064647
+          w: 0.7045012
     - Position:
-        x: -0.000061035156
-        y: -3.6015985e-10
+        x: -0.000049819282
+        y: 0.00024414033
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -121.49533
+        z: -122.05092
       TangentOut:
         x: 0
         y: 0
-        z: 121.49524
+        z: 122.050835
       Rotation:
         value:
-          x: 0.0000004684801
+          x: 0.000000360315
           y: -0.70710677
-          z: 0.0000004684801
+          z: 0.000000360315
           w: 0.70710677
     - Position:
-        x: -364.4856
-        y: -63.801712
+        x: -366.1524
+        y: -63.51107
         z: 0
       TangentIn:
         x: -0
         y: -0
-        z: -37.002754
+        z: -37.161972
       TangentOut:
         x: 0
         y: 0
-        z: 37.002754
+        z: 37.161972
       Rotation:
         value:
-          x: 0.061190717
-          y: -0.7044542
-          z: 0.061190717
-          w: 0.7044542
+          x: 0.06064718
+          y: -0.70450115
+          z: 0.06064718
+          w: 0.70450115
     m_MetaData:
     - Mode: 0
       Tension: 0.5
@@ -26233,7 +26246,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1216618793}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 766688579}
+        m_TargetAssemblyTypeName: QuickChatPanelUI, Assembly-CSharp
+        m_MethodName: OpenTab
+        m_Mode: 5
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: RecentMessages
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1216618793
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -28366,7 +28391,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1293204303}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 766688579}
+        m_TargetAssemblyTypeName: QuickChatPanelUI, Assembly-CSharp
+        m_MethodName: OpenTab
+        m_Mode: 5
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: KalKalMessages
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1293204303
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -28486,7 +28523,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1297416523}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 766688579}
+        m_TargetAssemblyTypeName: QuickChatPanelUI, Assembly-CSharp
+        m_MethodName: OpenTab
+        m_Mode: 5
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: FriendlyMessages
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1297416523
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -28759,7 +28808,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 49.8
+  m_fontSize: 49.6
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -28898,7 +28947,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1315581870}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 766688579}
+        m_TargetAssemblyTypeName: QuickChatPanelUI, Assembly-CSharp
+        m_MethodName: OpenTab
+        m_Mode: 5
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: HokmBazMessages
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1315581870
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -29022,7 +29083,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 55.8
+  m_fontSize: 55.55
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -29276,7 +29337,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 44.45
+  m_fontSize: 44.25
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -30085,7 +30146,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 44.2
+  m_fontSize: 44
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -30657,7 +30718,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 35.7
+  m_fontSize: 35.55
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -30938,7 +30999,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5986823, y: 0.14475882}
   m_AnchorMax: {x: 0.8736823, y: 0.87700003}
   m_AnchoredPosition: {x: 2.100006, y: -1.0006409}
-  m_SizeDelta: {x: -6.222012, y: -4}
+  m_SizeDelta: {x: -7.657206, y: -4}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1402147994
 MonoBehaviour:
@@ -31186,7 +31247,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: -1.25}
+  m_AnchoredPosition: {x: 0, y: -1.2499981}
   m_SizeDelta: {x: 0, y: -2.5}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1421015422
@@ -31236,7 +31297,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 38.7
+  m_fontSize: 38.5
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -32948,7 +33009,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 44.45
+  m_fontSize: 44.25
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -33858,7 +33919,7 @@ RectTransform:
   m_AnchorMin: {x: 0.3402802, y: 0.5650296}
   m_AnchorMax: {x: 0.65971977, y: 0.92054904}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -0.0000054836273, y: 0}
+  m_SizeDelta: {x: -4.5169864, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1478292311
 MonoBehaviour:
@@ -34238,7 +34299,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 36.1
+  m_fontSize: 35.9
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -34748,19 +34809,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1508353701}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 766688579}
-        m_TargetAssemblyTypeName: QuickChatPanelUI, Assembly-CSharp
-        m_MethodName: OpenTab
-        m_Mode: 5
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: FriendlyMessages
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
 --- !u!114 &1508353701
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -35621,7 +35670,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 68.25
+  m_fontSize: 67.9
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -35777,7 +35826,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 46.9
+  m_fontSize: 46.65
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -37262,7 +37311,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 33.9
+  m_fontSize: 33.75
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -38316,7 +38365,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 65.9
+  m_fontSize: 65.55
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -39221,7 +39270,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 36.8
+  m_fontSize: 36.65
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -41727,7 +41776,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 44.45
+  m_fontSize: 44.25
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -42931,19 +42980,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1906219635}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 766688579}
-        m_TargetAssemblyTypeName: QuickChatPanelUI, Assembly-CSharp
-        m_MethodName: OpenTab
-        m_Mode: 5
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: RecentMessages
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
 --- !u!114 &1906219635
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -42994,7 +43031,6 @@ GameObject:
   - component: {fileID: 1912250623}
   - component: {fileID: 1912250622}
   - component: {fileID: 1912250624}
-  - component: {fileID: 1912250625}
   - component: {fileID: 1912250626}
   m_Layer: 5
   m_Name: RecentMeessages
@@ -43019,8 +43055,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.030469196, y: 0}
   m_AnchorMax: {x: 0.96949357, y: 1}
-  m_AnchoredPosition: {x: -0.15524292, y: -91.35397}
-  m_SizeDelta: {x: 0, y: -663.5666}
+  m_AnchoredPosition: {x: 0.19119263, y: -90.93738}
+  m_SizeDelta: {x: 0, y: -658.3057}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1912250622
 MonoBehaviour:
@@ -43080,26 +43116,10 @@ MonoBehaviour:
   m_ChildAlignment: 1
   m_StartCorner: 0
   m_StartAxis: 0
-  m_CellSize: {x: 446.3637, y: 446.3637}
-  m_Spacing: {x: 27.610125, y: -245.50005}
+  m_CellSize: {x: 448.405, y: 448.405}
+  m_Spacing: {x: 27.736391, y: -246.62276}
   m_Constraint: 0
   m_ConstraintCount: 2
---- !u!114 &1912250625
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1912250620}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e107633562cff4a41b2c6937f7a00e35, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ResponsiveGridWidth
-  columns: 2
-  cellAspectRatio: 1
-  horizontalSpacingPercent: 0.03
-  verticalSpacingPercent: -0.55
 --- !u!114 &1912250626
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -43684,7 +43704,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 125.05
+  m_fontSize: 124.45
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -45302,7 +45322,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 67.3
+  m_fontSize: 67
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -45479,7 +45499,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 65.6
+  m_fontSize: 65.25
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -47528,7 +47548,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: -1.25}
+  m_AnchoredPosition: {x: 0, y: -1.2499981}
   m_SizeDelta: {x: 0, y: -2.5}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &2096088652
@@ -47578,7 +47598,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 38.7
+  m_fontSize: 38.5
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -48098,7 +48118,7 @@ RectTransform:
   m_AnchorMin: {x: 0.3806877, y: 0.26866248}
   m_AnchorMax: {x: 0.6165447, y: 0.42850402}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0.059285637, y: 0}
+  m_SizeDelta: {x: -2.0668046, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &2128374105
 MonoBehaviour:
