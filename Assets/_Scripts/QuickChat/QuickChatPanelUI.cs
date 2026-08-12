@@ -1,11 +1,27 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using Tetra;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using TMPro;
-using System.Linq;
 
 public class QuickChatPanelUI : MonoBehaviour
 {
+    [System.Serializable]
+    public class TabButton
+    {
+        public string packId;
+        public GameObject darkOverlay;
+    }
+
+    [Header("Tabs Configuration")]
+    [SerializeField] private List<TabButton> tabButtons;
+
+    [Header("Pack Info")]
+    [SerializeField] private GameObject remainingTimeContainer;
+    [SerializeField] private TextMeshProUGUI remainingTimeText;
+
     [Header("References")]
     [SerializeField] private QuickChatDatabase chatDatabase;
     [SerializeField] private HokmGameSession gameSession;
@@ -44,7 +60,10 @@ public class QuickChatPanelUI : MonoBehaviour
     public void OpenTab(string packId)
     {
         _currentSelectedPackId = packId;
+        UpdateTabVisuals(packId);
         ClearContainer();
+
+        if (remainingTimeContainer != null) remainingTimeContainer.SetActive(false);
 
         if (packId == RECENT_TAB_ID)
         {
@@ -61,6 +80,9 @@ public class QuickChatPanelUI : MonoBehaviour
         if (isActive)
         {
             purchaseOverlay.SetActive(false);
+
+            ShowRemainingTime(currentPack);
+
             foreach (var msg in currentPack.messages)
             {
                 QuickChatItemUI newItem = Instantiate(messagePrefab, contentContainer);
@@ -70,6 +92,47 @@ public class QuickChatPanelUI : MonoBehaviour
         else
         {
             ShowPurchaseOverlay(currentPack);
+        }
+    }
+
+    private void ShowRemainingTime(QuickChatDatabase.ChatPack pack)
+    {
+        if (remainingTimeText == null) return;
+
+        // اگر بسته رایگان باشه، کلاً کانتینر و متن رو مخفی می‌کنیم
+        if (!pack.isPremium)
+        {
+            if (remainingTimeContainer != null) remainingTimeContainer.SetActive(false);
+            remainingTimeText.gameObject.SetActive(false);
+            return;
+        }
+
+        // فعال کردن کانتینر و متن
+        if (remainingTimeContainer != null) remainingTimeContainer.SetActive(true);
+        remainingTimeText.gameObject.SetActive(true);
+
+        // اگر کاربر اشتراک طلایی داره، یه متن کوتاه مثل VIP نشون می‌دیم
+        if (QuickChatManager.IsUserPremium())
+        {
+            remainingTimeText.text = "VIP";
+            return;
+        }
+
+        // گرفتن زمان به شکل مینیمال و نمایش اون
+        remainingTimeText.text = QuickChatManager.GetRemainingTimeMinimal(pack.packId);
+    }
+
+    private void UpdateTabVisuals(string activePackId)
+    {
+        if (tabButtons == null) return;
+
+        foreach (var tab in tabButtons)
+        {
+            if (tab.darkOverlay != null)
+            {
+                bool isSelected = (tab.packId == activePackId);
+                tab.darkOverlay.SetActive(!isSelected);
+            }
         }
     }
 

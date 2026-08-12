@@ -49,17 +49,29 @@ public static class QuickChatManager
         }
     }
 
-    public static int GetRemainingDays(string packId)
+    public static string GetRemainingTimeMinimal(string packId)
     {
         string expiryString = TetraServer.ClientFlexData[CATEGORY_INVENTORY][SUB_CATEGORY_PACKS][packId].asStringDef("");
-        if (string.IsNullOrEmpty(expiryString)) return 0;
+        if (string.IsNullOrEmpty(expiryString)) return "";
 
         if (DateTime.TryParse(expiryString, null, System.Globalization.DateTimeStyles.RoundtripKind, out DateTime expiryDate))
         {
             TimeSpan diff = expiryDate - TetraServer.ServerTime_utc;
-            return diff.Days > 0 ? diff.Days : 0;
+
+            if (diff.TotalSeconds <= 0) return "0m";
+
+            // اگر بیشتر از یک روز بود
+            if (diff.TotalDays >= 1)
+                return $"{(int)diff.TotalDays}d";
+
+            // اگر کمتر از یک روز ولی بیشتر از یک ساعت بود
+            if (diff.TotalHours >= 1)
+                return $"{(int)diff.TotalHours}h";
+
+            // اگر کمتر از یک ساعت بود (نمایش بر اساس دقیقه)
+            return $"{(int)diff.TotalMinutes}m";
         }
-        return 0;
+        return "";
     }
 
     public static void BuyChatPack(string packId, Action onSuccess = null, Action<string> onError = null)
