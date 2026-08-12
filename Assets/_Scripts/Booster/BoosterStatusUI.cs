@@ -8,12 +8,8 @@ public class BoosterStatusUI : MonoBehaviour
 {
     [Header("Main Button Settings")]
     [SerializeField] private Button mainBoosterButton;
-    [SerializeField] private Image mainBoosterIcon;
     [SerializeField] private Image mainBoosterIconBG;
-    [SerializeField] private Transform mainBoosterIconRay;
-    [SerializeField] private Sprite activeBoosterSprite;
     [SerializeField] private Sprite activeBoosterSpriteBG;
-    [SerializeField] private Sprite inactiveBoosterSprite;
     [SerializeField] private Sprite inactiveBoosterSpriteBG;
 
     [Header("Popup Panel Settings")]
@@ -92,15 +88,9 @@ public class BoosterStatusUI : MonoBehaviour
     {
         isBoosterActive = isActive;
 
-        if (mainBoosterIcon != null)
+        if (mainBoosterIconBG != null)
         {
-            mainBoosterIcon.sprite = isActive ? activeBoosterSprite : inactiveBoosterSprite;
             mainBoosterIconBG.sprite = isActive ? activeBoosterSpriteBG : inactiveBoosterSpriteBG;
-        }
-
-        if (mainBoosterIconRay != null)
-        {
-            mainBoosterIconRay.gameObject.SetActive(isActive);
         }
 
         if (popupPanel != null && popupPanel.activeSelf)
