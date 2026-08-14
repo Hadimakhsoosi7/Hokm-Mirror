@@ -13,10 +13,8 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
 
     [Header("Animation Settings")]
     [SerializeField] private Animator chatAnimator;
-
     [SerializeField] private string gameplaySceneName = "GameScene - Copy";
 
-    // NEW: اضافه کردن رفرنس دکمه برای بستن کیبورد
     [Header("UI Controls")]
     [SerializeField] private Button closeKeyboardButton;
 
@@ -29,8 +27,22 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
     private float initialFooterY;
     private float initialScrollBottom;
 
+    // رفرنس داخلی برای گرفتن ابعاد واقعی کانواس
+    private RectTransform canvasRect;
+
+    private void Awake()
+    {
+        // اضافه کردن Init که برای فعال شدن پکیج ضروری است
+        MobileInput.Init();
+    }
+
     private void Start()
     {
+        if (canvasScaler != null)
+        {
+            canvasRect = canvasScaler.GetComponent<RectTransform>();
+        }
+
         if (footerPanel != null)
             initialFooterY = footerPanel.anchoredPosition.y;
 
@@ -39,7 +51,6 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
 
         MobileInput.OnKeyboardAction += OnKeyboardStateChanged;
 
-        // NEW: بایند کردن دکمه به متد بستن کیبورد
         if (closeKeyboardButton != null)
         {
             closeKeyboardButton.onClick.AddListener(CloseKeyboard);
@@ -50,7 +61,6 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
     {
         MobileInput.OnKeyboardAction -= OnKeyboardStateChanged;
 
-        // NEW: حذف لیسنر برای جلوگیری از مموری لیک
         if (closeKeyboardButton != null)
         {
             closeKeyboardButton.onClick.RemoveListener(CloseKeyboard);
@@ -59,21 +69,23 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
 
     private void OnKeyboardStateChanged(bool isVisible, int keyboardHeightPixels)
     {
-        if (canvasScaler == null) return;
+        if (canvasRect == null) return;
 
         float finalHeight = 0f;
 
         if (isVisible && keyboardHeightPixels > 0)
         {
-            if (canvasScaler.uiScaleMode == CanvasScaler.ScaleMode.ScaleWithScreenSize)
-            {
-                float ratio = (float)keyboardHeightPixels / Screen.height;
-                finalHeight = ratio * canvasScaler.referenceResolution.y;
+            // فرمول استاندارد UMI که بدون توجه به مقدار Match در کانواس (0.5 یا 1) دقیق کار می‌کند
+            float ratio = (float)Screen.height / canvasRect.sizeDelta.y / MobileInput.GetScreenScale();
+            finalHeight = keyboardHeightPixels / ratio;
+
+#if UNITY_IOS
+            // اصلاح مقیاس مخصوص دستگاه‌های iOS
+            float scale = MobileInput.GetScreenScale();
+            if (scale >= 3f) {
+                finalHeight *= 2.8f / scale;
             }
-            else
-            {
-                finalHeight = keyboardHeightPixels / canvasScaler.scaleFactor;
-            }
+#endif
         }
 
         if (footerPanel != null)
@@ -92,10 +104,6 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
         }
 
         HandleChatAnimations(isVisible);
-
-        // OPTIONAL: اگر دکمه شما یک پنل نامرئی (Overlay) روی کل صفحه است، 
-        // می‌تونید اینجا فعال/غیرفعالش کنید تا فقط وقتی کیبورد بازه قابل کلیک باشه:
-        // if (closeKeyboardButton != null) closeKeyboardButton.gameObject.SetActive(isVisible);
     }
 
     private void HandleChatAnimations(bool isKeyboardVisible)
@@ -110,8 +118,6 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
     {
         if (chatMobileInput != null)
         {
-            // این خط باعث میشه کیبورد بسته بشه و به صورت خودکار 
-            // ایونت OnKeyboardStateChanged با isVisible = false فراخوانی بشه
             chatMobileInput.SetFocus(false);
         }
     }
