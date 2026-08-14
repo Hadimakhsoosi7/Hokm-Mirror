@@ -22,7 +22,7 @@ public class PhoneRecoveryBridge : MonoBehaviour
     }
     public static Action<bool, string> OnChangeBindStatus;
     [SerializeField] private bool _isLoginRecovery = false;
-    private string _baseURL = "http://adminpanel.awringames.ir";
+    private string _baseURL = "https://sv1.hokmbaz.ir/v1/hokmland/web-hook/";
     private bool _phoneBool = false;
     private string _clientToken;
     private string _accessToken;
@@ -263,14 +263,25 @@ public class PhoneRecoveryBridge : MonoBehaviour
     public IEnumerator MakePostRequest(string url, Action<JObject> result, string authorizationHeaderValue = "")
     {
         UnityWebRequest request = new UnityWebRequest(url, "POST");
-        request.downloadHandler = (DownloadHandler)new DownloadHandlerBuffer();
+
+        // === تغییرات مهم اینجاست ===
+        // یک بدنه جیسون خالی می‌سازیم تا سرور موقع پارس کردن کرش نکنه
+        byte[] bodyRaw = Encoding.UTF8.GetBytes("{}");
+        request.uploadHandler = new UploadHandlerRaw(bodyRaw);
+        request.downloadHandler = new DownloadHandlerBuffer();
+        // ============================
+
         if (!string.IsNullOrEmpty(authorizationHeaderValue))
             request.SetRequestHeader("Authorization", authorizationHeaderValue);
+
         request.SetRequestHeader("Content-Type", "application/json");
+
         yield return request.SendWebRequest();
+
         if (request.result != UnityWebRequest.Result.Success)
         {
-            Debug.LogError("Error: " + request.error);
+            // آدرس URL رو هم توی ارور چاپ می‌کنیم تا اگه مشکلی بود راحت‌تر پیداش کنیم
+            Debug.LogError($"Error: {request.error} | URL: {url}");
         }
         else
         {
