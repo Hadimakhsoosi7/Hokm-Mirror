@@ -5,9 +5,12 @@ using Tetra;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 public class QuickChatPanelUI : MonoBehaviour
 {
+    public enum MainCategory { Messages, Stickers }
+
     [System.Serializable]
     public class TabButton
     {
@@ -15,8 +18,22 @@ public class QuickChatPanelUI : MonoBehaviour
         public GameObject darkOverlay;
     }
 
+    [Header("Main Categories Configuration")]
+    [SerializeField] private GameObject messagesDarkOverlay;
+    [SerializeField] private GameObject stickersDarkOverlay;
+    [SerializeField] private GameObject messagesSubTabsContainer;
+    [SerializeField] private GameObject stickersSubTabsContainer;
+
     [Header("Tabs Configuration")]
-    [SerializeField] private List<TabButton> tabButtons;
+    [SerializeField] private List<TabButton> messageTabButtons;
+    [SerializeField] private List<TabButton> stickerTabButtons;
+
+    [Header("Swipe Settings")]
+    [SerializeField] private GameObject swipeArea; // رفرنس به گیم‌آبجکتی که Image دارد
+    [SerializeField] private float swipeThreshold = 50f;
+    [SerializeField] private float fastSwipeVelocity = 500f;
+    private float _dragStartTime;
+    private bool _isDragging = false;
 
     [Header("Pack Info")]
     [SerializeField] private GameObject remainingTimeContainer;
@@ -30,6 +47,7 @@ public class QuickChatPanelUI : MonoBehaviour
     [Header("UI Box Container")]
     [SerializeField] private Transform contentContainer;
     [SerializeField] private QuickChatItemUI messagePrefab;
+    [SerializeField] private QuickChatItemUI stickerPrefab;
 
     [Header("Purchase Overlay")]
     [SerializeField] private GameObject purchaseOverlay;
@@ -43,17 +61,54 @@ public class QuickChatPanelUI : MonoBehaviour
     [SerializeField] private TextMeshProUGUI notificationText;
 
     private string _currentSelectedPackId;
+    private MainCategory _currentCategory = MainCategory.Messages;
+
     private const string RECENT_TAB_ID = "RecentMessages";
     private const string PREFS_RECENT_KEY = "Hokm_RecentQuickChats";
+
+    private void Awake()
+    {
+        // به صورت خودکار سیستم تشخیص سوایپ را به آبجکتی که مشخص کرده‌اید متصل می‌کنیم
+        if (swipeArea != null)
+        {
+            QuickChatSwipeDetector detector = swipeArea.GetComponent<QuickChatSwipeDetector>();
+            if (detector == null)
+            {
+                detector = swipeArea.AddComponent<QuickChatSwipeDetector>();
+            }
+            detector.mainUI = this;
+        }
+        else
+        {
+            Debug.LogWarning("Swipe Area is not assigned in QuickChatPanelUI!");
+        }
+    }
 
     public void OpenPanel()
     {
         if (panelRoot != null) panelRoot.SetActive(true);
+        SetMainCategory((int)MainCategory.Messages);
+    }
 
-        if (chatDatabase != null && chatDatabase.packs.Length > 0)
+    public void SetMainCategory(int categoryIndex)
+    {
+        _currentCategory = (MainCategory)categoryIndex;
+        bool isMessages = _currentCategory == MainCategory.Messages;
+
+        if (messagesDarkOverlay != null) messagesDarkOverlay.SetActive(!isMessages);
+        if (stickersDarkOverlay != null) stickersDarkOverlay.SetActive(isMessages);
+
+        if (messagesSubTabsContainer != null) messagesSubTabsContainer.SetActive(isMessages);
+        if (stickersSubTabsContainer != null) stickersSubTabsContainer.SetActive(!isMessages);
+
+        List<TabButton> activeTabsList = GetCurrentActiveTabList();
+        if (activeTabsList != null && activeTabsList.Count > 0)
         {
-            string tabToOpen = string.IsNullOrEmpty(_currentSelectedPackId) ? chatDatabase.packs[0].packId : _currentSelectedPackId;
-            OpenTab(tabToOpen);
+            OpenTab(activeTabsList[0].packId);
+        }
+        else
+        {
+            ClearContainer();
         }
     }
 
@@ -80,12 +135,14 @@ public class QuickChatPanelUI : MonoBehaviour
         if (isActive)
         {
             purchaseOverlay.SetActive(false);
-
             ShowRemainingTime(currentPack);
+
+            QuickChatItemUI prefabToUse = (_currentCategory == MainCategory.Stickers && stickerPrefab != null)
+                                          ? stickerPrefab : messagePrefab;
 
             foreach (var msg in currentPack.messages)
             {
-                QuickChatItemUI newItem = Instantiate(messagePrefab, contentContainer);
+                QuickChatItemUI newItem = Instantiate(prefabToUse, contentContainer);
                 newItem.Setup(msg.id, msg.text, gameSession, this);
             }
         }
@@ -95,61 +152,111 @@ public class QuickChatPanelUI : MonoBehaviour
         }
     }
 
+    // ==========================================
+    // بخش متدهای سوایپ که توسط کلاس واسطه صدا زده می‌شوند
+    // ==========================================
+
+    public void HandleBeginDrag(PointerEventData eventData)
+    {
+        _isDragging = true;
+        _dragStartTime = Time.time;
+    }
+
+    public void HandleDrag(PointerEventData eventData)
+    {
+        // درگ در حال انجام است
+    }
+
+    public void HandleEndDrag(PointerEventData eventData)
+    {
+        if (!_isDragging) return;
+        _isDragging = false;
+
+        float dragDeltaX = eventData.position.x - eventData.pressPosition.x;
+        float dragDuration = Time.time - _dragStartTime;
+        float swipeVelocity = dragDeltaX / dragDuration;
+
+        if (Mathf.Abs(dragDeltaX) > swipeThreshold || Mathf.Abs(swipeVelocity) > fastSwipeVelocity)
+        {
+            List<TabButton> currentList = GetCurrentActiveTabList();
+            if (currentList == null || currentList.Count == 0) return;
+
+            int currentIndex = GetCurrentTabIndex(currentList);
+            int nextIndex = currentIndex;
+
+            if (dragDeltaX < -swipeThreshold || swipeVelocity < -fastSwipeVelocity)
+            {
+                nextIndex = currentIndex - 1;
+            }
+            else if (dragDeltaX > swipeThreshold || swipeVelocity > fastSwipeVelocity)
+            {
+                nextIndex = currentIndex + 1;
+            }
+
+            if (nextIndex >= 0 && nextIndex < currentList.Count && nextIndex != currentIndex)
+            {
+                OpenTab(currentList[nextIndex].packId);
+            }
+        }
+    }
+
+    private List<TabButton> GetCurrentActiveTabList()
+    {
+        return _currentCategory == MainCategory.Messages ? messageTabButtons : stickerTabButtons;
+    }
+
+    private int GetCurrentTabIndex(List<TabButton> currentList)
+    {
+        for (int i = 0; i < currentList.Count; i++)
+        {
+            if (currentList[i].packId == _currentSelectedPackId)
+                return i;
+        }
+        return 0;
+    }
+
+    // ==========================================
+
     private void ShowRemainingTime(QuickChatDatabase.ChatPack pack)
     {
         if (remainingTimeText == null) return;
-
-        // اگر بسته رایگان باشه، کلاً کانتینر و متن رو مخفی می‌کنیم
         if (!pack.isPremium)
         {
             if (remainingTimeContainer != null) remainingTimeContainer.SetActive(false);
             remainingTimeText.gameObject.SetActive(false);
             return;
         }
-
-        // فعال کردن کانتینر و متن
         if (remainingTimeContainer != null) remainingTimeContainer.SetActive(true);
         remainingTimeText.gameObject.SetActive(true);
 
-        // اگر کاربر اشتراک طلایی داره، یه متن کوتاه مثل VIP نشون می‌دیم
         if (QuickChatManager.IsUserPremium())
         {
             remainingTimeText.text = "VIP";
             return;
         }
-
-        // گرفتن زمان به شکل مینیمال و نمایش اون
         remainingTimeText.text = QuickChatManager.GetRemainingTimeMinimal(pack.packId);
     }
 
     private void UpdateTabVisuals(string activePackId)
     {
-        if (tabButtons == null) return;
+        if (messageTabButtons != null)
+            foreach (var tab in messageTabButtons)
+                if (tab.darkOverlay != null) tab.darkOverlay.SetActive(tab.packId != activePackId);
 
-        foreach (var tab in tabButtons)
-        {
-            if (tab.darkOverlay != null)
-            {
-                bool isSelected = (tab.packId == activePackId);
-                tab.darkOverlay.SetActive(!isSelected);
-            }
-        }
+        if (stickerTabButtons != null)
+            foreach (var tab in stickerTabButtons)
+                if (tab.darkOverlay != null) tab.darkOverlay.SetActive(tab.packId != activePackId);
     }
 
     private void ShowNotification(string message, bool isError)
     {
         if (notificationGroup == null || notificationText == null) return;
-
         notificationText.text = message;
         notificationText.color = isError ? new Color(1f, 0.4f, 0.4f) : new Color(0.4f, 1f, 0.4f);
-
         LeanTween.cancel(notificationGroup.gameObject);
-
         notificationGroup.gameObject.SetActive(true);
         notificationGroup.alpha = 0f;
-
         LeanTween.alphaCanvas(notificationGroup, 1f, 0.2f);
-
         LeanTween.alphaCanvas(notificationGroup, 0f, 0.3f)
             .setDelay(3f)
             .setOnComplete(() => notificationGroup.gameObject.SetActive(false));
@@ -159,13 +266,10 @@ public class QuickChatPanelUI : MonoBehaviour
     {
         string recentData = PlayerPrefs.GetString(PREFS_RECENT_KEY, "");
         List<string> ids = recentData.Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries).ToList();
-
         string idStr = msgId.ToString();
         if (ids.Contains(idStr)) ids.Remove(idStr);
         ids.Insert(0, idStr);
-
         if (ids.Count > 15) ids.RemoveAt(ids.Count - 1);
-
         PlayerPrefs.SetString(PREFS_RECENT_KEY, string.Join(",", ids));
         PlayerPrefs.Save();
     }
@@ -174,7 +278,6 @@ public class QuickChatPanelUI : MonoBehaviour
     {
         string recentData = PlayerPrefs.GetString(PREFS_RECENT_KEY, "");
         if (string.IsNullOrEmpty(recentData)) return;
-
         string[] ids = recentData.Split(',');
         List<string> validIds = new List<string>();
 
@@ -183,18 +286,17 @@ public class QuickChatPanelUI : MonoBehaviour
             if (int.TryParse(idStr, out int msgId))
             {
                 QuickChatDatabase.ChatPack pack = GetPackByMessageId(msgId);
-
                 if (pack != null && QuickChatManager.IsPackActive(pack.packId, pack.isPremium))
                 {
                     string text = GetMessageTextFromPack(pack, msgId);
-                    QuickChatItemUI newItem = Instantiate(messagePrefab, contentContainer);
+                    QuickChatItemUI prefabToUse = (_currentCategory == MainCategory.Stickers && stickerPrefab != null)
+                                                  ? stickerPrefab : messagePrefab;
+                    QuickChatItemUI newItem = Instantiate(prefabToUse, contentContainer);
                     newItem.Setup(msgId, text, gameSession, this);
-
                     validIds.Add(idStr);
                 }
             }
         }
-
         PlayerPrefs.SetString(PREFS_RECENT_KEY, string.Join(",", validIds));
         PlayerPrefs.Save();
     }
@@ -202,7 +304,6 @@ public class QuickChatPanelUI : MonoBehaviour
     private void OnBuyClicked(QuickChatDatabase.ChatPack pack)
     {
         buyButton.interactable = false;
-
         QuickChatManager.BuyChatPack(pack.packId,
             onSuccess: () =>
             {
@@ -235,7 +336,6 @@ public class QuickChatPanelUI : MonoBehaviour
     {
         purchaseOverlay.SetActive(true);
         purchaseDescText.text = "فعال سازی 1 ماهه بسته پیام:";
-
         if (pack.costCoins > 0) priceText.text = $"{pack.costCoins} سکه";
         else if (pack.costCash > 0) priceText.text = $"{pack.costCash} اسکناس";
 
@@ -277,5 +377,29 @@ public class QuickChatPanelUI : MonoBehaviour
     public void ClosePanel()
     {
         if (panelRoot != null) panelRoot.SetActive(false);
+    }
+}
+
+/// <summary>
+/// کلاس واسطه برای دریافت رویدادهای لمسی از گیم‌آبجکتی که Image دارد
+/// این کلاس نیازی به اتصال دستی ندارد و توسط اسکریپت بالا متصل می‌شود
+/// </summary>
+public class QuickChatSwipeDetector : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+{
+    public QuickChatPanelUI mainUI;
+
+    public void OnBeginDrag(PointerEventData eventData)
+    {
+        if (mainUI != null) mainUI.HandleBeginDrag(eventData);
+    }
+
+    public void OnDrag(PointerEventData eventData)
+    {
+        if (mainUI != null) mainUI.HandleDrag(eventData);
+    }
+
+    public void OnEndDrag(PointerEventData eventData)
+    {
+        if (mainUI != null) mainUI.HandleEndDrag(eventData);
     }
 }
