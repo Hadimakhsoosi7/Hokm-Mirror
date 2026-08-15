@@ -93,7 +93,7 @@ public class BoosterSlotUI : MonoBehaviour
         else
         {
             buyButton.interactable = true;
-            if (buyButtonText != null) buyButtonText.text = $"{dynamicCashPrice} اسکناس";
+            if (buyButtonText != null) buyButtonText.text = $"{dynamicCashPrice}";
         }
 
         buyButton.onClick.RemoveAllListeners();
