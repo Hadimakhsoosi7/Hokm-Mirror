@@ -10,6 +10,7 @@ using Tetra.Core;
 using Tetra.Data;
 using UnityEngine;
 using UnityEngine.Networking;
+using TMPro; // اضافه شده برای لاگ روی صفحه
 
 public class PhoneRecoveryBridge : MonoBehaviour
 {
@@ -21,6 +22,10 @@ public class PhoneRecoveryBridge : MonoBehaviour
         RecoveryAccounts
     }
     public static Action<bool, string> OnChangeBindStatus;
+
+    [Header("UI Logger")]
+    public TextMeshProUGUI debugLogText; // متن لاگ‌ها روی صفحه
+
     [SerializeField] private bool _isLoginRecovery = false;
     private string _baseURL = "https://sv1.hokmbaz.ir/v1/hokmland/web-hook/";
     private bool _phoneBool = false;
@@ -31,30 +36,38 @@ public class PhoneRecoveryBridge : MonoBehaviour
     private Action _onStartTask;
     private Action _onEndTask;
     private Action _onFetching;
+
+    public static bool IsRecoveryActive { get; private set; } // پرچم برای ConnectionMonitor
+
     private static Entity pageEntity
     {
-        get
-        {
-            return TetraServer.EntityManager.GetEntity("Global", "GameSetup");
-        }
+        get { return TetraServer.EntityManager.GetEntity("Global", "GameSetup"); }
     }
+
     public static bool HaveVerifyPhoneNumber
     {
         get
         {
-            if (string.IsNullOrEmpty(pageEntity["VerifyPhoneNumber"].AsString))
-            {
-                return false;
-            }
+            if (string.IsNullOrEmpty(pageEntity["VerifyPhoneNumber"].AsString)) return false;
             return true;
         }
     }
 
     public static string PhoneNumber
     {
-        get
+        get { return pageEntity["VerifyPhoneNumber"].AsString; }
+    }
+
+    // متد کمکی برای چاپ لاگ هم در کنسول و هم روی صفحه گوشی
+    private void AppLog(string message, string color = "white")
+    {
+        Debug.Log(message);
+        if (debugLogText != null)
         {
-            return pageEntity["VerifyPhoneNumber"].AsString;
+            debugLogText.text += $"<color={color}>{message}</color>\n";
+            // جلوگیری از پر شدن بیش از حد متن
+            if (debugLogText.text.Length > 1500)
+                debugLogText.text = debugLogText.text.Substring(debugLogText.text.Length - 1500);
         }
     }
 
@@ -65,21 +78,29 @@ public class PhoneRecoveryBridge : MonoBehaviour
         _onFetching = onFetching;
     }
 
-    // جایگزینی Popup با اجرای مستقیم پروسه
     public void RecoveryAccount()
     {
-        Debug.Log("Starting Recovery/Bind Process...");
+        if (debugLogText != null) debugLogText.text = ""; // پاک کردن لاگ‌های قبلی
+        AppLog("Starting Recovery/Bind Process...", "yellow");
         GetSMSCode();
     }
 
     public void GetSMSCode()
     {
+        IsRecoveryActive = true;
         _progessState = State.SMSRecovery;
         string tempURL = _baseURL + "generate-recovery-sms-text";
         tempURL = AddQueryParam(tempURL, "device_id", SystemInfo.deviceUniqueIdentifier);
+
         StartCoroutine(MakePostRequest(tempURL, (result) =>
         {
-            Debug.Log("GET SMS Code :::::::::::::::::::::::::::::::::::::::::");
+            if (result == null)
+            {
+                AppLog("Failed to get SMS code from server.", "red");
+                return;
+            }
+
+            AppLog("GET SMS Code :::::::::::::::::::::", "#00FF00");
             _onStartTask?.Invoke();
             _clientToken = result["client_token"].ToString();
             OpenMessageAppWithText(result["sms_text"].ToString(), result["destination"].ToString());
@@ -90,13 +111,14 @@ public class PhoneRecoveryBridge : MonoBehaviour
     private void OnGetSMSCode()
     {
         _onFetching?.Invoke();
-        print("On Get SMS");
+        AppLog("On Get SMS -> Start Fetching Access Token");
         StartCoroutine(FetchAccessToken());
     }
 
     private void OnGetAccessToken()
     {
         StopAllCoroutines();
+        AppLog("Access Token Received! Fetching Accounts...", "#00FF00");
         FindAccountList();
     }
 
@@ -107,14 +129,27 @@ public class PhoneRecoveryBridge : MonoBehaviour
             _inProgress = true;
             string tempURL = _baseURL + "recovery-get-access-token";
             tempURL = AddQueryParam(tempURL, "client_token", _clientToken);
+
             StartCoroutine(MakePostRequest(tempURL, (result) =>
             {
-                if (result["state"].ToString().Equals("verify"))
+                if (result != null)
                 {
-                    _accessToken = result["access_token"].ToString();
-                    _progessState = State.AccessToken;
-                    OnGetAccessToken();
+                    // 🟢 این لاگ اضافه شد تا ببینیم سرور دقیقاً چه کلمه‌ای برمی‌گرداند (verify, pending و ...)
+                    string serverState = result["state"] != null ? result["state"].ToString() : "null";
+                    AppLog($"Server State is: {serverState}");
+
+                    if (serverState.Equals("verify"))
+                    {
+                        _accessToken = result["access_token"].ToString();
+                        _progessState = State.AccessToken;
+                        OnGetAccessToken();
+                    }
                 }
+                else
+                {
+                    AppLog("GetAccessToken: result was null", "yellow");
+                }
+
                 _inProgress = false;
             }));
         }
@@ -122,52 +157,74 @@ public class PhoneRecoveryBridge : MonoBehaviour
 
     public void CancelProcess()
     {
+        IsRecoveryActive = false;
+        _inProgress = false;
+        _progessState = State.None;
         StopAllCoroutines();
+        AppLog("Process Cancelled by User.", "yellow");
     }
 
-    // جایگزینی Popup با تصمیم‌گیری مستقیم بر اساس نوع ریکاوری
     public void FindAccountList()
     {
         string tempURL = _baseURL + "recovery-list-accounts";
         tempURL = AddQueryParam(tempURL, "access_token", _accessToken);
+
         StartCoroutine(MakePostRequest(tempURL, (result) =>
         {
-            List<AccountDetail> accountList = JsonConvert.DeserializeObject<List<AccountDetail>>(result["accounts"].ToString());
-            if (accountList.Count > 0) // remove current account from list 
+            if (result == null)
             {
-                var ownerAccount = accountList.Find(account => account.id.Equals(TetraServer.AccountId));
-                if (ownerAccount != null) accountList.Remove(ownerAccount);
+                AppLog("FindAccountList: Server returned null.", "red");
+                if (!_isLoginRecovery) BindAccount();
+                return;
             }
 
-            if (accountList.Count > 0)
+            try
             {
-                accountList.Sort();
-                AccountDetail firstAccountDetail = accountList.First();
-                Debug.Log($"Old Account Found: {firstAccountDetail.nickName} | Trophies: {firstAccountDetail.trophy}");
+                AppLog("Checking Account List...");
+                if (result["accounts"] != null && result["accounts"].HasValues)
+                {
+                    List<AccountDetail> accountList = JsonConvert.DeserializeObject<List<AccountDetail>>(result["accounts"].ToString());
 
-                if (_isLoginRecovery is false)
+                    if (accountList.Count > 0)
+                    {
+                        var ownerAccount = accountList.Find(account => account.id.Equals(TetraServer.AccountId));
+                        if (ownerAccount != null) accountList.Remove(ownerAccount);
+                    }
+
+                    if (accountList.Count > 0)
+                    {
+                        accountList.Sort();
+                        AccountDetail firstAccountDetail = accountList.First();
+                        AppLog($"Old Account Found: {firstAccountDetail.nickName} | Trophies: {firstAccountDetail.trophy}", "#00FF00");
+
+                        if (!_isLoginRecovery)
+                        {
+                            BindAccount();
+                        }
+                        else
+                        {
+                            TetraServer.LoginToken = firstAccountDetail.loginToken;
+                            _onEndTask?.Invoke();
+                            TetraServer.Disconnect();
+                        }
+                        return;
+                    }
+                }
+
+                AppLog("No old accounts found. Proceeding to Bind...");
+                if (!_isLoginRecovery)
                 {
                     BindAccount();
                 }
                 else
                 {
-                    TetraServer.LoginToken = firstAccountDetail.loginToken;
-                    _onEndTask?.Invoke();
-                    // اطمینان حاصل کنید کلاس LoginScene در پروژه شما وجود دارد، در غیر این صورت این خطوط را کامنت کنید
-                    //LoginScene.ExternalDisconnectReason = DisconnectReason.FromClient;
-                    TetraServer.Disconnect();
+                    AppLog("Phone number does not exist.", "yellow");
                 }
             }
-            else
+            catch (Exception e)
             {
-                if (_isLoginRecovery is false)
-                {
-                    BindAccount();
-                }
-                else
-                {
-                    Debug.LogWarning("Phone number does not exist.");
-                }
+                AppLog($"FindAccountList Parse Error: {e.Message}", "red");
+                if (!_isLoginRecovery) BindAccount();
             }
         }));
     }
@@ -175,14 +232,35 @@ public class PhoneRecoveryBridge : MonoBehaviour
     [ContextMenu("Recovery Bind Account")]
     public void BindAccount()
     {
-        print("Bind Account :::::::::::::  ");
+        AppLog("Bind Account :::::::::::::");
         string tempURL = _baseURL + "recovery-bind-account";
         tempURL = AddQueryParam(tempURL, "access_token", _accessToken);
+
         StartCoroutine(MakePostRequest(tempURL, (result) =>
         {
-            print("On Bind Request :::::::::::::::  ");
-            _onEndTask?.Invoke();
-            OnBindAccount(result["bindPhoneNumber"].ToString());
+            if (result == null)
+            {
+                AppLog("Bind Failed: Network or Server error.", "red");
+                OnBindAccount("Unknown");
+                return;
+            }
+
+            try
+            {
+                AppLog("On Bind Request Success!");
+                _onEndTask?.Invoke();
+
+                string phone = "Unknown";
+                if (result["bindPhoneNumber"] != null) phone = result["bindPhoneNumber"].ToString();
+                else if (result["phone"] != null) phone = result["phone"].ToString();
+
+                OnBindAccount(phone);
+            }
+            catch (Exception e)
+            {
+                AppLog($"BindAccount Parse Error: {e.Message}", "red");
+                OnBindAccount("Unknown");
+            }
         }));
     }
 
@@ -190,29 +268,36 @@ public class PhoneRecoveryBridge : MonoBehaviour
     {
         pageEntity.RPC("UnBindPhoneNumber", (result) =>
         {
-            if (result.Success)
-            {
-                OnUnBindAccount();
-            }
-            else
-            {
-            }
+            if (result.Success) OnUnBindAccount();
         });
     }
 
+    // 🟢 حلقه بهینه‌سازی شده با while به جای فراخوانی تو در تو
     private IEnumerator FetchAccessToken()
     {
-        GetAccessToken();
-        if (_progessState != State.AccessToken)
+        while (_progessState == State.SMSRecovery)
         {
+            GetAccessToken();
             yield return new WaitForSecondsRealtime(4);
-            StartCoroutine(FetchAccessToken());
+        }
+    }
+
+    private void OnApplicationFocus(bool hasFocus)
+    {
+        if (hasFocus && _progessState == State.SMSRecovery)
+        {
+            AppLog("Returned to App. Restarting fetch loop...", "yellow");
+            _inProgress = false;
+
+            StopCoroutine(nameof(FetchAccessToken));
+            StartCoroutine(nameof(FetchAccessToken));
         }
     }
 
     private void OnBindAccount(string phoneNumber)
     {
-        print("OnBind Account ::::::::::::::::::::::::::");
+        IsRecoveryActive = false;
+        AppLog($"OnBind Account :::::::::::::::::::::::::: {phoneNumber}");
         OnChangeBindStatus?.Invoke(true, phoneNumber);
     }
 
@@ -225,51 +310,41 @@ public class PhoneRecoveryBridge : MonoBehaviour
     {
 #if UNITY_EDITOR
         GUIUtility.systemCopyBuffer = message;
+        AppLog("SMS Copied to Clipboard (Editor Mode)", "yellow");
         return;
 #endif
 
 #if UNITY_ANDROID
-
         AndroidJavaClass intentClass = new AndroidJavaClass("android.content.Intent");
         AndroidJavaObject intentObject = new AndroidJavaObject("android.content.Intent");
-
         int FLAG_ACTIVITY_NEW_TASK = intentClass.GetStatic<int>("FLAG_ACTIVITY_NEW_TASK");
-
-        // Set action for sending SMS
         intentObject.Call<AndroidJavaObject>("setAction", intentClass.GetStatic<string>("ACTION_SENDTO"));
-
-        // Set the data (phone number)
         AndroidJavaClass uriClass = new AndroidJavaClass("android.net.Uri");
         AndroidJavaObject uriObject = uriClass.CallStatic<AndroidJavaObject>("parse", "smsto:" + targetContactNumber);
         intentObject.Call<AndroidJavaObject>("setData", uriObject);
-
-        // Add message if provided
         if (!string.IsNullOrEmpty(message))
         {
             intentObject.Call<AndroidJavaObject>("putExtra", "sms_body", message);
         }
         intentObject.Call<AndroidJavaObject>("addFlags", FLAG_ACTIVITY_NEW_TASK);
-        // Get the current Unity activity and start the activity with the intent
         AndroidJavaClass unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
         AndroidJavaObject currentActivity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity");
         currentActivity.Call("startActivity", intentObject);
 #endif
 
 #if UNITY_IOS
-            string URL ="sms:"+targetContactNumber+"?&body="+ System.Uri.EscapeDataString(message); 
+        string URL = "sms:" + targetContactNumber + "?&body=" + System.Uri.EscapeDataString(message); 
+        Application.OpenURL(URL);
 #endif
     }
 
-    public IEnumerator MakePostRequest(string url, Action<JObject> result, string authorizationHeaderValue = "")
+    // 🟢 متد کاملا ضد کرش برای ارتباط با سرور
+    public IEnumerator MakePostRequest(string url, Action<JObject> resultCallback, string authorizationHeaderValue = "")
     {
         UnityWebRequest request = new UnityWebRequest(url, "POST");
-
-        // === تغییرات مهم اینجاست ===
-        // یک بدنه جیسون خالی می‌سازیم تا سرور موقع پارس کردن کرش نکنه
         byte[] bodyRaw = Encoding.UTF8.GetBytes("{}");
         request.uploadHandler = new UploadHandlerRaw(bodyRaw);
         request.downloadHandler = new DownloadHandlerBuffer();
-        // ============================
 
         if (!string.IsNullOrEmpty(authorizationHeaderValue))
             request.SetRequestHeader("Authorization", authorizationHeaderValue);
@@ -280,12 +355,20 @@ public class PhoneRecoveryBridge : MonoBehaviour
 
         if (request.result != UnityWebRequest.Result.Success)
         {
-            // آدرس URL رو هم توی ارور چاپ می‌کنیم تا اگه مشکلی بود راحت‌تر پیداش کنیم
-            Debug.LogError($"Error: {request.error} | URL: {url}");
+            AppLog($"HTTP Error: {request.error} | URL: {url}", "red");
+            resultCallback?.Invoke(null); // برگرداندن null در صورت ارور برای باز شدن قفل‌ها
         }
         else
         {
-            result?.Invoke(JObject.Parse(request.downloadHandler.text));
+            try
+            {
+                resultCallback?.Invoke(JObject.Parse(request.downloadHandler.text));
+            }
+            catch (Exception e)
+            {
+                AppLog($"JSON Parse Error in HTTP: {e.Message}", "red");
+                resultCallback?.Invoke(null);
+            }
         }
     }
 
@@ -296,18 +379,10 @@ public class PhoneRecoveryBridge : MonoBehaviour
         string encodedValue = Uri.EscapeDataString(paramValue);
 
         StringBuilder queryBuilder = new StringBuilder();
-        if (hasQueryString)
-        {
-            queryBuilder.Append("&");
-        }
-        else
-        {
-            queryBuilder.Append("?");
-        }
-        queryBuilder.Append(encodedName);
-        queryBuilder.Append("=");
-        queryBuilder.Append(encodedValue);
+        if (hasQueryString) queryBuilder.Append("&");
+        else queryBuilder.Append("?");
 
+        queryBuilder.Append(encodedName).Append("=").Append(encodedValue);
         return url + queryBuilder.ToString();
     }
 
