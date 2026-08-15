@@ -2,6 +2,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using Tetra; // اضافه شده برای گرفتن AccountId
 
 public class AccountRecoveryUI : MonoBehaviour
 {
@@ -37,6 +38,47 @@ public class AccountRecoveryUI : MonoBehaviour
 
         // اینجا به بازی میگیم هر وقت وضعیت اتصال پیامک تغییر کرد، تابع ما رو خبر کن
         PhoneRecoveryBridge.OnChangeBindStatus += UpdateUIStatus;
+
+        // 👇 استعلام وضعیت احراز هویت در لحظه باز شدن صفحه 👇
+        CheckInitialStatus();
+    }
+
+    private void CheckInitialStatus()
+    {
+        // تا زمان دریافت پاسخ از سرور، دکمه رو غیرفعال می‌کنیم
+        actionButton.interactable = false;
+        buttonText.text = "در حال بررسی...";
+
+        // استفاده از ProfileManager برای گرفتن اطلاعات پروفایل یوزر
+        ProfileManager.FetchUserProfileNetwork(TetraServer.AccountId, (data) =>
+        {
+            if (data != null && data["success"].asBool)
+            {
+                // خوندن مقادیری که در سرور اضافه کردیم
+                bool isVerified = data["user"]["is_verify_phone"].asBool;
+                string phone = data["user"]["phone_number"].asString;
+
+                if (isVerified && !string.IsNullOrEmpty(phone))
+                {
+                    // کاربر قبلاً احراز هویت کرده است
+                    buttonText.text = "متصل شد";
+                    phoneNumberText.text = "شماره شما: " + phone;
+                    actionButton.interactable = false;
+                }
+                else
+                {
+                    // کاربر احراز هویت نکرده است
+                    actionButton.interactable = true;
+                    buttonText.text = "ثبت شماره";
+                }
+            }
+            else
+            {
+                // در صورت خطا در شبکه، دکمه رو باز می‌ذاریم تا کاربر بتونه دستی تلاش کنه
+                actionButton.interactable = true;
+                buttonText.text = "ثبت شماره";
+            }
+        });
     }
 
     void OnActionButtonClicked()
