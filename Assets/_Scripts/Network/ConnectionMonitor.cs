@@ -11,7 +11,6 @@ public class ConnectionMonitor : MonoBehaviour
 
     private void Start()
     {
-        // به جای Update، از معماری رویدادمحور (Event-Driven) استفاده می‌کنیم
         TetraServer.OnDisconnect += HandleDisconnection;
     }
 
@@ -19,18 +18,23 @@ public class ConnectionMonitor : MonoBehaviour
     {
         string currentScene = SceneManager.GetActiveScene().name;
 
+        // 🟢 بررسی جدید: آیا کاربر رفته پیامک بفرسته؟
+        if (PhoneRecoveryBridge.IsRecoveryActive)
+        {
+            Debug.Log("<color=cyan>[ConnectionMonitor] Ignoring disconnect because SMS Recovery is active. Reconnecting silently...</color>");
+            // چون سوکت قطع شده، سعی می‌کنیم تو بک‌گراند دوباره وصلش کنیم
+            // تا وقتی کاربر برگشت، سرور بازی هم وصل باشه
+            StartCoroutine(TryReconnectInGame());
+            return; // ⛔ از ادامه کد جلوگیری می‌کنیم تا صحنه لود نشه
+        }
+
         if (currentScene == gameSceneName)
         {
-            // 🟢 وسط بازی هستیم!
-            // صحنه رو عوض نمی‌کنیم تا پنل Reconnect توی HokmUIManager بتونه نمایش داده بشه.
-            // فقط یک کوروتین اجرا می‌کنیم که در پس‌زمینه مدام تلاش کنه دوباره وصل بشه.
             Debug.Log("<color=yellow>[ConnectionMonitor] Disconnected in-game. Attempting background reconnect...</color>");
             StartCoroutine(TryReconnectInGame());
         }
         else if (currentScene != loginSceneName)
         {
-            // 🔴 تو منو یا لابی هستیم!
-            // اینجا دلیلی نداره بمونیم، پرت میشیم به صفحه لاگین.
             Debug.Log("<color=red>[ConnectionMonitor] Connection lost in Menu! Returning to LoginScene...</color>");
             SceneManager.LoadScene(loginSceneName);
         }
@@ -38,20 +42,16 @@ public class ConnectionMonitor : MonoBehaviour
 
     private IEnumerator TryReconnectInGame()
     {
-        // تا زمانی که وصل نشدیم، هر 3 ثانیه یک بار تلاش کن
         while (!TetraServer.IsConnected)
         {
-            // فقط زمانی درخواست وصل شدن بفرست که وای‌فای/دیتای گوشی کلاً خاموش نباشه
             if (Application.internetReachability != NetworkReachability.NotReachable)
             {
                 Debug.Log("[ConnectionMonitor] Sending reconnect ping...");
-                TetraServer.Connect(); // فراخوانی اتصال مجدد تترا
+                TetraServer.Connect();
             }
-
             yield return new WaitForSeconds(3f);
         }
 
-        // اگر از حلقه اومدیم بیرون یعنی وصل شده!
         Debug.Log("<color=green>[ConnectionMonitor] Background reconnect successful!</color>");
     }
 
