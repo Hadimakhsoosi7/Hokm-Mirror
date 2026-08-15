@@ -27,7 +27,11 @@ public class BoosterStatusUI : MonoBehaviour
     [SerializeField] private TextMeshProUGUI timerText;
 
     private bool isBoosterActive = false;
-    private bool isInitialized = false; 
+    private bool isInitialized = false;
+
+    // متغیرهای جدید برای بهینه‌سازی
+    private float updateTimer = 0f;
+    private float lastMultiplier = -1f; // برای چک کردن تغییر ضریب
 
     void Start()
     {
@@ -40,7 +44,13 @@ public class BoosterStatusUI : MonoBehaviour
 
     void Update()
     {
-        CheckBoosterTimer();
+        // به جای اجرای 60 بار در ثانیه، فقط 1 بار در ثانیه اجرا می‌شود
+        updateTimer += Time.deltaTime;
+        if (updateTimer >= 1f)
+        {
+            updateTimer = 0f;
+            CheckBoosterTimer();
+        }
     }
 
     private void CheckBoosterTimer()
@@ -56,28 +66,38 @@ public class BoosterStatusUI : MonoBehaviour
 
             TimeSpan remainingTime = expiryTime - now;
             int totalHours = (int)remainingTime.TotalHours;
-            string formattedTime = $"{totalHours:D2}:{remainingTime.Minutes:D2}:{remainingTime.Seconds:D2}";
 
+            // آپدیت تایمر (این بخش هر ثانیه یکبار اجرا می‌شود که کاملاً منطقی است)
+            string formattedTime = $"{totalHours:D2}:{remainingTime.Minutes:D2}:{remainingTime.Seconds:D2}";
             UpdateTimerDisplay(formattedTime);
 
             float currentMultiplier = TetraServer.ClientFlexData["Booster"]["Multiplier"].asFloatDef(1.0f);
-            if (detailsText != null)
-            {
-                detailsText.text = "شتاب‌دهنده شما فعاله! الان داری جوایز بیشتری میگیری! ";
-            }
 
-            if (FactorText != null)
+            // فقط زمانی متن‌ها رو آپدیت کن که ضریب تغییر کرده باشه یا تازه وارد این حالت شده باشیم
+            if (currentMultiplier != lastMultiplier || !isInitialized)
             {
-                FactorText.text = $"{currentMultiplier}x";
+                if (detailsText != null)
+                {
+                    detailsText.text = "شتاب‌دهنده شما فعاله! الان داری جوایز بیشتری میگیری! ";
+                }
+
+                if (FactorText != null)
+                {
+                    FactorText.text = $"{currentMultiplier:0.#}x";
+                }
+                lastMultiplier = currentMultiplier;
             }
         }
         else
         {
-            if (isBoosterActive || !isInitialized) SetBoosterState(false);
-
-            if (detailsText != null)
+            if (isBoosterActive || !isInitialized)
             {
-                detailsText.text = "شتاب‌دهنده فعالی نداری! برای دریافت جوایز بیشتر، یه سر به فروشگاه بزن.";
+                SetBoosterState(false);
+
+                if (detailsText != null)
+                {
+                    detailsText.text = "شتاب‌دهنده فعالی نداری! برای دریافت جوایز بیشتر، یه سر به فروشگاه بزن.";
+                }
             }
         }
 
@@ -103,6 +123,7 @@ public class BoosterStatusUI : MonoBehaviour
     {
         if (popupPanel == null) return;
 
+        // وقتی پنل باز میشه یکبار همون لحظه دیتا رو بروز میکنیم تا کاربر 1 ثانیه منتظر نمونه
         CheckBoosterTimer();
         RefreshPopupUI();
         popupPanel.SetActive(true);
@@ -146,6 +167,7 @@ public class BoosterStatusUI : MonoBehaviour
     {
         ClosePopup();
 
+        // فرض بر این است که FooterMenu همه جا در دسترس است
         if (FooterMenu.Instance != null)
         {
             FooterMenu.Instance.OnShopClicked();
@@ -154,7 +176,7 @@ public class BoosterStatusUI : MonoBehaviour
 
     public void UpdateTimerDisplay(string timeString)
     {
-        if (timerText != null)
+        if (timerText != null && timerText.text != timeString)
         {
             timerText.text = timeString;
         }
