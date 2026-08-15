@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
@@ -7,13 +7,13 @@ using TMPro;
 public class BoosterBadgeUI
 {
     public GameObject badgeContainer;
-    public TextMeshProUGUI multiplierText;  
+    public TextMeshProUGUI multiplierText;
 }
 
 public class BoosterBadgeManager : MonoBehaviour
 {
     [Header("All Badges in Scene")]
-    [SerializeField] private List<BoosterBadgeUI> badges; 
+    [SerializeField] private List<BoosterBadgeUI> badges = new List<BoosterBadgeUI>();
 
     private void OnEnable()
     {
@@ -36,7 +36,7 @@ public class BoosterBadgeManager : MonoBehaviour
             float multiplier = boosterData["Multiplier"].asFloatDef(1.0f);
 
             bool isBoosterActive = DateTime.UtcNow < expiryTime && multiplier > 1.0f;
-            string textToShow = $"{multiplier:0.#}x"; 
+            string textToShow = $"{multiplier:0.#}x";
 
             foreach (var badge in badges)
             {
@@ -49,18 +49,26 @@ public class BoosterBadgeManager : MonoBehaviour
 
                     if (isBoosterActive && badge.multiplierText != null)
                     {
-                        badge.multiplierText.text = textToShow;
+                        if (badge.multiplierText.text != textToShow)
+                        {
+                            badge.multiplierText.text = textToShow;
+                        }
                     }
                 }
             }
         }
         catch (Exception e)
         {
+            Debug.LogWarning($"[BoosterBadge] Error updating badges, hiding them: {e.Message}");
+
             foreach (var badge in badges)
             {
                 if (badge.badgeContainer != null)
                 {
-                    badge.badgeContainer.SetActive(false);
+                    if (badge.badgeContainer.activeSelf)
+                    {
+                        badge.badgeContainer.SetActive(false);
+                    }
                 }
             }
         }

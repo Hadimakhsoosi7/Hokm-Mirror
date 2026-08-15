@@ -22,7 +22,6 @@ public static class MatchEconomyManager
             return;
         }
 
-        // 🟢 استفاده از RPC جدید سرور به جای Update
         economyEntity.RPC("GetPrices", (Action<RPCCallBack>)((cb) =>
         {
             Dictionary<string, int[]> pricesDict = new Dictionary<string, int[]>();
