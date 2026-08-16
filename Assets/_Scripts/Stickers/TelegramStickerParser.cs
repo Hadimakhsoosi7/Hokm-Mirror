@@ -6,19 +6,15 @@ using UnityEngine;
 public static class TelegramStickerParser
 {
     /// <summary>
-    /// مسیر فایل TGS را می‌گیرد و رشته JSON انیمیشن را برمی‌گرداند
+    /// آرایه بایت‌های TGS را می‌گیرد و رشته JSON انیمیشن را برمی‌گرداند
     /// </summary>
-    public static string ExtractJson(string tgsFilePath)
+    public static string ExtractJson(byte[] tgsData)
     {
-        if (!File.Exists(tgsFilePath))
-        {
-            Debug.LogError($"فایل استیکر در مسیر زیر پیدا نشد: {tgsFilePath}");
-            return null;
-        }
+        if (tgsData == null || tgsData.Length == 0) return null;
 
-        // باز کردن فایل فشرده و استخراج متن JSON
-        using (FileStream fileStream = new FileStream(tgsFilePath, FileMode.Open, FileAccess.Read))
-        using (GZipStream gzipStream = new GZipStream(fileStream, CompressionMode.Decompress))
+        // خواندن بایت‌ها از مموری به جای فایل فیزیکی
+        using (MemoryStream memoryStream = new MemoryStream(tgsData))
+        using (GZipStream gzipStream = new GZipStream(memoryStream, CompressionMode.Decompress))
         using (StreamReader reader = new StreamReader(gzipStream, Encoding.UTF8))
         {
             return reader.ReadToEnd();
