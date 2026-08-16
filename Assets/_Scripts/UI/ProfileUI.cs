@@ -30,7 +30,8 @@ public class ProfileUI : MonoBehaviour
         ProfileManager.OnNicknameChanged += UpdateNicknameUI;
         ProfileManager.OnAvatarChanged += UpdateAvatarUI;
 
-        nicknameConfirmButton.onClick.AddListener(OnNicknameConfirm);
+        if (nicknameConfirmButton != null)
+            nicknameConfirmButton.onClick.AddListener(OnNicknameConfirm);
 
         if (TetraServer.IsOnline)
         {
@@ -50,7 +51,11 @@ public class ProfileUI : MonoBehaviour
         ProfileManager.OnNicknameChanged -= UpdateNicknameUI;
         ProfileManager.OnAvatarChanged -= UpdateAvatarUI;
 
-        nicknameConfirmButton.onClick.RemoveListener(OnNicknameConfirm);
+        if (nicknameConfirmButton != null)
+        {
+            nicknameConfirmButton.onClick.RemoveListener(OnNicknameConfirm);
+        }
+
         TetraServer.OnLoginToServer -= OnServerReady;
     }
 
@@ -108,20 +113,22 @@ public class ProfileUI : MonoBehaviour
         }
     }
 
-    // 🟢 متد جدید برای بررسی وضعیت کاربر و تغییر عکس بنر
     private void UpdateBannerUI()
     {
         if (bannerImage == null) return;
 
         bool isPremium = false;
 
-        // بررسی اینکه آیا دیتای پروفایل لود شده است و آیا کاربر پریمیوم است
         if (TetraServer.ProfileFlexData != null)
         {
-            isPremium = TetraServer.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) == 1;
+            var goldenPathData = TetraServer.ProfileFlexData["GoldenPath"];
+
+            if (goldenPathData != null)
+            {
+                isPremium = goldenPathData["IsPremium"].asIntDef(0) == 1;
+            }
         }
 
-        // تنظیم اسپرایت متناسب با وضعیت کاربر
         bannerImage.sprite = isPremium ? premiumBannerSprite : normalBannerSprite;
     }
 
