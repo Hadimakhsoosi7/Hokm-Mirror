@@ -25,7 +25,6 @@ public class ShopUIManager : MonoBehaviour
     [Header("Debug Tools")]
     [SerializeField] private Button clearStuckPurchasesButton;
 
-    // 🔥 رفرنس به اسکریپت وضعیت بوستر (جایگزین متغیرهای قبلی شد)
     [Header("Booster Status Link")]
     [SerializeField] private BoosterStatusUI boosterStatusUI;
 
@@ -67,8 +66,12 @@ public class ShopUIManager : MonoBehaviour
     {
         if (shopConfig == null) return;
 
+        if (productSlots == null) return;
+
         foreach (var slot in productSlots)
         {
+            if (slot == null) continue;
+
             slot.Initialize(shopConfig, OnBuyClicked);
         }
     }
