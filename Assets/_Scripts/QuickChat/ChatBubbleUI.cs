@@ -5,8 +5,14 @@ using UnityEngine.UI;
 [RequireComponent(typeof(CanvasGroup))]
 public class ChatBubbleUI : MonoBehaviour
 {
-    [Header("UI References")]
+    [Header("UI References - Text")]
+    [SerializeField] private GameObject textContainer;
     [SerializeField] private TextMeshProUGUI messageText;
+
+    [Header("UI References - Sticker")]
+    [SerializeField] private GameObject stickerContainer;
+    [SerializeField] private RawImage stickerRawImage;
+    [SerializeField] private UIStickerPlayer stickerPlayer;
 
     [Header("Settings")]
     [SerializeField] private float displayDuration = 3f;
@@ -19,33 +25,48 @@ public class ChatBubbleUI : MonoBehaviour
         canvasGroup = GetComponent<CanvasGroup>();
         rectTransform = GetComponent<RectTransform>();
 
-        // چون تو ادیتور روشنشون کردیم، یونیتی الان سایزشون رو حساب کرده.
-        // حالا اینجا خودمون شفافیت رو صفر می‌کنیم و خاموشش می‌کنیم تا وقتش برسه.
         canvasGroup.alpha = 0f;
         gameObject.SetActive(false);
     }
 
     public void ShowMessage(string text)
     {
-        messageText.text = text;
+        // 🟢 چک کردن نال بودن (برای جلوگیری از ارور در پریفب‌های فقط-متن)
+        if (textContainer != null) textContainer.SetActive(true);
+        if (stickerContainer != null) stickerContainer.SetActive(false);
+
+        if (messageText != null) messageText.text = text;
+
+        PlayBubbleAnimation();
+    }
+
+    public void ShowSticker(Texture2D stickerTexture)
+    {
+        // 🟢 چک کردن نال بودن (برای جلوگیری از ارور در پریفب‌های فقط-استیکر)
+        if (textContainer != null) textContainer.SetActive(false);
+        if (stickerContainer != null) stickerContainer.SetActive(true);
+
+        if (stickerRawImage != null) stickerRawImage.texture = stickerTexture;
+        if (stickerPlayer != null) stickerPlayer.SetupSticker();
+
+        PlayBubbleAnimation();
+    }
+
+    private void PlayBubbleAnimation()
+    {
         gameObject.SetActive(true);
 
-        // آپدیت کردن اجباری سایز بوم (Canvas) برای اطمینان 100 درصدی
         Canvas.ForceUpdateCanvases();
         LayoutRebuilder.ForceRebuildLayoutImmediate(rectTransform);
 
-        // متوقف کردن انیمیشن‌های قبلی
         LeanTween.cancel(gameObject);
 
-        // ریست کردن مقیاس و شفافیت برای شروع انیمیشن
         rectTransform.localScale = Vector3.one * 0.5f;
         canvasGroup.alpha = 0f;
 
-        // انیمیشن ظاهر شدن روان و فنری
         LeanTween.alphaCanvas(canvasGroup, 1f, 0.2f);
         LeanTween.scale(rectTransform, Vector3.one, 0.4f).setEase(LeanTweenType.easeOutElastic);
 
-        // انیمیشن محو شدن
         LeanTween.alphaCanvas(canvasGroup, 0f, 0.3f)
             .setDelay(displayDuration)
             .setEase(LeanTweenType.easeOutCubic)

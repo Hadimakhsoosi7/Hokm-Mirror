@@ -28,59 +28,82 @@ public class QuickChatPanelUI : MonoBehaviour
     [SerializeField] private List<TabButton> messageTabButtons;
     [SerializeField] private List<TabButton> stickerTabButtons;
 
-    [Header("Swipe Settings")]
-    [SerializeField] private GameObject swipeArea; // رفرنس به گیم‌آبجکتی که Image دارد
+    [Header("Swipe Settings - Messages")]
+    [SerializeField] private GameObject messagesSwipeArea;
+    [Header("Swipe Settings - Stickers")]
+    [SerializeField] private GameObject stickersSwipeArea;
+
     [SerializeField] private float swipeThreshold = 50f;
     [SerializeField] private float fastSwipeVelocity = 500f;
     private float _dragStartTime;
     private bool _isDragging = false;
 
-    [Header("Pack Info")]
-    [SerializeField] private GameObject remainingTimeContainer;
-    [SerializeField] private TextMeshProUGUI remainingTimeText;
+    [Header("Pack Info - Messages")]
+    [SerializeField] private GameObject messagesRemainingTimeContainer;
+    [SerializeField] private TextMeshProUGUI messagesRemainingTimeText;
+
+    [Header("Pack Info - Stickers")]
+    [SerializeField] private GameObject stickersRemainingTimeContainer;
+    [SerializeField] private TextMeshProUGUI stickersRemainingTimeText;
+
+    [Header("Databases")]
+    [SerializeField] private QuickChatDatabase chatDatabase;
+    [SerializeField] private StickerDatabase stickerDatabase;
 
     [Header("References")]
-    [SerializeField] private QuickChatDatabase chatDatabase;
     [SerializeField] private HokmGameSession gameSession;
     [SerializeField] private GameObject panelRoot;
 
     [Header("UI Box Container")]
-    [SerializeField] private Transform contentContainer;
+    [SerializeField] private GameObject messagesScrollView;
+    [SerializeField] private GameObject stickersScrollView;
+    [SerializeField] private Transform messagesContentContainer;
+    [SerializeField] private Transform stickersContentContainer;
     [SerializeField] private QuickChatItemUI messagePrefab;
-    [SerializeField] private QuickChatItemUI stickerPrefab;
+    [SerializeField] private StickerItemUI stickerPrefab;
 
-    [Header("Purchase Overlay")]
-    [SerializeField] private GameObject purchaseOverlay;
-    [SerializeField] private TextMeshProUGUI purchaseDescText;
-    [SerializeField] private TextMeshProUGUI priceText;
-    [SerializeField] private Button buyButton;
-    [SerializeField] private Button premiumUnlockButton;
+    [Header("Purchase Overlay - Messages")]
+    [SerializeField] private GameObject messagesPurchaseOverlay;
+    [SerializeField] private TextMeshProUGUI messagesPurchaseDescText;
+    [SerializeField] private TextMeshProUGUI messagesPriceText;
+    [SerializeField] private Button messagesBuyButton;
+    [SerializeField] private Button messagesPremiumUnlockButton;
 
-    [Header("Notification (Toast)")]
-    [SerializeField] private CanvasGroup notificationGroup;
-    [SerializeField] private TextMeshProUGUI notificationText;
+    [Header("Purchase Overlay - Stickers")]
+    [SerializeField] private GameObject stickersPurchaseOverlay;
+    [SerializeField] private TextMeshProUGUI stickersPurchaseDescText;
+    [SerializeField] private TextMeshProUGUI stickersPriceText;
+    [SerializeField] private Button stickersBuyButton;
+    [SerializeField] private Button stickersPremiumUnlockButton;
+
+    [Header("Notification - Messages")]
+    [SerializeField] private CanvasGroup messagesNotificationGroup;
+    [SerializeField] private TextMeshProUGUI messagesNotificationText;
+
+    [Header("Notification - Stickers")]
+    [SerializeField] private CanvasGroup stickersNotificationGroup;
+    [SerializeField] private TextMeshProUGUI stickersNotificationText;
 
     private string _currentSelectedPackId;
     private MainCategory _currentCategory = MainCategory.Messages;
 
     private const string RECENT_TAB_ID = "RecentMessages";
-    private const string PREFS_RECENT_KEY = "Hokm_RecentQuickChats";
+    private const string PREFS_RECENT_MESSAGES_KEY = "Hokm_RecentQuickChats";
+    private const string PREFS_RECENT_STICKERS_KEY = "Hokm_RecentStickers";
 
     private void Awake()
     {
-        // به صورت خودکار سیستم تشخیص سوایپ را به آبجکتی که مشخص کرده‌اید متصل می‌کنیم
-        if (swipeArea != null)
+        // 🟢 وصل کردن سوایپ دتکتور به هر دو قسمت
+        if (messagesSwipeArea != null)
         {
-            QuickChatSwipeDetector detector = swipeArea.GetComponent<QuickChatSwipeDetector>();
-            if (detector == null)
-            {
-                detector = swipeArea.AddComponent<QuickChatSwipeDetector>();
-            }
+            QuickChatSwipeDetector detector = messagesSwipeArea.GetComponent<QuickChatSwipeDetector>() ?? messagesSwipeArea.AddComponent<QuickChatSwipeDetector>();
             detector.mainUI = this;
         }
-        else
+
+        if (stickersSwipeArea != null)
         {
-            Debug.LogWarning("Swipe Area is not assigned in QuickChatPanelUI!");
+            QuickChatSwipeDetector detector = stickersSwipeArea.GetComponent<QuickChatSwipeDetector>() ?? stickersSwipeArea.AddComponent<QuickChatSwipeDetector>();
+            detector.mainUI = this;
         }
     }
 
@@ -101,6 +124,9 @@ public class QuickChatPanelUI : MonoBehaviour
         if (messagesSubTabsContainer != null) messagesSubTabsContainer.SetActive(isMessages);
         if (stickersSubTabsContainer != null) stickersSubTabsContainer.SetActive(!isMessages);
 
+        if (messagesScrollView != null) messagesScrollView.SetActive(isMessages);
+        if (stickersScrollView != null) stickersScrollView.SetActive(!isMessages);
+
         List<TabButton> activeTabsList = GetCurrentActiveTabList();
         if (activeTabsList != null && activeTabsList.Count > 0)
         {
@@ -108,7 +134,7 @@ public class QuickChatPanelUI : MonoBehaviour
         }
         else
         {
-            ClearContainer();
+            ClearContainers();
         }
     }
 
@@ -116,45 +142,63 @@ public class QuickChatPanelUI : MonoBehaviour
     {
         _currentSelectedPackId = packId;
         UpdateTabVisuals(packId);
-        ClearContainer();
+        ClearContainers();
 
-        if (remainingTimeContainer != null) remainingTimeContainer.SetActive(false);
+        if (messagesRemainingTimeContainer != null) messagesRemainingTimeContainer.SetActive(false);
+        if (stickersRemainingTimeContainer != null) stickersRemainingTimeContainer.SetActive(false);
+
+        if (messagesPurchaseOverlay != null) messagesPurchaseOverlay.SetActive(false);
+        if (stickersPurchaseOverlay != null) stickersPurchaseOverlay.SetActive(false);
 
         if (packId == RECENT_TAB_ID)
         {
-            purchaseOverlay.SetActive(false);
-            LoadRecentMessages();
+            LoadRecentItems();
             return;
         }
 
-        QuickChatDatabase.ChatPack currentPack = GetPackById(packId);
-        if (currentPack == null) return;
-
-        bool isActive = QuickChatManager.IsPackActive(currentPack.packId, currentPack.isPremium);
-
-        if (isActive)
+        if (_currentCategory == MainCategory.Messages)
         {
-            purchaseOverlay.SetActive(false);
-            ShowRemainingTime(currentPack);
+            QuickChatDatabase.ChatPack currentPack = GetChatPackById(packId);
+            if (currentPack == null) return;
 
-            QuickChatItemUI prefabToUse = (_currentCategory == MainCategory.Stickers && stickerPrefab != null)
-                                          ? stickerPrefab : messagePrefab;
+            bool isActive = QuickChatManager.IsPackActive(currentPack.packId, currentPack.isPremium);
 
-            foreach (var msg in currentPack.messages)
+            if (isActive)
             {
-                QuickChatItemUI newItem = Instantiate(prefabToUse, contentContainer);
-                newItem.Setup(msg.id, msg.text, gameSession, this);
+                ShowRemainingTime(currentPack.packId, currentPack.isPremium);
+                foreach (var msg in currentPack.messages)
+                {
+                    QuickChatItemUI newItem = Instantiate(messagePrefab, messagesContentContainer);
+                    newItem.Setup(msg.id, msg.text, gameSession, this);
+                }
+            }
+            else
+            {
+                ShowPurchaseOverlay(currentPack.packId, currentPack.packName, currentPack.costCoins, currentPack.costCash, currentPack.isPremium);
             }
         }
-        else
+        else if (_currentCategory == MainCategory.Stickers)
         {
-            ShowPurchaseOverlay(currentPack);
+            StickerDatabase.StickerPack currentPack = GetStickerPackById(packId);
+            if (currentPack == null) return;
+
+            bool isActive = QuickChatManager.IsPackActive(currentPack.packId, currentPack.isPremium);
+
+            if (isActive)
+            {
+                ShowRemainingTime(currentPack.packId, currentPack.isPremium);
+                foreach (var sticker in currentPack.stickers)
+                {
+                    StickerItemUI newItem = Instantiate(stickerPrefab, stickersContentContainer);
+                    newItem.Setup(sticker.id, sticker.texture, gameSession, this);
+                }
+            }
+            else
+            {
+                ShowPurchaseOverlay(currentPack.packId, currentPack.packName, currentPack.costCoins, currentPack.costCash, currentPack.isPremium);
+            }
         }
     }
-
-    // ==========================================
-    // بخش متدهای سوایپ که توسط کلاس واسطه صدا زده می‌شوند
-    // ==========================================
 
     public void HandleBeginDrag(PointerEventData eventData)
     {
@@ -162,10 +206,7 @@ public class QuickChatPanelUI : MonoBehaviour
         _dragStartTime = Time.time;
     }
 
-    public void HandleDrag(PointerEventData eventData)
-    {
-        // درگ در حال انجام است
-    }
+    public void HandleDrag(PointerEventData eventData) { }
 
     public void HandleEndDrag(PointerEventData eventData)
     {
@@ -184,14 +225,8 @@ public class QuickChatPanelUI : MonoBehaviour
             int currentIndex = GetCurrentTabIndex(currentList);
             int nextIndex = currentIndex;
 
-            if (dragDeltaX < -swipeThreshold || swipeVelocity < -fastSwipeVelocity)
-            {
-                nextIndex = currentIndex - 1;
-            }
-            else if (dragDeltaX > swipeThreshold || swipeVelocity > fastSwipeVelocity)
-            {
-                nextIndex = currentIndex + 1;
-            }
+            if (dragDeltaX < -swipeThreshold || swipeVelocity < -fastSwipeVelocity) nextIndex = currentIndex - 1;
+            else if (dragDeltaX > swipeThreshold || swipeVelocity > fastSwipeVelocity) nextIndex = currentIndex + 1;
 
             if (nextIndex >= 0 && nextIndex < currentList.Count && nextIndex != currentIndex)
             {
@@ -200,41 +235,42 @@ public class QuickChatPanelUI : MonoBehaviour
         }
     }
 
-    private List<TabButton> GetCurrentActiveTabList()
-    {
-        return _currentCategory == MainCategory.Messages ? messageTabButtons : stickerTabButtons;
-    }
+    private List<TabButton> GetCurrentActiveTabList() => _currentCategory == MainCategory.Messages ? messageTabButtons : stickerTabButtons;
 
     private int GetCurrentTabIndex(List<TabButton> currentList)
     {
         for (int i = 0; i < currentList.Count; i++)
         {
-            if (currentList[i].packId == _currentSelectedPackId)
-                return i;
+            if (currentList[i].packId == _currentSelectedPackId) return i;
         }
         return 0;
     }
 
-    // ==========================================
-
-    private void ShowRemainingTime(QuickChatDatabase.ChatPack pack)
+    private void ShowRemainingTime(string packId, bool isPremium)
     {
-        if (remainingTimeText == null) return;
-        if (!pack.isPremium)
+        // 🟢 انتخاب داینامیک تایمر بر اساس تب فعلی
+        GameObject activeContainer = _currentCategory == MainCategory.Messages ? messagesRemainingTimeContainer : stickersRemainingTimeContainer;
+        TextMeshProUGUI activeText = _currentCategory == MainCategory.Messages ? messagesRemainingTimeText : stickersRemainingTimeText;
+
+        if (activeText == null) return;
+
+        if (!isPremium)
         {
-            if (remainingTimeContainer != null) remainingTimeContainer.SetActive(false);
-            remainingTimeText.gameObject.SetActive(false);
+            if (activeContainer != null) activeContainer.SetActive(false);
+            activeText.gameObject.SetActive(false);
             return;
         }
-        if (remainingTimeContainer != null) remainingTimeContainer.SetActive(true);
-        remainingTimeText.gameObject.SetActive(true);
+
+        if (activeContainer != null) activeContainer.SetActive(true);
+        activeText.gameObject.SetActive(true);
 
         if (QuickChatManager.IsUserPremium())
         {
-            remainingTimeText.text = "VIP";
+            activeText.text = "اشتراک طلایی";
             return;
         }
-        remainingTimeText.text = QuickChatManager.GetRemainingTimeMinimal(pack.packId);
+
+        activeText.text = QuickChatManager.GetRemainingTimeMinimal(packId);
     }
 
     private void UpdateTabVisuals(string activePackId)
@@ -248,83 +284,143 @@ public class QuickChatPanelUI : MonoBehaviour
                 if (tab.darkOverlay != null) tab.darkOverlay.SetActive(tab.packId != activePackId);
     }
 
+    // 🟢 متد داینامیک نوتیفیکیشن
     private void ShowNotification(string message, bool isError)
     {
-        if (notificationGroup == null || notificationText == null) return;
-        notificationText.text = message;
-        notificationText.color = isError ? new Color(1f, 0.4f, 0.4f) : new Color(0.4f, 1f, 0.4f);
-        LeanTween.cancel(notificationGroup.gameObject);
-        notificationGroup.gameObject.SetActive(true);
-        notificationGroup.alpha = 0f;
-        LeanTween.alphaCanvas(notificationGroup, 1f, 0.2f);
-        LeanTween.alphaCanvas(notificationGroup, 0f, 0.3f)
-            .setDelay(3f)
-            .setOnComplete(() => notificationGroup.gameObject.SetActive(false));
+        CanvasGroup activeGroup = _currentCategory == MainCategory.Messages ? messagesNotificationGroup : stickersNotificationGroup;
+        TextMeshProUGUI activeText = _currentCategory == MainCategory.Messages ? messagesNotificationText : stickersNotificationText;
+
+        if (activeGroup == null || activeText == null) return;
+
+        activeText.text = message;
+        activeText.color = isError ? new Color(1f, 0.4f, 0.4f) : new Color(0.4f, 1f, 0.4f);
+
+        LeanTween.cancel(activeGroup.gameObject);
+        activeGroup.gameObject.SetActive(true);
+        activeGroup.alpha = 0f;
+        LeanTween.alphaCanvas(activeGroup, 1f, 0.2f);
+        LeanTween.alphaCanvas(activeGroup, 0f, 0.3f).setDelay(3f).setOnComplete(() => activeGroup.gameObject.SetActive(false));
     }
 
-    public void AddToRecent(int msgId)
+    public void AddToRecent(int id)
     {
-        string recentData = PlayerPrefs.GetString(PREFS_RECENT_KEY, "");
+        string key = _currentCategory == MainCategory.Messages ? PREFS_RECENT_MESSAGES_KEY : PREFS_RECENT_STICKERS_KEY;
+
+        int maxLimit = _currentCategory == MainCategory.Messages ? 15 : 12;
+
+        string recentData = PlayerPrefs.GetString(key, "");
         List<string> ids = recentData.Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries).ToList();
-        string idStr = msgId.ToString();
+
+        string idStr = id.ToString();
         if (ids.Contains(idStr)) ids.Remove(idStr);
         ids.Insert(0, idStr);
-        if (ids.Count > 15) ids.RemoveAt(ids.Count - 1);
-        PlayerPrefs.SetString(PREFS_RECENT_KEY, string.Join(",", ids));
+
+        while (ids.Count > maxLimit)
+        {
+            ids.RemoveAt(ids.Count - 1);
+        }
+
+        PlayerPrefs.SetString(key, string.Join(",", ids));
         PlayerPrefs.Save();
     }
 
-    private void LoadRecentMessages()
+    private void LoadRecentItems()
     {
-        string recentData = PlayerPrefs.GetString(PREFS_RECENT_KEY, "");
+        string key = _currentCategory == MainCategory.Messages ? PREFS_RECENT_MESSAGES_KEY : PREFS_RECENT_STICKERS_KEY;
+        string recentData = PlayerPrefs.GetString(key, "");
         if (string.IsNullOrEmpty(recentData)) return;
+
         string[] ids = recentData.Split(',');
         List<string> validIds = new List<string>();
 
         foreach (string idStr in ids)
         {
-            if (int.TryParse(idStr, out int msgId))
+            if (int.TryParse(idStr, out int id))
             {
-                QuickChatDatabase.ChatPack pack = GetPackByMessageId(msgId);
-                if (pack != null && QuickChatManager.IsPackActive(pack.packId, pack.isPremium))
+                if (_currentCategory == MainCategory.Messages)
                 {
-                    string text = GetMessageTextFromPack(pack, msgId);
-                    QuickChatItemUI prefabToUse = (_currentCategory == MainCategory.Stickers && stickerPrefab != null)
-                                                  ? stickerPrefab : messagePrefab;
-                    QuickChatItemUI newItem = Instantiate(prefabToUse, contentContainer);
-                    newItem.Setup(msgId, text, gameSession, this);
-                    validIds.Add(idStr);
+                    QuickChatDatabase.ChatPack pack = GetChatPackByMessageId(id);
+                    if (pack != null && QuickChatManager.IsPackActive(pack.packId, pack.isPremium))
+                    {
+                        string text = GetMessageTextFromPack(pack, id);
+                        QuickChatItemUI newItem = Instantiate(messagePrefab, messagesContentContainer);
+                        newItem.Setup(id, text, gameSession, this);
+                        validIds.Add(idStr);
+                    }
+                }
+                else
+                {
+                    StickerDatabase.StickerPack pack = GetStickerPackByStickerId(id);
+                    if (pack != null && QuickChatManager.IsPackActive(pack.packId, pack.isPremium))
+                    {
+                        Texture2D tex = GetStickerTextureFromPack(pack, id);
+                        StickerItemUI newItem = Instantiate(stickerPrefab, stickersContentContainer);
+                        newItem.Setup(id, tex, gameSession, this);
+                        validIds.Add(idStr);
+                    }
                 }
             }
         }
-        PlayerPrefs.SetString(PREFS_RECENT_KEY, string.Join(",", validIds));
+        PlayerPrefs.SetString(key, string.Join(",", validIds));
         PlayerPrefs.Save();
     }
 
-    private void OnBuyClicked(QuickChatDatabase.ChatPack pack)
+    // 🟢 متد داینامیک Purchase Overlay
+    private void ShowPurchaseOverlay(string packId, string packName, int costCoins, int costCash, bool isPremium)
     {
-        buyButton.interactable = false;
-        QuickChatManager.BuyChatPack(pack.packId,
+        GameObject overlay = _currentCategory == MainCategory.Messages ? messagesPurchaseOverlay : stickersPurchaseOverlay;
+        TextMeshProUGUI desc = _currentCategory == MainCategory.Messages ? messagesPurchaseDescText : stickersPurchaseDescText;
+        TextMeshProUGUI price = _currentCategory == MainCategory.Messages ? messagesPriceText : stickersPriceText;
+        Button buyBtn = _currentCategory == MainCategory.Messages ? messagesBuyButton : stickersBuyButton;
+        Button premBtn = _currentCategory == MainCategory.Messages ? messagesPremiumUnlockButton : stickersPremiumUnlockButton;
+
+        if (overlay == null) return;
+
+        overlay.SetActive(true);
+        if (desc != null) desc.text = $"فعال سازی 1 ماهه بسته {packName}:";
+        if (price != null)
+        {
+            if (costCoins > 0) price.text = $"{costCoins} سکه";
+            else if (costCash > 0) price.text = $"{costCash} اسکناس";
+        }
+
+        if (buyBtn != null)
+        {
+            buyBtn.onClick.RemoveAllListeners();
+            buyBtn.onClick.AddListener(() => OnBuyClicked(packId, packName, buyBtn));
+        }
+
+        if (premBtn != null)
+        {
+            premBtn.onClick.RemoveAllListeners();
+            premBtn.onClick.AddListener(() => OnPremiumUnlockClicked(packId, isPremium));
+        }
+    }
+
+    private void OnBuyClicked(string packId, string packName, Button clickedButton)
+    {
+        clickedButton.interactable = false;
+        QuickChatManager.BuyChatPack(packId,
             onSuccess: () =>
             {
-                buyButton.interactable = true;
-                ShowNotification($"بسته {pack.packName} با موفقیت فعال شد!", isError: false);
-                OpenTab(pack.packId);
+                clickedButton.interactable = true;
+                ShowNotification($"بسته {packName} با موفقیت فعال شد!", isError: false);
+                OpenTab(packId);
             },
             onError: (errorMsg) =>
             {
-                buyButton.interactable = true;
+                clickedButton.interactable = true;
                 ShowNotification(errorMsg, isError: true);
             }
         );
     }
 
-    private void OnPremiumUnlockClicked(QuickChatDatabase.ChatPack pack)
+    private void OnPremiumUnlockClicked(string packId, bool isPremium)
     {
         if (QuickChatManager.IsUserPremium())
         {
             ShowNotification("بسته با موفقیت از طریق اشتراک طلایی فعال شد!", isError: false);
-            OpenTab(pack.packId);
+            OpenTab(packId);
         }
         else
         {
@@ -332,47 +428,23 @@ public class QuickChatPanelUI : MonoBehaviour
         }
     }
 
-    private void ShowPurchaseOverlay(QuickChatDatabase.ChatPack pack)
+    private void ClearContainers()
     {
-        purchaseOverlay.SetActive(true);
-        purchaseDescText.text = "فعال سازی 1 ماهه بسته پیام:";
-        if (pack.costCoins > 0) priceText.text = $"{pack.costCoins} سکه";
-        else if (pack.costCash > 0) priceText.text = $"{pack.costCash} اسکناس";
+        if (messagesContentContainer != null)
+            foreach (Transform child in messagesContentContainer) Destroy(child.gameObject);
 
-        buyButton.onClick.RemoveAllListeners();
-        buyButton.onClick.AddListener(() => OnBuyClicked(pack));
-
-        if (premiumUnlockButton != null)
-        {
-            premiumUnlockButton.onClick.RemoveAllListeners();
-            premiumUnlockButton.onClick.AddListener(() => OnPremiumUnlockClicked(pack));
-        }
+        if (stickersContentContainer != null)
+            foreach (Transform child in stickersContentContainer) Destroy(child.gameObject);
     }
 
-    private void ClearContainer()
-    {
-        foreach (Transform child in contentContainer) Destroy(child.gameObject);
-    }
+    private QuickChatDatabase.ChatPack GetChatPackById(string id) { foreach (var p in chatDatabase.packs) if (p.packId == id) return p; return null; }
+    private StickerDatabase.StickerPack GetStickerPackById(string id) { foreach (var p in stickerDatabase.packs) if (p.packId == id) return p; return null; }
 
-    private QuickChatDatabase.ChatPack GetPackById(string id)
-    {
-        foreach (var pack in chatDatabase.packs) if (pack.packId == id) return pack;
-        return null;
-    }
+    private QuickChatDatabase.ChatPack GetChatPackByMessageId(int msgId) { foreach (var p in chatDatabase.packs) foreach (var m in p.messages) if (m.id == msgId) return p; return null; }
+    private StickerDatabase.StickerPack GetStickerPackByStickerId(int sId) { foreach (var p in stickerDatabase.packs) foreach (var s in p.stickers) if (s.id == sId) return p; return null; }
 
-    private QuickChatDatabase.ChatPack GetPackByMessageId(int msgId)
-    {
-        foreach (var pack in chatDatabase.packs)
-            foreach (var msg in pack.messages)
-                if (msg.id == msgId) return pack;
-        return null;
-    }
-
-    private string GetMessageTextFromPack(QuickChatDatabase.ChatPack pack, int msgId)
-    {
-        foreach (var msg in pack.messages) if (msg.id == msgId) return msg.text;
-        return "";
-    }
+    private string GetMessageTextFromPack(QuickChatDatabase.ChatPack pack, int msgId) { foreach (var m in pack.messages) if (m.id == msgId) return m.text; return ""; }
+    private Texture2D GetStickerTextureFromPack(StickerDatabase.StickerPack pack, int sId) { foreach (var s in pack.stickers) if (s.id == sId) return s.texture; return null; }
 
     public void ClosePanel()
     {
@@ -380,26 +452,10 @@ public class QuickChatPanelUI : MonoBehaviour
     }
 }
 
-/// <summary>
-/// کلاس واسطه برای دریافت رویدادهای لمسی از گیم‌آبجکتی که Image دارد
-/// این کلاس نیازی به اتصال دستی ندارد و توسط اسکریپت بالا متصل می‌شود
-/// </summary>
 public class QuickChatSwipeDetector : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
     public QuickChatPanelUI mainUI;
-
-    public void OnBeginDrag(PointerEventData eventData)
-    {
-        if (mainUI != null) mainUI.HandleBeginDrag(eventData);
-    }
-
-    public void OnDrag(PointerEventData eventData)
-    {
-        if (mainUI != null) mainUI.HandleDrag(eventData);
-    }
-
-    public void OnEndDrag(PointerEventData eventData)
-    {
-        if (mainUI != null) mainUI.HandleEndDrag(eventData);
-    }
+    public void OnBeginDrag(PointerEventData eventData) { if (mainUI != null) mainUI.HandleBeginDrag(eventData); }
+    public void OnDrag(PointerEventData eventData) { if (mainUI != null) mainUI.HandleDrag(eventData); }
+    public void OnEndDrag(PointerEventData eventData) { if (mainUI != null) mainUI.HandleEndDrag(eventData); }
 }

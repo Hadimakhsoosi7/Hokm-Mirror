@@ -53,13 +53,34 @@ public class SystemAndChatUILogic
     private void HandleQuickChatReceived(int senderPlayerIndex, int messageId)
     {
         if (session.IsCatchingUp) return;
+
         int seatIndex = ui.ToSeatIndex(senderPlayerIndex);
-        if (ui.chatDatabase != null && ui.chatBubbles != null && seatIndex >= 0 && seatIndex < ui.chatBubbles.Length)
+
+        string msgText = ui.chatDatabase != null ? ui.chatDatabase.GetMessageText(messageId) : "...";
+
+        if (msgText != "...") 
         {
-            if (ui.chatBubbles[seatIndex] != null)
+            if (ui.chatBubbles != null && seatIndex >= 0 && seatIndex < ui.chatBubbles.Length)
             {
-                string msgText = ui.chatDatabase.GetMessageText(messageId);
-                ui.chatBubbles[seatIndex].ShowMessage(msgText);
+                if (ui.chatBubbles[seatIndex] != null)
+                {
+                    ui.chatBubbles[seatIndex].ShowMessage(msgText);
+                }
+            }
+        }
+        else if (ui.stickerDatabase != null) 
+        {
+            Texture2D stickerTex = ui.stickerDatabase.GetStickerTexture(messageId);
+
+            if (stickerTex != null)
+            {
+                if (ui.stickerBubbles != null && seatIndex >= 0 && seatIndex < ui.stickerBubbles.Length)
+                {
+                    if (ui.stickerBubbles[seatIndex] != null)
+                    {
+                        ui.stickerBubbles[seatIndex].ShowSticker(stickerTex);
+                    }
+                }
             }
         }
     }
