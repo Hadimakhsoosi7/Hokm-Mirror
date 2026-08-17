@@ -115,7 +115,11 @@ public class HokmUIManager : MonoBehaviour
 
     [Header("Quick Chat In-Game")]
     public QuickChatDatabase chatDatabase;
-    public ChatBubbleUI[] chatBubbles;
+    public ChatBubbleUI[] chatBubbles; 
+
+    [Header("Stickers In-Game")]
+    public StickerDatabase stickerDatabase; 
+    public ChatBubbleUI[] stickerBubbles;
 
     [Header("Give Up System")]
     public Button btnGiveUp;
