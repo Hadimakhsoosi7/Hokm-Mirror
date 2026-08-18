@@ -95,10 +95,10 @@ public class ChatRoomUI : MonoBehaviour
             }
         }
 
-        globalChatPanel?.SetActive(false);
-        privateChatPanel?.SetActive(false);
-        matchChatPanel?.SetActive(false);
-        matchFooterPanel?.SetActive(false);
+        if (globalChatPanel != null) globalChatPanel.SetActive(false);
+        if (privateChatPanel != null) privateChatPanel.SetActive(false);
+        if (matchChatPanel != null) matchChatPanel.SetActive(false);
+        if (matchFooterPanel != null) matchFooterPanel.SetActive(false);
 
         bool hasUnread = ChatRoomManager.Instance != null && ChatRoomManager.Instance.UnreadSenders.Count > 0;
         UpdateRedDot(hasUnread);
@@ -126,6 +126,15 @@ public class ChatRoomUI : MonoBehaviour
 
     public void CloseChatUI()
     {
+        if (globalMessageInput != null) globalMessageInput.SetFocus(false);
+        if (privateMessageInput != null) privateMessageInput.SetFocus(false);
+        if (matchMessageInput != null) matchMessageInput.SetFocus(false);
+
+        if (UnityEngine.EventSystems.EventSystem.current != null)
+        {
+            UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
+        }
+
         ClosePanelWithAnimation(globalChatPanel);
         ClosePanelWithAnimation(privateChatPanel);
         ClosePanelWithAnimation(matchChatPanel);
@@ -136,7 +145,10 @@ public class ChatRoomUI : MonoBehaviour
             openGlobalBtn.interactable = true;
         }
 
-        ChatRoomManager.Instance.LeaveRoom();
+        if (ChatRoomManager.Instance != null)
+        {
+            ChatRoomManager.Instance.LeaveRoom();
+        }
     }
 
     public void LeaveCurrentRoom()
@@ -162,7 +174,12 @@ public class ChatRoomUI : MonoBehaviour
         if (ChatRoomManager.Instance == null) return;
 
         bool isPV = ChatRoomManager.Instance.IsPrivateChat;
-        bool isMatch = ChatRoomManager.Instance.IsMatchChat; // NEW: چک کردن نوع چت
+        bool isMatch = ChatRoomManager.Instance.IsMatchChat;
+
+        if (UnityEngine.EventSystems.EventSystem.current != null)
+        {
+            UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
+        }
 
         ClosePanelWithAnimation(globalChatPanel);
         ClosePanelWithAnimation(privateChatPanel);
@@ -173,7 +190,7 @@ public class ChatRoomUI : MonoBehaviour
         {
             if (privateChatPanel != null) privateChatPanel.SetActive(true);
         }
-        else if (isMatch) // NEW: نمایش پنل مچ
+        else if (isMatch)
         {
             if (matchChatPanel != null) matchChatPanel.SetActive(true);
             if (matchFooterPanel != null) matchFooterPanel.SetActive(true);
@@ -205,11 +222,17 @@ public class ChatRoomUI : MonoBehaviour
         var messagesCopy = new System.Collections.Generic.List<TetraServer.ChatRoom.Message>(messages);
 
         if (ChatRoomManager.Instance.IsPrivateChat)
-            privateAdapter?.SetMessages(messagesCopy);
-        else if (ChatRoomManager.Instance.IsMatchChat) 
-            matchAdapter?.SetMessages(messagesCopy);
+        {
+            if (privateAdapter != null) privateAdapter.SetMessages(messagesCopy);
+        }
+        else if (ChatRoomManager.Instance.IsMatchChat)
+        {
+            if (matchAdapter != null) matchAdapter.SetMessages(messagesCopy);
+        }
         else
-            globalAdapter?.SetMessages(messagesCopy);
+        {
+            if (globalAdapter != null) globalAdapter.SetMessages(messagesCopy);
+        }
     }
 
 
@@ -230,6 +253,9 @@ public class ChatRoomUI : MonoBehaviour
 
         ChatRoomManager.Instance.SendMessage(text, (success) =>
         {
+            // اگر آبجکت در این فاصله از بین رفته بود، کالبک را رها کن
+            if (this == null) return;
+
             if (sendTimeoutCoroutine != null) StopCoroutine(sendTimeoutCoroutine);
 
             if (activeSendBtn != null) activeSendBtn.interactable = true;
@@ -340,9 +366,8 @@ public class ChatRoomUI : MonoBehaviour
     {
         if (string.IsNullOrEmpty(pendingInviteText)) yield break;
 
-        // دو فریم صبر می‌کنیم تا یونیتی گرافیک پنل‌ها را کاملاً لود کند
-        yield return new WaitForEndOfFrame();
-        yield return new WaitForEndOfFrame();
+        yield return null; 
+        yield return null; 
 
         // پیدا کردن پنل روشن و تزریق متن (هم به UMI و هم به TMP_InputField پایه برای اطمینان ۱۰۰٪)
         if (globalMessageInput != null && globalChatPanel != null && globalChatPanel.activeInHierarchy)
