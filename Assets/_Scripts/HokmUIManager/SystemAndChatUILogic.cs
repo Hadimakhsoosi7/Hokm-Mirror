@@ -58,7 +58,7 @@ public class SystemAndChatUILogic
 
         string msgText = ui.chatDatabase != null ? ui.chatDatabase.GetMessageText(messageId) : "...";
 
-        if (msgText != "...") 
+        if (msgText != "...")
         {
             if (ui.chatBubbles != null && seatIndex >= 0 && seatIndex < ui.chatBubbles.Length)
             {
@@ -68,17 +68,33 @@ public class SystemAndChatUILogic
                 }
             }
         }
-        else if (ui.stickerDatabase != null) 
+        else if (ui.stickerDatabase != null)
         {
-            Texture2D stickerTex = ui.stickerDatabase.GetStickerTexture(messageId);
-
-            if (stickerTex != null)
+            if (ui.stickerDatabase.IsStaticSticker(messageId))
             {
-                if (ui.stickerBubbles != null && seatIndex >= 0 && seatIndex < ui.stickerBubbles.Length)
+                if (ui.stickerDatabase.TryGetStaticStickerUV(messageId, out Rect uvRect))
                 {
-                    if (ui.stickerBubbles[seatIndex] != null)
+                    if (ui.stickerBubbles != null && seatIndex >= 0 && seatIndex < ui.stickerBubbles.Length)
                     {
-                        ui.stickerBubbles[seatIndex].ShowSticker(stickerTex);
+                        if (ui.stickerBubbles[seatIndex] != null)
+                        {
+                            ui.stickerBubbles[seatIndex].ShowStaticSticker(ui.stickerDatabase.staticStickersAtlas, uvRect);
+                        }
+                    }
+                }
+            }
+            else
+            {
+                Texture2D stickerTex = ui.stickerDatabase.GetStickerTexture(messageId);
+
+                if (stickerTex != null)
+                {
+                    if (ui.stickerBubbles != null && seatIndex >= 0 && seatIndex < ui.stickerBubbles.Length)
+                    {
+                        if (ui.stickerBubbles[seatIndex] != null)
+                        {
+                            ui.stickerBubbles[seatIndex].ShowAnimatedSticker(stickerTex);
+                        }
                     }
                 }
             }

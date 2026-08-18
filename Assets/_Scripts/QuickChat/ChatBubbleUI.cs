@@ -31,7 +31,6 @@ public class ChatBubbleUI : MonoBehaviour
 
     public void ShowMessage(string text)
     {
-        // 🟢 چک کردن نال بودن (برای جلوگیری از ارور در پریفب‌های فقط-متن)
         if (textContainer != null) textContainer.SetActive(true);
         if (stickerContainer != null) stickerContainer.SetActive(false);
 
@@ -40,14 +39,44 @@ public class ChatBubbleUI : MonoBehaviour
         PlayBubbleAnimation();
     }
 
-    public void ShowSticker(Texture2D stickerTexture)
+    // 🟢 متد آپدیت‌شده برای نمایش استیکر متحرک (جایگزین ShowSticker قبلی)
+    public void ShowAnimatedSticker(Texture2D stickerTexture)
     {
-        // 🟢 چک کردن نال بودن (برای جلوگیری از ارور در پریفب‌های فقط-استیکر)
         if (textContainer != null) textContainer.SetActive(false);
         if (stickerContainer != null) stickerContainer.SetActive(true);
 
-        if (stickerRawImage != null) stickerRawImage.texture = stickerTexture;
-        if (stickerPlayer != null) stickerPlayer.SetupSticker();
+        if (stickerRawImage != null)
+        {
+            stickerRawImage.texture = stickerTexture;
+            stickerRawImage.uvRect = new Rect(0, 0, 1, 1); // ریست کردن برش به حالت کامل
+        }
+
+        if (stickerPlayer != null)
+        {
+            stickerPlayer.enabled = true; // روشن کردن پلیر
+            stickerPlayer.SetupSticker();
+        }
+
+        PlayBubbleAnimation();
+    }
+
+    // 🟢 متد جدید برای نمایش استیکر ثابت
+    public void ShowStaticSticker(Texture2D atlasTexture, Rect uvRect)
+    {
+        if (textContainer != null) textContainer.SetActive(false);
+        if (stickerContainer != null) stickerContainer.SetActive(true);
+
+        if (stickerRawImage != null)
+        {
+            stickerRawImage.texture = atlasTexture;
+            stickerRawImage.uvRect = uvRect; // اعمال مختصات برش از روی عکس اصلی
+            stickerRawImage.material = null; // حذف متریال شیدر برای جلوگیری از تداخل
+        }
+
+        if (stickerPlayer != null)
+        {
+            stickerPlayer.enabled = false; // خاموش کردن اسکریپت پلیر
+        }
 
         PlayBubbleAnimation();
     }
