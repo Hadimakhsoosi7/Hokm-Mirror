@@ -48,15 +48,20 @@ public class ProfileUI : MonoBehaviour
 
     private void OnDisable()
     {
-        ProfileManager.OnNicknameChanged -= UpdateNicknameUI;
-        ProfileManager.OnAvatarChanged -= UpdateAvatarUI;
+        try
+        {
+            ProfileManager.OnNicknameChanged -= UpdateNicknameUI;
+            ProfileManager.OnAvatarChanged -= UpdateAvatarUI;
+            TetraServer.OnLoginToServer -= OnServerReady;
+        }
+        catch (System.Exception)
+        {
+        }
 
         if (nicknameConfirmButton != null)
         {
             nicknameConfirmButton.onClick.RemoveListener(OnNicknameConfirm);
         }
-
-        TetraServer.OnLoginToServer -= OnServerReady;
     }
 
     private void OnServerReady()
