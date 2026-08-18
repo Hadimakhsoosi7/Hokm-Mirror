@@ -92,6 +92,8 @@ public class ShopUIManager : MonoBehaviour
 
     private void OnProductsLoaded(List<ShopManager.ShopProduct> products)
     {
+        if (productSlots == null || products == null) return;
+
         foreach (var product in products)
         {
             var matchingSlot = productSlots.Find(slot => slot.TargetProductId == product.productId);
@@ -118,7 +120,7 @@ public class ShopUIManager : MonoBehaviour
                 }
             }
 
-            var clickedSlot = productSlots.Find(slot => slot.TargetProductId == result.productId);
+            var clickedSlot = productSlots?.Find(slot => slot != null && slot.TargetProductId == result.productId);
             Vector3 spawnPosition = clickedSlot != null ? clickedSlot.transform.position : new Vector3(Screen.width / 2f, Screen.height / 2f, 0);
 
             int cashReward = GetCashRewardAmount(result.productId);
@@ -128,25 +130,39 @@ public class ShopUIManager : MonoBehaviour
             if (cashReward > 0)
             {
                 hasVfxPlayed = true;
-                CurrencyVFXManager.Instance.PlayCurrencyVFX(
-                    startScreenPos: spawnPosition,
-                    actualAmount: cashReward,
-                    type: CurrencyVFXManager.CurrencyType.Cash,
-                    style: CurrencyVFXManager.AnimStyle.Burst,
-                    onAllTokensReached: () => RefreshShop()
-                );
+                if (CurrencyVFXManager.Instance != null) 
+                {
+                    CurrencyVFXManager.Instance.PlayCurrencyVFX(
+                        startScreenPos: spawnPosition,
+                        actualAmount: cashReward,
+                        type: CurrencyVFXManager.CurrencyType.Cash,
+                        style: CurrencyVFXManager.AnimStyle.Burst,
+                        onAllTokensReached: () => RefreshShop()
+                    );
+                }
+                else
+                {
+                    RefreshShop(); 
+                }
             }
 
             if (coinReward > 0)
             {
                 hasVfxPlayed = true;
-                CurrencyVFXManager.Instance.PlayCurrencyVFX(
-                    startScreenPos: spawnPosition,
-                    actualAmount: coinReward,
-                    type: CurrencyVFXManager.CurrencyType.Coin,
-                    style: CurrencyVFXManager.AnimStyle.Burst,
-                    onAllTokensReached: () => RefreshShop()
-                );
+                if (CurrencyVFXManager.Instance != null) 
+                {
+                    CurrencyVFXManager.Instance.PlayCurrencyVFX(
+                        startScreenPos: spawnPosition,
+                        actualAmount: coinReward,
+                        type: CurrencyVFXManager.CurrencyType.Coin,
+                        style: CurrencyVFXManager.AnimStyle.Burst,
+                        onAllTokensReached: () => RefreshShop()
+                    );
+                }
+                else
+                {
+                    RefreshShop(); 
+                }
             }
 
             if (!hasVfxPlayed) RefreshShop();
