@@ -179,23 +179,49 @@ public class QuickChatPanelUI : MonoBehaviour
         }
         else if (_currentCategory == MainCategory.Stickers)
         {
-            StickerDatabase.StickerPack currentPack = GetStickerPackById(packId);
-            if (currentPack == null) return;
-
-            bool isActive = QuickChatManager.IsPackActive(currentPack.packId, currentPack.isPremium);
-
-            if (isActive)
+            // اول چک می‌کنیم آیا این آیدی مربوط به یک پک متحرک است؟
+            StickerDatabase.StickerPack animPack = GetStickerPackById(packId);
+            if (animPack != null)
             {
-                ShowRemainingTime(currentPack.packId, currentPack.isPremium);
-                foreach (var sticker in currentPack.stickers)
+                bool isActive = QuickChatManager.IsPackActive(animPack.packId, animPack.isPremium);
+                if (isActive)
                 {
-                    StickerItemUI newItem = Instantiate(stickerPrefab, stickersContentContainer);
-                    newItem.Setup(sticker.id, sticker.texture, gameSession, this);
+                    ShowRemainingTime(animPack.packId, animPack.isPremium);
+                    foreach (var sticker in animPack.stickers)
+                    {
+                        StickerItemUI newItem = Instantiate(stickerPrefab, stickersContentContainer);
+                        newItem.SetupAnimated(sticker.id, sticker.texture, gameSession, this); // 🟢 استفاده از متد جدید
+                    }
                 }
+                else
+                {
+                    ShowPurchaseOverlay(animPack.packId, animPack.packName, animPack.costCoins, animPack.costCash, animPack.isPremium);
+                }
+                return; // کار تمام شد، خارج می‌شویم
             }
-            else
+
+            // اگر متحرک نبود، در پک‌های ثابت می‌گردیم
+            StickerDatabase.StaticStickerPack staticPack = GetStaticStickerPackById(packId);
+            if (staticPack != null)
             {
-                ShowPurchaseOverlay(currentPack.packId, currentPack.packName, currentPack.costCoins, currentPack.costCash, currentPack.isPremium);
+                bool isActive = QuickChatManager.IsPackActive(staticPack.packId, staticPack.isPremium);
+                if (isActive)
+                {
+                    ShowRemainingTime(staticPack.packId, staticPack.isPremium);
+                    foreach (var sticker in staticPack.stickers)
+                    {
+                        // مختصات برش را از دیتابیس می‌گیریم
+                        if (stickerDatabase.TryGetStaticStickerUV(sticker.id, out Rect uvRect))
+                        {
+                            StickerItemUI newItem = Instantiate(stickerPrefab, stickersContentContainer);
+                            newItem.SetupStatic(sticker.id, stickerDatabase.staticStickersAtlas, uvRect, gameSession, this); // 🟢 استفاده از متد جدید
+                        }
+                    }
+                }
+                else
+                {
+                    ShowPurchaseOverlay(staticPack.packId, staticPack.packName, staticPack.costCoins, staticPack.costCash, staticPack.isPremium);
+                }
             }
         }
     }
@@ -350,13 +376,30 @@ public class QuickChatPanelUI : MonoBehaviour
                 }
                 else
                 {
-                    StickerDatabase.StickerPack pack = GetStickerPackByStickerId(id);
-                    if (pack != null && QuickChatManager.IsPackActive(pack.packId, pack.isPremium))
+                    // 🟢 چک می‌کنیم که این استیکر ثابت است یا متحرک
+                    if (stickerDatabase.IsStaticSticker(id))
                     {
-                        Texture2D tex = GetStickerTextureFromPack(pack, id);
-                        StickerItemUI newItem = Instantiate(stickerPrefab, stickersContentContainer);
-                        newItem.Setup(id, tex, gameSession, this);
-                        validIds.Add(idStr);
+                        StickerDatabase.StaticStickerPack pack = GetStaticStickerPackByStickerId(id);
+                        if (pack != null && QuickChatManager.IsPackActive(pack.packId, pack.isPremium))
+                        {
+                            if (stickerDatabase.TryGetStaticStickerUV(id, out Rect uvRect))
+                            {
+                                StickerItemUI newItem = Instantiate(stickerPrefab, stickersContentContainer);
+                                newItem.SetupStatic(id, stickerDatabase.staticStickersAtlas, uvRect, gameSession, this);
+                                validIds.Add(idStr);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        StickerDatabase.StickerPack pack = GetStickerPackByStickerId(id);
+                        if (pack != null && QuickChatManager.IsPackActive(pack.packId, pack.isPremium))
+                        {
+                            Texture2D tex = GetStickerTextureFromPack(pack, id);
+                            StickerItemUI newItem = Instantiate(stickerPrefab, stickersContentContainer);
+                            newItem.SetupAnimated(id, tex, gameSession, this);
+                            validIds.Add(idStr);
+                        }
                     }
                 }
             }
@@ -445,7 +488,8 @@ public class QuickChatPanelUI : MonoBehaviour
 
     private string GetMessageTextFromPack(QuickChatDatabase.ChatPack pack, int msgId) { foreach (var m in pack.messages) if (m.id == msgId) return m.text; return ""; }
     private Texture2D GetStickerTextureFromPack(StickerDatabase.StickerPack pack, int sId) { foreach (var s in pack.stickers) if (s.id == sId) return s.texture; return null; }
-
+    private StickerDatabase.StaticStickerPack GetStaticStickerPackById(string id) { foreach (var p in stickerDatabase.staticPacks) if (p.packId == id) return p; return null; }
+    private StickerDatabase.StaticStickerPack GetStaticStickerPackByStickerId(int sId) { foreach (var p in stickerDatabase.staticPacks) foreach (var s in p.stickers) if (s.id == sId) return p; return null; }
     public void ClosePanel()
     {
         if (panelRoot != null) panelRoot.SetActive(false);
