@@ -11,14 +11,15 @@ public class LeaderboardRowUI : MonoBehaviour
     [Header("UI Elements")]
     [SerializeField] private TextMeshProUGUI rankText;
     [SerializeField] private RTLTextMeshPro nicknameText;
+    [SerializeField] private RTLTextMeshPro nicknameText_outline;
+    [SerializeField] private RTLTextMeshPro nicknameText_Gold;
+    [SerializeField] private Transform NormalNameAssets;
+    [SerializeField] private Transform GoldenNameAssets;
     [SerializeField] private TextMeshProUGUI scoreText;
     [SerializeField] private TextMeshProUGUI deltaText;
     [SerializeField] private RTLTextMeshPro levelText;
     [SerializeField] private Image avatarImage;
     [SerializeField] private Image backgroundImage;
-
-    // 🟢 رفرنس کامپوننت اسم طلایی
-    [SerializeField] private GoldenPlayerName goldenNameEffect;
 
     [Header("Colors")]
     [SerializeField] private Color normalColor = Color.white;
@@ -32,6 +33,8 @@ public class LeaderboardRowUI : MonoBehaviour
     {
         rankText.text = row.Rank.ToString();
         nicknameText.text = string.IsNullOrEmpty(row.Nickname) ? "کاربر ناشناس" : row.Nickname;
+        nicknameText_outline.text = string.IsNullOrEmpty(row.Nickname) ? "کاربر ناشناس" : row.Nickname;
+        nicknameText_Gold.text = string.IsNullOrEmpty(row.Nickname) ? "کاربر ناشناس" : row.Nickname;
         scoreText.text = row.Score.ToString("N0");
 
         if (row.Delta > 0)
@@ -60,9 +63,10 @@ public class LeaderboardRowUI : MonoBehaviour
         bool shouldBeGolden = SetAvatarAndLevelFromData(row.AvatarFlexData);
 
         // 🟢 اعمال وضعیت روی کامپوننت افکت
-        if (goldenNameEffect != null)
+        if (GoldenNameAssets != null)
         {
-            goldenNameEffect.SetGoldenStatus(shouldBeGolden);
+            GoldenNameAssets.gameObject.SetActive(shouldBeGolden);
+            NormalNameAssets.gameObject.SetActive(!shouldBeGolden);
         }
 
         if (profileButton != null)
