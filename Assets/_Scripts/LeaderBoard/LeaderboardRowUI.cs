@@ -15,6 +15,7 @@ public class LeaderboardRowUI : MonoBehaviour
     [SerializeField] private RTLTextMeshPro nicknameText_Gold;
     [SerializeField] private Transform NormalNameAssets;
     [SerializeField] private Transform GoldenNameAssets;
+    [SerializeField] private Transform GoldenPattern;
     [SerializeField] private TextMeshProUGUI scoreText;
     [SerializeField] private TextMeshProUGUI deltaText;
     [SerializeField] private RTLTextMeshPro levelText;
@@ -63,10 +64,12 @@ public class LeaderboardRowUI : MonoBehaviour
         bool shouldBeGolden = SetAvatarAndLevelFromData(row.AvatarFlexData);
 
         // 🟢 اعمال وضعیت روی کامپوننت افکت
-        if (GoldenNameAssets != null)
+        if (GoldenNameAssets != null && GoldenPattern != null)
         {
+            GoldenPattern.gameObject.SetActive(shouldBeGolden);
             GoldenNameAssets.gameObject.SetActive(shouldBeGolden);
             NormalNameAssets.gameObject.SetActive(!shouldBeGolden);
+
         }
 
         if (profileButton != null)
