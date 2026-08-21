@@ -557,29 +557,30 @@ public class HokmUIManager : MonoBehaviour
         }
     }
 
-    // 🟢 متد تبدیل روز به متن (دقیقاً مشابه منطق پروفایل)
     private string GetFormattedAgeText(int totalDays)
     {
-        int number;
-        string unit;
+        if (totalDays < 365)
+        {
+            int months = Mathf.RoundToInt(totalDays / 30f);
 
-        if (totalDays < 30)
-        {
-            number = Mathf.Max(1, totalDays);
-            unit = "روز";
-        }
-        else if (totalDays < 365)
-        {
-            number = totalDays / 30;
-            unit = "ماه";
+            if (months < 1)
+            {
+                months = 1;
+            }
+
+            if (months >= 12)
+            {
+                return "1 سال";
+            }
+
+            return $"{months} ماه";
         }
         else
         {
-            number = totalDays / 365;
-            unit = "سال";
-        }
+            int years = Mathf.RoundToInt(totalDays / 365f);
 
-        return $"{number} {unit}"; 
+            return $"{years} سال";
+        }
     }
 
     public void FetchAndSetPlayersAge()
