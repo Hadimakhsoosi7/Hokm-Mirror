@@ -10,13 +10,13 @@ public class LeaderboardTopRankUI : MonoBehaviour
 {
     [Header("UI Elements")]
     [SerializeField] private RTLTextMeshPro nicknameText;
+    [SerializeField] private RTLTextMeshPro nicknameText_Outline;
+    [SerializeField] private RTLTextMeshPro nicknameText_Gold;
     [SerializeField] private TextMeshProUGUI scoreText;
     [SerializeField] private RTLTextMeshPro levelText;
     [SerializeField] private Image avatarImage;
     [SerializeField] private AvatarDatabase avatarDatabase;
 
-    // 🟢 رفرنس کامپوننت اسم طلایی برای نفرات برتر
-    [SerializeField] private GoldenPlayerName goldenNameEffect;
 
     // 🟢 رفرنس دکمه پروفایل (جدید)
     [Header("References")]
@@ -24,8 +24,10 @@ public class LeaderboardTopRankUI : MonoBehaviour
 
     public void Setup(Tetra.LeaderboardRow row)
     {
-        if (nicknameText != null)
+        if (nicknameText != null && nicknameText_Gold != null && nicknameText_Outline != null)
             nicknameText.text = string.IsNullOrEmpty(row.Nickname) ? "کاربر ناشناس" : row.Nickname;
+            nicknameText_Outline.text = string.IsNullOrEmpty(row.Nickname) ? "کاربر ناشناس" : row.Nickname;
+            nicknameText_Gold.text = string.IsNullOrEmpty(row.Nickname) ? "کاربر ناشناس" : row.Nickname;
 
         if (scoreText != null)
             scoreText.text = row.Score.ToString("N0");
@@ -33,9 +35,12 @@ public class LeaderboardTopRankUI : MonoBehaviour
         // استخراج وضعیت طلایی بودن و اعمال آن
         bool shouldBeGolden = SetAvatarAndLevelFromData(row.AvatarFlexData);
 
-        if (goldenNameEffect != null)
+
+        if (nicknameText_Gold != null && nicknameText_Outline != null)
         {
-            goldenNameEffect.SetGoldenStatus(shouldBeGolden);
+            nicknameText_Outline.gameObject.SetActive(shouldBeGolden);
+            nicknameText_Gold.gameObject.SetActive(shouldBeGolden);
+            nicknameText.gameObject.SetActive(!shouldBeGolden);
         }
 
         // 🟢 تنظیم دکمه پروفایل با اطلاعات ردیف لیدربرد
