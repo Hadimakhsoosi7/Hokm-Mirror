@@ -284,6 +284,7 @@ public class DealAndTurnUILogic
     private void ShowYourTurnMessage()
     {
         if (ui.yourTurnCanvasGroup == null) return;
+
         LeanTween.cancel(ui.yourTurnCanvasGroup.gameObject);
         ui.yourTurnCanvasGroup.gameObject.SetActive(true);
         ui.yourTurnCanvasGroup.alpha = 0f;
@@ -291,8 +292,12 @@ public class DealAndTurnUILogic
         RectTransform rect = ui.yourTurnCanvasGroup.GetComponent<RectTransform>();
         rect.localScale = Vector3.one * 0.9f;
 
-        LeanTween.alphaCanvas(ui.yourTurnCanvasGroup, 1f, 0.4f).setEaseOutQuint();
         LeanTween.scale(rect, Vector3.one, 0.4f).setEaseOutQuint();
+
+        LeanTween.alphaCanvas(ui.yourTurnCanvasGroup, 1f, 0.4f).setEaseOutQuint().setOnComplete(() =>
+        {
+            LeanTween.alphaCanvas(ui.yourTurnCanvasGroup, 0.2f, 0.5f).setLoopPingPong();
+        });
     }
 
     private void HideYourTurnMessage()
