@@ -120,8 +120,10 @@ public class TrumpUILogic
                 int seat = ui.ToSeatIndex(playerIdx);
                 string name = ui.GetPlayerNickname(playerIdx);
 
-                if (ui.playerNameTexts != null && seat < ui.playerNameTexts.Length && ui.playerNameTexts[seat] != null)
+                if (ui.playerNameTexts != null && ui.playerName_GoldTexts != null && seat < ui.playerNameTexts.Length && ui.playerNameTexts[seat] != null && ui.playerName_GoldTexts[seat] != null)
                     ui.playerNameTexts[seat].text = name;
+                    ui.playerName_OutlineTexts[seat].text = name;
+                    ui.playerName_GoldTexts[seat].text = name;
 
                 if (ui.playerAvatarImages != null && seat < ui.playerAvatarImages.Length && ui.playerAvatarImages[seat] != null
                     && session.Members != null && playerIdx < session.Members.Count)
