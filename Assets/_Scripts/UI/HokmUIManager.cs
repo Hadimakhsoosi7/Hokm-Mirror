@@ -28,11 +28,14 @@ public class HokmUIManager : MonoBehaviour
 
     [Header("Player Info")]
     public TextMeshProUGUI[] playerNameTexts;
+    public TextMeshProUGUI[] playerName_OutlineTexts;
+    public TextMeshProUGUI[] playerName_GoldTexts;
     public TextMeshProUGUI[] playerLevelTexts;
     public TextMeshProUGUI[] playerAgeTexts;
     public Image[] playerAvatarImages;
     public AvatarDatabase avatarDatabase;
     public Button[] playerProfileButtons;
+    public Transform[] playerProfileGoldPatterns;
 
     [Header("Game Info")]
     public TextMeshProUGUI scoreText;
@@ -646,14 +649,16 @@ public class HokmUIManager : MonoBehaviour
 
     private void SetPlayerGoldenStatus(int seatIndex, bool isPremium)
     {
-        if (playerNameTexts != null && seatIndex < playerNameTexts.Length && playerNameTexts[seatIndex] != null)
+        if (playerNameTexts != null && playerName_GoldTexts != null && seatIndex < playerNameTexts.Length && playerNameTexts[seatIndex] != null)
         {
-            GoldenPlayerName goldenEffect = playerNameTexts[seatIndex].GetComponent<GoldenPlayerName>();
+            playerName_OutlineTexts[seatIndex].gameObject.SetActive(isPremium);
+            playerName_GoldTexts[seatIndex].gameObject.SetActive(isPremium);
+            playerNameTexts[seatIndex].gameObject.SetActive(!isPremium);
+        }
 
-            if (goldenEffect != null)
-            {
-                goldenEffect.SetGoldenStatus(isPremium);
-            }
+        if (playerProfileGoldPatterns != null && playerProfileGoldPatterns[seatIndex] != null)
+        {
+            playerProfileGoldPatterns[seatIndex].gameObject.SetActive(isPremium);
         }
     }
 }
