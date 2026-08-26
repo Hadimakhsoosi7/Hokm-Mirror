@@ -86,9 +86,8 @@ public class CardDealAnimator : MonoBehaviour
         target.offsetMax = new Vector2(target.offsetMax.x, 0);
     }
 
-    private void EvaluateFanWorld(int playerIndex, List<CardView> hand, int cardIndex, out Vector3 worldPos, out float worldRotZ)
+    private void EvaluateFanWorld(int playerIndex, int cardIndex, int totalCards, out Vector3 worldPos, out float worldRotZ)
     {
-        int totalCards = hand.Count;
         int seat = ToSeatIndex(playerIndex);
         Transform center = handCenters[seat];
 
@@ -99,55 +98,15 @@ public class CardDealAnimator : MonoBehaviour
             return;
         }
 
-        float baseStepAngle = Mathf.Min(cardSpacingAngle, maxFanAngle / (totalCards - 1));
+        float stepAngle = Mathf.Min(cardSpacingAngle, maxFanAngle / (totalCards - 1));
+        float totalAngle = stepAngle * (totalCards - 1);
+        float startAngle = -totalAngle / 2f;
 
-        float totalFixedAngle = baseStepAngle * (totalCards - 1);
+        float currentAngle = startAngle + (cardIndex * stepAngle);
 
-        bool shouldApplyDynamicSpacing = playerIndex == _localPlayerIndex &&
-                                         _isLocalTurn &&
-                                         _playableCardIds.Count > 0 &&
-                                         _playableCardIds.Count < totalCards;
-
-        float startAngle = -totalFixedAngle / 2f;
-        float currentAngle = startAngle;
-
-        if (shouldApplyDynamicSpacing)
-        {
-            float playableWeight = 2.5f;
-            float unplayableWeight = 0.5f;
-
-            if (totalCards <= 6)
-            {
-                playableWeight = 1.8f;
-                unplayableWeight = 0.8f;
-            }
-
-            float[] weights = new float[totalCards];
-            for (int i = 0; i < totalCards; i++)
-            {
-                weights[i] = _playableCardIds.Contains(hand[i].Card.Id) ? playableWeight : unplayableWeight;
-            }
-
-            float[] gaps = new float[totalCards - 1];
-            float totalWeight = 0f;
-            for (int i = 0; i < totalCards - 1; i++)
-            {
-                gaps[i] = (weights[i] + weights[i + 1]) / 2f;
-                totalWeight += gaps[i];
-            }
-
-            for (int i = 0; i < cardIndex; i++)
-            {
-                float normalizedGap = (gaps[i] / totalWeight) * totalFixedAngle;
-                currentAngle += normalizedGap;
-            }
-        }
-        else
-        {
-            currentAngle += cardIndex * baseStepAngle;
-        }
-
+        // Get the dynamically scaled radius for the current resolution
         float currentFanRadius = GetResponsiveFanRadius();
+
         float x = Mathf.Sin(currentAngle * Mathf.Deg2Rad) * currentFanRadius;
         float y = Mathf.Cos(currentAngle * Mathf.Deg2Rad) * currentFanRadius - currentFanRadius;
         Vector3 localPos = new Vector3(x, y, 0);
@@ -243,13 +202,14 @@ public class CardDealAnimator : MonoBehaviour
         {
             CardView cv = _handCards[playerIndex][i];
             bool isNewCard = newlySpawnedCards.Contains(cv);
-            bool shouldBeFaceUp = (faceUp || debugShowAllFaceUp);
 
-            EvaluateFanWorld(playerIndex, _handCards[playerIndex], i, out var worldTarget, out var targetRot);
+            if (isNewCard && (faceUp || debugShowAllFaceUp))
+                cv.SetFaceUp(true);
+
+            EvaluateFanWorld(playerIndex, i, totalCards, out var worldTarget, out var targetRot);
 
             if (isCatchingUp)
             {
-                if (isNewCard && shouldBeFaceUp) cv.SetFaceUp(true);
                 cv.transform.SetPositionAndRotation(worldTarget, Quaternion.Euler(0, 0, targetRot));
                 cv.transform.localScale = Vector3.one;
             }
@@ -262,46 +222,16 @@ public class CardDealAnimator : MonoBehaviour
                     int newCardIndex = newlySpawnedCards.IndexOf(cv);
                     float delay = newCardIndex * delayBetweenCards;
 
-                    // برای حس بهتر، کارت ابتدا پشت‌رو می‌آید و در هوا برمی‌گردد
-                    if (shouldBeFaceUp) cv.SetFaceUp(false);
+                    LeanTween.move(cv.gameObject, worldTarget, dealDuration).setDelay(delay).setEase(dealEase);
+                    LeanTween.rotateZ(cv.gameObject, targetRot, dealDuration).setDelay(delay).setEase(dealEase);
+                    LeanTween.scale(cv.gameObject, Vector3.one, dealDuration).setDelay(delay).setEase(LeanTweenType.easeOutBack); // افکت پرش نرم
 
-                    // ترفند پرتاب: دادن یک زاویه رندوم به کارت در مبدأ، تا در طول مسیر به سمت زاویه هدف اسپین (چرخش) داشته باشد
-                    cv.transform.eulerAngles = new Vector3(0, 0, targetRot + UnityEngine.Random.Range(-50f, 60f));
-
-                    // ۱. حرکت: با شتاب در ابتدا و نرم در انتها (easeOutCubic)
-                    LeanTween.move(cv.gameObject, worldTarget, dealDuration)
-                        .setDelay(delay)
-                        .setEase(LeanTweenType.easeOutCubic);
-
-                    // ۲. چرخش: با یک افکت فنری (snapping) سر جایش می‌نشیند
-                    LeanTween.rotateZ(cv.gameObject, targetRot, dealDuration)
-                        .setDelay(delay)
-                        .setEase(LeanTweenType.easeOutBack);
-
-                    // ۳. شبیه‌سازی ارتفاع پرواز: کارت ۴۰٪ زمان اول بزرگ می‌شود و ۶۰٪ زمان دوم با حالت فنری سر جایش می‌نشیند
-                    LeanTween.scale(cv.gameObject, Vector3.one * 1.35f, dealDuration * 0.4f)
-                        .setDelay(delay)
-                        .setEase(LeanTweenType.easeOutQuad)
-                        .setOnComplete(() => {
-                            // سورپرایز: دقیقاً در اوج ارتفاع پرواز، چهره کارت نمایان می‌شود
-                            if (shouldBeFaceUp && cv != null) cv.SetFaceUp(true);
-
-                            if (cv != null && cv.gameObject != null)
-                            {
-                                LeanTween.scale(cv.gameObject, Vector3.one, dealDuration * 0.6f)
-                                    .setEase(LeanTweenType.easeOutBack);
-                            }
-                        });
-
-                    // ۴. صدای پخش کارت کمی زودتر از رسیدن کامل کارت به دست پخش شود تا مچ شود
-                    LeanTween.delayedCall(cv.gameObject, delay + (dealDuration * 0.15f), () => HokmAudioManager.Instance?.PlayCardDeal());
+                    LeanTween.delayedCall(cv.gameObject, delay, () => HokmAudioManager.Instance?.PlayCardDeal());
                 }
                 else
                 {
-                    // کارت‌های از قبل موجود در دست که می‌خواهند جا باز کنند، با حالت فنری نرم کنار می‌روند
-                    float adjustDuration = dealDuration * 0.85f;
-                    LeanTween.move(cv.gameObject, worldTarget, adjustDuration).setEase(LeanTweenType.easeOutBack);
-                    LeanTween.rotateZ(cv.gameObject, targetRot, adjustDuration).setEase(LeanTweenType.easeOutBack);
+                    LeanTween.move(cv.gameObject, worldTarget, dealDuration).setEase(LeanTweenType.easeOutQuart);
+                    LeanTween.rotateZ(cv.gameObject, targetRot, dealDuration).setEase(LeanTweenType.easeOutQuart);
                 }
             }
         }
@@ -330,8 +260,15 @@ public class CardDealAnimator : MonoBehaviour
     {
         int seat = ToSeatIndex(playerIndex);
         List<CardView> hand = _handCards[playerIndex];
-        float animDuration = isCatchingUp ? 0f : 0.2f;
+        float animDuration = isCatchingUp ? 0f : 0.2f; // سریع‌تر شد
         int totalCards = hand.Count;
+
+        bool shouldPopUp = playerIndex == _localPlayerIndex &&
+                           _isLocalTurn &&
+                           _playableCardIds.Count > 0 &&
+                           _playableCardIds.Count < hand.Count;
+
+        float currentFanRadius = GetResponsiveFanRadius();
 
         for (int i = 0; i < hand.Count; i++)
         {
@@ -342,7 +279,14 @@ public class CardDealAnimator : MonoBehaviour
 
             cardObj.transform.SetSiblingIndex(i);
 
-            EvaluateFanWorld(playerIndex, hand, i, out var worldTarget, out var targetRot);
+            EvaluateFanWorld(playerIndex, i, totalCards, out var worldTarget, out var targetRot);
+
+            if (shouldPopUp && _playableCardIds.Contains(hand[i].Card.Id))
+            {
+                Vector3 upDirection = Quaternion.Euler(0, 0, targetRot) * Vector3.up;
+                float popUpAmount = currentFanRadius * 0.05f;
+                worldTarget += upDirection * popUpAmount;
+            }
 
             if (isCatchingUp)
             {
@@ -351,6 +295,7 @@ public class CardDealAnimator : MonoBehaviour
             }
             else
             {
+                // تغییر انحنا به easeOutQuart برای از بین بردن حس رباتی
                 LeanTween.move(cardObj, worldTarget, animDuration).setEase(LeanTweenType.easeOutQuart);
                 LeanTween.rotateZ(cardObj, targetRot, animDuration).setEase(LeanTweenType.easeOutQuart);
                 LeanTween.scale(cardObj, Vector3.one, animDuration).setEase(LeanTweenType.easeOutQuart);

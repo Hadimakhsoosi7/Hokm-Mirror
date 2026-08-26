@@ -9,6 +9,7 @@ public class AnnouncementData
 {
     public bool isActive;
     public string title;
+    public string subtitle; // <--- این خط برای دریافت تایتل دوم اضافه شد
     public string message;
     public string imageUrl;
 }
@@ -40,6 +41,7 @@ public static class AnnouncementManager
                     JObject response = JObject.Parse(cb.Value);
                     if (response["Status"]?.ToString() == "Success")
                     {
+                        // ساختار پارس کردن استرینگ که خودتان نوشته بودید حفظ شد
                         string jsonConfig = response["Config"]?.ToString();
                         if (!string.IsNullOrEmpty(jsonConfig))
                         {
