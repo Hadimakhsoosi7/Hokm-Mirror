@@ -24,12 +24,13 @@ public class ProfilePanelUI : MonoBehaviour
 
     [Header("Profile Info")]
     [SerializeField] private RTLTextMeshPro nicknameText;
+    [SerializeField] private RTLTextMeshPro nicknameText_Outline;
+    [SerializeField] private RTLTextMeshPro nicknameText_Gold;
     [SerializeField] private RTLTextMeshPro uniqueIdText;
     [SerializeField] private RTLTextMeshPro levelText;
     [SerializeField] private RTLTextMeshPro trophyText;
     [SerializeField] private RTLTextMeshPro totalGamesText;
     [SerializeField] private RTLTextMeshPro totalWinsText;
-    [SerializeField] private GoldenPlayerName goldenNameEffect;
 
     [SerializeField] private Image avatarImage;
 
@@ -390,19 +391,17 @@ public class ProfilePanelUI : MonoBehaviour
 
     private void SetNickname(string nickname, bool isPremium = false)
     {
-        if (nicknameText != null)
+        if (nicknameText != null && nicknameText_Outline != null && nicknameText_Gold != null)
+        {
             nicknameText.text = string.IsNullOrEmpty(nickname) ? "---" : nickname;
+            nicknameText_Outline.text = string.IsNullOrEmpty(nickname) ? "---" : nickname;
+            nicknameText_Gold.text = string.IsNullOrEmpty(nickname) ? "---" : nickname;
 
-        if (goldenNameEffect != null)
-        {
-            goldenNameEffect.SetGoldenStatus(isPremium);
+            nicknameText_Outline.gameObject.SetActive(isPremium);
+            nicknameText_Gold.gameObject.SetActive(isPremium);
+            nicknameText.gameObject.SetActive(!isPremium);
         }
-        else if (nicknameText != null)
-        {
-            var fallbackEffect = nicknameText.GetComponent<GoldenPlayerName>();
-            if (fallbackEffect != null)
-                fallbackEffect.SetGoldenStatus(isPremium);
-        }
+            
     }
 
     private void SetUniqueId(string uniqueId)
