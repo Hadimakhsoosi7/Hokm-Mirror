@@ -26,6 +26,8 @@
 
         _Softness ("Edge Softness", Range(0, 2)) = 1.0
 
+        _CullMode ("Cull Mode", Float) = 0
+
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
         _StencilOp ("Stencil Operation", Float) = 0
@@ -47,7 +49,7 @@
         }
 
         Stencil { Ref [_Stencil] Comp [_StencilComp] Pass [_StencilOp] ReadMask [_StencilReadMask] WriteMask [_StencilWriteMask] }
-        Cull Off Lighting Off ZWrite Off ZTest LEqual Blend SrcAlpha OneMinusSrcAlpha ColorMask [_ColorMask]
+        Cull [_CullMode] Lighting Off ZWrite Off ZTest LEqual Blend SrcAlpha OneMinusSrcAlpha ColorMask [_ColorMask]
 
         Pass
         {
