@@ -501,7 +501,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &3976572614827540884
 RectTransform:
   m_ObjectHideFlags: 0
@@ -909,7 +909,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 33.45
+  m_fontSize: 39.55
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -1045,9 +1045,9 @@ GameObject:
   - component: {fileID: 7714906326088656237}
   - component: {fileID: 3388744216255186423}
   - component: {fileID: 6999356579965874749}
-  - component: {fileID: 1877343129465182465}
   - component: {fileID: 816916088486419950}
   - component: {fileID: 4289560617277117845}
+  - component: {fileID: 5779332650138881737}
   m_Layer: 5
   m_Name: CoinGiftSenderPrefab
   m_TagString: Untagged
@@ -1117,28 +1117,6 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 4
---- !u!114 &1877343129465182465
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6461233698930496570}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e72a6426878b11343aca2ef9e0c7c79e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Hokm.UI.FriendItemUI
-  avatarImage: {fileID: 896634219576843645}
-  nameText: {fileID: 1274311910064525626}
-  levelText: {fileID: 2157021104965596286}
-  onlineIndicator: {fileID: 0}
-  removeButton: {fileID: 0}
-  chatButton: {fileID: 0}
-  inviteButton: {fileID: 3225144290141275735}
-  openProfileButton: {fileID: 816916088486419950}
-  avatarDatabase: {fileID: 11400000, guid: 2d31dee68edc47b41bf576e1a29d52d1, type: 2}
-  unreadDotIndicator: {fileID: 0}
 --- !u!114 &816916088486419950
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1197,6 +1175,23 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 1
   m_AspectRatio: 2.976368
+--- !u!114 &5779332650138881737
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6461233698930496570}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a508d302940d5f4bb4f1b1215b69f82, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GiftRowUI
+  senderNameText: {fileID: 1274311910064525626}
+  amountText: {fileID: 1374992984753096610}
+  avatarImage: {fileID: 896634219576843645}
+  btnCollect: {fileID: 3225144290141275735}
+  btnOpenProfile: {fileID: 816916088486419950}
 --- !u!1 &8231202568353744194
 GameObject:
   m_ObjectHideFlags: 0

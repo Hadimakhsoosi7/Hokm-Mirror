@@ -1,0 +1,51 @@
+﻿using UnityEngine;
+using RTLTMPro;
+using Tetra;
+using Tetra.Data;
+
+public class GiftBadgeUI : MonoBehaviour
+{
+    public static GiftBadgeUI Instance;
+
+    [SerializeField] private GameObject badgeObject; // آبجکت دایره قرمز
+    [SerializeField] private RTLTextMeshPro countText; // تکست عدد داخل دایره
+
+    private void Awake()
+    {
+        Instance = this;
+    }
+
+    private void OnEnable()
+    {
+        RefreshBadge();
+    }
+
+    public void RefreshBadge()
+    {
+        int uncollectedCount = 0;
+        FlexData inboxData = TetraServer.ClientFlexData["Donation"]["Inbox"];
+
+        if (inboxData != null)
+        {
+            var inboxJson = inboxData.ToJObject();
+            if (inboxJson != null)
+            {
+                foreach (var gift in inboxJson)
+                {
+                    int amount = gift.Value["Amount"]?.ToObject<int>() ?? 0;
+                    if (amount > 0) uncollectedCount++;
+                }
+            }
+        }
+
+        if (uncollectedCount > 0)
+        {
+            badgeObject.SetActive(true);
+            if (countText != null) countText.text = uncollectedCount.ToString();
+        }
+        else
+        {
+            badgeObject.SetActive(false);
+        }
+    }
+}
