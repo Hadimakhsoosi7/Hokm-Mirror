@@ -39,6 +39,7 @@ public class ProfilePanelUI : MonoBehaviour
     [SerializeField] private GameObject btnRemoveFriend;
     [SerializeField] private GameObject btnSendRequest;
     [SerializeField] private GameObject btnRequestSent;
+    [SerializeField] private GameObject btnOpenDonation; // 🟢 دکمه باز کردن پنل اهدا
 
     [Header("Sub Panels")]
     [SerializeField] private GameObject editProfilePanel; // 🟢 پنل جدید ویرایش پروفایل که به یک اسکریپت دیگر متصل می‌شود
@@ -90,7 +91,11 @@ public class ProfilePanelUI : MonoBehaviour
         if (btnReport != null)
             btnReport.onClick.AddListener(OnClick_Report);
 
-        // مخفی کردن منوها در شروع
+        if (btnOpenDonation != null)
+        {
+            btnOpenDonation.GetComponent<Button>().onClick.AddListener(OnClick_OpenDonation);
+        }
+
         if (optionsMenu != null) optionsMenu.SetActive(false);
         if (reportToast != null) reportToast.SetActive(false);
 
@@ -242,6 +247,8 @@ public class ProfilePanelUI : MonoBehaviour
         // 🟢 دکمه سه نقطه فقط زمانی نشان داده می‌شود که پروفایل متعلق به خودمان نباشد
         if (btnOptions != null)
             btnOptions.gameObject.SetActive(!selfMode);
+        if (btnOpenDonation != null)
+            btnOpenDonation.SetActive(!selfMode); // فقط برای پروفایل دیگران روشن باشد
 
         if (selfMode)
         {
@@ -263,6 +270,26 @@ public class ProfilePanelUI : MonoBehaviour
             default:
                 btnSendRequest.SetActive(true);
                 break;
+        }
+    }
+
+    // 🟢 متد باز کردن پنل اهدا
+    public void OnClick_OpenDonation()
+    {
+        if (isSelfProfile || string.IsNullOrEmpty(targetAccountId))
+            return;
+
+        if (DonationPanelUI.Instance != null)
+        {
+            // بستن منوی سه‌نقطه در صورت باز بودن
+            if (optionsMenu != null) optionsMenu.SetActive(false);
+
+            // باز کردن پنل اهدا
+            DonationPanelUI.Instance.OpenPanel(targetAccountId);
+        }
+        else
+        {
+            Debug.LogError("[ProfilePanelUI] DonationPanelUI.Instance is null!");
         }
     }
 
