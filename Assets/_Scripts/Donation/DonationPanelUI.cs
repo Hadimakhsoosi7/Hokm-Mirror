@@ -16,9 +16,9 @@ public class DonationPanelUI : MonoBehaviour
     [SerializeField] private Button btnCloseMain;
 
     [Header("Packages")]
-    [SerializeField] private Button[] packageButtons;       // 3 دکمه بسته‌ها
-    [SerializeField] private GameObject[] darkOverlays;     // هاله تاریک روی بسته‌های انتخاب نشده
-    [SerializeField] private RTLTextMeshPro[] packageTexts; // متن تعداد سکه روی هر بسته
+    [SerializeField] private Button[] packageButtons;
+    [SerializeField] private GameObject[] darkOverlays;
+    [SerializeField] private RTLTextMeshPro[] packageTexts;
 
     [Header("Success Panel")]
     [SerializeField] private GameObject successPanel;
@@ -26,9 +26,11 @@ public class DonationPanelUI : MonoBehaviour
     [SerializeField] private Button btnCloseSuccess;
 
     private string currentTargetId;
-    private int selectedPackageId = 1; // پیش‌فرض روی 1 تنظیم شد
+    private int selectedPackageId = 1;
 
-    // 🟢 اضافه شدن متغیرهای انیماتور
+    private int[] packageCosts = new int[3];
+    private int currentRemainingQuota = 0; // 🟢 متغیر جدید برای نگهداری اعتبار روزانه
+
     private AutoPanelAnimator mainPanelAnimator;
     private AutoPanelAnimator successPanelAnimator;
 
@@ -36,7 +38,6 @@ public class DonationPanelUI : MonoBehaviour
     {
         Instance = this;
 
-        // 🟢 گرفتن کامپوننت انیماتور از پنل‌ها
         if (mainPanel != null) mainPanelAnimator = mainPanel.GetComponent<AutoPanelAnimator>();
         if (successPanel != null) successPanelAnimator = successPanel.GetComponent<AutoPanelAnimator>();
 
@@ -46,7 +47,7 @@ public class DonationPanelUI : MonoBehaviour
 
         for (int i = 0; i < packageButtons.Length; i++)
         {
-            int index = i; // جلوگیری از مشکل Closure
+            int index = i;
             packageButtons[i].onClick.AddListener(() => SelectPackage(index + 1));
         }
     }
@@ -57,15 +58,13 @@ public class DonationPanelUI : MonoBehaviour
 
         currentTargetId = targetAccountId;
 
-        // غیرفعال کردن سریع پنل موفقیت در صورت باز بودن
         if (successPanel.activeSelf) successPanel.SetActive(false);
 
-        mainPanel.SetActive(true); // انیمیشن باز شدن به صورت خودکار با OnEnable اجرا می‌شود
+        mainPanel.SetActive(true);
 
-        // انتخاب بسته اول (100 سکه‌ای) به عنوان پیش‌فرض
-        SelectPackage(1);
+        // غیرفعال کردن دکمه تا زمانی که دیتا از سرور برسد
+        btnDonate.interactable = false;
 
-        // مقداردهی موقت تا لود شدن از سرور
         balanceText.text = "...";
         remainingQuotaText.text = "...";
 
@@ -73,11 +72,21 @@ public class DonationPanelUI : MonoBehaviour
             onSuccess: (json) =>
             {
                 balanceText.text = json["CurrentCoin"].ToObject<int>().ToString("N0");
-                remainingQuotaText.text = json["RemainingQuota"].ToObject<int>().ToString("N0");
 
-                packageTexts[0].text = json["Pkg1_Amount"].ToObject<int>().ToString();
-                packageTexts[1].text = json["Pkg2_Amount"].ToObject<int>().ToString();
-                packageTexts[2].text = json["Pkg3_Amount"].ToObject<int>().ToString();
+                // 🟢 ذخیره اعتبار روزانه باقی‌مانده
+                currentRemainingQuota = json["RemainingQuota"].ToObject<int>();
+                remainingQuotaText.text = currentRemainingQuota.ToString("N0");
+
+                packageCosts[0] = json["Pkg1_Amount"].ToObject<int>();
+                packageCosts[1] = json["Pkg2_Amount"].ToObject<int>();
+                packageCosts[2] = json["Pkg3_Amount"].ToObject<int>();
+
+                packageTexts[0].text = packageCosts[0].ToString();
+                packageTexts[1].text = packageCosts[1].ToString();
+                packageTexts[2].text = packageCosts[2].ToString();
+
+                // 🟢 حالا که دیتا لود شد، بسته اول را انتخاب می‌کنیم (این متد وضعیت دکمه را هم آپدیت می‌کند)
+                SelectPackage(1);
             },
             onError: (error) =>
             {
@@ -94,47 +103,91 @@ public class DonationPanelUI : MonoBehaviour
         for (int i = 0; i < darkOverlays.Length; i++)
         {
             if (packageId == -1)
-            {
                 darkOverlays[i].SetActive(false);
-            }
             else
-            {
                 darkOverlays[i].SetActive((i + 1) != packageId);
-            }
         }
 
-        btnDonate.interactable = (packageId != -1);
+        // 🟢 آپدیت وضعیت دکمه اهدا بر اساس اعتبار روزانه
+        UpdateButtonState();
+    }
+
+    // 🟢 متد جدید برای بررسی اینکه آیا کاربر اعتبار روزانه کافی دارد یا خیر
+    private void UpdateButtonState()
+    {
+        // اگر هنوز دیتای بسته‌ها از سرور نیامده، دکمه خاموش بماند
+        if (selectedPackageId == -1 || packageCosts[0] == 0)
+        {
+            btnDonate.interactable = false;
+            return;
+        }
+
+        int requiredCoins = packageCosts[selectedPackageId - 1];
+
+        // اگر اعتبار باقی‌مانده بیشتر یا مساوی مقدار بسته باشد دکمه روشن می‌شود، در غیر این صورت خاموش می‌ماند
+        btnDonate.interactable = (currentRemainingQuota >= requiredCoins);
     }
 
     private void OnDonateClicked()
     {
         if (selectedPackageId == -1 || string.IsNullOrEmpty(currentTargetId)) return;
 
+        int requiredCoins = packageCosts[selectedPackageId - 1];
+
+        if (CurrencyManager.HasEnoughCoin(requiredCoins))
+        {
+            ExecuteDonation();
+        }
+        else
+        {
+            if (NotEnoughCurrencyManager.Instance != null)
+            {
+                NotEnoughCurrencyManager.Instance.HandleCoinShortage(requiredCoins,
+                    onPayWithCashConfirmed: (cashCost) =>
+                    {
+                        CurrencyManager.ExchangeCashForCoin(cashCost,
+                            onSuccess: () =>
+                            {
+                                balanceText.text = CurrencyManager.Coin.ToString("N0");
+                                ExecuteDonation();
+                            },
+                            onError: (errorMsg) =>
+                            {
+                                Debug.LogError("Exchange Error: " + errorMsg);
+                            });
+                    },
+                    onGoToStoreClicked: () =>
+                    {
+                        CloseAll();
+                    });
+            }
+        }
+    }
+
+    private void ExecuteDonation()
+    {
         btnDonate.interactable = false;
 
         DonationManager.SendCoin(currentTargetId, selectedPackageId,
             onSuccess: (newBalance, remainingQuota) =>
             {
-                // 🟢 بسته شدن پنل اصلی با انیمیشن
                 if (mainPanelAnimator != null) mainPanelAnimator.ClosePanel();
                 else mainPanel.SetActive(false);
 
-                // باز شدن پنل موفقیت (انیمیشن با OnEnable اجرا می‌شود)
                 successPanel.SetActive(true);
-
                 successQuotaText.text = remainingQuota.ToString("N0");
             },
             onError: (error) =>
             {
                 Debug.LogError("Donate Error: " + error);
-                btnDonate.interactable = true;
+                // اگر ارور داد وضعیت دکمه دوباره چک شود
+                UpdateButtonState();
             }
         );
     }
 
     private void CloseAll()
     {
-        // 🟢 بررسی و بستن هر پنلی که باز است با انیمیشن مخصوص خودش
         if (mainPanel.activeSelf)
         {
             if (mainPanelAnimator != null) mainPanelAnimator.ClosePanel();
