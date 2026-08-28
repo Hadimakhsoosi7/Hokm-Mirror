@@ -20,6 +20,10 @@ public class NotEnoughCurrencyManager : MonoBehaviour
     [SerializeField] private GameObject goToStorePanel;
     [SerializeField] private Button openStoreButton;
 
+    [Header("Panels to Close On Store Panel")]
+    [Tooltip("پنل‌هایی که فقط وقتی اخطار رفتن به فروشگاه باز میشه، باید بسته بشن")]
+    [SerializeField] private List<GameObject> panelsToCloseOnStorePanel; 
+
     [Header("Panels to Close Automatically")]
     [Tooltip("هر پنلی که این تو بندازی، موقع باز شدن اخطار کمبود پول، خودکار بسته میشه (مثل پنل آواتارها)")]
     [SerializeField] private List<GameObject> panelsToCloseOnPopup; // <--- این لیست اضافه شد
@@ -112,6 +116,25 @@ public class NotEnoughCurrencyManager : MonoBehaviour
 
     private void ShowGoToStorePanel(Action onGoToStoreClicked)
     {
+        if (panelsToCloseOnStorePanel != null && panelsToCloseOnStorePanel.Count > 0)
+        {
+            foreach (var pnl in panelsToCloseOnStorePanel)
+            {
+                if (pnl != null && pnl.activeSelf)
+                {
+                    AutoPanelAnimator animator = pnl.GetComponent<AutoPanelAnimator>();
+                    if (animator != null)
+                    {
+                        animator.ClosePanel();
+                    }
+                    else
+                    {
+                        pnl.SetActive(false);
+                    }
+                }
+            }
+        }
+
         if (openStoreButton != null)
         {
             openStoreButton.onClick.RemoveAllListeners();
