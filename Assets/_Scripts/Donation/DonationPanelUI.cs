@@ -8,6 +8,10 @@ public class DonationPanelUI : MonoBehaviour
 {
     public static DonationPanelUI Instance;
 
+    [Header("Level Requirements")]
+    [SerializeField] private ComingSoonController levelLockController;
+    private const int REQUIRED_LEVEL = 2;
+
     [Header("Main Panel")]
     [SerializeField] private GameObject mainPanel;
     [SerializeField] private RTLTextMeshPro balanceText;
@@ -56,15 +60,26 @@ public class DonationPanelUI : MonoBehaviour
     {
         if (string.IsNullOrEmpty(targetAccountId)) return;
 
+        if (levelLockController != null)
+        {
+            bool hasLevel = levelLockController.CanAccess(REQUIRED_LEVEL);
+            if (!hasLevel)
+            {
+                return;
+            }
+        }
+        else
+        {
+            Debug.LogWarning("LevelLockController is not assigned in DonationPanelUI!");
+        }
+
         currentTargetId = targetAccountId;
 
         if (successPanel.activeSelf) successPanel.SetActive(false);
 
         mainPanel.SetActive(true);
 
-        // غیرفعال کردن دکمه تا زمانی که دیتا از سرور برسد
         btnDonate.interactable = false;
-
         balanceText.text = "...";
         remainingQuotaText.text = "...";
 
@@ -72,8 +87,6 @@ public class DonationPanelUI : MonoBehaviour
             onSuccess: (json) =>
             {
                 balanceText.text = json["CurrentCoin"].ToObject<int>().ToString("N0");
-
-                // 🟢 ذخیره اعتبار روزانه باقی‌مانده
                 currentRemainingQuota = json["RemainingQuota"].ToObject<int>();
                 remainingQuotaText.text = currentRemainingQuota.ToString("N0");
 
@@ -85,7 +98,6 @@ public class DonationPanelUI : MonoBehaviour
                 packageTexts[1].text = packageCosts[1].ToString();
                 packageTexts[2].text = packageCosts[2].ToString();
 
-                // 🟢 حالا که دیتا لود شد، بسته اول را انتخاب می‌کنیم (این متد وضعیت دکمه را هم آپدیت می‌کند)
                 SelectPackage(1);
             },
             onError: (error) =>

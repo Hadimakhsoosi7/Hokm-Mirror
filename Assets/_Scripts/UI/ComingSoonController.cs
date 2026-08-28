@@ -98,4 +98,26 @@ public class ComingSoonController : MonoBehaviour
             dynamicStatusText.text = body;
         }
     }
+
+    /// <summary>
+    /// بررسی می‌کند آیا بازیکن به سطح مورد نظر رسیده است یا خیر.
+    /// اگر نرسیده باشد پنل اخطار را باز می‌کند و false برمی‌گرداند.
+    /// </summary>
+    public bool CanAccess(int requiredLevel)
+    {
+        if (ProgressManager.CurrentLevel < requiredLevel)
+        {
+            if (panelAnimator != null) panelAnimator.animType = preferredAnimation;
+
+            UpdateUI(
+                "نیازمند سطح بیشتر",
+                $"برای اهدای سکه باید به سطح {requiredLevel} برسید."
+            );
+
+            comingSoonPanel.SetActive(true);
+            return false; // اجازه دسترسی نده
+        }
+
+        return true; // سطح کافی است، اجازه دسترسی بده
+    }
 }
