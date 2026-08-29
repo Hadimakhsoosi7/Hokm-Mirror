@@ -18,6 +18,21 @@ public class GiftBadgeUI : MonoBehaviour
     private void OnEnable()
     {
         RefreshBadge();
+
+        // ثبت نام برای دریافت رویداد تغییرات صندوقچه
+        TetraServer.ClientFlexData["Donation"]["Inbox"].OnChange += OnInboxChanged;
+    }
+
+    private void OnDisable()
+    {
+        // حذف رویداد برای جلوگیری از باگ مموری لیک
+        TetraServer.ClientFlexData["Donation"]["Inbox"].OnChange -= OnInboxChanged;
+    }
+
+    // این متد زمانی که سرور دیتای اینباکس را تغییر دهد خودکار صدا زده می‌شود
+    private void OnInboxChanged(string key, object value, FlexData fd)
+    {
+        RefreshBadge();
     }
 
     public void RefreshBadge()
