@@ -10,7 +10,7 @@ public class DonationPanelUI : MonoBehaviour
 
     [Header("Level Requirements")]
     [SerializeField] private ComingSoonController levelLockController;
-    private const int REQUIRED_LEVEL = 2;
+    private const int REQUIRED_LEVEL = 3;
 
     [Header("Main Panel")]
     [SerializeField] private GameObject mainPanel;
