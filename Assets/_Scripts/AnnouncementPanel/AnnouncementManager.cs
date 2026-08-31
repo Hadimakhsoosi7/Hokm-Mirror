@@ -1,66 +1,129 @@
-﻿using Newtonsoft.Json.Linq;
-using System;
+﻿using System;
+using System.Collections.Generic;
+using Newtonsoft.Json;
 using Tetra;
-using Tetra.Data;
 using UnityEngine;
 
-// کلاسی برای ساختاردهی اطلاعات دریافتی
 public class AnnouncementData
 {
     public bool isActive;
+
     public string title;
-    public string subtitle; // <--- این خط برای دریافت تایتل دوم اضافه شد
+    public string subtitle;
     public string message;
     public string imageUrl;
+
+    public bool isButtonActive;
+    public string buttonText;
+    public string buttonUrl;
+    public string buttonColor;
 }
 
 public static class AnnouncementManager
 {
+    private const string ENTITY_NAME = "Announcement";
     private const string ENTITY_GROUP = "Manager";
-    private const string ENTITY_NAME = "Announcement"; // نام انتیتی که در سرور ساختید
 
-    public static void FetchAnnouncementConfig(Action<AnnouncementData> onConfigLoaded)
+    public static void FetchAnnouncementConfig(
+        Action<AnnouncementData> onConfigLoaded)
     {
-        Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
+        Entity entity = TetraServer.EntityManager.GetEntity(
+            ENTITY_NAME,
+            ENTITY_GROUP
+        );
 
         if (entity == null)
         {
-            Debug.LogError("[AnnouncementManager] Entity not found.");
+            Debug.LogError(
+                "[AnnouncementManager] Announcement Entity not found."
+            );
+
             onConfigLoaded?.Invoke(null);
             return;
         }
 
-        entity.RPC("GetAnnouncementConfig", (Action<RPCCallBack>)((cb) =>
+        entity.Update(() =>
         {
-            AnnouncementData data = null;
-
-            if (cb.Success)
+            try
             {
-                try
+                AnnouncementData data = new AnnouncementData
                 {
-                    JObject response = JObject.Parse(cb.Value);
-                    if (response["Status"]?.ToString() == "Success")
-                    {
-                        // ساختار پارس کردن استرینگ که خودتان نوشته بودید حفظ شد
-                        string jsonConfig = response["Config"]?.ToString();
-                        if (!string.IsNullOrEmpty(jsonConfig))
-                        {
-                            data = Newtonsoft.Json.JsonConvert.DeserializeObject<AnnouncementData>(jsonConfig);
-                        }
-                    }
-                }
-                catch (Exception e)
-                {
-                    Debug.LogError($"[AnnouncementManager] Error parsing JSON: {e.Message}");
-                }
+                    isActive =
+                        entity["isPanelActive"].AsBool,
+
+                    // LString؛ فقط مقدار فارسی خوانده می‌شود
+                    title =
+                        ReadPersianLString(entity, "windowTitle"),
+
+                    subtitle =
+                        ReadPersianLString(entity, "Title"),
+
+                    message =
+                        ReadPersianLString(entity, "Desc"),
+
+                    buttonText =
+                        ReadPersianLString(entity, "btnText"),
+
+                    // Propertyهای معمولی
+                    imageUrl =
+                        entity["Image"].AsString,
+
+                    buttonColor =
+                        entity["btnColor"].AsString,
+
+                    buttonUrl =
+                        entity["btnUrl"].AsString,
+
+                    isButtonActive =
+                        entity["isButtonActive"].AsBool
+                };
+
+                onConfigLoaded?.Invoke(data);
             }
-            else
+            catch (Exception exception)
             {
-                Debug.LogError("[AnnouncementManager] RPC Connection Failed.");
+                Debug.LogError(
+                    "[AnnouncementManager] Error reading Properties: " +
+                    exception.Message
+                );
+
+                onConfigLoaded?.Invoke(null);
+            }
+        });
+    }
+
+    private static string ReadPersianLString(
+        Entity entity,
+        string propertyName)
+    {
+        string rawValue = entity[propertyName].AsString;
+
+        if (string.IsNullOrWhiteSpace(rawValue))
+            return string.Empty;
+
+        try
+        {
+            Dictionary<string, string> values =
+                JsonConvert.DeserializeObject<
+                    Dictionary<string, string>
+                >(rawValue);
+
+            if (values != null &&
+                values.TryGetValue("Fa", out string persianText))
+            {
+                return persianText ?? string.Empty;
             }
 
-            onConfigLoaded?.Invoke(data);
+            return string.Empty;
+        }
+        catch (Exception exception)
+        {
+            Debug.LogError(
+                $"[AnnouncementManager] Invalid LString " +
+                $"in {propertyName}: {exception.Message}"
+            );
 
-        }), new FlexData());
+            return string.Empty;
+        }
     }
 }
