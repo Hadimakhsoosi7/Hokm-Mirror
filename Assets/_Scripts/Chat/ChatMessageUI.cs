@@ -10,13 +10,17 @@ using EnhancedUI.EnhancedScroller;
 public class ChatMessageUI : EnhancedScrollerCellView
 {
     [Header("Message Info")]
+    [SerializeField] private Image BackgroundImage;
     [SerializeField] private TextMeshProUGUI usernameText;
-    [SerializeField] private GoldenPlayerName goldenNameEffect;
+    [SerializeField] private TextMeshProUGUI usernameText_Outline;
+    [SerializeField] private TextMeshProUGUI usernameText_Gold;
     [SerializeField] private TextMeshProUGUI messageText;
     [SerializeField] private TextMeshProUGUI timeText;
     [SerializeField] private Button messageClickButton;
     [SerializeField] private Image avatarImage;
     [SerializeField] private RectTransform bubbleRect;
+    [SerializeField] private Sprite NormalBackgroundImage;
+    [SerializeField] private Sprite GoldenBackgroundImage;
 
     [Header("Invite Feature")]
     [SerializeField] private Button joinInviteButton; 
@@ -67,21 +71,40 @@ public class ChatMessageUI : EnhancedScrollerCellView
             inviteCode = msg.Body.Replace("[INVITE]:", "");
         }
 
-        if (usernameText != null)
+        if (usernameText != null &&  usernameText_Outline != null && usernameText_Gold != null)
         {
             usernameText.text = msg.User.Nickname ?? "Unknown";
             usernameText.alignment = isMyMessage ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
 
+            usernameText_Outline.text = msg.User.Nickname ?? "Unknown";
+            usernameText_Outline.alignment = isMyMessage ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
+
+            usernameText_Gold.text = msg.User.Nickname ?? "Unknown";
+            usernameText_Gold.alignment = isMyMessage ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
+
             bool isPremiumMsg = !string.IsNullOrEmpty(msg.Type) && msg.Type == "golden";
 
-            if (goldenNameEffect != null)
+            if (GoldenBackgroundImage != null)
             {
-                goldenNameEffect.SetGoldenStatus(isPremiumMsg);
-            }
-            else
-            {
-                var fallbackEffect = usernameText.GetComponent<GoldenPlayerName>();
-                if (fallbackEffect != null) fallbackEffect.SetGoldenStatus(isPremiumMsg);
+                Color whitecolor = new Color(1f, 1f, 1f, 1f);
+                Color blackcolor = new Color(0f, 0f, 0f, 1f);
+
+                usernameText_Outline.gameObject.SetActive(isPremiumMsg);
+                usernameText_Gold.gameObject.SetActive(isPremiumMsg);
+                usernameText.gameObject.SetActive(!isPremiumMsg);
+
+                if (isPremiumMsg)
+                {
+                    BackgroundImage.sprite = GoldenBackgroundImage;
+                    messageText.color = whitecolor;
+                    timeText.color = whitecolor;
+                }
+                else
+                {
+                    BackgroundImage.sprite = NormalBackgroundImage;
+                    messageText.color = blackcolor;
+                    timeText.color = blackcolor;
+                }
             }
         }
 
