@@ -1,94 +1,139 @@
 ﻿using System.Collections;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.UI;
-using TMPro;
 
 public class AnnouncementUI : MonoBehaviour
 {
-    [Header("UI Elements")]
-    public GameObject newsPanel;
-    // پیشنهاد: یک ابجکت لودینگ ساده هم داشته باشید تا وقتی عکس داره دانلود میشه کاربر بفهمه اتفاقی داره می‌افته
-    public GameObject loadingIndicator;
-    public TextMeshProUGUI titleText;
-    public TextMeshProUGUI subtitleText;
-    public TextMeshProUGUI messageText;
-    public Image bannerImage;
+    [Header("Panel")]
+    [SerializeField] private GameObject newsPanel;
 
-    private static bool hasShownThisSession = false;
+    [Header("Texts")]
+    [SerializeField] private TextMeshProUGUI titleText;
+    [SerializeField] private TextMeshProUGUI subtitleText;
+    [SerializeField] private TextMeshProUGUI messageText;
 
-    void Start()
+    [Header("Image")]
+    [SerializeField] private Image bannerImage;
+
+    [Header("Button")]
+    [SerializeField] private Button actionButton;
+    [SerializeField] private TextMeshProUGUI actionButtonText;
+
+    private static bool hasShownThisSession;
+
+    private void Start()
     {
-        // مطمئن می‌شویم پنل و لودینگ در ابتدا خاموش هستند
         newsPanel.SetActive(false);
-        if (loadingIndicator != null) loadingIndicator.SetActive(false);
 
         if (!hasShownThisSession)
-        {
             LoadPanelData();
-        }
     }
 
     private void LoadPanelData()
     {
-        AnnouncementManager.FetchAnnouncementConfig((panelData) =>
+        AnnouncementManager.FetchAnnouncementConfig(data =>
         {
-            if (panelData != null && panelData.isActive)
-            {
-                // اول متن‌ها را آماده می‌کنیم (چون متنی هستند و سریع آماده می‌شوند)
-                titleText.text = panelData.title;
-                if (subtitleText != null) subtitleText.text = panelData.subtitle;
-                messageText.text = panelData.message;
+            if (data == null || !data.isActive)
+                return;
 
-                // حالا بررسی می‌کنیم عکس دارد یا نه
-                if (!string.IsNullOrEmpty(panelData.imageUrl))
-                {
-                    // اگر عکس داشت، کوروتین دانلود را استارت می‌زنیم
-                    // پنل را فعلاً روشن نمی‌کنیم
-                    StartCoroutine(DownloadImage(panelData.imageUrl));
-                }
-                else
-                {
-                    // اگر اصلاً عکسی در کار نبود، همین الان پنل را نشان بده
-                    ShowPanelFinal();
-                }
+            // بدون تصویر پنل نمایش داده نمی‌شود
+            if (string.IsNullOrWhiteSpace(data.imageUrl))
+            {
+                Debug.LogWarning(
+                    "[AnnouncementUI] Image URL is empty. Panel will not be shown."
+                );
+
+                return;
             }
+
+            titleText.text = data.title;
+
+            if (subtitleText != null)
+                subtitleText.text = data.subtitle;
+
+            messageText.text = data.message;
+
+            SetupButton(data);
+
+            StartCoroutine(DownloadImage(data.imageUrl));
         });
     }
 
-    IEnumerator DownloadImage(string url)
+    private void SetupButton(AnnouncementData data)
     {
-        // (اختیاری) روشن کردن لودینگ قبل از شروع دانلود
-        if (loadingIndicator != null) loadingIndicator.SetActive(true);
+        if (actionButton == null)
+            return;
 
-        using (UnityWebRequest request = UnityWebRequestTexture.GetTexture(url))
+        actionButton.gameObject.SetActive(data.isButtonActive);
+
+        if (!data.isButtonActive)
+            return;
+
+        if (actionButtonText != null)
+            actionButtonText.text = data.buttonText;
+
+        if (ColorUtility.TryParseHtmlString(
+            data.buttonColor,
+            out Color buttonColor))
+        {
+            actionButton.image.color = buttonColor;
+        }
+
+        actionButton.onClick.RemoveAllListeners();
+
+        string targetUrl = data.buttonUrl;
+
+        actionButton.onClick.AddListener(() =>
+        {
+            if (!string.IsNullOrWhiteSpace(targetUrl))
+                Application.OpenURL(targetUrl);
+        });
+    }
+
+    private IEnumerator DownloadImage(string url)
+    {
+        using (UnityWebRequest request =
+               UnityWebRequestTexture.GetTexture(url))
         {
             yield return request.SendWebRequest();
 
-            // دانلود تمام شد (چه موفق، چه خطا)
-            if (loadingIndicator != null) loadingIndicator.SetActive(false);
-
-            if (request.result == UnityWebRequest.Result.Success)
+            if (request.result != UnityWebRequest.Result.Success)
             {
-                Texture2D texture = DownloadHandlerTexture.GetContent(request);
-                Sprite sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f));
-                bannerImage.sprite = sprite;
+                Debug.LogError(
+                    "[AnnouncementUI] Image download failed: " +
+                    request.error
+                );
 
-                // *** حالا که عکس با موفقیت اعمال شد، پنل را روشن کن ***
-                ShowPanelFinal();
+                // دانلود ناموفق: پنل نمایش داده نمی‌شود
+                yield break;
             }
-            else
+
+            Texture2D texture = DownloadHandlerTexture.GetContent(request);
+
+            if (texture == null || texture.width <= 0 || texture.height <= 0)
             {
-                Debug.LogError("[AnnouncementUI] Error downloading image: " + request.error);
-                // تصمیم با شماست: اگر عکس دانلود نشد، پنل را نشان ندهیم، یا بدون عکس نشان دهیم؟
-                // معمولاً بهتر است متن خبر نمایش داده شود حتی اگر عکس لود نشد:
-                ShowPanelFinal();
+                Debug.LogError(
+                    "[AnnouncementUI] Downloaded image is invalid."
+                );
+
+                // تصویر نامعتبر: پنل نمایش داده نمی‌شود
+                yield break;
             }
+
+            bannerImage.sprite = Sprite.Create(
+                texture,
+                new Rect(0, 0, texture.width, texture.height),
+                new Vector2(0.5f, 0.5f)
+            );
+
+            // فقط بعد از آماده‌شدن کامل تصویر
+            ShowPanel();
         }
     }
 
-    // این متد را ساختیم تا کدِ روشن کردن پنل و تنظیم فلگ تکراری نشود
-    private void ShowPanelFinal()
+    private void ShowPanel()
     {
         newsPanel.SetActive(true);
         hasShownThisSession = true;
