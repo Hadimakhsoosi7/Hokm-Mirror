@@ -68,7 +68,7 @@ public class TurnTimerManager : MonoBehaviour
         _callback = callback;
         _running = true;
 
-        OnTimerStarted?.Invoke(type, duration);
+        InvokeTimerEventSafely(OnTimerStarted, nameof(OnTimerStarted), type, duration);
         _co = StartCoroutine(CO_Countdown());
     }
 
@@ -77,7 +77,7 @@ public class TurnTimerManager : MonoBehaviour
         if (!_running) return;
         _running = false;
         if (_co != null) { StopCoroutine(_co); _co = null; }
-        OnTimerStopped?.Invoke();
+        InvokeTimerEventSafely(OnTimerStopped, nameof(OnTimerStopped));
     }
 
     private IEnumerator CO_Countdown()
@@ -89,7 +89,7 @@ public class TurnTimerManager : MonoBehaviour
             float elapsed = Time.realtimeSinceStartup - _startRealtime;
             float remaining = Mathf.Max(0f, _total - elapsed);
 
-            OnTimerTick?.Invoke(remaining, _total);
+            InvokeTimerEventSafely(OnTimerTick, nameof(OnTimerTick), remaining, _total);
 
             if (remaining <= 0f) break;
         }
@@ -99,12 +99,80 @@ public class TurnTimerManager : MonoBehaviour
         _running = false;
         _co = null;
 
-        OnTimerExpired?.Invoke(_activeType);
-        OnTimerStopped?.Invoke();
+        InvokeTimerEventSafely(OnTimerExpired, nameof(OnTimerExpired), _activeType);
+        InvokeTimerEventSafely(OnTimerStopped, nameof(OnTimerStopped));
 
         float grace = TurnTimerConfig.I != null ? TurnTimerConfig.I.gracePeriod : 1f;
         yield return new WaitForSecondsRealtime(grace);
         _callback?.OnTimerExpired(_activeType);
+    }
+
+    private void InvokeTimerEventSafely(Action handlers, string eventName)
+    {
+        if (handlers == null) return;
+
+        foreach (Action handler in handlers.GetInvocationList())
+        {
+            try
+            {
+                handler();
+            }
+            catch (Exception exception)
+            {
+                LogTimerEventException(eventName, handler, exception);
+            }
+        }
+    }
+
+    private void InvokeTimerEventSafely<T>(Action<T> handlers, string eventName, T arg)
+    {
+        if (handlers == null) return;
+
+        foreach (Action<T> handler in handlers.GetInvocationList())
+        {
+            try
+            {
+                handler(arg);
+            }
+            catch (Exception exception)
+            {
+                LogTimerEventException(eventName, handler, exception);
+            }
+        }
+    }
+
+    private void InvokeTimerEventSafely<T1, T2>(
+        Action<T1, T2> handlers,
+        string eventName,
+        T1 arg1,
+        T2 arg2)
+    {
+        if (handlers == null) return;
+
+        foreach (Action<T1, T2> handler in handlers.GetInvocationList())
+        {
+            try
+            {
+                handler(arg1, arg2);
+            }
+            catch (Exception exception)
+            {
+                LogTimerEventException(eventName, handler, exception);
+            }
+        }
+    }
+
+    private void LogTimerEventException(string eventName, Delegate handler, Exception exception)
+    {
+        string declaringType = handler.Method.DeclaringType != null
+            ? handler.Method.DeclaringType.FullName
+            : "UnknownType";
+
+        Debug.LogError(
+            $"[HOKM-001][TimerEvent:{eventName}] " +
+            $"Subscriber {declaringType}.{handler.Method.Name} failed. " +
+            $"Timer progression was preserved. Type={_activeType}, Running={_running}.");
+        Debug.LogException(exception);
     }
 
     void OnDestroy()

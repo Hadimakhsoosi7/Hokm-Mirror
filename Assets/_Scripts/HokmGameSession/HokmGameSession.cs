@@ -98,7 +98,121 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     private void SetPhase(GamePhase phase)
     {
         currentPhase = phase;
-        OnPhaseChanged?.Invoke(phase);
+        InvokeGameEventSafely(OnPhaseChanged, nameof(OnPhaseChanged), phase);
+    }
+
+    // UI/presentation subscribers must never be able to interrupt the
+    // deterministic game-state transition currently being processed.
+    private void InvokeGameEventSafely(System.Action handlers, string eventName)
+    {
+        if (handlers == null) return;
+
+        foreach (System.Action handler in handlers.GetInvocationList())
+        {
+            try
+            {
+                handler();
+            }
+            catch (System.Exception exception)
+            {
+                LogGameEventException(eventName, handler, exception);
+            }
+        }
+    }
+
+    private void InvokeGameEventSafely<T>(System.Action<T> handlers, string eventName, T arg)
+    {
+        if (handlers == null) return;
+
+        foreach (System.Action<T> handler in handlers.GetInvocationList())
+        {
+            try
+            {
+                handler(arg);
+            }
+            catch (System.Exception exception)
+            {
+                LogGameEventException(eventName, handler, exception);
+            }
+        }
+    }
+
+    private void InvokeGameEventSafely<T1, T2>(
+        System.Action<T1, T2> handlers,
+        string eventName,
+        T1 arg1,
+        T2 arg2)
+    {
+        if (handlers == null) return;
+
+        foreach (System.Action<T1, T2> handler in handlers.GetInvocationList())
+        {
+            try
+            {
+                handler(arg1, arg2);
+            }
+            catch (System.Exception exception)
+            {
+                LogGameEventException(eventName, handler, exception);
+            }
+        }
+    }
+
+    private void InvokeGameEventSafely<T1, T2, T3>(
+        System.Action<T1, T2, T3> handlers,
+        string eventName,
+        T1 arg1,
+        T2 arg2,
+        T3 arg3)
+    {
+        if (handlers == null) return;
+
+        foreach (System.Action<T1, T2, T3> handler in handlers.GetInvocationList())
+        {
+            try
+            {
+                handler(arg1, arg2, arg3);
+            }
+            catch (System.Exception exception)
+            {
+                LogGameEventException(eventName, handler, exception);
+            }
+        }
+    }
+
+    private void LogGameEventException(
+        string eventName,
+        System.Delegate handler,
+        System.Exception exception)
+    {
+        string declaringType = handler.Method.DeclaringType != null
+            ? handler.Method.DeclaringType.FullName
+            : "UnknownType";
+
+        Debug.LogError(
+            $"[HOKM-001][GameEvent:{eventName}] " +
+            $"Subscriber {declaringType}.{handler.Method.Name} failed. " +
+            $"Core state was preserved. Phase={currentPhase}, " +
+            $"Turn={currentTurnIndex}, Trick={trickNumber}.");
+        Debug.LogException(exception);
+    }
+
+    private void RunPresentationSafely(System.Action presentationAction, string context)
+    {
+        if (presentationAction == null) return;
+
+        try
+        {
+            presentationAction();
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogError(
+                $"[HOKM-001][Presentation:{context}] Presentation failed. " +
+                $"Core state was preserved. Phase={currentPhase}, " +
+                $"Turn={currentTurnIndex}, Trick={trickNumber}.");
+            Debug.LogException(exception);
+        }
     }
 
     // ══ Chat Events ══
@@ -113,7 +227,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     // ══ Net Receivers ══
     public void Net_SendQuickChat(int senderIndex, int messageId)
     {
-        OnQuickChatReceived?.Invoke(senderIndex, messageId);
+        InvokeGameEventSafely(OnQuickChatReceived, nameof(OnQuickChatReceived), senderIndex, messageId);
     }
 
     public void SendSuspendState(bool isSuspended)
@@ -132,7 +246,10 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
 
         if (playerIndex == MyPlayerIndex)
         {
-            OnLocalPlayerAfkStateChanged?.Invoke(isSuspended);
+            InvokeGameEventSafely(
+                OnLocalPlayerAfkStateChanged,
+                nameof(OnLocalPlayerAfkStateChanged),
+                isSuspended);
         }
 
         if (isSuspended)
@@ -233,6 +350,11 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
 
     public void Net_ThrowItem(int senderIndex, int targetIndex, string itemId)
     {
-        OnThrowableReceived?.Invoke(senderIndex, targetIndex, itemId);
+        InvokeGameEventSafely(
+            OnThrowableReceived,
+            nameof(OnThrowableReceived),
+            senderIndex,
+            targetIndex,
+            itemId);
     }
 }
