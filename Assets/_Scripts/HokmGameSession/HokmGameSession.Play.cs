@@ -48,21 +48,32 @@ public partial class HokmGameSession
             }
         }
 
-        // پخش صدا و افکت فوری بر اساس نوع بازی
+        // Presentation prediction must never prevent the authoritative packet from being sent.
         int localCutLevel = 0;
         if (isOverCutLocal)
         {
             localCutLevel = validCutsInCurrentTrick + 1;
-            HokmAudioManager.Instance?.PlayCardCut(localCutLevel);
-            FindObjectOfType<HokmUIManager>()?.PlayCutEffectForPlayer(MyPlayerIndex);
-        }
-        else
-        {
-            HokmAudioManager.Instance?.PlayCardPlay();
         }
 
-        // === مهمترین بخش: انیمیشن را فوراً با دیتای صحیح روی کلاینت اجرا می‌کنیم ===
-        FindObjectOfType<CardDealAnimator>()?.PlayRemoteCard(MyPlayerIndex, card, false, localCutLevel, false);
+        RunPresentationSafely(() =>
+        {
+            if (isOverCutLocal)
+            {
+                HokmAudioManager.Instance?.PlayCardCut(localCutLevel);
+                FindObjectOfType<HokmUIManager>()?.PlayCutEffectForPlayer(MyPlayerIndex);
+            }
+            else
+            {
+                HokmAudioManager.Instance?.PlayCardPlay();
+            }
+
+            FindObjectOfType<CardDealAnimator>()?.PlayRemoteCard(
+                MyPlayerIndex,
+                card,
+                false,
+                localCutLevel,
+                false);
+        }, "LocalCardPrediction");
 
         // ارسال پکِت به سرور تترا
         NetCall("Net_PlayCard", MyPlayerIndex, cardId);
@@ -74,8 +85,11 @@ public partial class HokmGameSession
 
         TurnTimerManager.I.Stop();
         trumpSuit = (Suit)suitIndex;
-        if (!IsCatchingUp) HokmAudioManager.Instance?.PlayTrumpSelected();
-        OnTrumpChosen?.Invoke(trumpSuit);
+        RunPresentationSafely(() =>
+        {
+            if (!IsCatchingUp) HokmAudioManager.Instance?.PlayTrumpSelected();
+        }, "TrumpSelectedAudio");
+        InvokeGameEventSafely(OnTrumpChosen, nameof(OnTrumpChosen), trumpSuit);
         IECall(IE_DealAndStartPlay());
         TryBotAction();
     }
@@ -120,65 +134,81 @@ public partial class HokmGameSession
         }
 
         int currentCutLevel = 0;
-
-        if (!IsCatchingUp)
+        if (isOverCut)
         {
-            if (isOverCut)
-            {
-                validCutsInCurrentTrick++;
-                currentCutLevel = validCutsInCurrentTrick;
-                if (playerIndex != MyPlayerIndex)
-                {
-                    HokmAudioManager.Instance?.PlayCardCut(currentCutLevel);
-                    FindObjectOfType<HokmUIManager>()?.PlayCutEffectForPlayer(playerIndex);
-                }
-            }
-            else
-            {
-                if (playerIndex != MyPlayerIndex)
-                {
-                    HokmAudioManager.Instance?.PlayCardPlay();
-                }
-            }
-        }
-        else
-        {
-            if (isOverCut) validCutsInCurrentTrick++;
+            validCutsInCurrentTrick++;
             currentCutLevel = validCutsInCurrentTrick;
         }
 
         player.PlayCard(card);
         currentTrick.AddCard(playerIndex, card);
         playedCardsThisRound.Add(card);
-        TurnTimerManager.I.Stop();
 
-        OnCardPlayed?.Invoke(playerIndex, card, currentCutLevel);
+        bool trickCompleted = currentTrick.IsComplete;
+        int winner = -1;
 
-        if (currentTrick.IsComplete)
+        // Commit every gameplay field before notifying presentation code.
+        if (trickCompleted)
         {
-            int winner = currentTrick.DetermineWinner();
+            TurnTimerManager.I.Stop();
+            winner = currentTrick.DetermineWinner();
             int winnerTeam = players[winner].TeamIndex;
 
             if (winnerTeam == 0) team0Tricks++; else team1Tricks++;
             trickNumber++;
 
             currentTurnIndex = -1;
-            OnTurnChanged?.Invoke(-1);
 
             currentTrick = new TrickManager(trumpSuit);
             validCutsInCurrentTrick = 0;
+        }
+        else
+        {
+            int nextPlayerIndex = (currentTurnIndex + 1) % PLAYER_COUNT;
+            CommitNextTurnState(nextPlayerIndex);
+        }
 
+        RunPresentationSafely(() =>
+        {
+            if (IsCatchingUp || playerIndex == MyPlayerIndex) return;
+
+            if (isOverCut)
+            {
+                HokmAudioManager.Instance?.PlayCardCut(currentCutLevel);
+                FindObjectOfType<HokmUIManager>()?.PlayCutEffectForPlayer(playerIndex);
+            }
+            else
+            {
+                HokmAudioManager.Instance?.PlayCardPlay();
+            }
+        }, "RemoteCardAudioAndCutEffect");
+
+        InvokeGameEventSafely(
+            OnCardPlayed,
+            nameof(OnCardPlayed),
+            playerIndex,
+            card,
+            currentCutLevel);
+
+        if (trickCompleted)
+        {
+            InvokeGameEventSafely(OnTurnChanged, nameof(OnTurnChanged), -1);
             IECall(IE_CompleteTrick_VisualsOnly(winner));
         }
         else
         {
-            SetNextTurn((currentTurnIndex + 1) % PLAYER_COUNT);
+            NotifyAndRunCommittedTurn();
         }
     }
 
     private IEnumerator IE_CompleteTrick_VisualsOnly(int winner)
     {
-        OnTrickWon?.Invoke(winner, team0Tricks, team1Tricks);
+        InvokeGameEventSafely(
+            OnTrickWon,
+            nameof(OnTrickWon),
+            winner,
+            team0Tricks,
+            team1Tricks);
 
         if (!IsCatchingUp)
         {

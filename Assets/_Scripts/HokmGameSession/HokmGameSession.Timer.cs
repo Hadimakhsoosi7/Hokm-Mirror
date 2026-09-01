@@ -59,16 +59,27 @@ public partial class HokmGameSession
                     if (isOverCutLocal)
                     {
                         localCutLevel = validCutsInCurrentTrick + 1;
-                        HokmAudioManager.Instance?.PlayCardCut(localCutLevel);
-                        FindObjectOfType<HokmUIManager>()?.PlayCutEffectForPlayer(MyPlayerIndex);
-                    }
-                    else
-                    {
-                        HokmAudioManager.Instance?.PlayCardPlay();
                     }
 
-                    // فورا انیمیشن پرتاب کارت اتوماتیک را روی میز کاربر پخش می‌کنیم
-                    FindObjectOfType<CardDealAnimator>()?.PlayRemoteCard(MyPlayerIndex, randomCard, false, localCutLevel, false);
+                    RunPresentationSafely(() =>
+                    {
+                        if (isOverCutLocal)
+                        {
+                            HokmAudioManager.Instance?.PlayCardCut(localCutLevel);
+                            FindObjectOfType<HokmUIManager>()?.PlayCutEffectForPlayer(MyPlayerIndex);
+                        }
+                        else
+                        {
+                            HokmAudioManager.Instance?.PlayCardPlay();
+                        }
+
+                        FindObjectOfType<CardDealAnimator>()?.PlayRemoteCard(
+                            MyPlayerIndex,
+                            randomCard,
+                            false,
+                            localCutLevel,
+                            false);
+                    }, "TimedOutCardPrediction");
 
                     NetCall("Net_PlayCard", MyPlayerIndex, randomCard.Id);
                 }

@@ -25,7 +25,12 @@ public partial class HokmGameSession
             bool isMyTurn = (MyPlayerIndex == nextPlayerIndex);
             var playableCards = GetPlayableCardsForPlayer(MyPlayerIndex);
 
-            OnPlayableCardsUpdated?.Invoke(MyPlayerIndex, playableCards, isMyTurn);
+            InvokeGameEventSafely(
+                OnPlayableCardsUpdated,
+                nameof(OnPlayableCardsUpdated),
+                MyPlayerIndex,
+                playableCards,
+                isMyTurn);
         };
     }
 
@@ -56,8 +61,8 @@ public partial class HokmGameSession
     {
         Debug.Log("<color=magenta>[Client] Catch-Up Done! Resuming Game...</color>");
 
-        OnPhaseChanged?.Invoke(currentPhase);
-        OnTurnChanged?.Invoke(currentTurnIndex);
+        InvokeGameEventSafely(OnPhaseChanged, nameof(OnPhaseChanged), currentPhase);
+        InvokeGameEventSafely(OnTurnChanged, nameof(OnTurnChanged), currentTurnIndex);
 
         if (currentPhase == GamePhase.ChoosingTrump)
         {
@@ -68,7 +73,7 @@ public partial class HokmGameSession
             TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
         }
 
-        OnCatchupCompletedEvent?.Invoke();
+        InvokeGameEventSafely(OnCatchupCompletedEvent, nameof(OnCatchupCompletedEvent));
         CardInteraction.CanAllCardsInteract = true;
 
         TryBotAction();
@@ -116,8 +121,13 @@ public partial class HokmGameSession
 
         Debug.Log($"[DEAL-DEBUG] Round={currentHandInRound}, Seed={roundSeed}, Hakem=P{hakemIndex}, MyPlayerIndex={MyPlayerIndex}");
 
-        OnPlayableCardsUpdated?.Invoke(MyPlayerIndex, new List<Card>(), false);
-        OnDealClearAll?.Invoke();
+        InvokeGameEventSafely(
+            OnPlayableCardsUpdated,
+            nameof(OnPlayableCardsUpdated),
+            MyPlayerIndex,
+            new List<Card>(),
+            false);
+        InvokeGameEventSafely(OnDealClearAll, nameof(OnDealClearAll));
         CardInteraction.CanAllCardsInteract = false;
         yield return IEWait(0.3f);
 
@@ -132,12 +142,21 @@ public partial class HokmGameSession
         Debug.Log($"[DEAL-DEBUG] Hakem(P{hakemIndex}) first 5: {cardStr}");
 
         bool hakemIsLocal = (hakemIndex == MyPlayerIndex);
-        OnDealBatch?.Invoke(hakemIndex, new List<Card>(firstFive), hakemIsLocal);
+        InvokeGameEventSafely(
+            OnDealBatch,
+            nameof(OnDealBatch),
+            hakemIndex,
+            new List<Card>(firstFive),
+            hakemIsLocal);
 
         yield return IEWait(firstFive.Count * 0.15f + 0.5f);
 
         SetPhase(GamePhase.ChoosingTrump);
-        OnHakemMustChooseTrump?.Invoke(hakemIndex, new List<Card>(firstFive));
+        InvokeGameEventSafely(
+            OnHakemMustChooseTrump,
+            nameof(OnHakemMustChooseTrump),
+            hakemIndex,
+            new List<Card>(firstFive));
         TurnTimerManager.I.StartTimer(TimerType.ChoosingTrump, TurnTimerConfig.I.chooseTrumpDuration, this);
         TryBotAction();
     }
@@ -158,7 +177,12 @@ public partial class HokmGameSession
             Debug.Log($"[DEAL-DEBUG] P{pIdx} batch-5: {cardStr}");
 
             bool isLocal = (pIdx == MyPlayerIndex);
-            OnDealBatch?.Invoke(pIdx, new List<Card>(cards), isLocal);
+            InvokeGameEventSafely(
+                OnDealBatch,
+                nameof(OnDealBatch),
+                pIdx,
+                new List<Card>(cards),
+                isLocal);
             yield return IEWait(cards.Count * 0.15f + 0.2f);
         }
 
@@ -175,7 +199,12 @@ public partial class HokmGameSession
                 //Debug.Log($"[DEAL-DEBUG] P{pIdx} batch-4 round{round}: {cardStr}");
 
                 bool isLocal = (pIdx == MyPlayerIndex);
-                OnDealBatch?.Invoke(pIdx, new List<Card>(cards), isLocal);
+                InvokeGameEventSafely(
+                    OnDealBatch,
+                    nameof(OnDealBatch),
+                    pIdx,
+                    new List<Card>(cards),
+                    isLocal);
 
                 yield return IEWait(cards.Count * 0.15f + 0.2f);
             }
@@ -191,11 +220,14 @@ public partial class HokmGameSession
         for (int i = 0; i < PLAYER_COUNT; i++)
             players[i].SortHand();
 
-        OnDealAllDone?.Invoke();
-        OnCardsDealt?.Invoke();
+        InvokeGameEventSafely(OnDealAllDone, nameof(OnDealAllDone));
+        InvokeGameEventSafely(OnCardsDealt, nameof(OnCardsDealt));
         CardInteraction.CanAllCardsInteract = true;
         SetPhase(GamePhase.Playing);
-        if (!IsCatchingUp) HokmAudioManager.Instance?.PlayRoundStart();
+        RunPresentationSafely(() =>
+        {
+            if (!IsCatchingUp) HokmAudioManager.Instance?.PlayRoundStart();
+        }, "RoundStartAudio");
 
         currentTrick = new TrickManager(trumpSuit);
         SetNextTurn(hakemIndex);
@@ -238,10 +270,18 @@ public partial class HokmGameSession
         Debug.Log($"[ROUND] Score: T0={team0MatchScore} T1={team1MatchScore}, Need={HokmMatchConfig.I.WinsNeeded} wins");
 
         SetPhase(GamePhase.RoundOver);
-        if (!IsCatchingUp) HokmAudioManager.Instance?.PlayRoundEnd();
+        RunPresentationSafely(() =>
+        {
+            if (!IsCatchingUp) HokmAudioManager.Instance?.PlayRoundEnd();
+        }, "RoundEndAudio");
 
-        OnRoundOver?.Invoke(winningTeam);
-        OnRoundScored?.Invoke(winningTeam, points, winningTeam == 0 ? team0MatchScore : team1MatchScore);
+        InvokeGameEventSafely(OnRoundOver, nameof(OnRoundOver), winningTeam);
+        InvokeGameEventSafely(
+            OnRoundScored,
+            nameof(OnRoundScored),
+            winningTeam,
+            points,
+            winningTeam == 0 ? team0MatchScore : team1MatchScore);
 
         yield return IEWait(HokmMatchConfig.I.RoundEndDelay);
 
@@ -342,11 +382,14 @@ public partial class HokmGameSession
 
         int myPoints = (myTeam == 0) ? team0MatchScore : team1MatchScore;
 
-        if (!IsCatchingUp)
+        RunPresentationSafely(() =>
         {
-            if (isWinner) HokmAudioManager.Instance?.PlayWin();
-            else HokmAudioManager.Instance?.PlayLose();
-        }
+            if (!IsCatchingUp)
+            {
+                if (isWinner) HokmAudioManager.Instance?.PlayWin();
+                else HokmAudioManager.Instance?.PlayLose();
+            }
+        }, "MatchResultAudio");
 
         if (MatchmakingManager.CurrentMode != null)
         {
@@ -360,28 +403,31 @@ public partial class HokmGameSession
             }
         }
 
-        OnMatchOver?.Invoke(winnerTeam);
+        InvokeGameEventSafely(OnMatchOver, nameof(OnMatchOver), winnerTeam);
 
-        string chatRoomId = ClientFlexData["MatchInfo"]["ChatRoomId"].asString;
-
-        if (!string.IsNullOrEmpty(chatRoomId))
+        RunPresentationSafely(() =>
         {
-            int realPlayerCount = 0;
-            for (int i = 0; i < PLAYER_COUNT; i++)
-            {
-                if (!IsBot(i)) realPlayerCount++;
-            }
+            string chatRoomId = ClientFlexData["MatchInfo"]["ChatRoomId"].asString;
 
-            if (realPlayerCount > 1)
+            if (!string.IsNullOrEmpty(chatRoomId))
             {
-                ChatRoomUI.Instance.OpenMatchChat($"match_{chatRoomId}");
-                StartCoroutine(IE_BotGoodbyeChatSequence(chatRoomId));
+                int realPlayerCount = 0;
+                for (int i = 0; i < PLAYER_COUNT; i++)
+                {
+                    if (!IsBot(i)) realPlayerCount++;
+                }
+
+                if (realPlayerCount > 1)
+                {
+                    ChatRoomUI.Instance.OpenMatchChat($"match_{chatRoomId}");
+                    StartCoroutine(IE_BotGoodbyeChatSequence(chatRoomId));
+                }
+                else
+                {
+                    Debug.Log("[Chat] Not enough real players to open match chat.");
+                }
             }
-            else
-            {
-                Debug.Log("[Chat] Not enough real players to open match chat.");
-            }
-        }
+        }, "MatchEndChat");
 
         FinishInfo finishInfo = new FinishInfo();
 
@@ -458,7 +504,7 @@ public partial class HokmGameSession
         }
     }
 
-    private void SetNextTurn(int nextPlayerIndex)
+    private void CommitNextTurnState(int nextPlayerIndex)
     {
         TurnTimerManager.I.Stop();
         currentTurnIndex = nextPlayerIndex;
@@ -468,10 +514,19 @@ public partial class HokmGameSession
         {
             CardInteraction.CanAllCardsInteract = true;
         }
+    }
 
-        OnTurnChanged?.Invoke(currentTurnIndex);
+    private void NotifyAndRunCommittedTurn()
+    {
+        InvokeGameEventSafely(OnTurnChanged, nameof(OnTurnChanged), currentTurnIndex);
         TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
         TryBotAction();
+    }
+
+    private void SetNextTurn(int nextPlayerIndex)
+    {
+        CommitNextTurnState(nextPlayerIndex);
+        NotifyAndRunCommittedTurn();
     }
 
     private int GenerateDeterministicSeed()
