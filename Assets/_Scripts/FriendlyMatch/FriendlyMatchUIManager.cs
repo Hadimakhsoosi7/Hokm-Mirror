@@ -392,7 +392,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
                         serverHands = (int)json["handsCount"];
                     }
 
-                    Hokm.HokmMatchConfig.I.WinsNeeded = serverHands;
+                    Hokm.HokmMatchConfig.I.ApplyRules("Friendly", serverHands, true);
 
                     if (serverHands == 3 && toggle3Hands != null) toggle3Hands.isOn = true;
                     else if (serverHands == 5 && toggle5Hands != null) toggle5Hands.isOn = true;
@@ -440,7 +440,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
                         serverHands = (int)json["handsCount"];
                     }
 
-                    Hokm.HokmMatchConfig.I.WinsNeeded = serverHands;
+                    Hokm.HokmMatchConfig.I.ApplyRules("Friendly", serverHands, true);
 
                     if (serverHands == 3 && toggle3Hands != null) toggle3Hands.isOn = true;
                     else if (serverHands == 5 && toggle5Hands != null) toggle5Hands.isOn = true;

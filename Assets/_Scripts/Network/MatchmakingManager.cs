@@ -73,14 +73,13 @@ public class MatchmakingManager : MonoBehaviour
         IsFriendlyMatch = true;
         onLobbyUpdatedCallback = uiCallback;
 
-        HokmMatchConfig.I.WinsNeeded = handsCount;
-        PlayerPrefs.SetString("ActiveTableModeName", "Friendly");
-        PlayerPrefs.Save();
+        HokmMatchConfig.I.ApplyRules("Friendly", handsCount, true);
 
         FlexData inputFlexData = new FlexData();
         inputFlexData["ModeName"].asString = "Friendly";
         inputFlexData["RoomCode"].asString = roomCode;
         inputFlexData["HandsCount"].asInt = handsCount;
+        inputFlexData["WinsNeeded"].asInt = handsCount;
 
         // استفاده از اسم میزی که در سرور برای بازی دوستانه ساختی
         TetraServer.Match.Make("FriendlyMatch", inputFlexData,
@@ -147,12 +146,11 @@ public class MatchmakingManager : MonoBehaviour
         matchTimer = 0f;
         timerStarted = true;
         CurrentMode = selectedMode;
-        PlayerPrefs.SetString("ActiveTableModeName", selectedMode.modeName);
-        PlayerPrefs.Save();
-        HokmMatchConfig.I.WinsNeeded = selectedMode.handsPerRound;
+        HokmMatchConfig.I.ApplyRules(selectedMode.modeName, selectedMode.handsPerRound, true);
 
         FlexData inputFlexData = new FlexData();
         inputFlexData["ModeName"].asString = selectedMode.modeName;
+        inputFlexData["WinsNeeded"].asInt = selectedMode.handsPerRound;
 
         string matchKey = "main";
         if (selectedMode.modeName == "Table_3") matchKey = "match_table_3";
@@ -244,7 +242,7 @@ public class MatchmakingManager : MonoBehaviour
         if (message.StartsWith("SYNC_HANDS_"))
         {
             int hands = int.Parse(message.Replace("SYNC_HANDS_", ""));
-            HokmMatchConfig.I.WinsNeeded = hands;
+            HokmMatchConfig.I.ApplyRules("Friendly", hands, true);
             FindObjectOfType<FriendlyMatchUIManager>()?.SyncHandsUI(hands);
         }
         else if (message.StartsWith("SWAP_PLAYERS_"))
