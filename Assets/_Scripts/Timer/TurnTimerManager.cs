@@ -40,6 +40,7 @@ public class TurnTimerManager : MonoBehaviour
     private float _startRealtime;
     private bool _running;
     private Coroutine _co;
+    private int _timerGeneration;
 
     public bool IsRunning => _running;
     public float TotalDuration => _total;
@@ -62,29 +63,47 @@ public class TurnTimerManager : MonoBehaviour
     public void StartTimer(TimerType type, float duration, ITimerCallback callback)
     {
         Stop();
+
+        int generation = ++_timerGeneration;
         _activeType = type;
         _total = duration;
         _startRealtime = Time.realtimeSinceStartup;
         _callback = callback;
         _running = true;
 
+        // Store the coroutine before notifying listeners. A listener is allowed to
+        // stop/restart the timer without leaving an untracked coroutine behind.
+        _co = StartCoroutine(CO_Countdown(generation, type, callback));
         InvokeTimerEventSafely(OnTimerStarted, nameof(OnTimerStarted), type, duration);
-        _co = StartCoroutine(CO_Countdown());
     }
 
     public void Stop()
     {
-        if (!_running) return;
+        bool wasRunning = _running;
+
+        // Expired timers remain inside their grace period while _running is false.
+        // Invalidate and stop that coroutine as well, otherwise it can fire during
+        // a newer player's turn.
+        _timerGeneration++;
         _running = false;
         if (_co != null) { StopCoroutine(_co); _co = null; }
-        InvokeTimerEventSafely(OnTimerStopped, nameof(OnTimerStopped));
+
+        if (wasRunning)
+        {
+            InvokeTimerEventSafely(OnTimerStopped, nameof(OnTimerStopped));
+        }
     }
 
-    private IEnumerator CO_Countdown()
+    private IEnumerator CO_Countdown(
+        int generation,
+        TimerType timerType,
+        ITimerCallback callback)
     {
-        while (_running)
+        while (_running && generation == _timerGeneration)
         {
             yield return new WaitForSecondsRealtime(0.1f);
+
+            if (!_running || generation != _timerGeneration) yield break;
 
             float elapsed = Time.realtimeSinceStartup - _startRealtime;
             float remaining = Mathf.Max(0f, _total - elapsed);
@@ -94,17 +113,22 @@ public class TurnTimerManager : MonoBehaviour
             if (remaining <= 0f) break;
         }
 
-        if (!_running) yield break;
+        if (!_running || generation != _timerGeneration) yield break;
 
         _running = false;
-        _co = null;
 
-        InvokeTimerEventSafely(OnTimerExpired, nameof(OnTimerExpired), _activeType);
+        InvokeTimerEventSafely(OnTimerExpired, nameof(OnTimerExpired), timerType);
         InvokeTimerEventSafely(OnTimerStopped, nameof(OnTimerStopped));
 
         float grace = TurnTimerConfig.I != null ? TurnTimerConfig.I.gracePeriod : 1f;
         yield return new WaitForSecondsRealtime(grace);
-        _callback?.OnTimerExpired(_activeType);
+
+        // StartTimer/Stop may have invalidated this timer while it was waiting in
+        // the grace period. Never let a stale timeout act on the new game state.
+        if (generation != _timerGeneration) yield break;
+
+        _co = null;
+        callback?.OnTimerExpired(timerType);
     }
 
     private void InvokeTimerEventSafely(Action handlers, string eventName)

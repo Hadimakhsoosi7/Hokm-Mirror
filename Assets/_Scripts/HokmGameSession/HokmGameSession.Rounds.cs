@@ -40,21 +40,51 @@ public partial class HokmGameSession
 
         netUpdatesThisFrame++;
 
-        if (netUpdatesThisFrame > CATCHUP_THRESHOLD && !IsCatchingUp)
+        if (netUpdatesThisFrame > CATCHUP_THRESHOLD)
         {
-            IsCatchingUp = true;
+            EnterCatchUpMode($"legacy net updates={netUpdatesThisFrame}");
         }
     }
 
     private void LateUpdate()
     {
-        if (IsCatchingUp && netUpdatesThisFrame <= CATCHUP_THRESHOLD)
+        bool legacyCatchUpActive = netUpdatesThisFrame > CATCHUP_THRESHOLD;
+        bool budgetStillActive = ShouldKeepBudgetCatchUpActive();
+
+        if (!legacyCatchUpActive && budgetStillActive)
         {
-            IsCatchingUp = false;
-            OnCatchupFinished();
+            EnterCatchUpMode("budget still active");
+        }
+
+        if (IsCatchingUp && !legacyCatchUpActive && !budgetStillActive)
+        {
+            ExitCatchUpMode();
         }
 
         netUpdatesThisFrame = 0;
+    }
+
+    private void EnterCatchUpMode(string reason)
+    {
+        if (IsCatchingUp) return;
+
+        IsCatchingUp = true;
+        CardInteraction.CanAllCardsInteract = false;
+
+        if (hasSessionStarted)
+        {
+            TurnTimerManager.I.Stop();
+        }
+
+        Debug.Log($"<color=magenta>[HOKM-002][CatchUp] Entered: {reason}</color>");
+    }
+
+    private void ExitCatchUpMode()
+    {
+        if (!IsCatchingUp) return;
+
+        IsCatchingUp = false;
+        OnCatchupFinished();
     }
 
     private void OnCatchupFinished()
