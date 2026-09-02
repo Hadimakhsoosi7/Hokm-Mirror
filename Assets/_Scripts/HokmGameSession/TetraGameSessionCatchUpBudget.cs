@@ -54,20 +54,26 @@ namespace Tetra
                 frame.InitialSimulationBacklogSeconds > catchUpThresholdSeconds;
 
             // Prevent GameSessionBase.Update() from running every missed
-            // fixed step in the first frame after resume.
+            // fixed step in one render frame. This CPU budget is intentionally
+            // independent from the much larger user-visible catch-up threshold.
             float maximumOuterWindow =
                 Mathf.Max(0.5f, maxFixedStepsPerFrame - 0.5f) * updateInterval;
 
-            float budgetedOuterStart = unityTimeNow - maximumOuterWindow;
-            bool simulationCatchUpRequired =
-                frame.InitialSimulationBacklogSeconds > catchUpThresholdSeconds;
+            float maximumSimulationWindow =
+                Mathf.Max(0.5f, maxSimulationTicksPerFrame - 0.5f) * updateInterval;
 
-            if (frame.InitialOuterBacklogSeconds > catchUpThresholdSeconds)
+            float budgetedOuterStart = unityTimeNow - maximumOuterWindow;
+            bool outerBudgetRequired =
+                frame.InitialOuterBacklogSeconds > maximumOuterWindow;
+            bool simulationBudgetRequired =
+                frame.InitialSimulationBacklogSeconds > maximumSimulationWindow;
+
+            if (outerBudgetRequired)
             {
                 lastUpdated = budgetedOuterStart;
                 frame.BudgetWasApplied = true;
             }
-            else if (simulationCatchUpRequired && lastUpdated > budgetedOuterStart)
+            else if (simulationBudgetRequired && lastUpdated > budgetedOuterStart)
             {
                 // During simulation catch-up, intentionally make exactly one
                 // frame budget of fixed steps available. Without this, normal
@@ -83,10 +89,10 @@ namespace Tetra
                 // Temporarily expose only one frame's simulation budget to it.
                 float maximumEffectiveRowServerTime =
                     simulateTime +
-                    (Mathf.Max(0.5f, maxSimulationTicksPerFrame - 0.5f) * updateInterval) +
+                    maximumSimulationWindow +
                     simulationTargetDelay;
 
-                if (simulationCatchUpRequired &&
+                if (simulationBudgetRequired &&
                     RowServerTime > maximumEffectiveRowServerTime)
                 {
                     RowServerTime = maximumEffectiveRowServerTime;

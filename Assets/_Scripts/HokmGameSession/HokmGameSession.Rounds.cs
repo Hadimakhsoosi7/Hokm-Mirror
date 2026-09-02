@@ -118,6 +118,8 @@ public partial class HokmGameSession
             Debug.Log("<color=red>Prevented double Session Start!</color>");
             return;
         }
+
+        RestoreMatchRulesFromSession();
         hasSessionStarted = true;
 
         base.OnSessionStart();
@@ -137,6 +139,133 @@ public partial class HokmGameSession
         currentHandInRound = 1;
 
         IECall(IE_StartRound());
+    }
+
+    private void RestoreMatchRulesFromSession()
+    {
+        try
+        {
+            SessionMember authority = null;
+            int firstDeclaredWins = 0;
+            string firstDeclaredMode = string.Empty;
+            bool rulesMismatch = false;
+
+            for (int i = 0; i < Members.Count; i++)
+            {
+                SessionMember member = Members[i];
+                if (member == null || member.InputFlexData == null) continue;
+
+                FlexData input = member.InputFlexData;
+                string candidateMode = input.Exist("ModeName")
+                    ? input["ModeName"].asStringDef(string.Empty)
+                    : string.Empty;
+
+                int candidateWins = 0;
+                if (input.Exist("WinsNeeded"))
+                {
+                    candidateWins = input["WinsNeeded"].asIntDef(0);
+                }
+                else if (input.Exist("HandsCount"))
+                {
+                    // Compatibility with friendly sessions created by older builds.
+                    candidateWins = input["HandsCount"].asIntDef(0);
+                }
+
+                bool hasRuleData = !string.IsNullOrEmpty(candidateMode) || candidateWins > 0;
+                if (hasRuleData && (authority == null || member.PlayerId < authority.PlayerId))
+                {
+                    authority = member;
+                }
+
+                if (!string.IsNullOrEmpty(candidateMode))
+                {
+                    if (string.IsNullOrEmpty(firstDeclaredMode)) firstDeclaredMode = candidateMode;
+                    else if (firstDeclaredMode != candidateMode) rulesMismatch = true;
+                }
+
+                if (candidateWins > 0)
+                {
+                    if (firstDeclaredWins == 0) firstDeclaredWins = candidateWins;
+                    else if (firstDeclaredWins != candidateWins) rulesMismatch = true;
+                }
+            }
+
+            string modeName = string.Empty;
+            int winsNeeded = 0;
+            int authorityPlayerId = -1;
+
+            if (authority != null && authority.InputFlexData != null)
+            {
+                authorityPlayerId = authority.PlayerId;
+                FlexData authorityInput = authority.InputFlexData;
+
+                if (authorityInput.Exist("ModeName"))
+                {
+                    modeName = authorityInput["ModeName"].asStringDef(string.Empty);
+                }
+
+                if (authorityInput.Exist("WinsNeeded"))
+                {
+                    winsNeeded = authorityInput["WinsNeeded"].asIntDef(0);
+                }
+                else if (authorityInput.Exist("HandsCount"))
+                {
+                    winsNeeded = authorityInput["HandsCount"].asIntDef(0);
+                }
+            }
+
+            string source = "SessionInput";
+
+            if (winsNeeded <= 0 && HokmMatchConfig.TryGetWinsNeededForMode(modeName, out int mappedWins))
+            {
+                winsNeeded = mappedWins;
+                source = "LegacyModeMap";
+            }
+
+            if (winsNeeded <= 0)
+            {
+                string persistedMode = PlayerPrefs.GetString(
+                    HokmMatchConfig.ActiveModePrefKey,
+                    string.Empty);
+                int persistedWins = PlayerPrefs.GetInt(
+                    HokmMatchConfig.ActiveWinsNeededPrefKey,
+                    0);
+
+                bool persistedModeMatches = string.IsNullOrEmpty(modeName) || modeName == persistedMode;
+                if (persistedModeMatches && persistedWins > 0)
+                {
+                    if (string.IsNullOrEmpty(modeName)) modeName = persistedMode;
+                    winsNeeded = persistedWins;
+                    source = "PersistedFallback";
+                }
+            }
+
+            if (winsNeeded <= 0)
+            {
+                winsNeeded = HokmMatchConfig.I.WinsNeeded;
+                source = "DefaultFallback";
+            }
+
+            HokmMatchConfig.I.ApplyRules(modeName, winsNeeded, true);
+
+            if (rulesMismatch)
+            {
+                Debug.LogError(
+                    $"[HOKM-004][Rules] Session members declared different rules. " +
+                    $"Using deterministic authority PlayerId={authorityPlayerId}.");
+            }
+
+            Debug.Log(
+                $"<color=cyan>[HOKM-004][Rules]</color> " +
+                $"Mode={modeName}, WinsNeeded={winsNeeded}, " +
+                $"Source={source}, AuthorityPlayerId={authorityPlayerId}");
+        }
+        catch (System.Exception exception)
+        {
+            // Rule restoration must never prevent deterministic session startup.
+            Debug.LogError("[HOKM-004][Rules] Failed to restore match rules; keeping current defaults.");
+            Debug.LogException(exception);
+        }
     }
 
     private IEnumerator IE_StartRound()

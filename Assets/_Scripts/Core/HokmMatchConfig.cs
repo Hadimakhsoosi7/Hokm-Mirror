@@ -1,8 +1,13 @@
+using UnityEngine;
+
 namespace Hokm
 {
-    /// <summary>Centralized match settings — Singleton access via HokmMatchConfig.I</summary>
+    /// <summary>Centralized match settings â€” Singleton access via HokmMatchConfig.I</summary>
     public class HokmMatchConfig
     {
+        public const string ActiveModePrefKey = "ActiveTableModeName";
+        public const string ActiveWinsNeededPrefKey = "ActiveMatchWinsNeeded";
+
         private static HokmMatchConfig _instance;
         public static HokmMatchConfig I => _instance ??= new HokmMatchConfig();
 
@@ -13,5 +18,49 @@ namespace Hokm
 
         public int WinsNeeded { get; set; } = 3;
         public int HandsPerRound { get; set; } = 3;
+
+        public void ApplyRules(string modeName, int winsNeeded, bool persist)
+        {
+            if (winsNeeded <= 0) return;
+
+            WinsNeeded = winsNeeded;
+
+            if (!persist) return;
+
+            if (!string.IsNullOrEmpty(modeName))
+            {
+                PlayerPrefs.SetString(ActiveModePrefKey, modeName);
+            }
+
+            PlayerPrefs.SetInt(ActiveWinsNeededPrefKey, winsNeeded);
+            PlayerPrefs.Save();
+        }
+
+        public static bool TryGetWinsNeededForMode(string modeName, out int winsNeeded)
+        {
+            switch (modeName)
+            {
+                case "Table_1_v2":
+                    winsNeeded = 1;
+                    return true;
+
+                case "Table_2_v2":
+                case "Table_2":
+                    winsNeeded = 3;
+                    return true;
+
+                case "Table_3":
+                    winsNeeded = 5;
+                    return true;
+
+                case "Table_4":
+                    winsNeeded = 7;
+                    return true;
+
+                default:
+                    winsNeeded = 0;
+                    return false;
+            }
+        }
     }
 }

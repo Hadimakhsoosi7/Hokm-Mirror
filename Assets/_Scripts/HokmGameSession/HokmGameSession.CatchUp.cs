@@ -13,6 +13,7 @@ public partial class HokmGameSession
     [SerializeField, Min(1)] private int stableFramesBeforeCatchUpExit = 3;
     [SerializeField, Min(0.1f)] private float minimumCatchUpHoldSeconds = 0.75f;
     [SerializeField, Min(0.25f)] private float catchUpTelemetryInterval = 2f;
+    [SerializeField, Min(0.5f)] private float budgetWarningInterval = 5f;
 
     private bool budgetCatchUpActive;
     private bool budgetWorkDetectedThisFrame;
@@ -20,6 +21,7 @@ public partial class HokmGameSession
     private float catchUpStartedRealtime;
     private float nextCatchUpTelemetryRealtime;
     private float peakCatchUpBacklogSeconds;
+    private float nextBudgetWarningRealtime;
 
     public float CatchUpBacklogSeconds { get; private set; }
     public int LastCatchUpProcessedTicks { get; private set; }
@@ -59,17 +61,24 @@ public partial class HokmGameSession
             result = EndHokmCatchUpBudget(frame);
         }
 
-        LastCatchUpProcessedTicks = result.ProcessedSimulationTicks;
+        // This is the exact number of Hokm NetUpdate calls made by the SDK in
+        // this render frame; using elapsed float time can round 8 ticks to 9.
+        LastCatchUpProcessedTicks = netUpdatesThisFrame;
         CatchUpBacklogSeconds = Mathf.Max(
             result.RemainingOuterBacklogSeconds,
             result.RemainingSimulationBacklogSeconds);
 
-        if (LastCatchUpProcessedTicks > maxSimulationTicksPerFrame)
+        if (LastCatchUpProcessedTicks > maxSimulationTicksPerFrame &&
+            UnityEngine.Time.realtimeSinceStartup >= nextBudgetWarningRealtime)
         {
-            Debug.LogError(
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Debug.LogWarning(
                 $"[HOKM-002][CatchUp] Simulation budget exceeded: " +
                 $"processed={LastCatchUpProcessedTicks}, " +
                 $"limit={maxSimulationTicksPerFrame}.");
+#endif
+            nextBudgetWarningRealtime =
+                UnityEngine.Time.realtimeSinceStartup + budgetWarningInterval;
         }
 
         if (budgetCatchUpActive &&
