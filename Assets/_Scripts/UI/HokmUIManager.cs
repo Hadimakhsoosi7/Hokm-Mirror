@@ -195,7 +195,8 @@ public class HokmUIManager : MonoBehaviour
 
         if (reconnectingPanel != null)
         {
-            bool needsReconnectUI = !Tetra.TetraServer.IsConnected || session.IsCatchingUp;
+            // A short internal catch-up should be invisible to the player.
+            bool needsReconnectUI = !Tetra.TetraServer.IsConnected;
             reconnectingPanel.SetActive(needsReconnectUI);
         }
 
@@ -203,6 +204,8 @@ public class HokmUIManager : MonoBehaviour
     }
 
     private float reconnectHideCooldown = 0f;
+    private float continuousCatchUpSeconds = 0f;
+    private const float CatchUpPanelDelaySeconds = 1.25f;
 
     // 🟢 متغیر جدید: فرض می‌کنیم در لود اولیه بازی هستیم
     private bool isFirstInitialSync = true;
@@ -211,8 +214,20 @@ public class HokmUIManager : MonoBehaviour
     {
         if (reconnectingPanel != null && session != null)
         {
+            if (session.IsCatchingUp)
+            {
+                continuousCatchUpSeconds += Time.unscaledDeltaTime;
+            }
+            else
+            {
+                continuousCatchUpSeconds = 0f;
+            }
+
             // ۱. بررسی وضعیت‌های شبکه و سینکِ خود سشن
-            bool isNetworkBad = !Tetra.TetraServer.IsConnected || session.IsCatchingUp;
+            bool catchUpNeedsPanel =
+                continuousCatchUpSeconds >= CatchUpPanelDelaySeconds;
+            bool isNetworkBad =
+                !Tetra.TetraServer.IsConnected || catchUpNeedsPanel;
 
             // ۲. بررسی وضعیت اسم‌ها
             bool areNamesUnsynced = false;
@@ -245,7 +260,7 @@ public class HokmUIManager : MonoBehaviour
                 // وقتی مشکل حل شد، تایمر کم می‌شود تا پنل بسته شود
                 if (reconnectHideCooldown > 0)
                 {
-                    reconnectHideCooldown -= Time.deltaTime;
+                    reconnectHideCooldown -= Time.unscaledDeltaTime;
                     if (reconnectHideCooldown <= 0)
                     {
                         reconnectingPanel.SetActive(false);
