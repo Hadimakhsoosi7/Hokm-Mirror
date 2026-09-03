@@ -193,7 +193,7 @@ public partial class HokmGameSession
         if (trickCompleted)
         {
             InvokeGameEventSafely(OnTurnChanged, nameof(OnTurnChanged), -1);
-            IECall(IE_CompleteTrick_VisualsOnly(winner));
+            IECall(IE_CompleteTrickTransition(winner));
         }
         else
         {
@@ -201,7 +201,7 @@ public partial class HokmGameSession
         }
     }
 
-    private IEnumerator IE_CompleteTrick_VisualsOnly(int winner)
+    private IEnumerator IE_CompleteTrickTransition(int winner)
     {
         InvokeGameEventSafely(
             OnTrickWon,
@@ -210,14 +210,10 @@ public partial class HokmGameSession
             team0Tricks,
             team1Tricks);
 
-        if (!IsCatchingUp)
-        {
-            yield return IEWait(1.5f);
-        }
-        else
-        {
-            yield return null;
-        }
+        // HOKM-009: IEWait advances with GameSessionBase.DeltaTime. Keeping the
+        // same simulated delay on every client makes the next-turn transition
+        // deterministic; catch-up merely processes those ticks faster visually.
+        yield return IEWait(1.5f);
 
         if (team0Tricks >= TRICKS_TO_WIN) { IECall(IE_EndRound(0)); yield break; }
         if (team1Tricks >= TRICKS_TO_WIN) { IECall(IE_EndRound(1)); yield break; }

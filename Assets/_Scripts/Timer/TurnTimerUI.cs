@@ -7,7 +7,6 @@ public class TurnTimerUI : MonoBehaviour
 
     private TurnTimerManager _mgr;
     private float _totalDuration;
-    private float _startRealtime;
     private bool _isRunning;
     private bool _subscribed;
     private int _currentPlayerIndex = -1;
@@ -33,14 +32,14 @@ public class TurnTimerUI : MonoBehaviour
         if (!_isRunning && _mgr.IsRunning)
         {
             _totalDuration = _mgr.TotalDuration;
-            _startRealtime = Time.realtimeSinceStartup - (_totalDuration - _mgr.Remaining);
             _isRunning = true;
         }
 
         if (_isRunning)
         {
-            float elapsed = Time.realtimeSinceStartup - _startRealtime;
-            float remaining = Mathf.Max(0f, _totalDuration - elapsed);
+            // HOKM-009: display the deterministic timer instead of running a
+            // second, render-time clock that can drift during catch-up.
+            float remaining = _mgr.Remaining;
 
             if (_currentPlayerIndex >= 0 && _currentPlayerIndex < 4)
                 UpdateDisplay(_currentPlayerIndex, remaining);
@@ -68,7 +67,6 @@ public class TurnTimerUI : MonoBehaviour
         if (_mgr != null && _mgr.IsRunning)
         {
             _totalDuration = _mgr.TotalDuration;
-            _startRealtime = Time.realtimeSinceStartup - (_totalDuration - _mgr.Remaining);
             _isRunning = true;
         }
     }
@@ -96,7 +94,6 @@ public class TurnTimerUI : MonoBehaviour
     private void OnStarted(TimerType type, float duration)
     {
         _totalDuration = duration;
-        _startRealtime = Time.realtimeSinceStartup;
         _isRunning = true;
 
         if (_currentPlayerIndex >= 0 && _currentPlayerIndex < 4)

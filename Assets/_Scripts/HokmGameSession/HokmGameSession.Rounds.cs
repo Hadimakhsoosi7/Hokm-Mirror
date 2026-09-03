@@ -19,7 +19,9 @@ public partial class HokmGameSession
         redealCountInCurrentHand = 0;
         initialBaseSeed = -1;
 
-        TurnTimerManager.I.Initialize(this);
+        // HOKM-009: timers use the deterministic session clock. Every client
+        // therefore derives the same deadline while replaying the same state.
+        TurnTimerManager.I.Initialize(this, () => Time);
 
         OnTurnChanged += (nextPlayerIndex) => {
             bool isMyTurn = (MyPlayerIndex == nextPlayerIndex);
@@ -37,6 +39,14 @@ public partial class HokmGameSession
     public override void NetUpdate()
     {
         base.NetUpdate();
+
+        // Advance gameplay timers on the same deterministic tick that advances
+        // the session. Expiry is held while historical packets are replayed so
+        // catch-up can never emit a new timeout action for an old state.
+        if (hasSessionStarted)
+        {
+            TurnTimerManager.I.AdvanceGameTime(Time, IsCatchingUp);
+        }
 
         netUpdatesThisFrame++;
 
@@ -71,11 +81,6 @@ public partial class HokmGameSession
         IsCatchingUp = true;
         CardInteraction.CanAllCardsInteract = false;
 
-        if (hasSessionStarted)
-        {
-            TurnTimerManager.I.Stop();
-        }
-
         Debug.Log($"<color=magenta>[HOKM-002][CatchUp] Entered: {reason}</color>");
     }
 
@@ -89,22 +94,22 @@ public partial class HokmGameSession
 
     private void OnCatchupFinished()
     {
-        Debug.Log("<color=magenta>[Client] Catch-Up Done! Resuming Game...</color>");
+        TurnTimerManager timer = TurnTimerManager.I;
+
+        Debug.Log(
+            $"<color=magenta>[HOKM-009][CatchUp] Done. " +
+            $"Phase={currentPhase}, Turn={currentTurnIndex}, " +
+            $"TimerRunning={timer.IsRunning}, Remaining={timer.Remaining:F2}s. " +
+            $"The deterministic deadline was preserved.</color>");
 
         InvokeGameEventSafely(OnPhaseChanged, nameof(OnPhaseChanged), currentPhase);
         InvokeGameEventSafely(OnTurnChanged, nameof(OnTurnChanged), currentTurnIndex);
 
-        if (currentPhase == GamePhase.ChoosingTrump)
-        {
-            TurnTimerManager.I.StartTimer(TimerType.ChoosingTrump, TurnTimerConfig.I.chooseTrumpDuration, this);
-        }
-        else if (currentPhase == GamePhase.Playing)
-        {
-            TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
-        }
-
         InvokeGameEventSafely(OnCatchupCompletedEvent, nameof(OnCatchupCompletedEvent));
-        CardInteraction.CanAllCardsInteract = true;
+        CardInteraction.CanAllCardsInteract =
+            currentPhase == GamePhase.Playing &&
+            currentTurnIndex == MyPlayerIndex &&
+            !isActionPending;
 
         TryBotAction();
     }
