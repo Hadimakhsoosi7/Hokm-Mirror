@@ -52,6 +52,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     public event System.Action<bool> OnLocalPlayerAfkStateChanged;
     public event System.Action<int, int, string> OnThrowableReceived;
     public event System.Action<Card> OnLocalCardPlayPredicted;
+    public event System.Action<Card> OnLocalCardPredictionRollback;
 
     // ══ NEW: Deal Events ══
     public event System.Action OnDealClearAll;

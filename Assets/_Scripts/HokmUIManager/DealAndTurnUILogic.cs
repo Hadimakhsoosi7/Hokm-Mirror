@@ -27,6 +27,7 @@ public class DealAndTurnUILogic
         session.OnPhaseChanged += HandlePhaseChanged;
         session.OnCatchupCompletedEvent += HandleCatchupCompleted;
         session.OnPlayableCardsUpdated += HandlePlayableCardsUpdated;
+        session.OnLocalCardPredictionRollback += HandleLocalCardPredictionRollback;
 
         if (ui.dealAnimator != null && session.MyPlayerIndex >= 0)
             ui.dealAnimator.Initialize(session.MyPlayerIndex);
@@ -45,6 +46,7 @@ public class DealAndTurnUILogic
         session.OnPhaseChanged -= HandlePhaseChanged;
         session.OnCatchupCompletedEvent -= HandleCatchupCompleted;
         session.OnPlayableCardsUpdated -= HandlePlayableCardsUpdated;
+        session.OnLocalCardPredictionRollback -= HandleLocalCardPredictionRollback;
     }
 
     private void HandleDealClearAll()
@@ -154,6 +156,22 @@ public class DealAndTurnUILogic
         if (session.IsCatchingUp) return;
         if (ui.dealAnimator != null)
             ui.dealAnimator.UpdatePlayableState(playerIndex, playableCards, isMyTurn);
+    }
+
+    private void HandleLocalCardPredictionRollback(Card card)
+    {
+        if (card == null || ui.dealAnimator == null || session.Players == null) return;
+
+        int localPlayerIndex = session.MyPlayerIndex;
+        if (localPlayerIndex < 0 || localPlayerIndex >= session.Players.Length) return;
+
+        // ReorderHand already knows how to recover a matching CardView from the
+        // table and reattach CardInteraction. This keeps the optimistic animation
+        // fast while making a failed prediction fully reversible.
+        ui.dealAnimator.ReorderHand(
+            localPlayerIndex,
+            new List<Card>(session.Players[localPlayerIndex].Hand),
+            session.IsCatchingUp);
     }
 
     private void HandleCardPlayed(int playerIndex, Card card, int cutLevel)

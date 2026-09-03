@@ -6,7 +6,19 @@ using Hokm;
 public partial class HokmGameSession
 {
     private int validCutsInCurrentTrick = 0;
+
+    [Header("=== Play Card Echo (HOKM-006) ===")]
+    [SerializeField, Min(0.5f)] private float playCardEchoRetrySeconds = 1.5f;
+    [SerializeField, Min(1f)] private float playCardEchoTimeoutSeconds = 5f;
+
     private bool isActionPending = false;
+    private int currentTurnToken = 0;
+    private int localPlayActionSequence = 0;
+    private int pendingPlayActionId = 0;
+    private int pendingPlayCardId = -1;
+    private int pendingPlayTurnToken = -1;
+    private int pendingPlaySendAttempts = 0;
+    private Coroutine pendingPlayEchoCoroutine;
 
     public void RequestChooseTrump(int suitIndex)
     {
@@ -32,7 +44,7 @@ public partial class HokmGameSession
         var playable = players[MyPlayerIndex].GetPlayableCards(currentTrick.LeadSuit);
         if (!playable.Contains(card)) return;
 
-        isActionPending = true;
+        BeginPendingLocalCardAction(cardId);
 
         // محاسبه اینکه آیا برش است یا نه
         bool isOverCutLocal = false;
@@ -75,15 +87,26 @@ public partial class HokmGameSession
                 false);
         }, "LocalCardPrediction");
 
-        // ارسال پکِت به سرور تترا
-        NetCall("Net_PlayCard", MyPlayerIndex, cardId);
+        // Keep the optimistic visual, but treat the deterministic Net_PlayCard
+        // echo as the commit. The wire signature stays unchanged for backwards
+        // compatibility with already released clients.
+        try
+        {
+            NetCall("Net_PlayCard", MyPlayerIndex, cardId);
+        }
+        catch (System.Exception exception)
+        {
+            RollbackPendingLocalCardAction("initial send failed");
+            Debug.LogError("[HOKM-006][PlayCard] Initial send failed; prediction rolled back.");
+            Debug.LogException(exception);
+        }
     }
 
     public void Net_ChooseTrump(int suitIndex)
     {
         if (currentPhase != GamePhase.ChoosingTrump) return;
 
-        TurnTimerManager.I.Stop();
+        StopGameplayTimer();
         trumpSuit = (Suit)suitIndex;
         RunPresentationSafely(() =>
         {
@@ -101,17 +124,31 @@ public partial class HokmGameSession
         if (currentPhase != GamePhase.Playing) return;
         if (playerIndex != currentTurnIndex) return;
 
-        if (playerIndex == MyPlayerIndex)
-        {
-            isActionPending = false;
-        }
-
         var card = Card.FromId(cardId);
+        if (card == null) return;
+
         var player = players[playerIndex];
         if (!player.HasCard(card))
         {
-            if (playerIndex == MyPlayerIndex) isActionPending = false;
             return;
+        }
+
+        if (playerIndex == MyPlayerIndex && isActionPending)
+        {
+            bool matchesPrediction =
+                pendingPlayCardId == cardId &&
+                pendingPlayTurnToken == currentTurnToken;
+
+            if (matchesPrediction)
+            {
+                CompletePendingLocalCardAction("deterministic echo");
+            }
+            else
+            {
+                // The authoritative action differs from the local prediction.
+                // Restore the predicted card before presenting the accepted one.
+                RollbackPendingLocalCardAction("authoritative echo mismatch");
+            }
         }
 
         bool isOverCut = false;
@@ -150,7 +187,7 @@ public partial class HokmGameSession
         // Commit every gameplay field before notifying presentation code.
         if (trickCompleted)
         {
-            TurnTimerManager.I.Stop();
+            StopGameplayTimer();
             winner = currentTrick.DetermineWinner();
             int winnerTeam = players[winner].TeamIndex;
 
@@ -221,6 +258,273 @@ public partial class HokmGameSession
         SetNextTurn(winner);
     }
 
+    private void ResetLocalPlayActionTracking()
+    {
+        if (pendingPlayEchoCoroutine != null)
+        {
+            StopCoroutine(pendingPlayEchoCoroutine);
+            pendingPlayEchoCoroutine = null;
+        }
+
+        isActionPending = false;
+        currentTurnToken = 0;
+        localPlayActionSequence = 0;
+        pendingPlayActionId = 0;
+        pendingPlayCardId = -1;
+        pendingPlayTurnToken = -1;
+        pendingPlaySendAttempts = 0;
+    }
+
+    private void AdvanceTurnToken()
+    {
+        unchecked
+        {
+            currentTurnToken++;
+            if (currentTurnToken <= 0) currentTurnToken = 1;
+        }
+    }
+
+    private void BeginPendingLocalCardAction(int cardId)
+    {
+        if (pendingPlayEchoCoroutine != null)
+        {
+            StopCoroutine(pendingPlayEchoCoroutine);
+        }
+
+        isActionPending = true;
+        pendingPlayActionId = ++localPlayActionSequence;
+        pendingPlayCardId = cardId;
+        pendingPlayTurnToken = currentTurnToken;
+        pendingPlaySendAttempts = 1;
+
+        pendingPlayEchoCoroutine = StartCoroutine(
+            IE_WaitForLocalPlayCardEcho(
+                pendingPlayActionId,
+                pendingPlayTurnToken,
+                pendingPlayCardId));
+    }
+
+    private IEnumerator IE_WaitForLocalPlayCardEcho(
+        int actionId,
+        int turnToken,
+        int cardId)
+    {
+        float now = UnityEngine.Time.realtimeSinceStartup;
+        float retryDelay = Mathf.Max(0.5f, playCardEchoRetrySeconds);
+        float timeoutDelay = Mathf.Max(retryDelay + 0.5f, playCardEchoTimeoutSeconds);
+        float retryAt = now + retryDelay;
+        float timeoutAt = now + timeoutDelay;
+        bool retrySent = false;
+
+        while (IsPendingLocalCardAction(actionId, turnToken, cardId))
+        {
+            now = UnityEngine.Time.realtimeSinceStartup;
+
+            // Transport recovery owns this interval. Do not rollback a visual
+            // while offline or while deterministic history is still replaying.
+            if (!Tetra.TetraServer.IsOnline || IsCatchingUp)
+            {
+                retryAt = now + retryDelay;
+                timeoutAt = now + timeoutDelay;
+                yield return null;
+                continue;
+            }
+
+            if (!CanPendingLocalCardStillBeAccepted(turnToken, cardId))
+            {
+                pendingPlayEchoCoroutine = null;
+                ReconcilePendingLocalCardAction("state changed before echo");
+                yield break;
+            }
+
+            if (!retrySent && now >= retryAt)
+            {
+                retrySent = true;
+                RetryPendingLocalCardAction("echo retry");
+            }
+
+            if (now >= timeoutAt)
+            {
+                pendingPlayEchoCoroutine = null;
+                RollbackPendingLocalCardAction("echo timeout");
+                yield break;
+            }
+
+            yield return null;
+        }
+
+        pendingPlayEchoCoroutine = null;
+    }
+
+    private bool IsPendingLocalCardAction(int actionId, int turnToken, int cardId)
+    {
+        return isActionPending &&
+               pendingPlayActionId == actionId &&
+               pendingPlayTurnToken == turnToken &&
+               pendingPlayCardId == cardId;
+    }
+
+    private bool CanPendingLocalCardStillBeAccepted(int turnToken, int cardId)
+    {
+        if (!isActionPending || pendingPlayTurnToken != turnToken) return false;
+        if (currentPhase != GamePhase.Playing || currentTurnIndex != MyPlayerIndex) return false;
+        if (currentTurnToken != turnToken || currentTrick == null) return false;
+        if (players == null || MyPlayerIndex < 0 || MyPlayerIndex >= players.Length) return false;
+
+        Card card = Card.FromId(cardId);
+        if (card == null || !players[MyPlayerIndex].HasCard(card)) return false;
+
+        List<Card> playable = players[MyPlayerIndex].GetPlayableCards(currentTrick.LeadSuit);
+        return playable.Contains(card);
+    }
+
+    private bool RetryPendingLocalCardAction(string reason)
+    {
+        if (!isActionPending ||
+            !CanPendingLocalCardStillBeAccepted(pendingPlayTurnToken, pendingPlayCardId))
+        {
+            return false;
+        }
+
+        if (!Tetra.TetraServer.IsOnline || IsCatchingUp) return true;
+
+        pendingPlaySendAttempts++;
+
+        try
+        {
+            // Retrying the exact same card is safe with the current receiver:
+            // the first accepted echo advances the turn, so a late duplicate is
+            // rejected by the existing currentTurnIndex/HasCard guards.
+            NetCall("Net_PlayCard", MyPlayerIndex, pendingPlayCardId);
+            Debug.LogWarning(
+                $"[HOKM-006][PlayCard] Retrying pending action. " +
+                $"Action={pendingPlayActionId}, Turn={pendingPlayTurnToken}, " +
+                $"Card={pendingPlayCardId}, Attempt={pendingPlaySendAttempts}, Reason={reason}.");
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogError(
+                $"[HOKM-006][PlayCard] Retry send failed. " +
+                $"Action={pendingPlayActionId}, Reason={reason}.");
+            Debug.LogException(exception);
+        }
+
+        return true;
+    }
+
+    private void CompletePendingLocalCardAction(string reason)
+    {
+        ClearPendingLocalCardAction(false, reason);
+    }
+
+    private void RollbackPendingLocalCardAction(string reason)
+    {
+        ClearPendingLocalCardAction(true, reason);
+    }
+
+    private void ClearPendingLocalCardAction(bool requestVisualRollback, string reason)
+    {
+        if (!isActionPending) return;
+
+        int actionId = pendingPlayActionId;
+        int cardId = pendingPlayCardId;
+        int turnToken = pendingPlayTurnToken;
+
+        if (pendingPlayEchoCoroutine != null)
+        {
+            StopCoroutine(pendingPlayEchoCoroutine);
+            pendingPlayEchoCoroutine = null;
+        }
+
+        isActionPending = false;
+        pendingPlayActionId = 0;
+        pendingPlayCardId = -1;
+        pendingPlayTurnToken = -1;
+        pendingPlaySendAttempts = 0;
+
+        Card card = Card.FromId(cardId);
+        bool cardStillAuthoritative =
+            card != null &&
+            players != null &&
+            MyPlayerIndex >= 0 &&
+            MyPlayerIndex < players.Length &&
+            players[MyPlayerIndex].HasCard(card);
+
+        if (requestVisualRollback && cardStillAuthoritative)
+        {
+            InvokeGameEventSafely(
+                OnLocalCardPredictionRollback,
+                nameof(OnLocalCardPredictionRollback),
+                card);
+
+            bool isStillMyTurn =
+                currentPhase == GamePhase.Playing &&
+                currentTurnIndex == MyPlayerIndex &&
+                currentTurnToken == turnToken;
+
+            List<Card> playable = isStillMyTurn
+                ? GetPlayableCardsForPlayer(MyPlayerIndex)
+                : new List<Card>();
+
+            InvokeGameEventSafely(
+                OnPlayableCardsUpdated,
+                nameof(OnPlayableCardsUpdated),
+                MyPlayerIndex,
+                playable,
+                isStillMyTurn);
+
+            CardInteraction.CanAllCardsInteract = isStillMyTurn;
+
+            Debug.LogWarning(
+                $"[HOKM-006][PlayCard] Prediction rolled back. " +
+                $"Action={actionId}, Turn={turnToken}, Card={cardId}, Reason={reason}.");
+        }
+    }
+
+    private void ReconcilePendingLocalCardAction(string reason)
+    {
+        if (!isActionPending) return;
+
+        Card card = Card.FromId(pendingPlayCardId);
+        bool cardStillAuthoritative =
+            card != null &&
+            players != null &&
+            MyPlayerIndex >= 0 &&
+            MyPlayerIndex < players.Length &&
+            players[MyPlayerIndex].HasCard(card);
+
+        ClearPendingLocalCardAction(cardStillAuthoritative, reason);
+    }
+
+    private void ReconcilePendingLocalCardAfterCatchUp()
+    {
+        ReconcilePendingLocalCardAction("catch-up completed");
+    }
+
+    private void InvalidatePendingLocalCardForTurnAdvance()
+    {
+        if (isActionPending)
+        {
+            ClearPendingLocalCardAction(false, "turn advanced");
+        }
+    }
+
+    private bool HandlePendingLocalCardAtTurnTimeout()
+    {
+        if (!isActionPending) return false;
+
+        if (!CanPendingLocalCardStillBeAccepted(pendingPlayTurnToken, pendingPlayCardId))
+        {
+            ReconcilePendingLocalCardAction("turn timer expired after state change");
+            return false;
+        }
+
+        // The player already acted. Never choose or animate a second card; only
+        // retransmit the exact pending payload and wait for its deterministic echo.
+        RetryPendingLocalCardAction("turn timer expired while echo pending");
+        return true;
+    }
+
     public void RequestReDeal()
     {
         if (IsCatchingUp) return;
@@ -267,7 +571,7 @@ public partial class HokmGameSession
     {
         if (currentPhase != GamePhase.ChoosingTrump) return;
 
-        TurnTimerManager.I.Stop();
+        StopGameplayTimer();
 
         redealCountInCurrentHand++;
 
