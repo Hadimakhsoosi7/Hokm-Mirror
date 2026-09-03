@@ -18,8 +18,12 @@ public partial class HokmGameSession
         currentHandInRound = 0;
         redealCountInCurrentHand = 0;
         initialBaseSeed = -1;
+        ResetLocalPlayActionTracking();
+        ResetGameplayTimerContext();
 
-        TurnTimerManager.I.Initialize(this);
+        // HOKM-009: timers use the deterministic session clock. Every client
+        // therefore derives the same deadline while replaying the same state.
+        TurnTimerManager.I.Initialize(this, () => Time);
 
         OnTurnChanged += (nextPlayerIndex) => {
             bool isMyTurn = (MyPlayerIndex == nextPlayerIndex);
@@ -37,6 +41,14 @@ public partial class HokmGameSession
     public override void NetUpdate()
     {
         base.NetUpdate();
+
+        // Advance gameplay timers on the same deterministic tick that advances
+        // the session. Expiry is held while historical packets are replayed so
+        // catch-up can never emit a new timeout action for an old state.
+        if (hasSessionStarted)
+        {
+            TurnTimerManager.I.AdvanceGameTime(Time, IsCatchingUp);
+        }
 
         netUpdatesThisFrame++;
 
@@ -71,11 +83,6 @@ public partial class HokmGameSession
         IsCatchingUp = true;
         CardInteraction.CanAllCardsInteract = false;
 
-        if (hasSessionStarted)
-        {
-            TurnTimerManager.I.Stop();
-        }
-
         Debug.Log($"<color=magenta>[HOKM-002][CatchUp] Entered: {reason}</color>");
     }
 
@@ -89,22 +96,26 @@ public partial class HokmGameSession
 
     private void OnCatchupFinished()
     {
-        Debug.Log("<color=magenta>[Client] Catch-Up Done! Resuming Game...</color>");
+        TurnTimerManager timer = TurnTimerManager.I;
+
+        // HOKM-006: the replayed state decides whether the optimistic card was
+        // committed or must be restored. Never keep a pre-reconnect pending lock.
+        ReconcilePendingLocalCardAfterCatchUp();
+
+        Debug.Log(
+            $"<color=magenta>[HOKM-009][CatchUp] Done. " +
+            $"Phase={currentPhase}, Turn={currentTurnIndex}, " +
+            $"TimerRunning={timer.IsRunning}, Remaining={timer.Remaining:F2}s. " +
+            $"The deterministic deadline was preserved.</color>");
 
         InvokeGameEventSafely(OnPhaseChanged, nameof(OnPhaseChanged), currentPhase);
         InvokeGameEventSafely(OnTurnChanged, nameof(OnTurnChanged), currentTurnIndex);
 
-        if (currentPhase == GamePhase.ChoosingTrump)
-        {
-            TurnTimerManager.I.StartTimer(TimerType.ChoosingTrump, TurnTimerConfig.I.chooseTrumpDuration, this);
-        }
-        else if (currentPhase == GamePhase.Playing)
-        {
-            TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
-        }
-
         InvokeGameEventSafely(OnCatchupCompletedEvent, nameof(OnCatchupCompletedEvent));
-        CardInteraction.CanAllCardsInteract = true;
+        CardInteraction.CanAllCardsInteract =
+            currentPhase == GamePhase.Playing &&
+            currentTurnIndex == MyPlayerIndex &&
+            !isActionPending;
 
         TryBotAction();
     }
@@ -316,7 +327,10 @@ public partial class HokmGameSession
             nameof(OnHakemMustChooseTrump),
             hakemIndex,
             new List<Card>(firstFive));
-        TurnTimerManager.I.StartTimer(TimerType.ChoosingTrump, TurnTimerConfig.I.chooseTrumpDuration, this);
+        StartGameplayTimer(
+            TimerType.ChoosingTrump,
+            TurnTimerConfig.I.chooseTrumpDuration,
+            hakemIndex);
         TryBotAction();
     }
 
@@ -395,7 +409,7 @@ public partial class HokmGameSession
 
     private IEnumerator IE_EndRound(int winningTeam)
     {
-        TurnTimerManager.I.Stop();
+        StopGameplayTimer();
 
         int loserTricks = (winningTeam == 0) ? team1Tricks : team0Tricks;
         int losingTeam = (winningTeam == 0) ? 1 : 0;
@@ -665,9 +679,10 @@ public partial class HokmGameSession
 
     private void CommitNextTurnState(int nextPlayerIndex)
     {
-        TurnTimerManager.I.Stop();
+        StopGameplayTimer();
+        InvalidatePendingLocalCardForTurnAdvance();
+        AdvanceTurnToken();
         currentTurnIndex = nextPlayerIndex;
-        isActionPending = false;
 
         if (currentTurnIndex == MyPlayerIndex)
         {
@@ -678,7 +693,10 @@ public partial class HokmGameSession
     private void NotifyAndRunCommittedTurn()
     {
         InvokeGameEventSafely(OnTurnChanged, nameof(OnTurnChanged), currentTurnIndex);
-        TurnTimerManager.I.StartTimer(TimerType.PlayingCard, TurnTimerConfig.I.playCardDuration, this);
+        StartGameplayTimer(
+            TimerType.PlayingCard,
+            TurnTimerConfig.I.playCardDuration,
+            currentTurnIndex);
         TryBotAction();
     }
 
