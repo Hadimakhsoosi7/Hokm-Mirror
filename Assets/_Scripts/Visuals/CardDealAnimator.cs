@@ -43,13 +43,143 @@ public class CardDealAnimator : MonoBehaviour
     private readonly HashSet<int> _playableCardIds = new HashSet<int>();
     private CardView _dynamicDeckVisual;
     private int _dealtCardsCounter = 0;
+    private HokmGameSession _session;
+    private Coroutine _collectCardsCoroutine;
+    private int _presentationGeneration;
+    private bool _catchUpVisualMode;
 
     private void Awake()
     {
         for (int i = 0; i < 4; i++) _handCards[i] = new List<CardView>();
     }
 
-    public void Initialize(int localPlayerIndex) => _localPlayerIndex = localPlayerIndex;
+    private void OnEnable()
+    {
+        BindToSession();
+    }
+
+    private void Start()
+    {
+        BindToSession();
+    }
+
+    private void Update()
+    {
+        if (_session == null)
+        {
+            BindToSession();
+            return;
+        }
+
+        if (_session.IsCatchingUp)
+        {
+            BeginCatchUpVisualMode();
+        }
+    }
+
+    private void OnDisable()
+    {
+        UnbindFromSession();
+        InvalidatePendingPresentation();
+    }
+
+    public void Initialize(int localPlayerIndex)
+    {
+        _localPlayerIndex = localPlayerIndex;
+        if (_session == null) BindToSession();
+    }
+
+    private void BindToSession()
+    {
+        HokmGameSession resolvedSession = FindFirstObjectByType<HokmGameSession>();
+        if (resolvedSession == _session) return;
+
+        UnbindFromSession();
+        _session = resolvedSession;
+
+        if (_session != null)
+        {
+            _session.OnCatchupCompletedEvent += HandleCatchUpCompleted;
+            _localPlayerIndex = _session.MyPlayerIndex;
+        }
+    }
+
+    private void UnbindFromSession()
+    {
+        if (_session != null)
+        {
+            _session.OnCatchupCompletedEvent -= HandleCatchUpCompleted;
+        }
+
+        _session = null;
+    }
+
+    private void BeginCatchUpVisualMode()
+    {
+        if (_catchUpVisualMode) return;
+
+        _catchUpVisualMode = true;
+        InvalidatePendingPresentation();
+        RemoveDynamicDeckVisual();
+        ClearTableInstant();
+    }
+
+    private void HandleCatchUpCompleted()
+    {
+        _catchUpVisualMode = false;
+        RebuildFromAuthoritativeState();
+    }
+
+    private void InvalidatePendingPresentation()
+    {
+        unchecked
+        {
+            _presentationGeneration++;
+            if (_presentationGeneration <= 0) _presentationGeneration = 1;
+        }
+
+        LeanTween.cancel(gameObject);
+
+        if (_collectCardsCoroutine != null)
+        {
+            StopCoroutine(_collectCardsCoroutine);
+            _collectCardsCoroutine = null;
+        }
+
+        if (_dynamicDeckVisual != null)
+        {
+            LeanTween.cancel(_dynamicDeckVisual.gameObject);
+        }
+
+        for (int playerIndex = 0; playerIndex < _handCards.Length; playerIndex++)
+        {
+            foreach (CardView cardView in _handCards[playerIndex])
+            {
+                if (cardView != null) LeanTween.cancel(cardView.gameObject);
+            }
+        }
+
+        foreach (GameObject tableCard in _tableCards)
+        {
+            if (tableCard != null) LeanTween.cancel(tableCard);
+        }
+    }
+
+    private bool IsPresentationCurrent(int generation)
+    {
+        return generation == _presentationGeneration;
+    }
+
+    private void RemoveDynamicDeckVisual()
+    {
+        if (_dynamicDeckVisual == null) return;
+
+        LeanTween.cancel(_dynamicDeckVisual.gameObject);
+        _dynamicDeckVisual.gameObject.SetActive(false);
+        Destroy(_dynamicDeckVisual.gameObject);
+        _dynamicDeckVisual = null;
+        _dealtCardsCounter = 0;
+    }
 
     private int ToSeatIndex(int playerIndex) => (playerIndex - _localPlayerIndex + 4) % 4;
 
@@ -131,19 +261,15 @@ public class CardDealAnimator : MonoBehaviour
     {
         if (cards == null || cards.Count == 0 || deckSpawnPoint == null) yield break;
 
+        if (isCatchingUp) BeginCatchUpVisualMode();
+
         int seat = ToSeatIndex(playerIndex);
         Transform parent = cardParent != null ? cardParent : deckSpawnPoint.parent;
         bool isLocalPlayer = (playerIndex == _localPlayerIndex);
 
         if (isCatchingUp)
         {
-            if (_dynamicDeckVisual != null)
-            {
-                LeanTween.cancel(_dynamicDeckVisual.gameObject);
-                Destroy(_dynamicDeckVisual.gameObject);
-                _dynamicDeckVisual = null;
-            }
-            _dealtCardsCounter = 0;
+            RemoveDynamicDeckVisual();
         }
         else if (_dynamicDeckVisual == null)
         {
@@ -245,9 +371,7 @@ public class CardDealAnimator : MonoBehaviour
                 _dealtCardsCounter = 0;
                 if (_dynamicDeckVisual != null)
                 {
-                    LeanTween.cancel(_dynamicDeckVisual.gameObject);
-                    Destroy(_dynamicDeckVisual.gameObject);
-                    _dynamicDeckVisual = null;
+                    RemoveDynamicDeckVisual();
                 }
             }
 
@@ -323,6 +447,9 @@ public class CardDealAnimator : MonoBehaviour
 
     private void PlayCardVisualCore(int playerIndex, Card card, bool flipToFaceUp, int cutLevel, bool isCatchingUp)
     {
+        if (isCatchingUp) BeginCatchUpVisualMode();
+
+        int presentationGeneration = _presentationGeneration;
         Transform slot = GetTableSlot(playerIndex);
         if (slot == null) return;
 
@@ -396,6 +523,7 @@ public class CardDealAnimator : MonoBehaviour
                     {
                         float flipHalfDuration = 0.08f;
                         LeanTween.rotateY(cardObj, 90f, flipHalfDuration).setEaseInQuad().setOnComplete(() => {
+                            if (!IsPresentationCurrent(presentationGeneration) || target == null || cardObj == null) return;
                             target.SetFaceUp(true);
                             LeanTween.rotateY(cardObj, 0f, flipHalfDuration).setEaseOutQuad();
                         });
@@ -413,6 +541,7 @@ public class CardDealAnimator : MonoBehaviour
                 {
                     float flipHalfDuration = 0.08f;
                     LeanTween.rotateY(cardObj, 90f, flipHalfDuration).setEaseInQuad().setOnComplete(() => {
+                        if (!IsPresentationCurrent(presentationGeneration) || target == null || cardObj == null) return;
                         target.SetFaceUp(true);
                         LeanTween.rotateY(cardObj, 0f, flipHalfDuration).setEaseOutQuad();
                     });
@@ -429,6 +558,8 @@ public class CardDealAnimator : MonoBehaviour
                 // ۲. حرکت اصلی: شتاب گرفتن در انتهای مسیر (کوبیده شدن)
                 LeanTween.move(cardObj, slot.position, cutMoveDur).setEase(LeanTweenType.easeInCubic).setOnComplete(() =>
                 {
+                    if (!IsPresentationCurrent(presentationGeneration) || cardObj == null) return;
+
                     // لرزش دوربین دقیقا در لحظه اصابت فیزیکی
                     UIShakeTest.Instance?.PlayShake(cutLevel == 1 ? 0.8f : 1.2f);
 
@@ -440,6 +571,8 @@ public class CardDealAnimator : MonoBehaviour
                 float preImpactTime = 0.07f;
                 LeanTween.delayedCall(cardObj, cutMoveDur - preImpactTime, () =>
                 {
+                    if (!IsPresentationCurrent(presentationGeneration) || cardObj == null) return;
+
                     foreach (var tableCard in _tableCards)
                     {
                         if (tableCard == null || tableCard == cardObj) continue;
@@ -504,25 +637,60 @@ public class CardDealAnimator : MonoBehaviour
 
     public void CollectCardsToPoint(Vector3 targetPosition, Action onComplete, float delay = 0.5f, bool isCatchingUp = false)
     {
+        if (isCatchingUp) BeginCatchUpVisualMode();
+
         if (isCatchingUp || _tableCards.Count == 0)
         {
+            if (_collectCardsCoroutine != null)
+            {
+                StopCoroutine(_collectCardsCoroutine);
+                _collectCardsCoroutine = null;
+            }
+
             ClearTableInstant();
             onComplete?.Invoke();
             return;
         }
-        StartCoroutine(CollectCardsRoutine(targetPosition, onComplete, delay));
+
+        if (_collectCardsCoroutine != null)
+        {
+            StopCoroutine(_collectCardsCoroutine);
+            _collectCardsCoroutine = null;
+        }
+
+        int presentationGeneration = _presentationGeneration;
+        List<GameObject> cardsToCollect = _tableCards
+            .Where(cardObject => cardObject != null)
+            .ToList();
+
+        _collectCardsCoroutine = StartCoroutine(
+            CollectCardsRoutine(
+                targetPosition,
+                onComplete,
+                delay,
+                presentationGeneration,
+                cardsToCollect));
     }
 
-    private IEnumerator CollectCardsRoutine(Vector3 targetPosition, Action onComplete, float delay)
+    private IEnumerator CollectCardsRoutine(
+        Vector3 targetPosition,
+        Action onComplete,
+        float delay,
+        int presentationGeneration,
+        List<GameObject> cardsToCollect)
     {
         // ۱. مکث اولیه بیشتر شد (ضریب 0.5 حذف شد) تا کارت چهارم کاملاً روی میز بنشیند و کوبیده شود
         yield return new WaitForSeconds(delay);
 
-        var validCards = _tableCards.Where(c => c != null && c.gameObject != null).ToList();
+        if (!IsPresentationCurrent(presentationGeneration)) yield break;
+
+        var validCards = cardsToCollect
+            .Where(cardObject => cardObject != null)
+            .ToList();
 
         if (validCards.Count == 0)
         {
-            ClearTableInstant();
+            _collectCardsCoroutine = null;
             onComplete?.Invoke();
             yield break;
         }
@@ -563,6 +731,7 @@ public class CardDealAnimator : MonoBehaviour
                 float flipHalf = stackDuration / 2f;
                 LeanTween.rotateY(obj, 90f, flipHalf).setDelay(currentDelay).setEaseInQuad().setOnComplete(() =>
                 {
+                    if (!IsPresentationCurrent(presentationGeneration)) return;
                     if (cv != null) cv.SetFaceUp(false);
                     if (obj != null) LeanTween.rotateY(obj, 0f, flipHalf).setEaseOutQuad();
                 });
@@ -578,6 +747,8 @@ public class CardDealAnimator : MonoBehaviour
         }
 
         yield return new WaitForSeconds(totalStackWait);
+
+        if (!IsPresentationCurrent(presentationGeneration)) yield break;
 
         // =========================================================================
         // ۴. پرواز سریع و بدون وقفه به سمت برنده
@@ -598,6 +769,8 @@ public class CardDealAnimator : MonoBehaviour
 
         yield return new WaitForSeconds(flyDuration);
 
+        if (!IsPresentationCurrent(presentationGeneration)) yield break;
+
         foreach (var obj in validCards)
         {
             if (obj != null)
@@ -608,13 +781,31 @@ public class CardDealAnimator : MonoBehaviour
             }
         }
 
+        _collectCardsCoroutine = null;
         onComplete?.Invoke();
     }
 
     public void ClearTableCards(float delay = 0.5f, bool isCatchingUp = false)
     {
-        if (isCatchingUp) ClearTableInstant();
-        else LeanTween.delayedCall(gameObject, delay, ClearTableInstant);
+        if (isCatchingUp)
+        {
+            BeginCatchUpVisualMode();
+
+            if (_collectCardsCoroutine != null)
+            {
+                StopCoroutine(_collectCardsCoroutine);
+                _collectCardsCoroutine = null;
+            }
+
+            ClearTableInstant();
+            return;
+        }
+
+        int presentationGeneration = _presentationGeneration;
+        LeanTween.delayedCall(gameObject, delay, () =>
+        {
+            if (IsPresentationCurrent(presentationGeneration)) ClearTableInstant();
+        });
     }
 
     private void ClearTableInstant()
@@ -622,6 +813,7 @@ public class CardDealAnimator : MonoBehaviour
         foreach (var obj in _tableCards.Where(o => o != null))
         {
             LeanTween.cancel(obj);
+            obj.SetActive(false);
             Destroy(obj);
         }
         _tableCards.Clear();
@@ -629,26 +821,172 @@ public class CardDealAnimator : MonoBehaviour
 
     public void ClearAll()
     {
+        InvalidatePendingPresentation();
         _isLocalTurn = false;
         _playableCardIds.Clear();
         _dealtCardsCounter = 0;
-        if (_dynamicDeckVisual != null)
-        {
-            LeanTween.cancel(_dynamicDeckVisual.gameObject);
-            Destroy(_dynamicDeckVisual.gameObject);
-            _dynamicDeckVisual = null;
-        }
+        RemoveDynamicDeckVisual();
 
         for (int i = 0; i < 4; i++)
         {
             foreach (var cv in _handCards[i].Where(c => c != null))
             {
                 LeanTween.cancel(cv.gameObject);
+                cv.gameObject.SetActive(false);
                 Destroy(cv.gameObject);
             }
             _handCards[i].Clear();
         }
         ClearTableInstant();
+    }
+
+    private void RebuildFromAuthoritativeState()
+    {
+        if (_session == null ||
+            _session.Players == null ||
+            cardPrefab == null ||
+            cardSpriteData == null ||
+            deckSpawnPoint == null)
+        {
+            return;
+        }
+
+        int localPlayerIndex = _session.MyPlayerIndex;
+        if (localPlayerIndex < 0 || localPlayerIndex >= _handCards.Length) return;
+
+        _localPlayerIndex = localPlayerIndex;
+        ClearAll();
+
+        bool isLocalTurn =
+            _session.CurrentPhase == GamePhase.Playing &&
+            _session.CurrentTurnIndex == localPlayerIndex;
+
+        HashSet<int> playableCardIds = isLocalTurn
+            ? new HashSet<int>(
+                _session
+                    .GetPlayableCardsForPlayer(localPlayerIndex)
+                    .Where(card => card != null)
+                    .Select(card => card.Id))
+            : new HashSet<int>();
+
+        _isLocalTurn = isLocalTurn;
+        _playableCardIds.UnionWith(playableCardIds);
+
+        int playerCount = Mathf.Min(_handCards.Length, _session.Players.Length);
+        for (int playerIndex = 0; playerIndex < playerCount; playerIndex++)
+        {
+            Player player = _session.Players[playerIndex];
+            if (player == null || player.Hand == null) continue;
+
+            bool isLocalPlayer = playerIndex == localPlayerIndex;
+            for (int cardIndex = 0; cardIndex < player.Hand.Count; cardIndex++)
+            {
+                Card card = player.Hand[cardIndex];
+                if (card == null) continue;
+
+                EvaluateFanWorld(
+                    playerIndex,
+                    cardIndex,
+                    player.Hand.Count,
+                    out Vector3 worldPosition,
+                    out float worldRotationZ);
+
+                CardView cardView = CreateSnapshotCard(
+                    card,
+                    isLocalPlayer || debugShowAllFaceUp,
+                    worldPosition,
+                    worldRotationZ);
+
+                if (cardView == null) continue;
+
+                _handCards[playerIndex].Add(cardView);
+
+                if (isLocalPlayer)
+                {
+                    CardInteraction interaction = cardView.GetComponent<CardInteraction>();
+                    if (interaction == null)
+                    {
+                        interaction = cardView.gameObject.AddComponent<CardInteraction>();
+                    }
+
+                    interaction.Setup(cardView, tableDropZone, canvas);
+                    interaction.OnCardPlayed += HandleCardPlayed;
+                    interaction.UpdateRestPosition(
+                        cardView.transform.parent.InverseTransformPoint(worldPosition));
+
+                    bool canPlay = isLocalTurn && playableCardIds.Contains(card.Id);
+                    bool showAsDisabled = isLocalTurn && !canPlay;
+                    cardView.SetPlayable(!showAsDisabled);
+                    interaction.SetPlayable(canPlay);
+                }
+                else
+                {
+                    CardInteraction interaction = cardView.GetComponent<CardInteraction>();
+                    if (interaction != null)
+                    {
+                        interaction.enabled = false;
+                        Destroy(interaction);
+                    }
+                }
+            }
+        }
+
+        if (_session.CurrentTrick?.PlayedCards != null)
+        {
+            foreach (TrickManager.PlayedCard playedCard in _session.CurrentTrick.PlayedCards)
+            {
+                if (playedCard.Card == null) continue;
+
+                Transform slot = GetTableSlot(playedCard.PlayerIndex);
+                if (slot == null) continue;
+
+                CardView tableCard = CreateSnapshotCard(
+                    playedCard.Card,
+                    true,
+                    slot.position,
+                    slot.eulerAngles.z);
+
+                if (tableCard == null) continue;
+
+                CardInteraction interaction = tableCard.GetComponent<CardInteraction>();
+                if (interaction != null)
+                {
+                    interaction.enabled = false;
+                    Destroy(interaction);
+                }
+
+                tableCard.transform.SetAsLastSibling();
+                _tableCards.Add(tableCard.gameObject);
+            }
+        }
+
+        _dealtCardsCounter = 0;
+    }
+
+    private CardView CreateSnapshotCard(
+        Card card,
+        bool faceUp,
+        Vector3 worldPosition,
+        float worldRotationZ)
+    {
+        Transform parent = cardParent != null ? cardParent : deckSpawnPoint.parent;
+        if (parent == null || card == null) return null;
+
+        CardView cardView = Instantiate(cardPrefab, parent);
+        if (cardView.GetComponent<CanvasGroup>() == null)
+        {
+            cardView.gameObject.AddComponent<CanvasGroup>();
+        }
+
+        RectTransform rectTransform = cardView.GetComponent<RectTransform>();
+        ResetAnchorsForAnimation(rectTransform);
+        rectTransform.SetPositionAndRotation(
+            worldPosition,
+            Quaternion.Euler(0f, 0f, worldRotationZ));
+        rectTransform.localScale = Vector3.one;
+
+        cardView.Init(card, cardSpriteData, faceUp);
+        return cardView;
     }
 
     public void UpdatePlayableState(int playerIndex, List<Card> playableCards, bool isMyTurn)
@@ -691,12 +1029,11 @@ public class CardDealAnimator : MonoBehaviour
 
     public void ReorderHand(int playerIndex, List<Card> sortedCards, bool isCatchingUp = false)
     {
+        if (isCatchingUp) BeginCatchUpVisualMode();
+
         if (isCatchingUp && _dynamicDeckVisual != null)
         {
-            LeanTween.cancel(_dynamicDeckVisual.gameObject);
-            Destroy(_dynamicDeckVisual.gameObject);
-            _dynamicDeckVisual = null;
-            _dealtCardsCounter = 0;
+            RemoveDynamicDeckVisual();
         }
         var hand = _handCards[playerIndex].Where(cv => cv != null && cv.gameObject != null && cv.Card != null).ToList();
 
@@ -736,6 +1073,7 @@ public class CardDealAnimator : MonoBehaviour
         foreach (var extraCard in hand.Where(c => c != null && c.gameObject != null))
         {
             LeanTween.cancel(extraCard.gameObject);
+            extraCard.gameObject.SetActive(false);
             Destroy(extraCard.gameObject);
         }
 

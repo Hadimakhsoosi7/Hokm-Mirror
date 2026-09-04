@@ -96,18 +96,23 @@ public class LoginManager : MonoBehaviour
 
     private IEnumerator ConnectionTimeoutRoutine()
     {
-        yield return new WaitForSeconds(timeoutDuration);
-
-        if (!TetraServer.IsConnected && isConnecting)
+        float remainingTime = Mathf.Max(10f, timeoutDuration);
+        while (isConnecting && remainingTime > 0f)
         {
-            Debug.LogError("<color=red>[LoginManager] Connection Timed Out!</color>");
+            remainingTime -= Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        if (isConnecting)
+        {
+            Debug.LogError("<color=red>[LoginManager] Connection/Login timed out!</color>");
             OnConnectionFailed();
         }
     }
 
     private void OnServerConnected()
     {
-        if (connectionTimeoutCoroutine != null) StopCoroutine(connectionTimeoutCoroutine);
+        if (!isConnecting) return;
 
         Debug.Log("<color=yellow>[LoginManager] Socket Connected. Waiting for Login...</color>");
         progressBar.value = 0.3f;
@@ -116,6 +121,12 @@ public class LoginManager : MonoBehaviour
     private void OnLoginSuccess()
     {
         isConnecting = false;
+        if (connectionTimeoutCoroutine != null)
+        {
+            StopCoroutine(connectionTimeoutCoroutine);
+            connectionTimeoutCoroutine = null;
+        }
+
         Debug.Log("<color=green>[LoginManager] Login Successful!</color>");
         progressBar.value = 0.7f;
 
@@ -240,7 +251,11 @@ public class LoginManager : MonoBehaviour
     private void OnConnectionFailed()
     {
         isConnecting = false;
-        if (connectionTimeoutCoroutine != null) StopCoroutine(connectionTimeoutCoroutine);
+        if (connectionTimeoutCoroutine != null)
+        {
+            StopCoroutine(connectionTimeoutCoroutine);
+            connectionTimeoutCoroutine = null;
+        }
 
         Debug.Log("<color=red>[LoginManager] Connection or Login Failed! Showing Retry Panel.</color>");
 
