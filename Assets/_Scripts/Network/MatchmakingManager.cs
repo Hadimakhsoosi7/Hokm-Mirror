@@ -17,8 +17,8 @@ public class MatchmakingManager : MonoBehaviour
     public static bool IsFriendlyMatch { get; private set; }
     public static GameModeConfig CurrentMode { get; private set; }
 
-    [Header("Available Game Modes")]
-    [SerializeField] private GameModeConfig[] gameModes;
+    [Header("Static Table UIs")]
+    [SerializeField] private TableUIItem[] staticTableUIItems;
 
     [Header("Matchmaking UI Panel (Regular)")]
     public GameObject matchmakingPanel;
@@ -46,12 +46,19 @@ public class MatchmakingManager : MonoBehaviour
 
     void Start()
     {
-        // ارسال پیام به لابی در صورتی که کاربر هاست است و تیک را تغییر می‌دهد
+        // کدهای اصلی شما برای مخفی کردن پنل و تنظیم دکمه کنسل
         if (matchmakingPanel != null)
             matchmakingPanel.SetActive(false);
 
         if (cancelButton != null)
             cancelButton.onClick.AddListener(CancelMatchmaking);
+
+        // دریافت اطلاعات تمام میزها از سرور در پس‌زمینه
+        TableConfigManager.FetchTablesConfig((success) =>
+        {
+            if (!success)
+                Debug.LogError("[Matchmaking] Failed to load table configs.");
+        });
     }
 
     void Update()
@@ -64,9 +71,6 @@ public class MatchmakingManager : MonoBehaviour
             timerText.text = Mathf.FloorToInt(matchTimer).ToString();
     }
 
-    // ==========================================
-    // بخش جدید: بازی دوستانه (ارتباط با کدهای سرور اختصاصی)
-    // ==========================================
     public void StartFriendlyMatchNetwork(string roomCode, int handsCount, bool isHost, Action<TetraServer.Lobby> uiCallback)
     {
         if (!TetraServer.IsConnected || isMatching) return;
@@ -106,17 +110,11 @@ public class MatchmakingManager : MonoBehaviour
     // ==========================================
     // بخش قبلی: میزهای عادی و پولی شما
     // ==========================================
-    public void StartMatchmaking(int gameModeIndex)
+    public void StartMatchmaking(GameModeConfig selectedConfig)
     {
-        if (gameModes == null || gameModeIndex >= gameModes.Length)
-        {
-            Debug.LogError("[Matchmaking] Invalid game mode index!");
-            return;
-        }
-
-        selectedMode = gameModes[gameModeIndex];
-
         if (!TetraServer.IsConnected || isMatching) return;
+
+        selectedMode = selectedConfig;
 
         if (selectedMode.entryType == CurrencyType.Coin)
         {
@@ -126,7 +124,6 @@ public class MatchmakingManager : MonoBehaviour
             }
             else
             {
-                // لاجیک کسر سکه شما ...
                 NotEnoughCurrencyManager.Instance.HandleCoinShortage(selectedMode.entryCost,
                     (requiredCash) => { CurrencyManager.ExchangeCashForCoin(requiredCash, StartActualMatch, (err) => Debug.LogError(err)); },
                     () => { if (FooterMenu.Instance != null) FooterMenu.Instance.OnShopClicked(); });

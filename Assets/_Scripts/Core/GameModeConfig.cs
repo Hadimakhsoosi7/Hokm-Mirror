@@ -7,6 +7,7 @@ public class GameModeConfig
     [Header("Visuals")]
     public Sprite tableBackgroundSprite;
 
+    public string titleFa;
     public string modeName = "Table_1";
     public int entryCost = 100;
     public int rewardAmount = 250;
