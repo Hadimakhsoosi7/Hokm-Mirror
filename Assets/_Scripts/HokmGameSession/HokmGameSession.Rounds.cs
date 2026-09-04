@@ -289,8 +289,6 @@ public partial class HokmGameSession
 
         deck = new Deck(roundSeed);
 
-        Debug.Log($"[DEAL-DEBUG] Round={currentHandInRound}, Seed={roundSeed}, Hakem=P{hakemIndex}, MyPlayerIndex={MyPlayerIndex}");
-
         InvokeGameEventSafely(
             OnPlayableCardsUpdated,
             nameof(OnPlayableCardsUpdated),
@@ -306,10 +304,6 @@ public partial class HokmGameSession
         var firstFive = deck.Deal(5);
         players[hakemIndex].AddCards(firstFive);
         players[hakemIndex].SortHand();
-
-        string cardStr = "";
-        foreach (var c in firstFive) cardStr += c.ToEmojiString() + " ";
-        Debug.Log($"[DEAL-DEBUG] Hakem(P{hakemIndex}) first 5: {cardStr}");
 
         bool hakemIsLocal = (hakemIndex == MyPlayerIndex);
         InvokeGameEventSafely(
@@ -345,10 +339,6 @@ public partial class HokmGameSession
             var cards = deck.Deal(5);
             players[pIdx].AddCards(cards);
 
-            string cardStr = "";
-            foreach (var c in cards) cardStr += c.ToEmojiString() + " ";
-            Debug.Log($"[DEAL-DEBUG] P{pIdx} batch-5: {cardStr}");
-
             bool isLocal = (pIdx == MyPlayerIndex);
             InvokeGameEventSafely(
                 OnDealBatch,
@@ -367,10 +357,6 @@ public partial class HokmGameSession
                 var cards = deck.Deal(4);
                 players[pIdx].AddCards(cards);
 
-                string cardStr = "";
-                foreach (var c in cards) cardStr += c.ToEmojiString() + " ";
-                //Debug.Log($"[DEAL-DEBUG] P{pIdx} batch-4 round{round}: {cardStr}");
-
                 bool isLocal = (pIdx == MyPlayerIndex);
                 InvokeGameEventSafely(
                     OnDealBatch,
@@ -381,13 +367,6 @@ public partial class HokmGameSession
 
                 yield return IEWait(cards.Count * 0.15f + 0.2f);
             }
-        }
-
-        for (int i = 0; i < PLAYER_COUNT; i++)
-        {
-            string handStr = "";
-            foreach (var c in players[i].Hand) handStr += c.ToEmojiString() + " ";
-            //Debug.Log($"[DEAL-DEBUG] Final hand P{i}: {handStr}");
         }
 
         for (int i = 0; i < PLAYER_COUNT; i++)
@@ -666,12 +645,12 @@ public partial class HokmGameSession
             {
                 if (cb.Success)
                 {
-                    Debug.Log($"[Reward] Processed Match Result: {cb.Value}");
+                    Debug.Log("[Reward] Match reward processed successfully.");
                     CurrencyManager.Refresh();
                 }
                 else
                 {
-                    Debug.LogError($"[Reward] Failed to claim match reward: {cb.Value}");
+                    Debug.LogError("[Reward] Failed to claim match reward.");
                 }
             }, requestData);
         }

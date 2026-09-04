@@ -171,7 +171,7 @@ public static class ProfileManager
                     }
                     else
                     {
-                        Debug.LogWarning($"[ProfileManager] Fetch Error: {responseData["error_message"].asString}");
+                        Debug.LogWarning("[ProfileManager] Failed to fetch profile.");
                         onComplete?.Invoke(null);
                     }
                 }

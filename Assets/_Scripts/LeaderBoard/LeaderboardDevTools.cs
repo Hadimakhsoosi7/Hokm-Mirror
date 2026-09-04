@@ -59,11 +59,6 @@ namespace Tetra
                             Debug.Log($"<color=green>SUCCESS:</color> {action} applied to {json["TargetLeaderboard"]}");
                         }
 
-                        // چاپ کردن لاگ‌های دیباگ سرور در کنسول
-                        if (json["ServerLogs"] != null)
-                        {
-                            Debug.Log($"<color=cyan>--- SERVER DEBUG LOGS ---</color>\n{json["ServerLogs"].ToString()}");
-                        }
                     }
                     else
                     {

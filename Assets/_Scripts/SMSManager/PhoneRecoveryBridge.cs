@@ -195,7 +195,7 @@ public class PhoneRecoveryBridge : MonoBehaviour
                     {
                         accountList.Sort();
                         AccountDetail firstAccountDetail = accountList.First();
-                        AppLog($"Old Account Found: {firstAccountDetail.nickName} | Trophies: {firstAccountDetail.trophy}", "#00FF00");
+                        AppLog("A recoverable account was found.", "#00FF00");
 
                         if (!_isLoginRecovery)
                         {
@@ -297,7 +297,7 @@ public class PhoneRecoveryBridge : MonoBehaviour
     private void OnBindAccount(string phoneNumber)
     {
         IsRecoveryActive = false;
-        AppLog($"OnBind Account :::::::::::::::::::::::::: {phoneNumber}");
+        AppLog("Account binding completed.");
         OnChangeBindStatus?.Invoke(true, phoneNumber);
     }
 
@@ -355,7 +355,7 @@ public class PhoneRecoveryBridge : MonoBehaviour
 
         if (request.result != UnityWebRequest.Result.Success)
         {
-            AppLog($"HTTP Error: {request.error} | URL: {url}", "red");
+            AppLog($"HTTP Error: {request.error}", "red");
             resultCallback?.Invoke(null); // برگرداندن null در صورت ارور برای باز شدن قفل‌ها
         }
         else
