@@ -5,20 +5,32 @@ public class TurnTimerUI : MonoBehaviour
 {
     [SerializeField] private Image[] playerFillImages;
 
+    [Header("Presentation Smoothing")]
+    [SerializeField, Min(1f)] private float fillSmoothingSpeed = 18f;
+    [SerializeField, Range(0.05f, 1f)] private float catchUpSnapThreshold = 0.2f;
+
     private TurnTimerManager _mgr;
     private float _totalDuration;
     private float _startRealtime;
     private bool _isRunning;
     private bool _subscribed;
     private int _currentPlayerIndex = -1;
+    private bool _hasVisualSample;
 
     void OnEnable()
     {
+        _isRunning = false;
+        _hasVisualSample = false;
         HideAll();
         TrySubscribe();
     }
 
-    void OnDisable() => Unsubscribe();
+    void OnDisable()
+    {
+        _isRunning = false;
+        _hasVisualSample = false;
+        Unsubscribe();
+    }
 
     void Update()
     {
@@ -43,7 +55,7 @@ public class TurnTimerUI : MonoBehaviour
             float remaining = Mathf.Max(0f, _totalDuration - elapsed);
 
             if (_currentPlayerIndex >= 0 && _currentPlayerIndex < 4)
-                UpdateDisplay(_currentPlayerIndex, remaining);
+                UpdateSmoothedDisplay(_currentPlayerIndex, remaining);
 
             if (remaining <= 0f)
             {
@@ -62,7 +74,8 @@ public class TurnTimerUI : MonoBehaviour
         if (playerFillImages != null && playerIndex >= 0 && playerIndex < playerFillImages.Length && playerFillImages[playerIndex] != null)
         {
             playerFillImages[playerIndex].gameObject.SetActive(true);
-            playerFillImages[playerIndex].fillAmount = 1f;
+            playerFillImages[playerIndex].fillAmount = GetAuthoritativeRatio();
+            _hasVisualSample = true;
         }
 
         if (_mgr != null && _mgr.IsRunning)
@@ -98,14 +111,16 @@ public class TurnTimerUI : MonoBehaviour
         _totalDuration = duration;
         _startRealtime = Time.realtimeSinceStartup;
         _isRunning = true;
+        _hasVisualSample = false;
 
         if (_currentPlayerIndex >= 0 && _currentPlayerIndex < 4)
-            UpdateDisplay(_currentPlayerIndex, duration);
+            UpdateDisplayImmediate(_currentPlayerIndex, duration);
     }
 
     private void OnStopped()
     {
         _isRunning = false;
+        _hasVisualSample = false;
         HideAll();
     }
 
@@ -119,13 +134,45 @@ public class TurnTimerUI : MonoBehaviour
         }
     }
 
-    private void UpdateDisplay(int playerIndex, float remaining)
+    private float GetAuthoritativeRatio()
     {
-        if (playerFillImages == null || playerIndex >= playerFillImages.Length) return;
+        if (_mgr == null || !_mgr.IsRunning || _mgr.TotalDuration <= 0f)
+            return 1f;
+
+        return Mathf.Clamp01(_mgr.Remaining / _mgr.TotalDuration);
+    }
+
+    private void UpdateDisplayImmediate(int playerIndex, float remaining)
+    {
+        if (playerFillImages == null || playerIndex < 0 || playerIndex >= playerFillImages.Length) return;
         if (playerFillImages[playerIndex] == null) return;
         if (_totalDuration <= 0f) return;
 
-        float ratio = remaining / _totalDuration;
-        playerFillImages[playerIndex].fillAmount = ratio;
+        playerFillImages[playerIndex].fillAmount = Mathf.Clamp01(remaining / _totalDuration);
+        _hasVisualSample = true;
+    }
+
+    private void UpdateSmoothedDisplay(int playerIndex, float remaining)
+    {
+        if (playerFillImages == null || playerIndex < 0 || playerIndex >= playerFillImages.Length) return;
+
+        Image fillImage = playerFillImages[playerIndex];
+        if (fillImage == null || _totalDuration <= 0f) return;
+
+        float targetRatio = Mathf.Clamp01(remaining / _totalDuration);
+        float difference = Mathf.Abs(fillImage.fillAmount - targetRatio);
+
+        // Catch-up can legitimately jump the authoritative clock. Large
+        // corrections must be exact immediately; ordinary 20 ms simulation
+        // steps are interpolated only in the presentation layer.
+        if (!_hasVisualSample || difference >= catchUpSnapThreshold)
+        {
+            fillImage.fillAmount = targetRatio;
+            _hasVisualSample = true;
+            return;
+        }
+
+        float blend = 1f - Mathf.Exp(-Mathf.Max(1f, fillSmoothingSpeed) * Time.unscaledDeltaTime);
+        fillImage.fillAmount = Mathf.Lerp(fillImage.fillAmount, targetRatio, blend);
     }
 }
