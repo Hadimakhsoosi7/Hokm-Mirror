@@ -26,7 +26,10 @@ public class UIAudioManager : MonoBehaviour
     [Range(0f, 1f)] public float musicVolume = 0.5f;
 
     private AudioSource sfxSource;
+    private AudioSource loopingSfxSource;
     private AudioSource musicSource;
+
+    private string requestedLoopSoundName;
 
     private bool isSfxOn = true;
     private bool isMusicOn = true;
@@ -44,6 +47,11 @@ public class UIAudioManager : MonoBehaviour
         sfxSource = gameObject.AddComponent<AudioSource>();
         sfxSource.playOnAwake = false;
         sfxSource.spatialBlend = 0f;
+
+        loopingSfxSource = gameObject.AddComponent<AudioSource>();
+        loopingSfxSource.playOnAwake = false;
+        loopingSfxSource.spatialBlend = 0f;
+        loopingSfxSource.loop = true;
 
         musicSource = gameObject.AddComponent<AudioSource>();
         musicSource.playOnAwake = false;
@@ -68,6 +76,7 @@ public class UIAudioManager : MonoBehaviour
         isMusicOn = musicState;
 
         UpdateMusicState();
+        UpdateLoopingSfxState();
     }
 
     private void UpdateMusicState()
@@ -119,5 +128,71 @@ public class UIAudioManager : MonoBehaviour
         {
             Debug.LogWarning($"[UIAudio] Sound '{soundName}' not found!");
         }
+    }
+
+    public void PlayLoopingSound(string soundName)
+    {
+        if (string.IsNullOrEmpty(soundName)) return;
+
+        requestedLoopSoundName = soundName;
+        UpdateLoopingSfxState();
+    }
+
+    public void StopLoopingSound(string soundName = null)
+    {
+        if (!string.IsNullOrEmpty(soundName) &&
+            !string.Equals(requestedLoopSoundName, soundName, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        requestedLoopSoundName = null;
+
+        if (loopingSfxSource == null) return;
+
+        loopingSfxSource.Stop();
+        loopingSfxSource.clip = null;
+    }
+
+    private void UpdateLoopingSfxState()
+    {
+        if (loopingSfxSource == null) return;
+
+        if (!isSfxOn || string.IsNullOrEmpty(requestedLoopSoundName))
+        {
+            loopingSfxSource.Stop();
+            loopingSfxSource.clip = null;
+            return;
+        }
+
+        UISound sound = Array.Find(
+            sounds,
+            candidate => candidate.name == requestedLoopSoundName);
+
+        if (sound == null || sound.clip == null)
+        {
+            Debug.LogWarning($"[UIAudio] Looping sound '{requestedLoopSoundName}' not found!");
+            loopingSfxSource.Stop();
+            loopingSfxSource.clip = null;
+            return;
+        }
+
+        if (loopingSfxSource.isPlaying && loopingSfxSource.clip == sound.clip)
+        {
+            loopingSfxSource.volume = sound.volume;
+            return;
+        }
+
+        float finalPitch = sound.basePitch;
+        if (sound.randomizePitch)
+        {
+            finalPitch += UnityEngine.Random.Range(-sound.pitchVariation, sound.pitchVariation);
+        }
+
+        loopingSfxSource.Stop();
+        loopingSfxSource.clip = sound.clip;
+        loopingSfxSource.volume = sound.volume;
+        loopingSfxSource.pitch = finalPitch;
+        loopingSfxSource.Play();
     }
 }

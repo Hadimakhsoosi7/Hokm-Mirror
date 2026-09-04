@@ -75,6 +75,15 @@ public class CardDealAnimator : MonoBehaviour
         {
             BeginCatchUpVisualMode();
         }
+        else if (_dynamicDeckVisual != null &&
+                 (_session.CurrentPhase == GamePhase.Playing ||
+                  _session.CurrentPhase == GamePhase.RoundOver ||
+                  _session.CurrentPhase == GamePhase.MatchOver))
+        {
+            // Safety net for a presentation that began before/during catch-up.
+            // Once dealing has authoritatively ended, no deck-back may remain.
+            RemoveDynamicDeckVisual();
+        }
     }
 
     private void OnDisable()
@@ -100,6 +109,7 @@ public class CardDealAnimator : MonoBehaviour
         if (_session != null)
         {
             _session.OnCatchupCompletedEvent += HandleCatchUpCompleted;
+            _session.OnDealAllDone += HandleDealAllDone;
             _localPlayerIndex = _session.MyPlayerIndex;
         }
     }
@@ -109,6 +119,7 @@ public class CardDealAnimator : MonoBehaviour
         if (_session != null)
         {
             _session.OnCatchupCompletedEvent -= HandleCatchUpCompleted;
+            _session.OnDealAllDone -= HandleDealAllDone;
         }
 
         _session = null;
@@ -128,6 +139,14 @@ public class CardDealAnimator : MonoBehaviour
     {
         _catchUpVisualMode = false;
         RebuildFromAuthoritativeState();
+    }
+
+    private void HandleDealAllDone()
+    {
+        // The old 52-card presentation counter is intentionally not the source
+        // of truth here. Catch-up may rebuild the first five cards and leave
+        // only 47 animated cards, so that counter can never reach 52.
+        RemoveDynamicDeckVisual();
     }
 
     private void InvalidatePendingPresentation()

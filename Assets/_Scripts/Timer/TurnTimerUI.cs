@@ -6,16 +6,15 @@ public class TurnTimerUI : MonoBehaviour
     [SerializeField] private Image[] playerFillImages;
 
     [Header("Presentation Smoothing")]
-    [SerializeField, Min(1f)] private float fillSmoothingSpeed = 18f;
-    [SerializeField, Range(0.05f, 1f)] private float catchUpSnapThreshold = 0.2f;
+    [SerializeField, Min(0.05f)] private float authoritativeSnapThresholdSeconds = 0.35f;
 
     private TurnTimerManager _mgr;
     private float _totalDuration;
-    private float _startRealtime;
     private bool _isRunning;
     private bool _subscribed;
     private int _currentPlayerIndex = -1;
     private bool _hasVisualSample;
+    private float _visualRemaining;
 
     void OnEnable()
     {
@@ -45,14 +44,15 @@ public class TurnTimerUI : MonoBehaviour
         if (!_isRunning && _mgr.IsRunning)
         {
             _totalDuration = _mgr.TotalDuration;
-            _startRealtime = Time.realtimeSinceStartup - (_totalDuration - _mgr.Remaining);
             _isRunning = true;
         }
 
         if (_isRunning)
         {
-            float elapsed = Time.realtimeSinceStartup - _startRealtime;
-            float remaining = Mathf.Max(0f, _totalDuration - elapsed);
+            // HOKM-009: display the deterministic timer instead of running a
+            // second gameplay clock. The UI extrapolates only between
+            // deterministic samples so the fill moves every rendered frame.
+            float remaining = _mgr.Remaining;
 
             if (_currentPlayerIndex >= 0 && _currentPlayerIndex < 4)
                 UpdateSmoothedDisplay(_currentPlayerIndex, remaining);
@@ -75,13 +75,13 @@ public class TurnTimerUI : MonoBehaviour
         {
             playerFillImages[playerIndex].gameObject.SetActive(true);
             playerFillImages[playerIndex].fillAmount = GetAuthoritativeRatio();
+            _visualRemaining = _mgr != null ? _mgr.Remaining : _totalDuration;
             _hasVisualSample = true;
         }
 
         if (_mgr != null && _mgr.IsRunning)
         {
             _totalDuration = _mgr.TotalDuration;
-            _startRealtime = Time.realtimeSinceStartup - (_totalDuration - _mgr.Remaining);
             _isRunning = true;
         }
     }
@@ -109,7 +109,6 @@ public class TurnTimerUI : MonoBehaviour
     private void OnStarted(TimerType type, float duration)
     {
         _totalDuration = duration;
-        _startRealtime = Time.realtimeSinceStartup;
         _isRunning = true;
         _hasVisualSample = false;
 
@@ -149,6 +148,7 @@ public class TurnTimerUI : MonoBehaviour
         if (_totalDuration <= 0f) return;
 
         playerFillImages[playerIndex].fillAmount = Mathf.Clamp01(remaining / _totalDuration);
+        _visualRemaining = Mathf.Max(0f, remaining);
         _hasVisualSample = true;
     }
 
@@ -159,20 +159,32 @@ public class TurnTimerUI : MonoBehaviour
         Image fillImage = playerFillImages[playerIndex];
         if (fillImage == null || _totalDuration <= 0f) return;
 
-        float targetRatio = Mathf.Clamp01(remaining / _totalDuration);
-        float difference = Mathf.Abs(fillImage.fillAmount - targetRatio);
-
-        // Catch-up can legitimately jump the authoritative clock. Large
-        // corrections must be exact immediately; ordinary 20 ms simulation
-        // steps are interpolated only in the presentation layer.
-        if (!_hasVisualSample || difference >= catchUpSnapThreshold)
+        if (!_hasVisualSample)
         {
-            fillImage.fillAmount = targetRatio;
+            _visualRemaining = Mathf.Max(0f, remaining);
             _hasVisualSample = true;
-            return;
+        }
+        else
+        {
+            // Remaining is deterministic and therefore advances in simulation
+            // ticks. Continue the visual countdown between those samples.
+            float predictedRemaining = Mathf.Max(
+                0f,
+                _visualRemaining - Time.unscaledDeltaTime);
+
+            // If authoritative time has moved clearly ahead, catch up downward.
+            // Never snap upward: the fill must not refill within the same turn.
+            if (predictedRemaining - remaining >=
+                Mathf.Max(0.05f, authoritativeSnapThresholdSeconds))
+            {
+                _visualRemaining = Mathf.Max(0f, remaining);
+            }
+            else
+            {
+                _visualRemaining = predictedRemaining;
+            }
         }
 
-        float blend = 1f - Mathf.Exp(-Mathf.Max(1f, fillSmoothingSpeed) * Time.unscaledDeltaTime);
-        fillImage.fillAmount = Mathf.Lerp(fillImage.fillAmount, targetRatio, blend);
+        fillImage.fillAmount = Mathf.Clamp01(_visualRemaining / _totalDuration);
     }
 }

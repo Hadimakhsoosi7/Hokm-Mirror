@@ -12,6 +12,8 @@ using System;
 
 public class MatchmakingManager : MonoBehaviour
 {
+    private const string MatchmakingLoopSoundName = "MatchmakingLoop";
+
     public static bool IsFriendlyMatch { get; private set; }
     public static GameModeConfig CurrentMode { get; private set; }
 
@@ -142,15 +144,23 @@ public class MatchmakingManager : MonoBehaviour
         isMatching = true;
         IsFriendlyMatch = false;
         matchmakingPanel.SetActive(true);
+        StartMatchmakingLoopSound();
         UpdateUISlots(0);
         matchTimer = 0f;
         timerStarted = true;
         CurrentMode = selectedMode;
-        HokmMatchConfig.I.ApplyRules(selectedMode.modeName, selectedMode.handsPerRound, true);
+
+        int winsNeeded = selectedMode.handsPerRound;
+        if (HokmMatchConfig.TryGetWinsNeededForMode(selectedMode.modeName, out int configuredWins))
+        {
+            winsNeeded = configuredWins;
+        }
+
+        HokmMatchConfig.I.ApplyRules(selectedMode.modeName, winsNeeded, true);
 
         FlexData inputFlexData = new FlexData();
         inputFlexData["ModeName"].asString = selectedMode.modeName;
-        inputFlexData["WinsNeeded"].asInt = selectedMode.handsPerRound;
+        inputFlexData["WinsNeeded"].asInt = winsNeeded;
 
         string matchKey = "main";
         if (selectedMode.modeName == "Table_3") matchKey = "match_table_3";
@@ -388,6 +398,7 @@ public class MatchmakingManager : MonoBehaviour
 
         CleanupLobby();
         isMatching = false;
+        StopMatchmakingLoopSound();
         SceneManager.LoadScene("GameScene - Copy");
     }
 
@@ -407,6 +418,7 @@ public class MatchmakingManager : MonoBehaviour
 
     private void ResetMatchmaking()
     {
+        StopMatchmakingLoopSound();
         isMatching = false;
         IsFriendlyMatch = false;
         timerStarted = false;
@@ -475,6 +487,17 @@ public class MatchmakingManager : MonoBehaviour
 
     private void OnDestroy()
     {
+        StopMatchmakingLoopSound();
         CleanupLobby();
+    }
+
+    private void StartMatchmakingLoopSound()
+    {
+        UIAudioManager.Instance?.PlayLoopingSound(MatchmakingLoopSoundName);
+    }
+
+    private void StopMatchmakingLoopSound()
+    {
+        UIAudioManager.Instance?.StopLoopingSound(MatchmakingLoopSoundName);
     }
 }
