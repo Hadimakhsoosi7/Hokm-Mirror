@@ -245,6 +245,11 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
 
         if (isBot != null) isBot[playerIndex] = isSuspended;
 
+        if (!isSuspended)
+        {
+            ResetConsecutiveMissedTurnsForPlayer(playerIndex);
+        }
+
         if (playerIndex == MyPlayerIndex)
         {
             InvokeGameEventSafely(
@@ -324,7 +329,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     {
         if (!hasSessionStarted || MyPlayerIndex == -1) return;
 
-        localMissedTurnsCount = 0; 
+        ResetConsecutiveMissedTurnsForPlayer(MyPlayerIndex);
         SendSuspendState(false);
     }
 

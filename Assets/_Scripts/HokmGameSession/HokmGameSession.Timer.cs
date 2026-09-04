@@ -12,6 +12,8 @@ public partial class HokmGameSession
     private int activeGameplayTimerContextId;
     private int activeGameplayTimerPlayerIndex = -1;
     private TimerType activeGameplayTimerType;
+    private int[] consecutiveMissedTurnCounts;
+    private bool[] timedOutActionPending;
 
     private sealed class BoundTurnTimerCallback : ITimerCallback
     {
@@ -65,6 +67,9 @@ public partial class HokmGameSession
         activeGameplayTimerContextId = 0;
         activeGameplayTimerPlayerIndex = -1;
         activeGameplayTimerType = default(TimerType);
+        consecutiveMissedTurnCounts = new int[PLAYER_COUNT];
+        timedOutActionPending = new bool[PLAYER_COUNT];
+        localMissedTurnsCount = 0;
     }
 
     private int NextGameplayTimerContextId()
@@ -174,46 +179,50 @@ public partial class HokmGameSession
         if (currentPhase != GamePhase.Playing) return;
         if (currentTurnIndex != afkPlayer || currentTurnToken != timeoutTurnToken) return;
 
+        int missedTurnCount = RegisterTimedOutAction(afkPlayer);
+
         if (MyPlayerIndex == afkPlayer)
         {
             if (HandlePendingLocalCardAtTurnTimeout())
             {
                 Debug.LogWarning(
                     "[HOKM-006][Timer] Turn expired while the played card echo was pending; " +
-                    "the exact same card was retried and no second card was selected.");
+                    $"the exact same card was retried. Missed={missedTurnCount}/" +
+                    $"{Mathf.Max(1, maxMissedTurnsBeforeAfk)}.");
                 return;
             }
 
-            localMissedTurnsCount++;
-
-            if (localMissedTurnsCount >= maxMissedTurnsBeforeAfk)
+            if (missedTurnCount >= Mathf.Max(1, maxMissedTurnsBeforeAfk))
             {
                 CardInteraction.CanAllCardsInteract = false;
-                Debug.Log($"[Timer] Local Player timed out {localMissedTurnsCount} times. Suspending!");
+                Debug.Log($"[Timer] Local Player timed out {missedTurnCount} consecutive times. Suspending!");
                 SendSuspendState(true);
             }
             else
             {
-                Debug.Log($"[Timer] Local Player missed turn ({localMissedTurnsCount}/{maxMissedTurnsBeforeAfk}). Auto-playing.");
+                Debug.Log($"[Timer] Local Player missed turn ({missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}). Auto-playing without AFK suspend.");
 
                 var playable = players[MyPlayerIndex].GetPlayableCards(currentTrick.LeadSuit);
                 if (playable.Count > 0)
                 {
-                    Card randomCard = playable[Random.Range(0, playable.Count)];
+                    // Use the same deterministic fallback as the proxy client.
+                    // If the owner's packet is delayed, both paths now propose
+                    // the exact same action instead of racing different cards.
+                    Card fallbackCard = playable[0];
                     // Auto-play is still a local predicted action. Track it through
                     // the same echo/retry/rollback path as a manually selected card
                     // so a lost deterministic echo cannot leave input locked.
-                    BeginPendingLocalCardAction(randomCard.Id);
+                    BeginPendingLocalCardAction(fallbackCard.Id);
 
                     bool isOverCutLocal = false;
                     if (currentTrick.LeadSuit.HasValue && currentTrick.LeadSuit.Value != trumpSuit)
                     {
-                        if (randomCard.Suit == trumpSuit)
+                        if (fallbackCard.Suit == trumpSuit)
                         {
                             Card currentWinningCard = currentTrick.GetCurrentWinningCard();
                             if (currentWinningCard != null && currentWinningCard.Suit != trumpSuit)
                                 isOverCutLocal = true;
-                            else if (currentWinningCard != null && currentWinningCard.Suit == trumpSuit && randomCard.Rank > currentWinningCard.Rank)
+                            else if (currentWinningCard != null && currentWinningCard.Suit == trumpSuit && fallbackCard.Rank > currentWinningCard.Rank)
                                 isOverCutLocal = true;
                         }
                     }
@@ -238,13 +247,13 @@ public partial class HokmGameSession
 
                         FindObjectOfType<CardDealAnimator>()?.PlayRemoteCard(
                             MyPlayerIndex,
-                            randomCard,
+                            fallbackCard,
                             false,
                             localCutLevel,
                             false);
                     }, "TimedOutCardPrediction");
 
-                    NetCall("Net_PlayCard", MyPlayerIndex, randomCard.Id);
+                    NetCall("Net_PlayCard", MyPlayerIndex, fallbackCard.Id);
                 }
             }
             return;
@@ -254,7 +263,8 @@ public partial class HokmGameSession
             TimerType.PlayingCard,
             afkPlayer,
             timeoutContextId,
-            timeoutTurnToken);
+            timeoutTurnToken,
+            missedTurnCount);
     }
 
     private void HandleTrumpTimeout(int afkPlayer, int timeoutContextId)
@@ -263,20 +273,20 @@ public partial class HokmGameSession
         if (currentPhase != GamePhase.ChoosingTrump) return;
         if (hakemIndex != afkPlayer) return;
 
+        int missedTurnCount = RegisterTimedOutAction(afkPlayer);
+
         if (MyPlayerIndex == afkPlayer)
         {
-            localMissedTurnsCount++;
-
-            if (localMissedTurnsCount >= maxMissedTurnsBeforeAfk)
+            if (missedTurnCount >= Mathf.Max(1, maxMissedTurnsBeforeAfk))
             {
-                Debug.Log($"[Timer] Local Hakem timed out {localMissedTurnsCount} times. Suspending!");
+                Debug.Log($"[Timer] Local Hakem timed out {missedTurnCount} consecutive times. Suspending!");
                 SendSuspendState(true);
             }
             else
             {
-                Debug.Log($"[Timer] Local Hakem missed turn ({localMissedTurnsCount}/{maxMissedTurnsBeforeAfk}). Auto-choosing.");
-                int randomSuit = Random.Range(0, 4);
-                NetCall("Net_ChooseTrump", randomSuit);
+                Debug.Log($"[Timer] Local Hakem missed turn ({missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}). Auto-choosing without AFK suspend.");
+                int fallbackSuit = GetDeterministicFallbackTrump(afkPlayer);
+                NetCall("Net_ChooseTrump", fallbackSuit);
             }
             return;
         }
@@ -285,14 +295,16 @@ public partial class HokmGameSession
             TimerType.ChoosingTrump,
             afkPlayer,
             timeoutContextId,
-            currentTurnToken);
+            currentTurnToken,
+            missedTurnCount);
     }
 
     private void ScheduleRemoteTimeoutTakeover(
         TimerType timerType,
         int afkPlayerIndex,
         int timeoutContextId,
-        int timeoutTurnToken)
+        int timeoutTurnToken,
+        int missedTurnCount)
     {
         if (!AmIProxyForPlayer(afkPlayerIndex)) return;
 
@@ -300,14 +312,16 @@ public partial class HokmGameSession
             timerType,
             afkPlayerIndex,
             timeoutContextId,
-            timeoutTurnToken));
+            timeoutTurnToken,
+            missedTurnCount));
     }
 
     private IEnumerator IE_TryRemoteTimeoutTakeover(
         TimerType timerType,
         int afkPlayerIndex,
         int timeoutContextId,
-        int timeoutTurnToken)
+        int timeoutTurnToken,
+        int missedTurnCount)
     {
         // The owner and proxy receive expiry at nearly the same time. Give the
         // owner's auto-play/retry packet enough time to arrive before enabling
@@ -326,6 +340,7 @@ public partial class HokmGameSession
         if (gameplayTimerContextSequence != timeoutContextId) yield break;
         if (IsBot(afkPlayerIndex)) yield break;
         if (hasGivenUp != null && hasGivenUp[afkPlayerIndex]) yield break;
+        if (!IsSameMissedTurnCount(afkPlayerIndex, missedTurnCount)) yield break;
 
         bool sameTimedOutState = timerType == TimerType.PlayingCard
             ? currentPhase == GamePhase.Playing &&
@@ -337,10 +352,167 @@ public partial class HokmGameSession
 
         if (!sameTimedOutState || !AmIProxyForPlayer(afkPlayerIndex)) yield break;
 
-        Debug.LogWarning(
-            $"[HOKM-003][AFK] Player {afkPlayerIndex} did not recover after " +
-            $"{remoteTimeoutTakeoverDelay:F1}s; proxy bot takeover requested.");
-        NetCall("Net_PlayerSuspended", afkPlayerIndex, true);
+        int afkThreshold = Mathf.Max(1, maxMissedTurnsBeforeAfk);
+        if (missedTurnCount >= afkThreshold)
+        {
+            Debug.LogWarning(
+                $"[HOKM-003][AFK] Player {afkPlayerIndex} missed " +
+                $"{missedTurnCount} consecutive turns; proxy bot takeover requested.");
+            NetCall("Net_PlayerSuspended", afkPlayerIndex, true);
+            yield break;
+        }
+
+        // On misses one and two, keep the match moving without marking the
+        // human as suspended. The AFK overlay is therefore reserved for the
+        // configured consecutive-miss threshold.
+        TryProxyResolveTimedOutAction(timerType, afkPlayerIndex, missedTurnCount);
+    }
+
+    private int RegisterTimedOutAction(int playerIndex)
+    {
+        EnsureMissedTurnTracking();
+        if (playerIndex < 0 || playerIndex >= PLAYER_COUNT) return 0;
+
+        if (!timedOutActionPending[playerIndex])
+        {
+            consecutiveMissedTurnCounts[playerIndex]++;
+            timedOutActionPending[playerIndex] = true;
+        }
+
+        if (playerIndex == MyPlayerIndex)
+        {
+            localMissedTurnsCount = consecutiveMissedTurnCounts[playerIndex];
+        }
+
+        return consecutiveMissedTurnCounts[playerIndex];
+    }
+
+    private void RecordAcceptedTurnAction(int playerIndex)
+    {
+        EnsureMissedTurnTracking();
+        if (playerIndex < 0 || playerIndex >= PLAYER_COUNT) return;
+
+        if (timedOutActionPending[playerIndex])
+        {
+            // This action resolves a turn whose deadline already expired. Keep
+            // the miss count, but allow the next timely turn to reset it.
+            timedOutActionPending[playerIndex] = false;
+        }
+        else if (!IsBot(playerIndex))
+        {
+            consecutiveMissedTurnCounts[playerIndex] = 0;
+        }
+
+        if (playerIndex == MyPlayerIndex)
+        {
+            localMissedTurnsCount = consecutiveMissedTurnCounts[playerIndex];
+        }
+    }
+
+    private void ResetConsecutiveMissedTurnsForPlayer(int playerIndex)
+    {
+        EnsureMissedTurnTracking();
+        if (playerIndex < 0 || playerIndex >= PLAYER_COUNT) return;
+
+        consecutiveMissedTurnCounts[playerIndex] = 0;
+        timedOutActionPending[playerIndex] = false;
+
+        if (playerIndex == MyPlayerIndex)
+        {
+            localMissedTurnsCount = 0;
+        }
+    }
+
+    private bool IsSameMissedTurnCount(int playerIndex, int expectedCount)
+    {
+        EnsureMissedTurnTracking();
+        return playerIndex >= 0 &&
+               playerIndex < PLAYER_COUNT &&
+               consecutiveMissedTurnCounts[playerIndex] == expectedCount &&
+               timedOutActionPending[playerIndex];
+    }
+
+    private void EnsureMissedTurnTracking()
+    {
+        if (consecutiveMissedTurnCounts == null ||
+            consecutiveMissedTurnCounts.Length != PLAYER_COUNT)
+        {
+            consecutiveMissedTurnCounts = new int[PLAYER_COUNT];
+        }
+
+        if (timedOutActionPending == null ||
+            timedOutActionPending.Length != PLAYER_COUNT)
+        {
+            timedOutActionPending = new bool[PLAYER_COUNT];
+        }
+    }
+
+    private void TryProxyResolveTimedOutAction(
+        TimerType timerType,
+        int playerIndex,
+        int missedTurnCount)
+    {
+        try
+        {
+            if (timerType == TimerType.PlayingCard)
+            {
+                List<Card> playable = GetPlayableCardsForPlayer(playerIndex);
+                if (playable.Count == 0) return;
+
+                Card fallbackCard = playable[0];
+                Debug.LogWarning(
+                    $"[HOKM-003][AFK] Proxy auto-playing for P{playerIndex} " +
+                    $"without suspend. Missed={missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}, " +
+                    $"Card={fallbackCard.Id}.");
+                NetCall("Net_PlayCard", playerIndex, fallbackCard.Id);
+                return;
+            }
+
+            if (timerType == TimerType.ChoosingTrump)
+            {
+                int fallbackSuit = GetDeterministicFallbackTrump(playerIndex);
+                Debug.LogWarning(
+                    $"[HOKM-003][AFK] Proxy choosing trump for P{playerIndex} " +
+                    $"without suspend. Missed={missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}, " +
+                    $"Suit={fallbackSuit}.");
+                NetCall("Net_ChooseTrump", fallbackSuit);
+            }
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogError(
+                $"[HOKM-003][AFK] Proxy fallback failed for P{playerIndex}.");
+            Debug.LogException(exception);
+        }
+    }
+
+    private int GetDeterministicFallbackTrump(int playerIndex)
+    {
+        if (players == null || playerIndex < 0 || playerIndex >= players.Length)
+        {
+            return 0;
+        }
+
+        int[] suitCounts = new int[4];
+        foreach (Card card in players[playerIndex].Hand)
+        {
+            int suitIndex = (int)card.Suit;
+            if (suitIndex >= 0 && suitIndex < suitCounts.Length)
+            {
+                suitCounts[suitIndex]++;
+            }
+        }
+
+        int bestSuit = 0;
+        for (int i = 1; i < suitCounts.Length; i++)
+        {
+            if (suitCounts[i] > suitCounts[bestSuit])
+            {
+                bestSuit = i;
+            }
+        }
+
+        return bestSuit;
     }
 
     private bool AmIProxyForPlayer(int afkPlayerIndex)
