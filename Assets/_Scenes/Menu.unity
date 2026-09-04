@@ -424,6 +424,7 @@ GameObject:
   - component: {fileID: 4277968}
   - component: {fileID: 4277970}
   - component: {fileID: 4277971}
+  - component: {fileID: 4277972}
   m_Layer: 5
   m_Name: HokmBazButton
   m_TagString: Untagged
@@ -541,19 +542,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 4277968}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 1013617988}
-        m_TargetAssemblyTypeName: MatchmakingManager, Assembly-CSharp
-        m_MethodName: StartMatchmaking
-        m_Mode: 3
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 4
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
 --- !u!114 &4277971
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -568,6 +557,27 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 1
   m_AspectRatio: 3.1139195
+--- !u!114 &4277972
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4277966}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 037d24ab95625d84a803172d653dd779, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TableUIItem
+  tableIndex: 4
+  matchManager: {fileID: 1013617988}
+  titleText: {fileID: 263472311}
+  handsCountText: {fileID: 1657651113}
+  trophyText: {fileID: 1052782385}
+  xpText: {fileID: 858933703}
+  rewardText: {fileID: 84416849}
+  entryCostText: {fileID: 1200438061}
+  playButton: {fileID: 4277970}
 --- !u!1 &5975809
 GameObject:
   m_ObjectHideFlags: 0
@@ -5659,6 +5669,7 @@ GameObject:
   - component: {fileID: 75639378}
   - component: {fileID: 75639377}
   - component: {fileID: 75639379}
+  - component: {fileID: 75639381}
   - component: {fileID: 75639380}
   m_Layer: 5
   m_Name: PishraftehButton
@@ -5777,19 +5788,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 75639377}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 1013617988}
-        m_TargetAssemblyTypeName: MatchmakingManager, Assembly-CSharp
-        m_MethodName: StartMatchmaking
-        m_Mode: 3
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 1
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
 --- !u!114 &75639380
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5804,6 +5803,27 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 1
   m_AspectRatio: 3.0822642
+--- !u!114 &75639381
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 75639375}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 037d24ab95625d84a803172d653dd779, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TableUIItem
+  tableIndex: 1
+  matchManager: {fileID: 1013617988}
+  titleText: {fileID: 1934687805}
+  handsCountText: {fileID: 163427071}
+  trophyText: {fileID: 1376478425}
+  xpText: {fileID: 2024055470}
+  rewardText: {fileID: 1522959838}
+  entryCostText: {fileID: 1658060979}
+  playButton: {fileID: 75639379}
 --- !u!1 &77139348
 GameObject:
   m_ObjectHideFlags: 0
@@ -21703,6 +21723,7 @@ GameObject:
   - component: {fileID: 431320462}
   - component: {fileID: 431320461}
   - component: {fileID: 431320463}
+  - component: {fileID: 431320465}
   - component: {fileID: 431320464}
   m_Layer: 5
   m_Name: MobtadiButton
@@ -21821,19 +21842,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 431320461}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 1013617988}
-        m_TargetAssemblyTypeName: MatchmakingManager, Assembly-CSharp
-        m_MethodName: StartMatchmaking
-        m_Mode: 3
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
 --- !u!114 &431320464
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -21848,6 +21857,27 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 1
   m_AspectRatio: 3.1039462
+--- !u!114 &431320465
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 431320459}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 037d24ab95625d84a803172d653dd779, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TableUIItem
+  tableIndex: 0
+  matchManager: {fileID: 1013617988}
+  titleText: {fileID: 1885028172}
+  handsCountText: {fileID: 1317463582}
+  trophyText: {fileID: 2747396}
+  xpText: {fileID: 995054208}
+  rewardText: {fileID: 959492166}
+  entryCostText: {fileID: 1697625853}
+  playButton: {fileID: 431320463}
 --- !u!1 &433764620
 GameObject:
   m_ObjectHideFlags: 0
@@ -50499,72 +50529,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8aa1c61c0f96ec345abb324106372e8c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MenuManager
-  gameModes:
-  - tableBackgroundSprite: {fileID: 21300000, guid: 593bf942b11a3fc429a447b594ac054d, type: 3}
-    modeName: Table_1_v2
-    entryCost: 100
-    rewardAmount: 250
-    entryType: 0
-    rewardType: 0
-    handsPerRound: 1
-    xpReward: 15
-    winTrophy: 50
-    loseTrophyPenalty: 25
-    easyBotCount: 0
-    mediumBotCount: 0
-    hardBotCount: 3
-  - tableBackgroundSprite: {fileID: 21300000, guid: b499319c7763811458290ec5f30760dc, type: 3}
-    modeName: Table_2_v2
-    entryCost: 1000
-    rewardAmount: 2000
-    entryType: 0
-    rewardType: 0
-    handsPerRound: 3
-    xpReward: 25
-    winTrophy: 100
-    loseTrophyPenalty: 50
-    easyBotCount: 0
-    mediumBotCount: 0
-    hardBotCount: 3
-  - tableBackgroundSprite: {fileID: 21300000, guid: 9c9f2f933fd5cfb43ba1edb5e8143b1c, type: 3}
-    modeName: Table_2
-    entryCost: 2500
-    rewardAmount: 5000
-    entryType: 0
-    rewardType: 0
-    handsPerRound: 3
-    xpReward: 30
-    winTrophy: 150
-    loseTrophyPenalty: 80
-    easyBotCount: 0
-    mediumBotCount: 0
-    hardBotCount: 3
-  - tableBackgroundSprite: {fileID: 21300000, guid: c7790d4e0187daf4eb04ba20a5a369c1, type: 3}
-    modeName: Table_3
-    entryCost: 2500
-    rewardAmount: 5000
-    entryType: 0
-    rewardType: 0
-    handsPerRound: 5
-    xpReward: 30
-    winTrophy: 150
-    loseTrophyPenalty: 100
-    easyBotCount: 0
-    mediumBotCount: 0
-    hardBotCount: 3
-  - tableBackgroundSprite: {fileID: 21300000, guid: 0238b9323f90ed3429888a4d9b2c7257, type: 3}
-    modeName: Table_4
-    entryCost: 20000
-    rewardAmount: 30000
-    entryType: 0
-    rewardType: 0
-    handsPerRound: 7
-    xpReward: 35
-    winTrophy: 200
-    loseTrophyPenalty: 150
-    easyBotCount: 0
-    mediumBotCount: 0
-    hardBotCount: 3
+  staticTableUIItems:
+  - {fileID: 431320465}
+  - {fileID: 75639381}
+  - {fileID: 1235293845}
+  - {fileID: 1493039410}
+  - {fileID: 4277972}
   matchmakingPanel: {fileID: 1816165181}
   timerText: {fileID: 2083339988}
   playerAvatarRoulettes:
@@ -61646,6 +61616,7 @@ GameObject:
   - component: {fileID: 1235293843}
   - component: {fileID: 1235293842}
   - component: {fileID: 1235293841}
+  - component: {fileID: 1235293845}
   m_Layer: 5
   m_Name: RegabatiButton
   m_TagString: Untagged
@@ -61739,19 +61710,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1235293843}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 1013617988}
-        m_TargetAssemblyTypeName: MatchmakingManager, Assembly-CSharp
-        m_MethodName: StartMatchmaking
-        m_Mode: 3
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 2
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
 --- !u!114 &1235293843
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -61790,6 +61749,27 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1235293839}
   m_CullTransparentMesh: 1
+--- !u!114 &1235293845
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1235293839}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 037d24ab95625d84a803172d653dd779, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TableUIItem
+  tableIndex: 2
+  matchManager: {fileID: 1013617988}
+  titleText: {fileID: 1078555791}
+  handsCountText: {fileID: 1009986658}
+  trophyText: {fileID: 601803040}
+  xpText: {fileID: 1028397205}
+  rewardText: {fileID: 729384433}
+  entryCostText: {fileID: 1544299743}
+  playButton: {fileID: 1235293842}
 --- !u!1 &1236906547
 GameObject:
   m_ObjectHideFlags: 0
@@ -72311,7 +72291,7 @@ RectTransform:
   m_AnchorMin: {x: 0.3561683, y: 0.061768178}
   m_AnchorMax: {x: 0.64384097, y: 0.10828798}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0.0861246, y: 0}
+  m_SizeDelta: {x: -17.238253, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1449001745
 MonoBehaviour:
@@ -74703,6 +74683,7 @@ GameObject:
   - component: {fileID: 1493039406}
   - component: {fileID: 1493039408}
   - component: {fileID: 1493039409}
+  - component: {fileID: 1493039410}
   m_Layer: 5
   m_Name: HerfeyiButton
   m_TagString: Untagged
@@ -74820,19 +74801,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1493039406}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 1013617988}
-        m_TargetAssemblyTypeName: MatchmakingManager, Assembly-CSharp
-        m_MethodName: StartMatchmaking
-        m_Mode: 3
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 3
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
 --- !u!114 &1493039409
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -74847,6 +74816,27 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 1
   m_AspectRatio: 3.0280118
+--- !u!114 &1493039410
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1493039404}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 037d24ab95625d84a803172d653dd779, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TableUIItem
+  tableIndex: 3
+  matchManager: {fileID: 1013617988}
+  titleText: {fileID: 1328024158}
+  handsCountText: {fileID: 921254960}
+  trophyText: {fileID: 1504767017}
+  xpText: {fileID: 393967006}
+  rewardText: {fileID: 433764622}
+  entryCostText: {fileID: 1619381029}
+  playButton: {fileID: 1493039408}
 --- !u!1 &1494786544
 GameObject:
   m_ObjectHideFlags: 0
@@ -77303,7 +77293,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 84
+  m_fontSize: 86.2
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -99220,7 +99210,7 @@ RectTransform:
   m_AnchorMin: {x: 0.04329062, y: 0.7956359}
   m_AnchorMax: {x: 0.9515812, y: 0.8678712}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0.00000667572}
+  m_SizeDelta: {x: 0, y: 9.412989}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1971784624
 MonoBehaviour:
