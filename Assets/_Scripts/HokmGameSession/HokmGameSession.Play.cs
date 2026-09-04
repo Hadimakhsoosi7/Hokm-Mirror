@@ -578,8 +578,6 @@ public partial class HokmGameSession
 
         roundSeed = GenerateDeterministicSeed();
 
-        Debug.Log($"<color=cyan>[REDEAL] Hakem Redealed! Count: {redealCountInCurrentHand}, New Seed: {roundSeed}</color>");
-
         if (!IsCatchingUp)
         {
             // HokmAudioManager.Instance?.PlayRedealSound();

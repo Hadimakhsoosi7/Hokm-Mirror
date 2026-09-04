@@ -76,7 +76,7 @@ namespace Tetra.Voice
             LastRoomName = roomName;
             SetState(VoiceConnectionState.ConnectingToTetra);
 
-            LogToUI($"Requesting Token for Room: {roomName}");
+            LogToUI("Requesting voice token.");
             RequestTokenFromTetra(roomName);
         }
 
@@ -194,7 +194,7 @@ namespace Tetra.Voice
         private void ConnectToLiveKitNative(string serverUrl, string token)
         {
             SetState(VoiceConnectionState.ConnectingToLiveKit);
-            LogToUI($"Connecting to Native SDK -> {serverUrl}");
+            LogToUI("Connecting to voice server.");
             devsaeed.livekit.LiveKit.Connect(serverUrl, token);
         }
 
@@ -202,7 +202,7 @@ namespace Tetra.Voice
         {
             isConnectionInProgress = false;
 
-            LogToUI($"Connected to Room: {CurrentRoomName}!");
+            LogToUI("Connected to voice room.");
             SetState(VoiceConnectionState.Connected);
             ToggleMicrophone(false);
 

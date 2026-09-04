@@ -80,7 +80,7 @@ public static class CurrencyManager
             }
             else
             {
-                Debug.LogError($"[CurrencyManager] LoginOrRegister RPC failed: {cb.Value}");
+                Debug.LogError("[CurrencyManager] LoginOrRegister RPC failed.");
             }
         });
     }
