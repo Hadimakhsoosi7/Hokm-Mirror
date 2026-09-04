@@ -10,15 +10,18 @@ public class HokmGameplayLifecycleHandler : MonoBehaviour
 
     [Header("Lifecycle Settings")]
     [SerializeField] private float pauseThreshold = 1.5f;
+    [SerializeField, Min(10f)] private float heartbeatSaveInterval = 30f;
 
     private float lastRealTime;
     private float lastResumeTriggerTime;
+    private float lastHeartbeatSaveTime;
     private HokmGameSession gameSession;
 
     private void Start()
     {
         gameSession = FindObjectOfType<HokmGameSession>();
         lastRealTime = Time.realtimeSinceStartup;
+        lastHeartbeatSaveTime = lastRealTime;
 
         StartCoroutine(HeartbeatRoutine());
     }
@@ -27,16 +30,26 @@ public class HokmGameplayLifecycleHandler : MonoBehaviour
     {
         while (true)
         {
-            PlayerPrefs.SetString("LastActiveTime", System.DateTime.UtcNow.ToString("o"));
-
-            if (gameSession != null)
-            {
-                PlayerPrefs.SetInt("LastSessionIdHash", gameSession.IdHash);
-            }
-
-            PlayerPrefs.Save();
+            bool shouldFlush =
+                Time.realtimeSinceStartup - lastHeartbeatSaveTime >= heartbeatSaveInterval;
+            WriteHeartbeat(shouldFlush);
             yield return new WaitForSeconds(2f);
         }
+    }
+
+    private void WriteHeartbeat(bool flushToDisk)
+    {
+        PlayerPrefs.SetString("LastActiveTime", System.DateTime.UtcNow.ToString("o"));
+
+        if (gameSession != null)
+        {
+            PlayerPrefs.SetInt("LastSessionIdHash", gameSession.IdHash);
+        }
+
+        if (!flushToDisk) return;
+
+        PlayerPrefs.Save();
+        lastHeartbeatSaveTime = Time.realtimeSinceStartup;
     }
 
     private void Update()
@@ -72,15 +85,18 @@ public class HokmGameplayLifecycleHandler : MonoBehaviour
 
     private void OnApplicationPause(bool pauseStatus)
     {
+        if (pauseStatus)
+        {
+            WriteHeartbeat(true);
+            return;
+        }
+
         // Application pause is a transport/lifecycle signal, not proof that the
         // player missed a turn. Sending suspend here bypassed the configured
         // consecutive-turn threshold and opened the AFK overlay on the first
         // brief background/pause event. Only the gameplay timer is allowed to
         // mark a player as suspended after the configured number of misses.
-        if (!pauseStatus)
-        {
-            HandleResume();
-        }
+        HandleResume();
     }
 
     private void HandleResume()
@@ -110,11 +126,6 @@ public class HokmGameplayLifecycleHandler : MonoBehaviour
 
     private void OnApplicationQuit()
     {
-        PlayerPrefs.SetString("LastActiveTime", System.DateTime.UtcNow.ToString("o"));
-        if (gameSession != null)
-        {
-            PlayerPrefs.SetInt("LastSessionIdHash", gameSession.IdHash);
-        }
-        PlayerPrefs.Save();
+        WriteHeartbeat(true);
     }
 }

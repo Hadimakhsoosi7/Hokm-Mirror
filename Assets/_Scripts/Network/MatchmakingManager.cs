@@ -239,23 +239,59 @@ public class MatchmakingManager : MonoBehaviour
     // متد دریافت پیام آپدیت شد تا از متد بالا استفاده کنه
     private void OnLobbyMessageReceived(TetraServer.Lobby.Member member, string message)
     {
+        if (currentLobby == null || member == null || string.IsNullOrEmpty(message)) return;
+
+        bool isHostMessage = IsLobbyHost(member);
+
         if (message.StartsWith("SYNC_HANDS_"))
         {
-            int hands = int.Parse(message.Replace("SYNC_HANDS_", ""));
+            if (!isHostMessage) return;
+
+            string handsText = message.Substring("SYNC_HANDS_".Length);
+            if (!int.TryParse(handsText, out int hands) ||
+                (hands != 3 && hands != 5 && hands != 7))
+            {
+                Debug.LogWarning($"[Matchmaking] Ignored invalid hands message: {message}");
+                return;
+            }
+
             HokmMatchConfig.I.ApplyRules("Friendly", hands, true);
             FindObjectOfType<FriendlyMatchUIManager>()?.SyncHandsUI(hands);
         }
         else if (message.StartsWith("SWAP_PLAYERS_"))
         {
+            if (!isHostMessage) return;
+
             // این کد برای مهمان‌ها اجرا می‌شود که پیام را از شبکه دریافت می‌کنند
-            int swapType = int.Parse(message.Replace("SWAP_PLAYERS_", ""));
+            string swapText = message.Substring("SWAP_PLAYERS_".Length);
+            if (!int.TryParse(swapText, out int swapType) ||
+                (swapType != 1 && swapType != 2))
+            {
+                Debug.LogWarning($"[Matchmaking] Ignored invalid swap message: {message}");
+                return;
+            }
+
             ProcessLocalSwap(swapType);
         }
         else if (message == "REFRESH_SEATS")
         {
+            if (!isHostMessage) return;
+
             UpdateUISlots(currentLobby.Members.Count);
             onLobbyUpdatedCallback?.Invoke(currentLobby);
         }
+    }
+
+    private bool IsLobbyHost(TetraServer.Lobby.Member member)
+    {
+        if (currentLobby?.Members == null || currentLobby.Members.Count == 0)
+            return false;
+
+        string senderAccountId = member.AccountInfo?.AccountId;
+        string hostAccountId = currentLobby.Members[0]?.AccountInfo?.AccountId;
+
+        return !string.IsNullOrEmpty(senderAccountId) &&
+               string.Equals(senderAccountId, hostAccountId, StringComparison.Ordinal);
     }
 
     private void OnPlayerJoined(TetraServer.Lobby.Member member)

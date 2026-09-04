@@ -40,7 +40,7 @@ public partial class HokmGameSession
 
         while (botPool.Count < 3) botPool.Add(defaultBotDifficulty);
 
-        ShuffleListNonDeterministic(botPool);
+        ShuffleListDeterministic(botPool, GetBotAssignmentSeed());
 
         int botAssignIndex = 0;
 
@@ -63,20 +63,61 @@ public partial class HokmGameSession
         }
     }
 
-    private void ShuffleListNonDeterministic<T>(List<T> list)
+    private int GetBotAssignmentSeed()
     {
-        for (int i = 0; i < list.Count; i++)
+        unchecked
         {
-            T temp = list[i];
-            int randomIndex = UnityEngine.Random.Range(i, list.Count);
-            list[i] = list[randomIndex];
-            list[randomIndex] = temp;
+            int seed = 17;
+            foreach (SessionMember member in Members
+                         .Where(member => member != null)
+                         .OrderBy(member => member.PlayerId))
+            {
+                seed = (seed * 31) + member.PlayerId;
+                seed = (seed * 31) + (int)member.Type;
+            }
+
+            return seed;
+        }
+    }
+
+    private void ShuffleListDeterministic<T>(List<T> list, int seed)
+    {
+        System.Random random = new System.Random(seed);
+        for (int i = list.Count - 1; i > 0; i--)
+        {
+            int randomIndex = random.Next(i + 1);
+            (list[i], list[randomIndex]) = (list[randomIndex], list[i]);
         }
     }
 
     public bool IsBot(int playerIndex)
     {
         return isBot != null && playerIndex >= 0 && playerIndex < isBot.Length && isBot[playerIndex];
+    }
+
+    private void EnableHardBotTakeover(int playerIndex)
+    {
+        if (playerIndex < 0 || playerIndex >= PLAYER_COUNT) return;
+
+        if (isBot != null && playerIndex < isBot.Length)
+        {
+            isBot[playerIndex] = true;
+        }
+
+        if (botDifficulties != null && playerIndex < botDifficulties.Length)
+        {
+            botDifficulties[playerIndex] = BotDifficulty.Hard;
+        }
+    }
+
+    private void DisableBotTakeover(int playerIndex)
+    {
+        if (playerIndex < 0 || playerIndex >= PLAYER_COUNT) return;
+
+        if (isBot != null && playerIndex < isBot.Length)
+        {
+            isBot[playerIndex] = false;
+        }
     }
 
     public void TryBotAction()
@@ -86,16 +127,23 @@ public partial class HokmGameSession
 
         if (IsCatchingUp) return;
 
-        if (currentPhase == GamePhase.Playing && !IsBot(currentTurnIndex)) return;
-        if (currentPhase == GamePhase.ChoosingTrump && !IsBot(hakemIndex)) return;
+        int botIndex;
+        if (currentPhase == GamePhase.ChoosingTrump)
+            botIndex = hakemIndex;
+        else if (currentPhase == GamePhase.Playing)
+            botIndex = currentTurnIndex;
+        else
+            return;
+
+        if (!IsBot(botIndex) || !AmIProxyForPlayer(botIndex)) return;
 
         if (currentPhase == GamePhase.ChoosingTrump)
         {
-            IECall(IE_BotChooseTrump(myToken, hakemIndex));
+            IECall(IE_BotChooseTrump(myToken, botIndex));
         }
         else if (currentPhase == GamePhase.Playing)
         {
-            IECall(IE_BotPlayCard(myToken, currentTurnIndex));
+            IECall(IE_BotPlayCard(myToken, botIndex));
         }
     }
 
@@ -107,7 +155,8 @@ public partial class HokmGameSession
 
         if (actionToken != currentBotActionToken) yield break;
         if (currentPhase != GamePhase.ChoosingTrump) yield break;
-        if (hakemIndex != botIndex) yield break; 
+        if (hakemIndex != botIndex) yield break;
+        if (!IsBot(botIndex) || !AmIProxyForPlayer(botIndex)) yield break;
 
         var hand = players[botIndex].Hand;
         BotDifficulty difficulty = botDifficulties[botIndex];
@@ -153,6 +202,7 @@ public partial class HokmGameSession
         if (actionToken != currentBotActionToken) yield break;
         if (currentPhase != GamePhase.Playing) yield break;
         if (currentTurnIndex != botIndex) yield break;
+        if (!IsBot(botIndex) || !AmIProxyForPlayer(botIndex)) yield break;
 
         var playable = GetPlayableCardsForPlayer(botIndex);
         if (playable.Count == 0) yield break;
