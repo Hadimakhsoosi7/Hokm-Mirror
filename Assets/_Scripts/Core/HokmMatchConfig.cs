@@ -40,6 +40,7 @@ namespace Hokm
         {
             switch (modeName)
             {
+                case "Table_1":
                 case "Table_1_v2":
                     winsNeeded = 1;
                     return true;

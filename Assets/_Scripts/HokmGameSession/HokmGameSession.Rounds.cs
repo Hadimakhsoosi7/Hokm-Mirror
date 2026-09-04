@@ -168,7 +168,15 @@ public partial class HokmGameSession
             for (int i = 0; i < Members.Count; i++)
             {
                 SessionMember member = Members[i];
-                if (member == null || member.InputFlexData == null) continue;
+                // Server-added bots can carry match-template defaults in their
+                // FlexData. Those defaults must never override the mode chosen
+                // by a real player (for example Table_1_v2: one win).
+                if (member == null ||
+                    member.Type != MemberType.Player ||
+                    member.InputFlexData == null)
+                {
+                    continue;
+                }
 
                 FlexData input = member.InputFlexData;
                 string candidateMode = input.Exist("ModeName")
@@ -231,10 +239,19 @@ public partial class HokmGameSession
 
             string source = "SessionInput";
 
-            if (winsNeeded <= 0 && HokmMatchConfig.TryGetWinsNeededForMode(modeName, out int mappedWins))
+            // Normal table rules are canonical. The numeric payload is retained
+            // for Friendly mode because its hand count is selected by the host.
+            if (HokmMatchConfig.TryGetWinsNeededForMode(modeName, out int mappedWins))
             {
+                if (winsNeeded > 0 && winsNeeded != mappedWins)
+                {
+                    Debug.LogWarning(
+                        $"[HOKM-004][Rules] Ignored WinsNeeded={winsNeeded} for " +
+                        $"{modeName}; expected {mappedWins}.");
+                }
+
                 winsNeeded = mappedWins;
-                source = "LegacyModeMap";
+                source = "CanonicalModeMap";
             }
 
             if (winsNeeded <= 0)
