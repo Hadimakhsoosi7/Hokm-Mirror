@@ -1,9 +1,10 @@
 ﻿using System;
-using System.Collections;
 using UnityEngine;
 
 public class TurnTimerManager : MonoBehaviour
 {
+    private const float PresentationTickInterval = 0.1f;
+
     // ── Singleton ──
     private static TurnTimerManager _i;
     public static TurnTimerManager I
@@ -35,11 +36,19 @@ public class TurnTimerManager : MonoBehaviour
 
     // ── State ──
     private ITimerCallback _callback;
+    private Func<float> _gameTimeProvider;
     private TimerType _activeType;
     private float _total;
-    private float _startRealtime;
+    private float _deadlineGameTime;
+    private float _lastGameTime;
+    private float _nextPresentationTickGameTime;
     private bool _running;
-    private Coroutine _co;
+    private bool _zeroTickSent;
+    private bool _callbackPending;
+    private float _callbackDeadlineGameTime;
+    private TimerType _pendingCallbackType;
+    private ITimerCallback _pendingCallback;
+    private int _pendingCallbackGeneration;
     private int _timerGeneration;
 
     public bool IsRunning => _running;
@@ -47,8 +56,10 @@ public class TurnTimerManager : MonoBehaviour
     public TimerType ActiveTimerType => _activeType;
 
     public float Remaining => _running
-        ? Mathf.Max(0f, _total - (Time.realtimeSinceStartup - _startRealtime))
+        ? Mathf.Max(0f, _deadlineGameTime - ReadGameTime())
         : 0f;
+
+    public float DeadlineGameTime => _deadlineGameTime;
 
     void Awake()
     {
@@ -58,23 +69,29 @@ public class TurnTimerManager : MonoBehaviour
         Application.runInBackground = true;
     }
 
-    public void Initialize(ITimerCallback callback) => _callback = callback;
+    public void Initialize(ITimerCallback callback, Func<float> gameTimeProvider)
+    {
+        Stop();
+        _callback = callback;
+        _gameTimeProvider = gameTimeProvider;
+        _lastGameTime = ReadGameTime();
+    }
 
     public void StartTimer(TimerType type, float duration, ITimerCallback callback)
     {
         Stop();
 
-        int generation = ++_timerGeneration;
+        ++_timerGeneration;
         _activeType = type;
-        _total = duration;
-        _startRealtime = Time.realtimeSinceStartup;
+        _total = Mathf.Max(0f, duration);
+        _lastGameTime = ReadGameTime();
+        _deadlineGameTime = _lastGameTime + _total;
+        _nextPresentationTickGameTime = _lastGameTime;
+        _zeroTickSent = false;
         _callback = callback;
         _running = true;
 
-        // Store the coroutine before notifying listeners. A listener is allowed to
-        // stop/restart the timer without leaving an untracked coroutine behind.
-        _co = StartCoroutine(CO_Countdown(generation, type, callback));
-        InvokeTimerEventSafely(OnTimerStarted, nameof(OnTimerStarted), type, duration);
+        InvokeTimerEventSafely(OnTimerStarted, nameof(OnTimerStarted), type, _total);
     }
 
     public void Stop()
@@ -82,11 +99,12 @@ public class TurnTimerManager : MonoBehaviour
         bool wasRunning = _running;
 
         // Expired timers remain inside their grace period while _running is false.
-        // Invalidate and stop that coroutine as well, otherwise it can fire during
+        // Invalidate their pending callback as well, otherwise it can fire during
         // a newer player's turn.
         _timerGeneration++;
         _running = false;
-        if (_co != null) { StopCoroutine(_co); _co = null; }
+        _callbackPending = false;
+        _pendingCallback = null;
 
         if (wasRunning)
         {
@@ -94,41 +112,87 @@ public class TurnTimerManager : MonoBehaviour
         }
     }
 
-    private IEnumerator CO_Countdown(
-        int generation,
-        TimerType timerType,
-        ITimerCallback callback)
+    public void AdvanceGameTime(float gameTime, bool deferExpiry)
     {
-        while (_running && generation == _timerGeneration)
+        _lastGameTime = gameTime;
+
+        if (_callbackPending)
         {
-            yield return new WaitForSecondsRealtime(0.1f);
-
-            if (!_running || generation != _timerGeneration) yield break;
-
-            float elapsed = Time.realtimeSinceStartup - _startRealtime;
-            float remaining = Mathf.Max(0f, _total - elapsed);
-
-            InvokeTimerEventSafely(OnTimerTick, nameof(OnTimerTick), remaining, _total);
-
-            if (remaining <= 0f) break;
+            if (!deferExpiry)
+            {
+                DispatchPendingCallbackIfDue();
+            }
+            return;
         }
 
-        if (!_running || generation != _timerGeneration) yield break;
+        if (!_running) return;
+
+        float remaining = Mathf.Max(0f, _deadlineGameTime - _lastGameTime);
+        bool reachedZeroForFirstTime = remaining <= 0f && !_zeroTickSent;
+
+        if (_lastGameTime >= _nextPresentationTickGameTime || reachedZeroForFirstTime)
+        {
+            InvokeTimerEventSafely(OnTimerTick, nameof(OnTimerTick), remaining, _total);
+            _nextPresentationTickGameTime = _lastGameTime + PresentationTickInterval;
+
+            if (remaining <= 0f)
+            {
+                _zeroTickSent = true;
+            }
+        }
+
+        if (remaining > 0f || deferExpiry) return;
+
+        ScheduleExpiryCallback();
+    }
+
+    private void ScheduleExpiryCallback()
+    {
+        int generation = _timerGeneration;
+        TimerType timerType = _activeType;
+        ITimerCallback callback = _callback;
 
         _running = false;
 
         InvokeTimerEventSafely(OnTimerExpired, nameof(OnTimerExpired), timerType);
         InvokeTimerEventSafely(OnTimerStopped, nameof(OnTimerStopped));
 
-        float grace = TurnTimerConfig.I != null ? TurnTimerConfig.I.gracePeriod : 1f;
-        yield return new WaitForSecondsRealtime(grace);
+        // An event listener may have stopped or restarted the timer.
+        if (generation != _timerGeneration) return;
 
-        // StartTimer/Stop may have invalidated this timer while it was waiting in
-        // the grace period. Never let a stale timeout act on the new game state.
-        if (generation != _timerGeneration) yield break;
+        float grace = TurnTimerConfig.I != null
+            ? Mathf.Max(0f, TurnTimerConfig.I.gracePeriod)
+            : 1f;
 
-        _co = null;
-        callback?.OnTimerExpired(timerType);
+        _callbackPending = true;
+        _callbackDeadlineGameTime = _lastGameTime + grace;
+        _pendingCallbackType = timerType;
+        _pendingCallback = callback;
+        _pendingCallbackGeneration = generation;
+    }
+
+    private void DispatchPendingCallbackIfDue()
+    {
+        if (!_callbackPending || _lastGameTime < _callbackDeadlineGameTime) return;
+
+        int generation = _pendingCallbackGeneration;
+        TimerType timerType = _pendingCallbackType;
+        ITimerCallback callback = _pendingCallback;
+
+        _callbackPending = false;
+        _pendingCallback = null;
+
+        // StartTimer/Stop invalidates the generation before a stale timeout can
+        // act on a newer phase or player turn.
+        if (generation == _timerGeneration)
+        {
+            callback?.OnTimerExpired(timerType);
+        }
+    }
+
+    private float ReadGameTime()
+    {
+        return _gameTimeProvider != null ? _gameTimeProvider() : _lastGameTime;
     }
 
     private void InvokeTimerEventSafely(Action handlers, string eventName)
@@ -207,6 +271,7 @@ public class TurnTimerManager : MonoBehaviour
         OnTimerStopped = null;
         OnTimerExpired = null;
         _callback = null;
+        _gameTimeProvider = null;
         if (_i == this) _i = null;
     }
 }
