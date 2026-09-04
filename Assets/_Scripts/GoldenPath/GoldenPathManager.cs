@@ -109,7 +109,7 @@ public class GoldenPathManager : MonoBehaviour
                 }
                 else
                 {
-                    Debug.LogError($"<color=red>[SERVER ERROR]</color> cb.Value: {cb.Value}");
+                    Debug.LogError("<color=red>[SERVER ERROR]</color> Reward claim failed.");
                     onError?.Invoke();
                 }
             }), requestData);
@@ -140,7 +140,7 @@ public class GoldenPathManager : MonoBehaviour
             }
             else
             {
-                Debug.LogError($"[GoldenPath] Failed to buy pass: {cb.Value}");
+                Debug.LogError("[GoldenPath] Failed to buy pass.");
             }
         });
     }

@@ -32,17 +32,6 @@ namespace Tetra
 
             entity.RPC("CheckAndClaimBadges", (RPCCallBack cb) =>
             {
-                //Debug.Log("<color=cyan>[Badge-Client] پاسخ خام سرور:</color> " + cb.Value);
-
-                if (TetraServer.ClientFlexData != null && TetraServer.ClientFlexData["Meta"] != null)
-                {
-                    string secretLog = TetraServer.ClientFlexData["Meta"]["LastBadgeDebug"].asString;
-                    if (!string.IsNullOrEmpty(secretLog))
-                    {
-                        //Debug.Log("<color=yellow>[Badge-Server-Log] گزارش مخفی سرور:</color> " + secretLog);
-                    }
-                }
-
                 if (cb.Success && !string.IsNullOrEmpty(cb.Value))
                 {
                     JObject json = JObject.Parse(cb.Value);

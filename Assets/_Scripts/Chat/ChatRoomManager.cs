@@ -126,7 +126,7 @@ public class ChatRoomManager : MonoBehaviour
         if (message.User == null) return;
         if (message.User.AccountId == TetraServer.AccountId) return;
 
-        Debug.Log($"[Chat-Notif] Turning on the RED DOT for {message.User.AccountId}!");
+        Debug.Log("[Chat-Notif] Unread private message received.");
 
         UnreadSenders.Add(message.User.AccountId);
         SaveUnreadSenders(); // <-- ذخیره وضعیت جدید فرستنده‌ها
@@ -183,7 +183,7 @@ public class ChatRoomManager : MonoBehaviour
             }
             else
             {
-                Debug.LogError($"Failed to join chat room {targetRoomId}: {result.ErrorMessage}");
+                Debug.LogError("Failed to join chat room.");
             }
         }, gameObject);
     }

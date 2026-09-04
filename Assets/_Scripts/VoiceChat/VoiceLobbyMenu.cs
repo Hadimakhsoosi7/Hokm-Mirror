@@ -397,7 +397,7 @@ namespace Tetra.Voice.UI
                     {
                         string newRoomId = cb.Value;
                         ShowConnectingPanel("در حال ایجاد و اتصال به گفتگو...");
-                        PrintLogToUI($"Room {newRoomId} created. Connecting...");
+                        PrintLogToUI("Voice room created. Connecting...");
                         VoiceChatManager.Instance.ConnectToRoom(newRoomId);
                     }
                     else
