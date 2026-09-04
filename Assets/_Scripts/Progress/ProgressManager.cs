@@ -57,24 +57,20 @@ public static class ProgressManager
     {
         if (targetLevel <= 1) return 0;
 
-        int L = targetLevel - 1;
-        return 50 * L * (L + 1);
+        long completedLevels = (long)targetLevel - 1L;
+        long requiredXp = 50L * completedLevels * (completedLevels + 1L);
+        return requiredXp >= int.MaxValue ? int.MaxValue : (int)requiredXp;
     }
 
     public static int GetLevelFromTotalXP(int totalXP)
     {
-        int level = 1;
-        while (true)
-        {
-            if (totalXP >= GetTotalXpRequiredForLevel(level + 1))
-            {
-                level++;
-            }
-            else
-            {
-                break;
-            }
-        }
-        return level;
+        if (totalXP <= 0) return 1;
+
+        // totalXP = 50 * L * (L + 1), where level = L + 1.
+        // The closed formula is constant-time and all intermediate values avoid int overflow.
+        double completedLevels =
+            (Math.Sqrt(1d + (totalXP / 12.5d)) - 1d) / 2d;
+
+        return Math.Max(1, (int)Math.Floor(completedLevels) + 1);
     }
 }

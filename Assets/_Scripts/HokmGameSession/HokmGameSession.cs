@@ -243,7 +243,10 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         if (playerIndex < 0 || playerIndex >= PLAYER_COUNT) return;
         if (hasGivenUp != null && hasGivenUp[playerIndex]) return;
 
-        if (isBot != null) isBot[playerIndex] = isSuspended;
+        if (isSuspended)
+            EnableHardBotTakeover(playerIndex);
+        else
+            DisableBotTakeover(playerIndex);
 
         if (!isSuspended)
         {
@@ -268,10 +271,6 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
                 suspendTimers[playerIndex] = StartCoroutine(IE_GiveUpTimer(playerIndex));
             }
 
-            if (currentPhase == GamePhase.Playing && currentTurnIndex == playerIndex)
-                TryBotAction();
-            else if (currentPhase == GamePhase.ChoosingTrump && hakemIndex == playerIndex)
-                TryBotAction();
         }
         else
         {
@@ -283,6 +282,10 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
                 suspendTimers[playerIndex] = null;
             }
         }
+
+        // Suspension/resume can change which connected human is responsible for
+        // driving the current bot. Re-elect even when playerIndex is not the turn owner.
+        TryBotAction();
     }
 
     private IEnumerator IE_GiveUpTimer(int afkPlayerIndex)
@@ -306,8 +309,10 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
 
     public void Net_ForceGiveUp(int playerIndex)
     {
+        if (playerIndex < 0 || playerIndex >= PLAYER_COUNT) return;
+
         if (hasGivenUp != null) hasGivenUp[playerIndex] = true;
-        if (isBot != null) isBot[playerIndex] = true;
+        EnableHardBotTakeover(playerIndex);
 
         if (playerIndex == MyPlayerIndex)
         {

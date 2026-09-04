@@ -143,6 +143,10 @@ public partial class HokmGameSession
             players[i] = new Player(i, name);
         }
 
+        // Finalize bot seats from the complete member list. OnEnter callbacks may
+        // arrive incrementally and are not a safe sole initialization point.
+        InitBots();
+
         roundSeed = RandomRange(100000, 999999);
         initialBaseSeed = roundSeed;
 
@@ -478,7 +482,7 @@ public partial class HokmGameSession
             {
                 if (hasGivenUp != null && !hasGivenUp[pIdx])
                 {
-                    if (isBot != null) isBot[pIdx] = false;
+                    DisableBotTakeover(pIdx);
 
                     if (hasSessionStarted)
                     {
@@ -487,6 +491,8 @@ public partial class HokmGameSession
                 }
             }
         }
+
+        if (hasSessionStarted) TryBotAction();
     }
 
     public override void OnExitMember(SessionMember sp)
@@ -496,13 +502,9 @@ public partial class HokmGameSession
         int pIdx = GetPlayerIndexBySessionId(sp.PlayerId);
         if (pIdx != -1 && hasGivenUp != null && !hasGivenUp[pIdx])
         {
-            if (isBot != null) isBot[pIdx] = true;
+            EnableHardBotTakeover(pIdx);
             Debug.Log($"<color=red>[Network] Player {pIdx} disconnected. Bot taking over.</color>");
-
-            if (currentPhase == GamePhase.Playing && currentTurnIndex == pIdx)
-                TryBotAction();
-            else if (currentPhase == GamePhase.ChoosingTrump && hakemIndex == pIdx)
-                TryBotAction();
+            TryBotAction();
         }
     }
 
@@ -513,14 +515,10 @@ public partial class HokmGameSession
         int pIdx = GetPlayerIndexBySessionId(sp.PlayerId);
         if (pIdx != -1)
         {
-            if (isBot != null) isBot[pIdx] = true;
+            EnableHardBotTakeover(pIdx);
             if (hasGivenUp != null) hasGivenUp[pIdx] = true;
             Debug.Log($"<color=red>[Network] Player {pIdx} GAVE UP. Bot permanently takes over.</color>");
-
-            if (currentPhase == GamePhase.Playing && currentTurnIndex == pIdx)
-                TryBotAction();
-            else if (currentPhase == GamePhase.ChoosingTrump && hakemIndex == pIdx)
-                TryBotAction();
+            TryBotAction();
         }
     }
 
@@ -606,8 +604,18 @@ public partial class HokmGameSession
 
     private IEnumerator IE_BotGoodbyeChatSequence(string chatRoomId)
     {
+        const float connectionTimeoutSeconds = 10f;
+        float remainingTime = connectionTimeoutSeconds;
+
         while (ChatRoomManager.Instance == null || !ChatRoomManager.Instance.IsConnected)
         {
+            remainingTime -= UnityEngine.Time.unscaledDeltaTime;
+            if (remainingTime <= 0f)
+            {
+                Debug.LogWarning("[Chat] Timed out waiting for the match chat connection.");
+                yield break;
+            }
+
             yield return null;
         }
 

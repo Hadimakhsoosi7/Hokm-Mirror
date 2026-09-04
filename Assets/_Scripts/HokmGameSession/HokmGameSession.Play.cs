@@ -25,6 +25,7 @@ public partial class HokmGameSession
         if (IsCatchingUp) return;
         if (currentPhase != GamePhase.ChoosingTrump) return;
         if (MyPlayerIndex != hakemIndex) return;
+        if (suitIndex < (int)Suit.Clubs || suitIndex > (int)Suit.Spades) return;
         NetCall("Net_ChooseTrump", suitIndex);
     }
 
@@ -103,6 +104,8 @@ public partial class HokmGameSession
     public void Net_ChooseTrump(int suitIndex)
     {
         if (currentPhase != GamePhase.ChoosingTrump) return;
+        if (suitIndex < (int)Suit.Clubs || suitIndex > (int)Suit.Spades) return;
+        if (hakemIndex < 0 || hakemIndex >= PLAYER_COUNT) return;
 
         RecordAcceptedTurnAction(hakemIndex);
         StopGameplayTimer();
@@ -121,16 +124,20 @@ public partial class HokmGameSession
         if (currentTrick == null || currentTrick.IsComplete) return;
 
         if (currentPhase != GamePhase.Playing) return;
+        if (playerIndex < 0 || playerIndex >= PLAYER_COUNT) return;
         if (playerIndex != currentTurnIndex) return;
+        if (cardId < 0 || cardId >= 52) return;
+        if (players == null || playerIndex >= players.Length || players[playerIndex] == null) return;
 
         var card = Card.FromId(cardId);
-        if (card == null) return;
-
         var player = players[playerIndex];
         if (!player.HasCard(card))
         {
             return;
         }
+
+        List<Card> playableCards = player.GetPlayableCards(currentTrick.LeadSuit);
+        if (!playableCards.Contains(card)) return;
 
         RecordAcceptedTurnAction(playerIndex);
 
@@ -575,6 +582,7 @@ public partial class HokmGameSession
     public void Net_ReDeal()
     {
         if (currentPhase != GamePhase.ChoosingTrump) return;
+        if (redealCountInCurrentHand >= 3) return;
 
         StopGameplayTimer();
 
