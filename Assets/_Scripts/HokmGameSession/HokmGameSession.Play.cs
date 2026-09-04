@@ -22,7 +22,6 @@ public partial class HokmGameSession
 
     public void RequestChooseTrump(int suitIndex)
     {
-        localMissedTurnsCount = 0;
         if (IsCatchingUp) return;
         if (currentPhase != GamePhase.ChoosingTrump) return;
         if (MyPlayerIndex != hakemIndex) return;
@@ -31,7 +30,6 @@ public partial class HokmGameSession
 
     public void RequestPlayCard(int cardId)
     {
-        localMissedTurnsCount = 0;
         if (IsCatchingUp) return;
         if (currentPhase != GamePhase.Playing) return;
         if (MyPlayerIndex != currentTurnIndex) return;
@@ -106,6 +104,7 @@ public partial class HokmGameSession
     {
         if (currentPhase != GamePhase.ChoosingTrump) return;
 
+        RecordAcceptedTurnAction(hakemIndex);
         StopGameplayTimer();
         trumpSuit = (Suit)suitIndex;
         RunPresentationSafely(() =>
@@ -132,6 +131,8 @@ public partial class HokmGameSession
         {
             return;
         }
+
+        RecordAcceptedTurnAction(playerIndex);
 
         if (playerIndex == MyPlayerIndex && isActionPending)
         {

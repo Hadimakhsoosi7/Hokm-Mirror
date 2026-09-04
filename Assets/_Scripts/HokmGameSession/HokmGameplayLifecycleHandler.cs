@@ -72,11 +72,12 @@ public class HokmGameplayLifecycleHandler : MonoBehaviour
 
     private void OnApplicationPause(bool pauseStatus)
     {
-        if (pauseStatus)
-        {
-            if (gameSession != null) gameSession.SendSuspendState(true);
-        }
-        else
+        // Application pause is a transport/lifecycle signal, not proof that the
+        // player missed a turn. Sending suspend here bypassed the configured
+        // consecutive-turn threshold and opened the AFK overlay on the first
+        // brief background/pause event. Only the gameplay timer is allowed to
+        // mark a player as suspended after the configured number of misses.
+        if (!pauseStatus)
         {
             HandleResume();
         }
@@ -102,13 +103,9 @@ public class HokmGameplayLifecycleHandler : MonoBehaviour
         {
             SceneManager.LoadScene(loginSceneName);
         }
-        else
-        {
-            if (gameSession != null)
-            {
-                gameSession.SendSuspendState(false);
-            }
-        }
+        // Do not send an automatic resume packet here. A real AFK suspension
+        // must remain active until the player explicitly presses Return, while
+        // a short app pause must neither suspend nor reset the miss counter.
     }
 
     private void OnApplicationQuit()
