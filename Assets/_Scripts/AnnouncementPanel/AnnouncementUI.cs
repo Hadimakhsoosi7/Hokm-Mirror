@@ -1,7 +1,5 @@
-﻿using System.Collections;
-using TMPro;
+﻿using TMPro;
 using UnityEngine;
-using UnityEngine.Networking;
 using UnityEngine.UI;
 
 public class AnnouncementUI : MonoBehaviour
@@ -28,37 +26,38 @@ public class AnnouncementUI : MonoBehaviour
         newsPanel.SetActive(false);
 
         if (!hasShownThisSession)
+        {
+            hasShownThisSession = true;
             LoadPanelData();
+        }
     }
 
     private void LoadPanelData()
     {
-        AnnouncementManager.FetchAnnouncementConfig(data =>
+        AnnouncementData data = AnnouncementManager.CachedData;
+        Sprite cachedSprite = AnnouncementManager.CachedSprite;
+
+        if (data == null || !data.isActive)
+            return;
+
+        if (cachedSprite == null)
         {
-            if (data == null || !data.isActive)
-                return;
+            Debug.LogWarning("[AnnouncementUI] Sprite is null. Panel will not be shown.");
+            return;
+        }
 
-            // بدون تصویر پنل نمایش داده نمی‌شود
-            if (string.IsNullOrWhiteSpace(data.imageUrl))
-            {
-                Debug.LogWarning(
-                    "[AnnouncementUI] Image URL is empty. Panel will not be shown."
-                );
+        titleText.text = data.title;
 
-                return;
-            }
+        if (subtitleText != null)
+            subtitleText.text = data.subtitle;
 
-            titleText.text = data.title;
+        messageText.text = data.message;
 
-            if (subtitleText != null)
-                subtitleText.text = data.subtitle;
+        SetupButton(data);
 
-            messageText.text = data.message;
+        bannerImage.sprite = cachedSprite;
 
-            SetupButton(data);
-
-            StartCoroutine(DownloadImage(data.imageUrl));
-        });
+        ShowPanel();
     }
 
     private void SetupButton(AnnouncementData data)
@@ -74,9 +73,7 @@ public class AnnouncementUI : MonoBehaviour
         if (actionButtonText != null)
             actionButtonText.text = data.buttonText;
 
-        if (ColorUtility.TryParseHtmlString(
-            data.buttonColor,
-            out Color buttonColor))
+        if (ColorUtility.TryParseHtmlString(data.buttonColor, out Color buttonColor))
         {
             actionButton.image.color = buttonColor;
         }
@@ -92,51 +89,9 @@ public class AnnouncementUI : MonoBehaviour
         });
     }
 
-    private IEnumerator DownloadImage(string url)
-    {
-        using (UnityWebRequest request =
-               UnityWebRequestTexture.GetTexture(url))
-        {
-            yield return request.SendWebRequest();
-
-            if (request.result != UnityWebRequest.Result.Success)
-            {
-                Debug.LogError(
-                    "[AnnouncementUI] Image download failed: " +
-                    request.error
-                );
-
-                // دانلود ناموفق: پنل نمایش داده نمی‌شود
-                yield break;
-            }
-
-            Texture2D texture = DownloadHandlerTexture.GetContent(request);
-
-            if (texture == null || texture.width <= 0 || texture.height <= 0)
-            {
-                Debug.LogError(
-                    "[AnnouncementUI] Downloaded image is invalid."
-                );
-
-                // تصویر نامعتبر: پنل نمایش داده نمی‌شود
-                yield break;
-            }
-
-            bannerImage.sprite = Sprite.Create(
-                texture,
-                new Rect(0, 0, texture.width, texture.height),
-                new Vector2(0.5f, 0.5f)
-            );
-
-            // فقط بعد از آماده‌شدن کامل تصویر
-            ShowPanel();
-        }
-    }
-
     private void ShowPanel()
     {
         newsPanel.SetActive(true);
-        hasShownThisSession = true;
     }
 
     public void ClosePanel()

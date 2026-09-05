@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using Tetra;
-using Newtonsoft.Json.Linq; // 🟢 مورد نیاز برای ساخت پکت جیسون
+using Newtonsoft.Json.Linq;
 using System.IO;
 using System.Text;
 
@@ -153,14 +153,11 @@ public class LoginManager : MonoBehaviour
                     {
                         Debug.Log($"<color=red>[LoginManager] User was away for {secondsAway:F1}s! Sending Giveup packet from Login...</color>");
 
-                        // 🟢 اجرای متد جادویی ما برای ارسال انصراف خام!
                         ForceGiveUpFromLogin();
 
-                        // پاک کردن کش زمان
                         PlayerPrefs.DeleteKey("LastActiveTime");
                         PlayerPrefs.Save();
 
-                        // 🟢 از بین بردن توهم سشن در کلاینت برای باز شدن قفل مچ‌میکینگ
                         TetraServer.HasGameSession = false;
 
                         StartCoroutine(LoadSceneAsync(menuSceneName));
@@ -187,11 +184,29 @@ public class LoginManager : MonoBehaviour
             }
 
             Debug.Log("<color=green>[LoginManager] No active session. Loading Menu...</color>");
-            StartCoroutine(LoadSceneAsync(menuSceneName));
+            StartCoroutine(PreloadAndLoadMenu());
         }
     }
 
-    // 🟢 متد جدید و تخصصی برای اسمبل کردن بایت‌های پکت Giveup منطبق با تترا
+    private IEnumerator PreloadAndLoadMenu()
+    {
+        bool isPreloadDone = false;
+
+        AnnouncementManager.PreloadAnnouncement(this, () =>
+        {
+            isPreloadDone = true;
+        });
+
+        float timeout = 5f;
+        while (!isPreloadDone && timeout > 0f)
+        {
+            timeout -= Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        StartCoroutine(LoadSceneAsync(menuSceneName));
+    }
+
     private void ForceGiveUpFromLogin()
     {
         int idHash = PlayerPrefs.GetInt("LastSessionIdHash", 0);
@@ -199,12 +214,10 @@ public class LoginManager : MonoBehaviour
 
         try
         {
-            // ۱. ساخت پکت جیسون دقیقا مثل متد Giveup
             JObject packet = new JObject();
             packet["Type"] = "Giveup";
             byte[] jsonBytes = Encoding.UTF8.GetBytes(packet.ToString());
 
-            // ۲. ساخت هدر Deterministic (بایت شماره ۲)
             using (MemoryStream detStream = new MemoryStream())
             {
                 using (BinaryWriter detWriter = new BinaryWriter(detStream))
@@ -215,7 +228,6 @@ public class LoginManager : MonoBehaviour
                 }
                 byte[] detBytes = detStream.ToArray();
 
-                // ۳. ساخت هدر اصلی شبکه (بایت شماره ۱۰) با استفاده از IdHash
                 using (MemoryStream rawStream = new MemoryStream())
                 {
                     using (BinaryWriter rawWriter = new BinaryWriter(rawStream))
@@ -225,7 +237,6 @@ public class LoginManager : MonoBehaviour
                         rawWriter.Write(detBytes.Length);
                         rawWriter.Write(detBytes);
 
-                        // ۴. شلیک مستقیم بایت‌ها به سوکت سرور!
                         TetraServer.Send(rawStream.ToArray(), false, true);
                     }
                 }
