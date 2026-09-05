@@ -10,6 +10,8 @@ public class GoldenPathManager : MonoBehaviour
     private const string ENTITY_GROUP = "Manager";
     private const string ENTITY_NAME = "GoldenPath";
     private const string CATEGORY = "GoldenPath";
+    private const int MAX_LEVEL = 30;
+    private const int WINS_PER_LEVEL = 2;
 
     public event Action OnDataUpdated;
 
@@ -20,9 +22,12 @@ public class GoldenPathManager : MonoBehaviour
     private string ClaimedFreeStr => TetraServer.ClientFlexData[CATEGORY]["ClaimedFree"].asStringDef(",");
     private string ClaimedPremiumStr => TetraServer.ClientFlexData[CATEGORY]["ClaimedPremium"].asStringDef(",");
 
-    public int CurrentLevel => Mathf.FloorToInt(HandsWon / 2f);
+    public int CurrentLevel => Mathf.Clamp(HandsWon / WINS_PER_LEVEL, 0, MAX_LEVEL);
 
-    public int ProgressToNextLevel => HandsWon % 2;
+    public int ProgressToNextLevel =>
+    CurrentLevel >= MAX_LEVEL
+        ? WINS_PER_LEVEL
+        : HandsWon % WINS_PER_LEVEL;
 
     private bool _isProcessing;
 
@@ -147,16 +152,20 @@ public class GoldenPathManager : MonoBehaviour
 
     public bool HasAnyUnclaimedReward()
     {
-        int currentLevel = CurrentLevel;
-        if (currentLevel == 0) return false;
+        int unlockedLevel = Mathf.Min(CurrentLevel, MAX_LEVEL);
+
+        if (unlockedLevel <= 0)
+            return false;
 
         bool hasPass = IsPremium;
 
-        for (int i = 1; i <= currentLevel; i++)
+        for (int level = 1; level <= unlockedLevel; level++)
         {
-            if (!IsRewardClaimed(i, false)) return true;
+            if (!IsRewardClaimed(level, false))
+                return true;
 
-            if (hasPass && !IsRewardClaimed(i, true)) return true;
+            if (hasPass && !IsRewardClaimed(level, true))
+                return true;
         }
 
         return false;
