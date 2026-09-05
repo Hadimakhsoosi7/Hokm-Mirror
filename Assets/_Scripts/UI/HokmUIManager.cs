@@ -157,6 +157,7 @@ public class HokmUIManager : MonoBehaviour
 
     [Header("Cut Effects")]
     public UIFlipbook[] playerCutEffects;
+    public UIFlipbook[] playerCutSmokeEffects;
 
     [Header("Throwable System")]
     public ThrowableAnimator throwableAnimator;
@@ -567,10 +568,12 @@ public class HokmUIManager : MonoBehaviour
 
         if (playerCutEffects != null && seatIndex >= 0 && seatIndex < playerCutEffects.Length)
         {
-            if (playerCutEffects[seatIndex] != null)
+            if (playerCutEffects[seatIndex] != null && playerCutSmokeEffects[seatIndex] != null)
             {
                 playerCutEffects[seatIndex].gameObject.SetActive(true);
+                playerCutSmokeEffects[seatIndex].gameObject.SetActive(true);
                 playerCutEffects[seatIndex].PlayFromStart();
+                playerCutSmokeEffects[seatIndex].PlayFromStart();
             }
         }
     }
