@@ -11,6 +11,11 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
     [SerializeField] private RectTransform footerPanel;
     [SerializeField] private RectTransform scrollView;
 
+    [Header("Keyboard Positioning")]
+    [Tooltip("فاصله‌ی خالی بین پایین اینپوت و بالای کیبورد، بر حسب واحد کانواس.")]
+    [Min(0f)]
+    [SerializeField] private float keyboardClearance = 15f;
+
     [Header("Animation Settings")]
     [SerializeField] private Animator chatAnimator;
     [SerializeField] private string gameplaySceneName = "GameScene - Copy";
@@ -26,6 +31,7 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
 
     private float initialFooterY;
     private float initialScrollBottom;
+    private float currentKeyboardOffset;
 
     // رفرنس داخلی برای گرفتن ابعاد واقعی کانواس
     private RectTransform canvasRect;
@@ -86,7 +92,13 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
                 finalHeight *= 2.8f / scale;
             }
 #endif
+
+            // اگر اینپوت از قبل از پایین کانواس فاصله دارد، همان فاصله بخشی از
+            // ارتفاع موردنیاز را پوشش می‌دهد و نباید دوباره کل ارتفاع کیبورد را بالا برویم.
+            finalHeight = CalculateRequiredOffset(finalHeight);
         }
+
+        currentKeyboardOffset = finalHeight;
 
         if (footerPanel != null)
             footerPanel.anchoredPosition = new Vector2(footerPanel.anchoredPosition.x, initialFooterY + finalHeight);
@@ -104,6 +116,25 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
         }
 
         HandleChatAnimations(isVisible);
+    }
+
+    private float CalculateRequiredOffset(float keyboardHeight)
+    {
+        if (chatMobileInput == null || chatMobileInput.InputField == null)
+            return keyboardHeight;
+
+        RectTransform inputRect = chatMobileInput.InputField.transform as RectTransform;
+        if (inputRect == null)
+            return keyboardHeight;
+
+        Bounds inputBounds = RectTransformUtility.CalculateRelativeRectTransformBounds(canvasRect, inputRect);
+
+        // رویداد UMI ممکن است هنگام باز شدن کیبورد چند بار ارسال شود. با کم‌کردن
+        // offset فعلی، فاصله را همیشه نسبت به جای اصلی پنل محاسبه می‌کنیم.
+        float inputBottomAtRest = inputBounds.min.y - canvasRect.rect.yMin - currentKeyboardOffset;
+        float requiredOffset = keyboardHeight + keyboardClearance - inputBottomAtRest;
+
+        return Mathf.Max(0f, requiredOffset);
     }
 
     private void HandleChatAnimations(bool isKeyboardVisible)
