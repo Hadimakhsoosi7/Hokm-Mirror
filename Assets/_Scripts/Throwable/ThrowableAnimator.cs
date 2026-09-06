@@ -124,19 +124,30 @@ public class ThrowableAnimator : MonoBehaviour
         flyingItem.transform.localRotation = Quaternion.identity;
 
         // 2. پخش انیمیشنِ روی پریفب
+        float waitTime = 1.0f;
         Animator anim = flyingItem.GetComponentInChildren<Animator>();
         if (anim != null)
         {
             // انیماتور شما باید یک پارامتر از نوع Trigger به اسم Hit داشته باشد
             anim.SetTrigger("Hit");
+
+            // اجازه بده انیمیشن برخورد تا انتها پخش شود و بعد محوشدن شروع شود.
+            if (anim.runtimeAnimatorController != null)
+            {
+                foreach (AnimationClip clip in anim.runtimeAnimatorController.animationClips)
+                {
+                    if (clip != null)
+                    {
+                        waitTime = Mathf.Max(waitTime, clip.length);
+                    }
+                }
+            }
         }
 
         // 3. افکت لرزش روی پروفایل هدف
         ShakeProfile(targetProfile);
 
         // 4. صبر کردن روی فریم آخر انیمیشن و سپس محو شدن
-        float waitTime = 1.0f; // این عدد رو می‌تونی نسبت به طول انیمیشن‌هات تغییر بدی (مثلا ۱ ثانیه)
-
         LeanTween.delayedCall(waitTime, () =>
         {
             if (flyingItem != null)
