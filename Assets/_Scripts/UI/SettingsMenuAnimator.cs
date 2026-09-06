@@ -1,154 +1,167 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
 
 public class SettingsMenuAnimator : MonoBehaviour
 {
-    [Header("UI Elements (RectTransforms)")]
-    public RectTransform settingsButton;
-    public RectTransform musicButton;
-    public RectTransform sfxButton;
-    public RectTransform surrenderButton;
+    [Header("Panel")]
+    [SerializeField] private GameObject settingsPanel;
+    [SerializeField] private Button settingsButton;
 
-    [Header("UI Images (برای تغییر آیکون)")]
-    public Image musicButtonImage;
-    public Image sfxButtonImage;
+    [Header("Music")]
+    [SerializeField] private Button musicOnButton;
+    [SerializeField] private Button musicOffButton;
 
-    [Header("Icons")]
-    public Sprite musicOnIcon;
-    public Sprite musicOffIcon;
-    public Sprite sfxOnIcon;
-    public Sprite sfxOffIcon;
+    [Header("Sound Effects")]
+    [SerializeField] private Button sfxOnButton;
+    [SerializeField] private Button sfxOffButton;
 
-    [Header("Animation Settings")]
-    public float animDuration = 0.35f;
-    public float staggerDelay = 0.08f;
+    [Header("Give Up")]
+    [SerializeField] private Button giveUpButton;
 
-    private bool isOpen = false;
-    private Vector3 musicOriginalPos;
-    private Vector3 sfxOriginalPos;
-    private Vector3 surrenderOriginalPos;
-    private Vector3 closedPos;
-
-    // کلیدهای اختصاصی برای ذخیره تنظیمات در گیم‌سین (مستقل از سین اصلی)
     private const string GameMusicPref = "GameScene_MusicMuted";
     private const string GameSFXPref = "GameScene_SFXMuted";
 
-    void Start()
+    private bool isMusicMuted;
+    private bool isSfxMuted;
+
+    private void Start()
     {
-        musicOriginalPos = musicButton.localPosition;
-        sfxOriginalPos = sfxButton.localPosition;
-        surrenderOriginalPos = surrenderButton.localPosition;
-        closedPos = settingsButton.localPosition;
-
-        musicButton.localPosition = closedPos;
-        sfxButton.localPosition = closedPos;
-        surrenderButton.localPosition = closedPos;
-
-        musicButton.localScale = Vector3.zero;
-        sfxButton.localScale = Vector3.zero;
-        surrenderButton.localScale = Vector3.zero;
-
-        // لود کردن تنظیمات ذخیره شده برای این سین در ابتدای بازی
         LoadAudioPreferences();
+        RegisterListeners();
+        UpdateAudioButtons();
 
-        // تنظیم آیکون‌های اولیه
-        UpdateAudioIcons();
+        if (settingsPanel != null)
+        {
+            settingsPanel.SetActive(false);
+        }
     }
 
-    public void OnSettingsButtonClicked()
+    private void RegisterListeners()
     {
-        isOpen = !isOpen;
+        if (settingsButton != null)
+            settingsButton.onClick.AddListener(OpenSettingsPanel);
 
-        LeanTween.cancel(musicButton.gameObject);
-        LeanTween.cancel(sfxButton.gameObject);
-        LeanTween.cancel(surrenderButton.gameObject);
+        if (musicOnButton != null)
+            musicOnButton.onClick.AddListener(ToggleMusic);
 
-        // نکته: طبق ترجیح قبلی‌ات، دکمه‌ها در حین انیمیشن هم قابل کلیک هستند و نیازی به قفل کردن Raycast نیست
+        if (musicOffButton != null)
+            musicOffButton.onClick.AddListener(ToggleMusic);
 
-        if (isOpen)
+        if (sfxOnButton != null)
+            sfxOnButton.onClick.AddListener(ToggleSFX);
+
+        if (sfxOffButton != null)
+            sfxOffButton.onClick.AddListener(ToggleSFX);
+
+        if (giveUpButton != null)
+            giveUpButton.onClick.AddListener(CloseSettingsPanel);
+    }
+
+    private void OpenSettingsPanel()
+    {
+        if (settingsPanel != null)
         {
-            LeanTween.moveLocal(musicButton.gameObject, musicOriginalPos, animDuration).setEase(LeanTweenType.easeOutBack);
-            LeanTween.scale(musicButton.gameObject, Vector3.one, animDuration).setEase(LeanTweenType.easeOutBack);
+            settingsPanel.SetActive(true);
+        }
+    }
 
-            LeanTween.moveLocal(sfxButton.gameObject, sfxOriginalPos, animDuration).setEase(LeanTweenType.easeOutBack).setDelay(staggerDelay);
-            LeanTween.scale(sfxButton.gameObject, Vector3.one, animDuration).setEase(LeanTweenType.easeOutBack).setDelay(staggerDelay);
+    private void CloseSettingsPanel()
+    {
+        if (settingsPanel == null) return;
 
-            LeanTween.moveLocal(surrenderButton.gameObject, surrenderOriginalPos, animDuration).setEase(LeanTweenType.easeOutBack).setDelay(staggerDelay * 2);
-            LeanTween.scale(surrenderButton.gameObject, Vector3.one, animDuration).setEase(LeanTweenType.easeOutBack).setDelay(staggerDelay * 2);
+        AutoPanelAnimator panelAnimator = settingsPanel.GetComponent<AutoPanelAnimator>();
+        if (panelAnimator != null)
+        {
+            panelAnimator.ClosePanel();
         }
         else
         {
-            LeanTween.moveLocal(surrenderButton.gameObject, closedPos, animDuration).setEase(LeanTweenType.easeInBack);
-            LeanTween.scale(surrenderButton.gameObject, Vector3.zero, animDuration).setEase(LeanTweenType.easeInBack);
-
-            LeanTween.moveLocal(sfxButton.gameObject, closedPos, animDuration).setEase(LeanTweenType.easeInBack).setDelay(staggerDelay);
-            LeanTween.scale(sfxButton.gameObject, Vector3.zero, animDuration).setEase(LeanTweenType.easeInBack).setDelay(staggerDelay);
-
-            LeanTween.moveLocal(musicButton.gameObject, closedPos, animDuration).setEase(LeanTweenType.easeInBack).setDelay(staggerDelay * 2);
-            LeanTween.scale(musicButton.gameObject, Vector3.zero, animDuration).setEase(LeanTweenType.easeInBack).setDelay(staggerDelay * 2);
+            settingsPanel.SetActive(false);
         }
     }
 
-    public void OnMusicButtonClicked()
+    private void ToggleMusic()
     {
-        if (HokmAudioManager.Instance != null)
-        {
-            HokmAudioManager.Instance.ToggleMusic();
-            UpdateAudioIcons();
+        isMusicMuted = !isMusicMuted;
+        ApplyMusicState();
 
-            // ذخیره وضعیت جدید موزیک در پلیرپرفز (1 = قطع، 0 = وصل)
-            PlayerPrefs.SetInt(GameMusicPref, HokmAudioManager.Instance.IsMusicMuted ? 1 : 0);
-            PlayerPrefs.Save();
-        }
+        PlayerPrefs.SetInt(GameMusicPref, isMusicMuted ? 1 : 0);
+        PlayerPrefs.Save();
+
+        UpdateAudioButtons();
     }
 
-    public void OnSFXButtonClicked()
+    private void ToggleSFX()
     {
-        if (HokmAudioManager.Instance != null)
-        {
-            HokmAudioManager.Instance.ToggleSFX();
-            UpdateAudioIcons();
+        isSfxMuted = !isSfxMuted;
+        ApplySFXState();
 
-            // ذخیره وضعیت جدید افکت صوتی در پلیرپرفز (1 = قطع، 0 = وصل)
-            PlayerPrefs.SetInt(GameSFXPref, HokmAudioManager.Instance.IsSFXMuted ? 1 : 0);
-            PlayerPrefs.Save();
-        }
+        PlayerPrefs.SetInt(GameSFXPref, isSfxMuted ? 1 : 0);
+        PlayerPrefs.Save();
+
+        UpdateAudioButtons();
     }
 
-    // متد اختصاصی برای لود کردن وضعیت ذخیره‌شده
     private void LoadAudioPreferences()
     {
-        if (HokmAudioManager.Instance == null) return;
+        isMusicMuted = PlayerPrefs.GetInt(GameMusicPref, 0) == 1;
+        isSfxMuted = PlayerPrefs.GetInt(GameSFXPref, 0) == 1;
 
-        // خواندن تنظیمات (اگر ذخیره نشده بود، پیش‌فرض 0 یعنی وصل بودن صدا است)
-        bool isMusicMutedPref = PlayerPrefs.GetInt(GameMusicPref, 0) == 1;
-        bool isSfxMutedPref = PlayerPrefs.GetInt(GameSFXPref, 0) == 1;
+        ApplyMusicState();
+        ApplySFXState();
+    }
 
-        // اگر وضعیت منیجر با وضعیت ذخیره‌شده یکی نبود، آن را تغییر می‌دهیم
-        if (HokmAudioManager.Instance.IsMusicMuted != isMusicMutedPref)
+    private void ApplyMusicState()
+    {
+        if (HokmAudioManager.Instance != null &&
+            HokmAudioManager.Instance.IsMusicMuted != isMusicMuted)
         {
             HokmAudioManager.Instance.ToggleMusic();
         }
+    }
 
-        if (HokmAudioManager.Instance.IsSFXMuted != isSfxMutedPref)
+    private void ApplySFXState()
+    {
+        if (HokmAudioManager.Instance != null &&
+            HokmAudioManager.Instance.IsSFXMuted != isSfxMuted)
         {
             HokmAudioManager.Instance.ToggleSFX();
         }
     }
 
-    // متد اختصاصی برای آپدیت کردن آیکون‌ها
-    private void UpdateAudioIcons()
+    private void UpdateAudioButtons()
     {
-        if (HokmAudioManager.Instance == null) return;
+        if (musicOnButton != null)
+            musicOnButton.gameObject.SetActive(!isMusicMuted);
 
-        if (musicButtonImage != null)
-        {
-            musicButtonImage.sprite = HokmAudioManager.Instance.IsMusicMuted ? musicOffIcon : musicOnIcon;
-        }
+        if (musicOffButton != null)
+            musicOffButton.gameObject.SetActive(isMusicMuted);
 
-        if (sfxButtonImage != null)
-        {
-            sfxButtonImage.sprite = HokmAudioManager.Instance.IsSFXMuted ? sfxOffIcon : sfxOnIcon;
-        }
+        if (sfxOnButton != null)
+            sfxOnButton.gameObject.SetActive(!isSfxMuted);
+
+        if (sfxOffButton != null)
+            sfxOffButton.gameObject.SetActive(isSfxMuted);
+    }
+
+    private void OnDestroy()
+    {
+        if (settingsButton != null)
+            settingsButton.onClick.RemoveListener(OpenSettingsPanel);
+
+        if (musicOnButton != null)
+            musicOnButton.onClick.RemoveListener(ToggleMusic);
+
+        if (musicOffButton != null)
+            musicOffButton.onClick.RemoveListener(ToggleMusic);
+
+        if (sfxOnButton != null)
+            sfxOnButton.onClick.RemoveListener(ToggleSFX);
+
+        if (sfxOffButton != null)
+            sfxOffButton.onClick.RemoveListener(ToggleSFX);
+
+        if (giveUpButton != null)
+            giveUpButton.onClick.RemoveListener(CloseSettingsPanel);
     }
 }
