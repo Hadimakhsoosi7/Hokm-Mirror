@@ -107,7 +107,13 @@ public class CurrencyVFXManager : MonoBehaviour
         });
     }
 
-    public void PlayCurrencyVFX(Vector3 startScreenPos, int actualAmount, CurrencyType type, AnimStyle style = AnimStyle.Burst, Action onAllTokensReached = null)
+    public void PlayCurrencyVFX(
+        Vector3 startScreenPos,
+        int actualAmount,
+        CurrencyType type,
+        AnimStyle style = AnimStyle.Burst,
+        Action onAllTokensReached = null,
+        Action<float> onProgress = null)
     {
         Sprite selectedSprite = null;
         RectTransform targetRect = null;
@@ -147,10 +153,19 @@ public class CurrencyVFXManager : MonoBehaviour
         if (targetRect == null || selectedSprite == null)
         {
             Debug.LogWarning($"[CurrencyVFXManager] Target RectTransform or Sprite for {type} is not assigned in the inspector!");
+            onProgress?.Invoke(1f);
+            onAllTokensReached?.Invoke();
             return;
         }
 
         int tokensToSpawn = Mathf.Min(actualAmount, maxVisualTokens);
+        if (tokensToSpawn <= 0)
+        {
+            onProgress?.Invoke(1f);
+            onAllTokensReached?.Invoke();
+            return;
+        }
+
         int tokensReached = 0;
 
         float popDuration = 0.3f;
@@ -178,7 +193,8 @@ public class CurrencyVFXManager : MonoBehaviour
             }
             else if (style == AnimStyle.Fountain)
             {
-                float horizontalPos = Mathf.Lerp(-spreadRadius, spreadRadius, (float)i / (tokensToSpawn - 1));
+                float normalizedIndex = tokensToSpawn == 1 ? 0.5f : (float)i / (tokensToSpawn - 1);
+                float horizontalPos = Mathf.Lerp(-spreadRadius, spreadRadius, normalizedIndex);
                 float verticalPos = spreadRadius * ((i % 2 == 0) ? 1.2f : 0.8f);
                 targetOffset = new Vector3(horizontalPos, verticalPos, 0);
             }
@@ -212,6 +228,8 @@ public class CurrencyVFXManager : MonoBehaviour
                             .setEase(LeanTweenType.easeOutQuad)
                             .setLoopPingPong(1);
                     }
+
+                    onProgress?.Invoke((float)tokensReached / tokensToSpawn);
 
                     if (tokensReached == tokensToSpawn)
                     {
