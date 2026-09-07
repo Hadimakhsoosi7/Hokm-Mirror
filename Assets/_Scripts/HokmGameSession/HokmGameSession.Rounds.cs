@@ -112,10 +112,7 @@ public partial class HokmGameSession
         InvokeGameEventSafely(OnTurnChanged, nameof(OnTurnChanged), currentTurnIndex);
 
         InvokeGameEventSafely(OnCatchupCompletedEvent, nameof(OnCatchupCompletedEvent));
-        CardInteraction.CanAllCardsInteract =
-            currentPhase == GamePhase.Playing &&
-            currentTurnIndex == MyPlayerIndex &&
-            !isActionPending;
+        CardInteraction.CanAllCardsInteract = CanUseLocalCardInteractions();
 
         TryBotAction();
     }
@@ -718,10 +715,9 @@ public partial class HokmGameSession
         AdvanceTurnToken();
         currentTurnIndex = nextPlayerIndex;
 
-        if (currentTurnIndex == MyPlayerIndex)
-        {
-            CardInteraction.CanAllCardsInteract = true;
-        }
+        // On the opponent's turn local cards remain inspectable, while
+        // CardInteraction still blocks every gameplay action independently.
+        CardInteraction.CanAllCardsInteract = CanUseLocalCardInteractions();
     }
 
     private void NotifyAndRunCommittedTurn()

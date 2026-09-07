@@ -20,6 +20,17 @@ public partial class HokmGameSession
     private int pendingPlaySendAttempts = 0;
     private Coroutine pendingPlayEchoCoroutine;
 
+    private bool CanUseLocalCardInteractions()
+    {
+        return currentPhase == GamePhase.Playing &&
+               !IsCatchingUp &&
+               !isActionPending &&
+               MyPlayerIndex >= 0 &&
+               MyPlayerIndex < PLAYER_COUNT &&
+               !IsBot(MyPlayerIndex) &&
+               (hasGivenUp == null || !hasGivenUp[MyPlayerIndex]);
+    }
+
     public void RequestChooseTrump(int suitIndex)
     {
         if (IsCatchingUp) return;
@@ -481,7 +492,7 @@ public partial class HokmGameSession
                 playable,
                 isStillMyTurn);
 
-            CardInteraction.CanAllCardsInteract = isStillMyTurn;
+            CardInteraction.CanAllCardsInteract = CanUseLocalCardInteractions();
 
             Debug.LogWarning(
                 $"[HOKM-006][PlayCard] Prediction rolled back. " +
