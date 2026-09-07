@@ -72,19 +72,24 @@ public class CardInteraction : MonoBehaviour,
 
     public void UpdateRestPosition(Vector3 newLocalPos)
     {
+        UpdateRestPose(newLocalPos, _rt.localRotation, true);
+    }
+
+    public void UpdateRestPose(Vector3 newLocalPos, Quaternion newLocalRotation, bool applyImmediately)
+    {
         _originalLocalPos = newLocalPos;
         _selectedLocalPos = _originalLocalPos + Vector3.up * selectRiseAmount;
 
         if (!_isDragging)
         {
             _originalSiblingIndex = _rt.GetSiblingIndex();
-            _originalLocalRotation = _rt.localRotation; // تغییر جدید: آپدیت روتیشن در صورتی که چیدمان دست تغییر کرده باشه
+            _originalLocalRotation = newLocalRotation;
         }
 
-        if (!_isSelected && !_isDragging)
+        if (applyImmediately && !_isSelected && !_isDragging)
         {
             _rt.localPosition = _originalLocalPos;
-            _rt.localRotation = _originalLocalRotation; // تغییر جدید: اعمال روتیشن در حالت استراحت
+            _rt.localRotation = _originalLocalRotation;
         }
     }
 
@@ -92,6 +97,11 @@ public class CardInteraction : MonoBehaviour,
     {
         _isPlayable = playable;
         _isInteractable = playable;
+
+        // Disabled cards may visually overlap a playable neighbour, but they
+        // should never consume that neighbour's pointer raycast.
+        if (_canvasGroup != null)
+            _canvasGroup.blocksRaycasts = playable;
 
         var img = GetComponent<UnityEngine.UI.Image>();
         if (img != null)
