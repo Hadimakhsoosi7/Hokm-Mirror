@@ -30,6 +30,15 @@ public class CardDealAnimator : MonoBehaviour
     [SerializeField] private float cardSpacingAngle = 6f;
     [SerializeField] private float maxFanAngle = 90f;
 
+    [Header("=== Playable Card Spacing ===")]
+    [Tooltip("Hands at or below this size keep their normal spacing.")]
+    [SerializeField, Min(1)] private int playableSpacingMinHandSize = 8;
+    [Tooltip("Maximum extra weight given to gaps between adjacent playable cards.")]
+    [SerializeField, Range(1f, 2f)] private float playableGapMultiplier = 1.65f;
+    [Tooltip("Extra breathing room where a playable group meets a disabled card.")]
+    [SerializeField, Range(1f, 2f)] private float playableBoundaryGapMultiplier = 1.45f;
+    [SerializeField, Min(0.05f)] private float playableSpacingAnimDuration = 0.32f;
+
     [Header("=== Responsiveness Settings ===")]
     [Tooltip("Match this to your Canvas Scaler reference resolution (X or Y depending on your match settings)")]
     [SerializeField] private Vector2 referenceResolution = new Vector2(1920f, 1080f);
@@ -253,15 +262,91 @@ public class CardDealAnimator : MonoBehaviour
 
         float currentAngle = startAngle + (cardIndex * stepAngle);
 
+        EvaluateFanWorldAtAngle(playerIndex, currentAngle, out worldPos, out worldRotZ);
+    }
+
+    private void EvaluateFanWorldAtAngle(int playerIndex, float angle, out Vector3 worldPos, out float worldRotZ)
+    {
+        int seat = ToSeatIndex(playerIndex);
+        Transform center = handCenters[seat];
+
         // Get the dynamically scaled radius for the current resolution
         float currentFanRadius = GetResponsiveFanRadius();
 
-        float x = Mathf.Sin(currentAngle * Mathf.Deg2Rad) * currentFanRadius;
-        float y = Mathf.Cos(currentAngle * Mathf.Deg2Rad) * currentFanRadius - currentFanRadius;
+        float x = Mathf.Sin(angle * Mathf.Deg2Rad) * currentFanRadius;
+        float y = Mathf.Cos(angle * Mathf.Deg2Rad) * currentFanRadius - currentFanRadius;
         Vector3 localPos = new Vector3(x, y, 0);
 
         worldPos = center.TransformPoint(localPos);
-        worldRotZ = center.eulerAngles.z - currentAngle;
+        worldRotZ = center.eulerAngles.z - angle;
+    }
+
+    private float[] BuildFanAngles(List<CardView> hand, bool expandPlayableGaps)
+    {
+        int totalCards = hand.Count;
+        float[] angles = new float[totalCards];
+        if (totalCards <= 1) return angles;
+
+        float stepAngle = Mathf.Min(cardSpacingAngle, maxFanAngle / (totalCards - 1));
+        float totalAngle = stepAngle * (totalCards - 1);
+        float startAngle = -totalAngle * 0.5f;
+
+        for (int i = 0; i < totalCards; i++)
+            angles[i] = startAngle + (i * stepAngle);
+
+        if (!expandPlayableGaps || totalCards < playableSpacingMinHandSize)
+            return angles;
+
+        // The effect ramps in after seven cards. All angles are normalized back
+        // into the original span, so the two outer cards never move.
+        float crowding = Mathf.InverseLerp(
+            playableSpacingMinHandSize - 1f,
+            playableSpacingMinHandSize + 2f,
+            totalCards);
+        float expandedGapWeight = Mathf.Lerp(1f, playableGapMultiplier, crowding);
+        float boundaryGapWeight = Mathf.Lerp(1f, playableBoundaryGapMultiplier, crowding);
+        float totalWeight = 0f;
+
+        for (int i = 0; i < totalCards - 1; i++)
+            totalWeight += GetGapWeight(hand[i], hand[i + 1], expandedGapWeight, boundaryGapWeight);
+
+        float accumulatedWeight = 0f;
+
+        angles[0] = startAngle;
+        for (int i = 1; i < totalCards; i++)
+        {
+            accumulatedWeight += GetGapWeight(
+                hand[i - 1],
+                hand[i],
+                expandedGapWeight,
+                boundaryGapWeight);
+            angles[i] = startAngle + (totalAngle * accumulatedWeight / totalWeight);
+        }
+
+        // Avoid even tiny floating-point drift on the right edge of the fan.
+        angles[totalCards - 1] = startAngle + totalAngle;
+        return angles;
+    }
+
+    private float GetGapWeight(
+        CardView leftCard,
+        CardView rightCard,
+        float expandedGapWeight,
+        float boundaryGapWeight)
+    {
+        bool leftPlayable = IsPlayable(leftCard);
+        bool rightPlayable = IsPlayable(rightCard);
+
+        if (leftPlayable && rightPlayable) return expandedGapWeight;
+        if (leftPlayable != rightPlayable) return boundaryGapWeight;
+        return 1f;
+    }
+
+    private bool IsPlayable(CardView cardView)
+    {
+        return cardView != null &&
+               cardView.Card != null &&
+               _playableCardIds.Contains(cardView.Card.Id);
     }
 
     private Transform GetTableSlot(int playerIndex)
@@ -401,17 +486,17 @@ public class CardDealAnimator : MonoBehaviour
 
     public void RepositionHand(int playerIndex, bool isCatchingUp = false)
     {
-        int seat = ToSeatIndex(playerIndex);
         List<CardView> hand = _handCards[playerIndex];
-        float animDuration = isCatchingUp ? 0f : 0.2f; // سریع‌تر شد
         int totalCards = hand.Count;
 
-        bool shouldPopUp = playerIndex == _localPlayerIndex &&
-                           _isLocalTurn &&
-                           _playableCardIds.Count > 0 &&
-                           _playableCardIds.Count < hand.Count;
-
-        float currentFanRadius = GetResponsiveFanRadius();
+        bool shouldExpandPlayableGaps = playerIndex == _localPlayerIndex &&
+                                        _isLocalTurn &&
+                                        _playableCardIds.Count > 1 &&
+                                        _playableCardIds.Count < hand.Count;
+        float animDuration = isCatchingUp
+            ? 0f
+            : shouldExpandPlayableGaps ? playableSpacingAnimDuration : 0.24f;
+        float[] fanAngles = BuildFanAngles(hand, shouldExpandPlayableGaps);
 
         for (int i = 0; i < hand.Count; i++)
         {
@@ -422,13 +507,24 @@ public class CardDealAnimator : MonoBehaviour
 
             cardObj.transform.SetSiblingIndex(i);
 
-            EvaluateFanWorld(playerIndex, i, totalCards, out var worldTarget, out var targetRot);
+            Vector3 worldTarget;
+            float targetRot;
+            if (totalCards <= 1)
+                EvaluateFanWorld(playerIndex, i, totalCards, out worldTarget, out targetRot);
+            else
+                EvaluateFanWorldAtAngle(playerIndex, fanAngles[i], out worldTarget, out targetRot);
 
-            if (shouldPopUp && _playableCardIds.Contains(hand[i].Card.Id))
+            CardInteraction interaction = null;
+            if (playerIndex == _localPlayerIndex)
             {
-                Vector3 upDirection = Quaternion.Euler(0, 0, targetRot) * Vector3.up;
-                float popUpAmount = currentFanRadius * 0.05f;
-                worldTarget += upDirection * popUpAmount;
+                interaction = hand[i].GetComponent<CardInteraction>();
+                if (interaction != null)
+                {
+                    Transform parent = cardObj.transform.parent;
+                    Vector3 localTarget = parent.InverseTransformPoint(worldTarget);
+                    Quaternion localRotation = Quaternion.Inverse(parent.rotation) * Quaternion.Euler(0f, 0f, targetRot);
+                    interaction.UpdateRestPose(localTarget, localRotation, isCatchingUp);
+                }
             }
 
             if (isCatchingUp)
@@ -438,19 +534,9 @@ public class CardDealAnimator : MonoBehaviour
             }
             else
             {
-                // تغییر انحنا به easeOutQuart برای از بین بردن حس رباتی
-                LeanTween.move(cardObj, worldTarget, animDuration).setEase(LeanTweenType.easeOutQuart);
-                LeanTween.rotateZ(cardObj, targetRot, animDuration).setEase(LeanTweenType.easeOutQuart);
-                LeanTween.scale(cardObj, Vector3.one, animDuration).setEase(LeanTweenType.easeOutQuart);
-            }
-
-            if (playerIndex == _localPlayerIndex)
-            {
-                var interaction = hand[i].GetComponent<CardInteraction>();
-                if (interaction != null)
-                {
-                    interaction.UpdateRestPosition(cardObj.transform.parent.InverseTransformPoint(worldTarget));
-                }
+                LeanTween.move(cardObj, worldTarget, animDuration).setEase(LeanTweenType.easeInOutCubic);
+                LeanTween.rotateZ(cardObj, targetRot, animDuration).setEase(LeanTweenType.easeInOutCubic);
+                LeanTween.scale(cardObj, Vector3.one, animDuration).setEase(LeanTweenType.easeInOutCubic);
             }
         }
     }
