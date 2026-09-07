@@ -12,6 +12,9 @@ public class CurrencyUI : MonoBehaviour
 
     private int currentDisplayedCoins = -1;
     private int currentDisplayedCash = -1;
+    private bool isMatchCoinRewardAnimating;
+    private int matchCoinAnimationStart;
+    private int matchCoinAnimationTarget;
 
     private void OnEnable()
     {
@@ -63,6 +66,15 @@ public class CurrencyUI : MonoBehaviour
     {
         if (coinText == null) return;
 
+        // While the post-match tokens are flying, server refreshes may update the
+        // target but must not reveal it before the tokens reach the counter.
+        if (isMatchCoinRewardAnimating)
+        {
+            if (amount > matchCoinAnimationTarget)
+                matchCoinAnimationTarget = amount;
+            return;
+        }
+
         // اگر بازی تازه اجرا شده یا پول خرج شده (عدد کم شده) -> فورا آپدیت کن
         if (currentDisplayedCoins == -1 || amount < currentDisplayedCoins)
         {
@@ -90,6 +102,37 @@ public class CurrencyUI : MonoBehaviour
                     coinText.text = FormatNumber(currentDisplayedCoins);
                 });
         });
+    }
+
+    public void PrepareMatchCoinReward(int finalAmount, int rewardAmount)
+    {
+        if (coinText == null || rewardAmount <= 0) return;
+
+        LeanTween.cancel(coinText.gameObject);
+        matchCoinAnimationTarget = Mathf.Max(0, finalAmount);
+        matchCoinAnimationStart = Mathf.Max(0, matchCoinAnimationTarget - rewardAmount);
+        currentDisplayedCoins = matchCoinAnimationStart;
+        coinText.text = FormatNumber(currentDisplayedCoins);
+        isMatchCoinRewardAnimating = true;
+    }
+
+    public void SetMatchCoinRewardProgress(float progress)
+    {
+        if (!isMatchCoinRewardAnimating || coinText == null) return;
+
+        progress = Mathf.Clamp01(progress);
+        currentDisplayedCoins = Mathf.RoundToInt(Mathf.Lerp(
+            matchCoinAnimationStart,
+            matchCoinAnimationTarget,
+            progress));
+        coinText.text = FormatNumber(currentDisplayedCoins);
+
+        if (progress >= 1f)
+        {
+            currentDisplayedCoins = matchCoinAnimationTarget;
+            coinText.text = FormatNumber(currentDisplayedCoins);
+            isMatchCoinRewardAnimating = false;
+        }
     }
 
     private void UpdateCashUI(int amount)
