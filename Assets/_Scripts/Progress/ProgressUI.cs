@@ -12,6 +12,12 @@ public class ProgressUI : MonoBehaviour
 
     // متغیر برای ذخیره عدد فعلی کاپ جهت شروع انیمیشن
     private int currentDisplayedTrophies = -1;
+    private bool isMatchXpRewardAnimating;
+    private int matchXpAnimationStart;
+    private int matchXpAnimationTarget;
+    private bool isMatchTrophyRewardAnimating;
+    private int matchTrophyAnimationStart;
+    private int matchTrophyAnimationTarget;
 
     private void OnEnable()
     {
@@ -29,6 +35,18 @@ public class ProgressUI : MonoBehaviour
     }
 
     private void UpdateXpUI(int totalXP)
+    {
+        if (isMatchXpRewardAnimating)
+        {
+            if (totalXP > matchXpAnimationTarget)
+                matchXpAnimationTarget = totalXP;
+            return;
+        }
+
+        RenderXp(totalXP);
+    }
+
+    private void RenderXp(int totalXP)
     {
         int currentLevel = ProgressManager.GetLevelFromTotalXP(totalXP);
         int xpStartOfCurrentLevel = ProgressManager.GetTotalXpRequiredForLevel(currentLevel);
@@ -53,6 +71,13 @@ public class ProgressUI : MonoBehaviour
     private void UpdateTrophyUI(int amount)
     {
         if (trophyText == null) return;
+
+        if (isMatchTrophyRewardAnimating)
+        {
+            if (amount > matchTrophyAnimationTarget)
+                matchTrophyAnimationTarget = amount;
+            return;
+        }
 
         // اگر بازی تازه لود شده یا کاپ کم شده (مثلاً باخت در بازی) -> فورا آپدیت کن
         if (currentDisplayedTrophies == -1 || amount < currentDisplayedTrophies)
@@ -81,6 +106,65 @@ public class ProgressUI : MonoBehaviour
                     trophyText.text = FormatNumber(currentDisplayedTrophies);
                 });
         });
+    }
+
+    public void PrepareMatchXpReward(int finalAmount, int rewardAmount)
+    {
+        if (rewardAmount <= 0) return;
+
+        if (xpText != null) LeanTween.cancel(xpText.gameObject);
+        matchXpAnimationTarget = Mathf.Max(0, finalAmount);
+        matchXpAnimationStart = Mathf.Max(0, matchXpAnimationTarget - rewardAmount);
+        isMatchXpRewardAnimating = true;
+        RenderXp(matchXpAnimationStart);
+    }
+
+    public void SetMatchXpRewardProgress(float progress)
+    {
+        if (!isMatchXpRewardAnimating) return;
+
+        progress = Mathf.Clamp01(progress);
+        RenderXp(Mathf.RoundToInt(Mathf.Lerp(
+            matchXpAnimationStart,
+            matchXpAnimationTarget,
+            progress)));
+
+        if (progress >= 1f)
+        {
+            RenderXp(matchXpAnimationTarget);
+            isMatchXpRewardAnimating = false;
+        }
+    }
+
+    public void PrepareMatchTrophyReward(int finalAmount, int rewardAmount)
+    {
+        if (trophyText == null || rewardAmount <= 0) return;
+
+        LeanTween.cancel(trophyText.gameObject);
+        matchTrophyAnimationTarget = Mathf.Max(0, finalAmount);
+        matchTrophyAnimationStart = Mathf.Max(0, matchTrophyAnimationTarget - rewardAmount);
+        currentDisplayedTrophies = matchTrophyAnimationStart;
+        trophyText.text = FormatNumber(currentDisplayedTrophies);
+        isMatchTrophyRewardAnimating = true;
+    }
+
+    public void SetMatchTrophyRewardProgress(float progress)
+    {
+        if (!isMatchTrophyRewardAnimating || trophyText == null) return;
+
+        progress = Mathf.Clamp01(progress);
+        currentDisplayedTrophies = Mathf.RoundToInt(Mathf.Lerp(
+            matchTrophyAnimationStart,
+            matchTrophyAnimationTarget,
+            progress));
+        trophyText.text = FormatNumber(currentDisplayedTrophies);
+
+        if (progress >= 1f)
+        {
+            currentDisplayedTrophies = matchTrophyAnimationTarget;
+            trophyText.text = FormatNumber(currentDisplayedTrophies);
+            isMatchTrophyRewardAnimating = false;
+        }
     }
 
     private string FormatNumber(int num)

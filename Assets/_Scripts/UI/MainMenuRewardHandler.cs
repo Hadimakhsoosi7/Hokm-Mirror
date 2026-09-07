@@ -14,6 +14,11 @@ public class MainMenuRewardHandler : MonoBehaviour
 
     private IEnumerator PlayPendingRewardsVFX()
     {
+        bool isWin = RewardTransitionData.IsWin;
+        int coinReward = RewardTransitionData.Coins;
+        int xpReward = RewardTransitionData.XP;
+        int trophyChange = RewardTransitionData.Trophies;
+
         // بلافاصله فلگ را خاموش می‌کنیم تا دفعات بعدی که کاربر به منو می‌آید انیمیشن تکرار نشود
         RewardTransitionData.HasPendingRewards = false;
 
@@ -22,27 +27,66 @@ public class MainMenuRewardHandler : MonoBehaviour
 
         // نقطه شروع پرواز جوایز (مرکز صفحه)
         Vector3 startPos = new Vector3(Screen.width / 2f, Screen.height / 2f, 0f);
+        CurrencyVFXManager vfx = CurrencyVFXManager.Instance;
+        CurrencyUI currencyUI = FindFirstObjectByType<CurrencyUI>();
+        ProgressUI progressUI = FindFirstObjectByType<ProgressUI>();
 
-        if (RewardTransitionData.IsWin)
+        if (vfx == null)
+        {
+            Debug.LogWarning("[MainMenuRewardHandler] CurrencyVFXManager was not found.");
+            yield break;
+        }
+
+        if (isWin)
         {
             // پخش انیمیشن کاپ
-            if (RewardTransitionData.Trophies > 0)
-                CurrencyVFXManager.Instance.PlayCurrencyVFX(startPos, 15, CurrencyVFXManager.CurrencyType.Trophy, CurrencyVFXManager.AnimStyle.Fountain);
+            if (trophyChange > 0)
+            {
+                progressUI?.PrepareMatchTrophyReward(ProgressManager.Trophy, trophyChange);
+                vfx.PlayCurrencyVFX(
+                    startPos,
+                    trophyChange,
+                    CurrencyVFXManager.CurrencyType.Trophy,
+                    CurrencyVFXManager.AnimStyle.Fountain,
+                    onProgress: progress => progressUI?.SetMatchTrophyRewardProgress(progress));
+            }
             
             // پخش انیمیشن XP
-            if (RewardTransitionData.XP > 0)
-                CurrencyVFXManager.Instance.PlayCurrencyVFX(startPos, 15, CurrencyVFXManager.CurrencyType.XP, CurrencyVFXManager.AnimStyle.Burst);
+            if (xpReward > 0)
+            {
+                progressUI?.PrepareMatchXpReward(ProgressManager.XP, xpReward);
+                vfx.PlayCurrencyVFX(
+                    startPos,
+                    xpReward,
+                    CurrencyVFXManager.CurrencyType.XP,
+                    CurrencyVFXManager.AnimStyle.Burst,
+                    onProgress: progress => progressUI?.SetMatchXpRewardProgress(progress));
+            }
             
             // پخش انیمیشن سکه‌ها
-            if (RewardTransitionData.Coins > 0)
-                CurrencyVFXManager.Instance.PlayCurrencyVFX(startPos, 20, CurrencyVFXManager.CurrencyType.Coin, CurrencyVFXManager.AnimStyle.Burst);
+            if (coinReward > 0)
+            {
+                currencyUI?.PrepareMatchCoinReward(CurrencyManager.Coin, coinReward);
+                vfx.PlayCurrencyVFX(
+                    startPos,
+                    coinReward,
+                    CurrencyVFXManager.CurrencyType.Coin,
+                    CurrencyVFXManager.AnimStyle.Burst,
+                    onProgress: progress => currencyUI?.SetMatchCoinRewardProgress(progress));
+            }
         }
         else
         {
             // در صورت باخت، معمولاً فقط XP داده می‌شود
-            if (RewardTransitionData.XP > 0)
+            if (xpReward > 0)
             {
-                CurrencyVFXManager.Instance.PlayCurrencyVFX(startPos, 10, CurrencyVFXManager.CurrencyType.XP, CurrencyVFXManager.AnimStyle.Fountain);
+                progressUI?.PrepareMatchXpReward(ProgressManager.XP, xpReward);
+                vfx.PlayCurrencyVFX(
+                    startPos,
+                    xpReward,
+                    CurrencyVFXManager.CurrencyType.XP,
+                    CurrencyVFXManager.AnimStyle.Fountain,
+                    onProgress: progress => progressUI?.SetMatchXpRewardProgress(progress));
             }
         }
     }
