@@ -1,0 +1,195 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using Newtonsoft.Json;
+using Tetra;
+using UnityEngine;
+using UnityEngine.Networking;
+
+public sealed class SpecialOfferData
+{
+    public bool isActive;
+    public DateTime endTimeUtc;
+    public string imageUrl;
+    public string buttonText;
+}
+
+public static class SpecialOfferManager
+{
+    private const string EntityName = "SpecialOffer";
+    private const string EntityGroup = "Manager";
+
+    public static SpecialOfferData CachedData { get; private set; }
+    public static Sprite CachedSprite { get; private set; }
+    public static bool IsPreloaded { get; private set; }
+
+    public static DateTime ServerUtcNow
+    {
+        get
+        {
+            DateTime serverTime = TetraServer.ServerTime_utc;
+            return serverTime.Kind == DateTimeKind.Utc
+                ? serverTime
+                : DateTime.SpecifyKind(serverTime, DateTimeKind.Utc);
+        }
+    }
+
+    public static bool HasActiveOffer
+    {
+        get
+        {
+            return CachedData != null &&
+                   CachedData.isActive &&
+                   CachedData.endTimeUtc > ServerUtcNow &&
+                   CachedSprite != null;
+        }
+    }
+
+    public static void PreloadSpecialOffer(MonoBehaviour coroutineRunner, Action onComplete)
+    {
+        if (IsPreloaded)
+        {
+            onComplete?.Invoke();
+            return;
+        }
+
+        FetchSpecialOfferConfig(data =>
+        {
+            CachedData = data;
+
+            if (data == null || !data.isActive || data.endTimeUtc <= ServerUtcNow ||
+                string.IsNullOrWhiteSpace(data.imageUrl))
+            {
+                FinishPreload(onComplete);
+                return;
+            }
+
+            coroutineRunner.StartCoroutine(DownloadImageCoroutine(data.imageUrl, onComplete));
+        });
+    }
+
+    public static void FetchSpecialOfferConfig(Action<SpecialOfferData> onConfigLoaded)
+    {
+        Entity entity = TetraServer.EntityManager.GetEntity(EntityName, EntityGroup);
+
+        if (entity == null)
+        {
+            Debug.LogWarning($"[SpecialOfferManager] Entity '{EntityGroup}/{EntityName}' was not found.");
+            onConfigLoaded?.Invoke(null);
+            return;
+        }
+
+        entity.Update(() =>
+        {
+            try
+            {
+                bool isActive = entity["isPanelActive"].AsBoolDef(false);
+                if (!isActive)
+                {
+                    onConfigLoaded?.Invoke(new SpecialOfferData { isActive = false });
+                    return;
+                }
+
+                string rawEndTime = ReadString(entity, "EndTime", "endTime");
+                if (!TryParseUtcDateTime(rawEndTime, out DateTime endTimeUtc))
+                {
+                    Debug.LogError(
+                        "[SpecialOfferManager] EndTime is invalid. Use an ISO-8601 UTC value, " +
+                        "for example: 2026-09-15T20:30:00Z");
+                    onConfigLoaded?.Invoke(null);
+                    return;
+                }
+
+                SpecialOfferData data = new SpecialOfferData
+                {
+                    isActive = true,
+                    endTimeUtc = endTimeUtc,
+                    imageUrl = ReadString(entity, "Image", "image"),
+                    buttonText = ReadPersianLString(entity, "btnText")
+                };
+
+                onConfigLoaded?.Invoke(data);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("[SpecialOfferManager] Error reading properties: " + exception.Message);
+                onConfigLoaded?.Invoke(null);
+            }
+        });
+    }
+
+    private static IEnumerator DownloadImageCoroutine(string url, Action onComplete)
+    {
+        using (UnityWebRequest request = UnityWebRequestTexture.GetTexture(url))
+        {
+            yield return request.SendWebRequest();
+
+            if (request.result == UnityWebRequest.Result.Success)
+            {
+                Texture2D texture = DownloadHandlerTexture.GetContent(request);
+                if (texture != null && texture.width > 0 && texture.height > 0)
+                {
+                    CachedSprite = Sprite.Create(
+                        texture,
+                        new Rect(0, 0, texture.width, texture.height),
+                        new Vector2(0.5f, 0.5f));
+                }
+            }
+            else
+            {
+                Debug.LogError("[SpecialOfferManager] Image preload failed: " + request.error);
+            }
+        }
+
+        FinishPreload(onComplete);
+    }
+
+    private static void FinishPreload(Action onComplete)
+    {
+        IsPreloaded = true;
+        onComplete?.Invoke();
+    }
+
+    private static string ReadString(Entity entity, string primaryName, string fallbackName)
+    {
+        if (entity.HasProperty(primaryName))
+            return entity[primaryName].AsString;
+
+        return entity.HasProperty(fallbackName) ? entity[fallbackName].AsString : string.Empty;
+    }
+
+    private static string ReadPersianLString(Entity entity, string propertyName)
+    {
+        if (!entity.HasProperty(propertyName))
+            return string.Empty;
+
+        string rawValue = entity[propertyName].AsString;
+        if (string.IsNullOrWhiteSpace(rawValue))
+            return string.Empty;
+
+        try
+        {
+            Dictionary<string, string> values =
+                JsonConvert.DeserializeObject<Dictionary<string, string>>(rawValue);
+
+            return values != null && values.TryGetValue("Fa", out string persianText)
+                ? persianText ?? string.Empty
+                : string.Empty;
+        }
+        catch (Exception exception)
+        {
+            Debug.LogError($"[SpecialOfferManager] Invalid LString in {propertyName}: {exception.Message}");
+            return string.Empty;
+        }
+    }
+
+    private static bool TryParseUtcDateTime(string rawValue, out DateTime utcDateTime)
+    {
+        return DateTime.TryParse(
+            rawValue,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AllowWhiteSpaces | DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+            out utcDateTime);
+    }
+}

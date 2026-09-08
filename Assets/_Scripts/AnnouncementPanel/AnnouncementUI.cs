@@ -21,6 +21,8 @@ public class AnnouncementUI : MonoBehaviour
 
     private static bool hasShownThisSession;
 
+    public bool IsPanelVisible => newsPanel != null && newsPanel.activeInHierarchy;
+
     private void Start()
     {
         newsPanel.SetActive(false);
