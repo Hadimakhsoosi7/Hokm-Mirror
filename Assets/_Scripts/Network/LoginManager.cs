@@ -190,15 +190,21 @@ public class LoginManager : MonoBehaviour
 
     private IEnumerator PreloadAndLoadMenu()
     {
-        bool isPreloadDone = false;
+        bool isAnnouncementPreloadDone = false;
+        bool isSpecialOfferPreloadDone = false;
 
         AnnouncementManager.PreloadAnnouncement(this, () =>
         {
-            isPreloadDone = true;
+            isAnnouncementPreloadDone = true;
+        });
+
+        SpecialOfferManager.PreloadSpecialOffer(this, () =>
+        {
+            isSpecialOfferPreloadDone = true;
         });
 
         float timeout = 5f;
-        while (!isPreloadDone && timeout > 0f)
+        while ((!isAnnouncementPreloadDone || !isSpecialOfferPreloadDone) && timeout > 0f)
         {
             timeout -= Time.unscaledDeltaTime;
             yield return null;
