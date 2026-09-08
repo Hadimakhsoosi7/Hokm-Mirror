@@ -9,6 +9,8 @@ public static class DonationManager
     private const string ENTITY_GROUP = "Manager";
     private const string ENTITY_NAME = "Donation";
 
+    public const string RecipientDailyLimitReachedErrorCode = "RecipientDailyLimitReached";
+
     // متد اول: دریافت اطلاعات بسته‌ها و موجودی از سرور
     public static void GetDonationInfo(Action<JObject> onSuccess, Action<string> onError)
     {
@@ -46,14 +48,18 @@ public static class DonationManager
     }
 
     // متد دوم: ارسال درخواست اهدای سکه
-    public static void SendCoin(string targetAccountId, int packageId, Action<int, int> onSuccess, Action<string> onError)
+    public static void SendCoin(
+        string targetAccountId,
+        int packageId,
+        Action<int, int> onSuccess,
+        Action<string, string, int> onError)
     {
         Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
 
         if (entity == null)
         {
             Debug.LogError("[DonationManager] Entity Donation not found!");
-            onError?.Invoke("خطا در ارتباط با سرور.");
+            onError?.Invoke(string.Empty, "خطا در ارتباط با سرور.", 0);
             return;
         }
 
@@ -82,19 +88,21 @@ public static class DonationManager
                     }
                     else
                     {
+                        string errorCode = responseJson["ErrorCode"]?.ToString() ?? string.Empty;
                         string errorMsg = responseJson["Message"]?.ToString() ?? "خطای نامشخص سرور.";
-                        onError?.Invoke(errorMsg);
+                        int remainingRecipientQuota = responseJson["RemainingRecipientQuota"]?.ToObject<int>() ?? 0;
+                        onError?.Invoke(errorCode, errorMsg, remainingRecipientQuota);
                     }
                 }
                 catch (Exception ex)
                 {
                     Debug.LogError($"[DonationManager] Parse error: {ex.Message}");
-                    onError?.Invoke("خطا در خواندن اطلاعات سرور.");
+                    onError?.Invoke(string.Empty, "خطا در خواندن اطلاعات سرور.", 0);
                 }
             }
             else
             {
-                onError?.Invoke("ارتباط با سرور قطع شد.");
+                onError?.Invoke(string.Empty, "ارتباط با سرور قطع شد.", 0);
             }
         };
 

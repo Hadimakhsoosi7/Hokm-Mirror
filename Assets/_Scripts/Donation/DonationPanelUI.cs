@@ -29,11 +29,19 @@ public class DonationPanelUI : MonoBehaviour
     [SerializeField] private RTLTextMeshPro successQuotaText;
     [SerializeField] private Button btnCloseSuccess;
 
+    [Header("Result States")]
+    [Tooltip("اختیاری است؛ اگر خالی باشد آبجکت Successful خودکار پیدا می‌شود.")]
+    [SerializeField] private GameObject successfulObject;
+    [Tooltip("اختیاری است؛ اگر خالی باشد آبجکت NotSuccessful خودکار پیدا می‌شود.")]
+    [SerializeField] private GameObject notSuccessfulObject;
+    [Tooltip("متن داخل NotSuccessful؛ در صورت خالی بودن خودکار پیدا می‌شود.")]
+    [SerializeField] private RTLTextMeshPro notSuccessfulText;
+
     private string currentTargetId;
     private int selectedPackageId = 1;
 
     private int[] packageCosts = new int[3];
-    private int currentRemainingQuota = 0; // 🟢 متغیر جدید برای نگهداری اعتبار روزانه
+    private int currentRemainingQuota = 0; 
 
     private AutoPanelAnimator mainPanelAnimator;
     private AutoPanelAnimator successPanelAnimator;
@@ -44,6 +52,24 @@ public class DonationPanelUI : MonoBehaviour
 
         if (mainPanel != null) mainPanelAnimator = mainPanel.GetComponent<AutoPanelAnimator>();
         if (successPanel != null) successPanelAnimator = successPanel.GetComponent<AutoPanelAnimator>();
+
+        if (successPanel != null)
+        {
+            if (successfulObject == null)
+            {
+                Transform successfulTransform = FindDescendant(successPanel.transform, "Successful");
+                if (successfulTransform != null) successfulObject = successfulTransform.gameObject;
+            }
+
+            if (notSuccessfulObject == null)
+            {
+                Transform notSuccessfulTransform = FindDescendant(successPanel.transform, "NotSuccessful");
+                if (notSuccessfulTransform != null) notSuccessfulObject = notSuccessfulTransform.gameObject;
+            }
+
+            if (notSuccessfulText == null && notSuccessfulObject != null)
+                notSuccessfulText = notSuccessfulObject.GetComponentInChildren<RTLTextMeshPro>(true);
+        }
 
         btnCloseMain.onClick.AddListener(CloseAll);
         btnCloseSuccess.onClick.AddListener(CloseAll);
@@ -76,6 +102,8 @@ public class DonationPanelUI : MonoBehaviour
         currentTargetId = targetAccountId;
 
         if (successPanel.activeSelf) successPanel.SetActive(false);
+
+        SetResultState(true);
 
         mainPanel.SetActive(true);
 
@@ -183,19 +211,74 @@ public class DonationPanelUI : MonoBehaviour
         DonationManager.SendCoin(currentTargetId, selectedPackageId,
             onSuccess: (newBalance, remainingQuota) =>
             {
-                if (mainPanelAnimator != null) mainPanelAnimator.ClosePanel();
-                else mainPanel.SetActive(false);
-
-                successPanel.SetActive(true);
-                successQuotaText.text = remainingQuota.ToString("N0");
+                ShowResultPanel(remainingQuota, true);
             },
-            onError: (error) =>
+            onError: (errorCode, errorMessage, remainingRecipientQuota) =>
             {
-                Debug.LogError("Donate Error: " + error);
-                // اگر ارور داد وضعیت دکمه دوباره چک شود
-                UpdateButtonState();
+                Debug.LogError("Donate Error: " + errorMessage);
+
+                if (errorCode == DonationManager.RecipientDailyLimitReachedErrorCode)
+                {
+                    ShowRecipientLimitResult(remainingRecipientQuota);
+                }
+                else
+                {
+                    // برای خطاهای قابل تلاش مجدد، دکمه دوباره فعال می‌شود.
+                    UpdateButtonState();
+                }
             }
         );
+    }
+
+    private void ShowRecipientLimitResult(int remainingRecipientQuota)
+    {
+        remainingRecipientQuota = Mathf.Max(0, remainingRecipientQuota);
+
+        if (notSuccessfulText != null)
+        {
+            notSuccessfulText.text =
+                $"مقدار انتخاب‌شده بیشتر از سهمیه دریافت امروز این کاربر است.\n" +
+                $"او امروز فقط می‌ تواند {remainingRecipientQuota:N0} سکه دیگر دریافت کند.";
+        }
+
+        ShowResultPanel(0, false);
+    }
+
+    private void ShowResultPanel(int remainingQuota, bool isSuccessful)
+    {
+        if (mainPanel.activeSelf)
+        {
+            if (mainPanelAnimator != null) mainPanelAnimator.ClosePanel();
+            else mainPanel.SetActive(false);
+        }
+
+        SetResultState(isSuccessful);
+
+        if (isSuccessful && successQuotaText != null)
+            successQuotaText.text = remainingQuota.ToString("N0");
+
+        successPanel.SetActive(true);
+    }
+
+    private void SetResultState(bool isSuccessful)
+    {
+        if (successfulObject != null) successfulObject.SetActive(isSuccessful);
+        if (notSuccessfulObject != null) notSuccessfulObject.SetActive(!isSuccessful);
+    }
+
+    private static Transform FindDescendant(Transform parent, string objectName)
+    {
+        if (parent == null) return null;
+
+        foreach (Transform child in parent)
+        {
+            if (child.name == objectName) return child;
+
+            Transform nested = FindDescendant(child, objectName);
+            if (nested != null) return nested;
+        }
+
+        return null;
     }
 
     private void CloseAll()
