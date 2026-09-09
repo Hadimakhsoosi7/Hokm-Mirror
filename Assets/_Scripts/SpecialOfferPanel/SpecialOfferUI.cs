@@ -28,6 +28,8 @@ public sealed class SpecialOfferUI : MonoBehaviour
     [SerializeField] private UnityEvent onBuyClicked;
 
     private Coroutine countdownCoroutine;
+    private string defaultBuyButtonText;
+    private bool isPurchaseInProgress;
 
     private IEnumerator Start()
     {
@@ -78,7 +80,8 @@ public sealed class SpecialOfferUI : MonoBehaviour
         if (titleText != null)
             titleText.text = panelTitle;
 
-        buyButtonText.text = string.IsNullOrWhiteSpace(data.buttonText) ? "خرید" : data.buttonText;
+        defaultBuyButtonText = string.IsNullOrWhiteSpace(data.buttonText) ? "خرید" : data.buttonText;
+        buyButtonText.text = defaultBuyButtonText;
         RefreshCountdown(data.endTimeUtc - SpecialOfferManager.ServerUtcNow);
     }
 
@@ -140,12 +143,40 @@ public sealed class SpecialOfferUI : MonoBehaviour
 
     private void HandleBuyClicked()
     {
+        if (isPurchaseInProgress)
+            return;
+
         onBuyClicked?.Invoke();
 
-        if (onBuyClicked == null || onBuyClicked.GetPersistentEventCount() == 0)
+        isPurchaseInProgress = true;
+        buyButton.interactable = false;
+        buyButtonText.text = "در حال اتصال...";
+
+        ShopManager.PurchaseProduct(
+            SpecialOfferManager.ProductId,
+            string.Empty,
+            HandlePurchaseCompleted);
+    }
+
+    private void HandlePurchaseCompleted(ShopManager.PurchaseResult result)
+    {
+        isPurchaseInProgress = false;
+
+        if (result != null && result.success)
         {
-            Debug.Log("[SpecialOfferUI] Buy requested. Store hookup is not configured yet.");
+            Debug.Log($"[SpecialOfferUI] Purchase completed: {SpecialOfferManager.ProductId}");
+            ClosePanel();
+            return;
         }
+
+        if (buyButton != null)
+            buyButton.interactable = IsOfferStillActive();
+
+        if (buyButtonText != null)
+            buyButtonText.text = defaultBuyButtonText;
+
+        string errorMessage = result != null ? result.errorMessage : "Unknown purchase error";
+        Debug.LogError($"[SpecialOfferUI] Purchase failed: {errorMessage}", this);
     }
 
     public void ClosePanel()

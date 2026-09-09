@@ -113,7 +113,7 @@ public static class ShopManager
         IStoreBridge bridge = GetStoreBridge();
         if (bridge == null)
         {
-            LogToFile("ERROR: MyketStoreBridge not found");
+            LogToFile("ERROR: Store bridge not found");
             onComplete?.Invoke(new PurchaseResult { success = false, productId = productId, errorMessage = "Store bridge not available" });
             return;
         }
@@ -125,15 +125,15 @@ public static class ShopManager
         TetraServer.Market.PreOrder(tetraProduct, emptyFlexData,
             (TetraServer.Market.Purchase preOrderPurchase) =>
             {
-                LogToFile($"PreOrder Success. OrderId: {preOrderPurchase.OrderId}. Opening Myket...");
+                LogToFile($"PreOrder Success. OrderId: {preOrderPurchase.OrderId}. Opening store...");
 
                 bridge.PurchaseProduct(productId, preOrderPurchase.OrderId, (transaction) =>
                 {
-                    LogToFile($"Myket callback - Status: {transaction.status}");
+                    LogToFile($"Store callback - Status: {transaction.status}");
 
                     if (transaction.status == PurchaseStatus.Purchased)
                     {
-                        LogToFile("Myket Purchase successful. Validating with server...");
+                        LogToFile("Store purchase successful. Validating with server...");
 
                         ValidateOnServer(preOrderPurchase.OrderId, transaction.receipt, productId, onComplete);
                     }
@@ -174,7 +174,7 @@ public static class ShopManager
                     {
                         bridge.ConsumeProduct(productId, orderId, (consumeResult) =>
                         {
-                            LogToFile($"Myket Client Consume Result: {consumeResult.status}");
+                            LogToFile($"Store client consume result: {consumeResult.status}");
                         });
                     }
 
