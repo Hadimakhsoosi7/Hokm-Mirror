@@ -28,7 +28,8 @@ public class BazaarStoreBridge : MonoBehaviour, IStoreBridge
     {
         "gem1", "gem2", "gem3", "gem4", "gem5", "gem6",
         "bundle1", "bundle2", "bundle3", "goldenpath2",
-        "booster_bronze", "booster_silver", "booster_gold"
+        "booster_bronze", "booster_silver", "booster_gold",
+        SpecialOfferManager.ProductId
     };
 
     private static string logPath;
