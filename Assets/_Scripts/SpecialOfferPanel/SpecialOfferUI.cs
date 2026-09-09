@@ -39,7 +39,7 @@ public sealed class SpecialOfferUI : MonoBehaviour
         // Let every scene component finish Start first, especially AnnouncementUI.
         yield return null;
 
-        if (hasShownThisSession || !SpecialOfferManager.HasActiveOffer)
+        if (hasShownThisSession || !SpecialOfferManager.CanPurchase)
             yield break;
 
         while (announcementUI != null && announcementUI.IsPanelVisible)
@@ -164,6 +164,7 @@ public sealed class SpecialOfferUI : MonoBehaviour
 
         if (result != null && result.success)
         {
+            SpecialOfferManager.MarkPurchasedLocally();
             Debug.Log($"[SpecialOfferUI] Purchase completed: {SpecialOfferManager.ProductId}");
             ClosePanel();
             return;
