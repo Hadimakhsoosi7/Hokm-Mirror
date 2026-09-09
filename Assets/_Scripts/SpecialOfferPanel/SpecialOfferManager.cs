@@ -13,11 +13,19 @@ public sealed class SpecialOfferData
     public DateTime endTimeUtc;
     public string imageUrl;
     public string buttonText;
+    public int rewardCoins;
+    public int rewardCash;
+    public bool isOneTimePurchase;
+    public bool isPurchased;
 }
 
 public static class SpecialOfferManager
 {
     public const string ProductId = "Specialoffer";
+
+    public const int DefaultRewardCoins = 1000;
+    public const int DefaultRewardCash = 2;
+    public const bool DefaultIsOneTimePurchase = true;
 
     private const string EntityName = "SpecialOffer";
     private const string EntityGroup = "Manager";
@@ -46,6 +54,33 @@ public static class SpecialOfferManager
                    CachedData.endTimeUtc > ServerUtcNow &&
                    CachedSprite != null;
         }
+    }
+
+    public static bool HasBeenPurchased
+    {
+        get
+        {
+            if (CachedData != null && CachedData.isPurchased)
+                return true;
+
+            try
+            {
+                return TetraServer.ClientFlexData["SpecialOffer"]["Purchased"].asIntDef(0) == 1;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+    }
+
+    public static bool CanPurchase => HasActiveOffer &&
+                                      (!CachedData.isOneTimePurchase || !HasBeenPurchased);
+
+    public static void MarkPurchasedLocally()
+    {
+        if (CachedData != null)
+            CachedData.isPurchased = true;
     }
 
     public static void PreloadSpecialOffer(MonoBehaviour coroutineRunner, Action onComplete)
@@ -108,7 +143,12 @@ public static class SpecialOfferManager
                     isActive = true,
                     endTimeUtc = endTimeUtc,
                     imageUrl = ReadString(entity, "Image", "image"),
-                    buttonText = ReadPersianLString(entity, "btnText")
+                    buttonText = ReadPersianLString(entity, "btnText"),
+                    rewardCoins = ReadInt(entity, DefaultRewardCoins, "RewardCoins", "rewardCoins", "CoinReward"),
+                    rewardCash = ReadInt(entity, DefaultRewardCash, "RewardCash", "rewardCash", "CashReward"),
+                    isOneTimePurchase = ReadBool(entity, DefaultIsOneTimePurchase,
+                        "IsOneTimePurchase", "isOneTimePurchase", "OneTimePurchase"),
+                    isPurchased = false
                 };
 
                 onConfigLoaded?.Invoke(data);
@@ -184,6 +224,48 @@ public static class SpecialOfferManager
             Debug.LogError($"[SpecialOfferManager] Invalid LString in {propertyName}: {exception.Message}");
             return string.Empty;
         }
+    }
+
+    private static int ReadInt(Entity entity, int fallback, params string[] propertyNames)
+    {
+        foreach (string propertyName in propertyNames)
+        {
+            if (!entity.HasProperty(propertyName))
+                continue;
+
+            try
+            {
+                return entity[propertyName].AsInt;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning($"[SpecialOfferManager] Invalid integer in {propertyName}: {exception.Message}");
+                return fallback;
+            }
+        }
+
+        return fallback;
+    }
+
+    private static bool ReadBool(Entity entity, bool fallback, params string[] propertyNames)
+    {
+        foreach (string propertyName in propertyNames)
+        {
+            if (!entity.HasProperty(propertyName))
+                continue;
+
+            try
+            {
+                return entity[propertyName].AsBool;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning($"[SpecialOfferManager] Invalid boolean in {propertyName}: {exception.Message}");
+                return fallback;
+            }
+        }
+
+        return fallback;
     }
 
     private static bool TryParseUtcDateTime(string rawValue, out DateTime utcDateTime)

@@ -9057,6 +9057,11 @@ MonoBehaviour:
   panelsToCloseOnPopup:
   - {fileID: 1991453097}
   - {fileID: 1198203170}
+--- !u!224 &147415988 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 2165345735841154700, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
+  m_PrefabInstance: {fileID: 1900001100}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &149225122
 GameObject:
   m_ObjectHideFlags: 0
@@ -45234,158 +45239,6 @@ MonoBehaviour:
   bannerImage: {fileID: 7230692116503938490}
   actionButton: {fileID: 1159882134}
   actionButtonText: {fileID: 1159882133}
---- !u!1 &1900001000
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1900001001}
-  - component: {fileID: 1900001002}
-  m_Layer: 0
-  m_Name: SpecialOffer
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1900001001
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1900001000}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 341329695}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1900001002
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1900001000}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 48e1e564b1774d099d10e2f81ceaf423, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::SpecialOfferUI
-  offerPanel: {fileID: 1900001101}
-  closeButton: {fileID: 1900001107}
-  announcementUI: {fileID: 909927677}
-  offerImage: {fileID: 1900001102}
-  titleText: {fileID: 1900001103}
-  panelTitle: "\u0622\u0641\u0631 \u0648\u06CC\u0698\u0647"
-  countdownText: {fileID: 1900001104}
-  buyButton: {fileID: 1900001105}
-  buyButtonText: {fileID: 1900001106}
-  onBuyClicked:
-    m_PersistentCalls:
-      m_Calls: []
---- !u!1001 &1900001100
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1187142607}
-    m_Modifications:
-    - target: {fileID: 3863279940851329108, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
-      propertyPath: m_Name
-      value: SpecialOfferPanel
-      objectReference: {fileID: 0}
-    - target: {fileID: 3863279940851329108, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2348304267296933685, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
---- !u!1 &1900001101 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 3863279940851329108, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
-  m_PrefabInstance: {fileID: 1900001100}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &1900001102 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 6996822871663450415, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
-  m_PrefabInstance: {fileID: 1900001100}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
---- !u!114 &1900001103 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 8729652508049779233, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
-  m_PrefabInstance: {fileID: 1900001100}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b9839c2d141529145a431aef4d757ff3, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: RTLTMPro::RTLTMPro.RTLTextMeshPro
---- !u!114 &1900001104 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 3254213765714461714, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
-  m_PrefabInstance: {fileID: 1900001100}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b9839c2d141529145a431aef4d757ff3, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: RTLTMPro::RTLTMPro.RTLTextMeshPro
---- !u!114 &1900001105 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 3279435083528582129, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
-  m_PrefabInstance: {fileID: 1900001100}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
---- !u!114 &1900001106 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 708123501309534991, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
-  m_PrefabInstance: {fileID: 1900001100}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b9839c2d141529145a431aef4d757ff3, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: RTLTMPro::RTLTMPro.RTLTextMeshPro
---- !u!114 &1900001107 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 6484497676683137503, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
-  m_PrefabInstance: {fileID: 1900001100}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
 --- !u!1 &910636520
 GameObject:
   m_ObjectHideFlags: 0
@@ -60010,6 +59863,7 @@ RectTransform:
   - {fileID: 1906997077}
   - {fileID: 1382072921}
   - {fileID: 1600792262}
+  - {fileID: 147415988}
   m_Father: {fileID: 392424503}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -95736,6 +95590,158 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1897447630}
   m_CullTransparentMesh: 1
+--- !u!1 &1900001000
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1900001001}
+  - component: {fileID: 1900001002}
+  m_Layer: 0
+  m_Name: SpecialOffer
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1900001001
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1900001000}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 341329695}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1900001002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1900001000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 48e1e564b1774d099d10e2f81ceaf423, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SpecialOfferUI
+  offerPanel: {fileID: 1900001101}
+  closeButton: {fileID: 1900001107}
+  announcementUI: {fileID: 909927677}
+  offerImage: {fileID: 1900001102}
+  titleText: {fileID: 1900001103}
+  panelTitle: "\u0622\u0641\u0631 \u0648\u06CC\u0698\u0647"
+  countdownText: {fileID: 1900001104}
+  buyButton: {fileID: 1900001105}
+  buyButtonText: {fileID: 1900001106}
+  onBuyClicked:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!1001 &1900001100
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1187142607}
+    m_Modifications:
+    - target: {fileID: 2348304267296933685, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3863279940851329108, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
+      propertyPath: m_Name
+      value: SpecialOfferPanel
+      objectReference: {fileID: 0}
+    - target: {fileID: 3863279940851329108, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
+--- !u!1 &1900001101 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3863279940851329108, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
+  m_PrefabInstance: {fileID: 1900001100}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1900001102 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6996822871663450415, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
+  m_PrefabInstance: {fileID: 1900001100}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+--- !u!114 &1900001103 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8729652508049779233, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
+  m_PrefabInstance: {fileID: 1900001100}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b9839c2d141529145a431aef4d757ff3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: RTLTMPro::RTLTMPro.RTLTextMeshPro
+--- !u!114 &1900001104 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 3254213765714461714, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
+  m_PrefabInstance: {fileID: 1900001100}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b9839c2d141529145a431aef4d757ff3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: RTLTMPro::RTLTMPro.RTLTextMeshPro
+--- !u!114 &1900001105 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 3279435083528582129, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
+  m_PrefabInstance: {fileID: 1900001100}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+--- !u!114 &1900001106 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 708123501309534991, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
+  m_PrefabInstance: {fileID: 1900001100}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b9839c2d141529145a431aef4d757ff3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: RTLTMPro::RTLTMPro.RTLTextMeshPro
+--- !u!114 &1900001107 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6484497676683137503, guid: b07dca3b582caac40affd8e9864a037a, type: 3}
+  m_PrefabInstance: {fileID: 1900001100}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
 --- !u!1 &1900836996
 GameObject:
   m_ObjectHideFlags: 0
