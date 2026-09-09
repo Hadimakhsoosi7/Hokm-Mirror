@@ -17,6 +17,8 @@ public sealed class SpecialOfferData
 
 public static class SpecialOfferManager
 {
+    public const string ProductId = "Specialoffer";
+
     private const string EntityName = "SpecialOffer";
     private const string EntityGroup = "Manager";
 
