@@ -34,6 +34,7 @@ public class CardInteraction : MonoBehaviour,
     private bool _isSelected;
     private bool _isDragging;
     private bool _isPlayable;
+    private bool _isInspectable;
     private bool _isInteractable;
 
     private Vector2 _dragStartScreenPos;
@@ -67,6 +68,8 @@ public class CardInteraction : MonoBehaviour,
 
         _isSelected = false;
         _isDragging = false;
+        _isPlayable = false;
+        _isInspectable = false;
         _isInteractable = true;
     }
 
@@ -95,17 +98,26 @@ public class CardInteraction : MonoBehaviour,
 
     public void SetPlayable(bool playable)
     {
+        SetInteractionState(playable, false);
+    }
+
+    public void SetInteractionState(bool playable, bool inspectable)
+    {
         _isPlayable = playable;
-        _isInteractable = playable;
+        _isInspectable = inspectable;
+        _isInteractable = playable || inspectable;
 
         // Disabled cards may visually overlap a playable neighbour, but they
         // should never consume that neighbour's pointer raycast.
         if (_canvasGroup != null)
-            _canvasGroup.blocksRaycasts = playable;
+            _canvasGroup.blocksRaycasts = _isInteractable;
 
         var img = GetComponent<UnityEngine.UI.Image>();
         if (img != null)
-            img.color = playable ? Color.white : new Color(0.6f, 0.6f, 0.6f, 1f);
+            img.color = _isInteractable ? Color.white : new Color(0.6f, 0.6f, 0.6f, 1f);
+
+        if (!_isInteractable && (_isSelected || _isDragging))
+            ResetToRest(false);
     }
 
     public void OnPointerDown(PointerEventData eventData)
@@ -261,6 +273,14 @@ public class CardInteraction : MonoBehaviour,
 
     private void PlayCard()
     {
+        // Inspect-only cards can be selected and dragged while it is the
+        // opponent's turn, but they must never be submitted as a play.
+        if (!_isPlayable || !CanAllCardsInteract)
+        {
+            ResetToRest(false);
+            return;
+        }
+
         _isSelected = false;
         if (_currentSelected == this)
             _currentSelected = null;
@@ -325,6 +345,43 @@ public class CardInteraction : MonoBehaviour,
 
     private bool CanInteract()
     {
-        return _isInteractable && CanAllCardsInteract;
+        return _isInteractable &&
+               // Inspect-only cards remain selectable while it is the
+               // opponent's turn. PlayCard() still enforces the global turn
+               // gate, so inspecting can never submit a card.
+               (_isInspectable || CanAllCardsInteract);
+    }
+
+    private void ResetToRest(bool animate)
+    {
+        _trackedPointerId = null;
+        _dragConfirmed = false;
+        _isDragging = false;
+        _isSelected = false;
+
+        if (_currentSelected == this)
+            _currentSelected = null;
+
+        if (_canvasGroup != null)
+            _canvasGroup.blocksRaycasts = _isInteractable;
+
+        _cardView?.SetPickedUp(false);
+        LeanTween.cancel(gameObject);
+        _rt.SetSiblingIndex(_originalSiblingIndex);
+
+        if (!animate)
+        {
+            _rt.localPosition = _originalLocalPos;
+            _rt.localRotation = _originalLocalRotation;
+            _rt.localScale = Vector3.one;
+            return;
+        }
+
+        LeanTween.moveLocal(gameObject, _originalLocalPos, returnAnimDuration)
+            .setEase(LeanTweenType.easeOutCubic);
+        LeanTween.rotateLocal(gameObject, _originalLocalRotation.eulerAngles, returnAnimDuration)
+            .setEase(LeanTweenType.easeOutCubic);
+        LeanTween.scale(gameObject, Vector3.one, returnAnimDuration)
+            .setEase(LeanTweenType.easeOutCubic);
     }
 }
