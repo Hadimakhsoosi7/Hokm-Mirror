@@ -1061,7 +1061,7 @@ public class CardDealAnimator : MonoBehaviour
                     bool canPlay = isLocalTurn && playableCardIds.Contains(card.Id);
                     bool showAsDisabled = isLocalTurn && !canPlay;
                     cardView.SetPlayable(!showAsDisabled);
-                    interaction.SetPlayable(canPlay);
+                    interaction.SetInteractionState(canPlay, !isLocalTurn);
                 }
                 else
                 {
@@ -1154,7 +1154,7 @@ public class CardDealAnimator : MonoBehaviour
             var interaction = cv.GetComponent<CardInteraction>();
             if (interaction != null)
             {
-                interaction.SetPlayable(canPlay);
+                interaction.SetInteractionState(canPlay, !isMyTurn);
 
                 var img = cv.GetComponent<UnityEngine.UI.Image>();
                 if (img != null)
