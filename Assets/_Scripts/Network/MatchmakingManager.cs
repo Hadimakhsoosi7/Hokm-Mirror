@@ -256,7 +256,7 @@ public class MatchmakingManager : MonoBehaviour
 
             string handsText = message.Substring("SYNC_HANDS_".Length);
             if (!int.TryParse(handsText, out int hands) ||
-                (hands != 3 && hands != 5 && hands != 7))
+                (hands != 1 && hands != 3 && hands != 5 && hands != 7))
             {
                 Debug.LogWarning($"[Matchmaking] Ignored invalid hands message: {message}");
                 return;

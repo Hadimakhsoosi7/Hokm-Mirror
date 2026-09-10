@@ -57,6 +57,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
     public Button shareToInGameChatButton;
 
     [Header("Game Settings (Host Only)")]
+    public Toggle toggle1Hands;
     public Toggle toggle3Hands;
     public Toggle toggle5Hands;
     public Toggle toggle7Hands;
@@ -135,6 +136,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
         lobbyPanel.SetActive(false);
         if (resumeRoomPanel != null) resumeRoomPanel.SetActive(false);
 
+        if (toggle1Hands != null) toggle1Hands.onValueChanged.AddListener((isOn) => { if (isOn && isHostActiveRoom && networkManager != null) networkManager.SendLobbyMessage("SYNC_HANDS_1"); });
         if (toggle3Hands != null) toggle3Hands.onValueChanged.AddListener((isOn) => { if (isOn && isHostActiveRoom && networkManager != null) networkManager.SendLobbyMessage("SYNC_HANDS_3"); });
         if (toggle5Hands != null) toggle5Hands.onValueChanged.AddListener((isOn) => { if (isOn && isHostActiveRoom && networkManager != null) networkManager.SendLobbyMessage("SYNC_HANDS_5"); });
         if (toggle7Hands != null) toggle7Hands.onValueChanged.AddListener((isOn) => { if (isOn && isHostActiveRoom && networkManager != null) networkManager.SendLobbyMessage("SYNC_HANDS_7"); });
@@ -302,7 +304,8 @@ public class FriendlyMatchUIManager : MonoBehaviour
         }
 
         int handsCount = 5;
-        if (toggle3Hands != null && toggle3Hands.isOn) handsCount = 3;
+        if (toggle1Hands != null && toggle1Hands.isOn) handsCount = 1;
+        else if (toggle3Hands != null && toggle3Hands.isOn) handsCount = 3;
         if (toggle7Hands != null && toggle7Hands.isOn) handsCount = 7;
 
         startGameButton.gameObject.SetActive(true);
@@ -394,7 +397,8 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
                     Hokm.HokmMatchConfig.I.ApplyRules("Friendly", serverHands, true);
 
-                    if (serverHands == 3 && toggle3Hands != null) toggle3Hands.isOn = true;
+                    if (serverHands == 1 && toggle1Hands != null) toggle1Hands.isOn = true;
+                    else if (serverHands == 3 && toggle3Hands != null) toggle3Hands.isOn = true;
                     else if (serverHands == 5 && toggle5Hands != null) toggle5Hands.isOn = true;
                     else if (serverHands == 7 && toggle7Hands != null) toggle7Hands.isOn = true;
 
@@ -442,7 +446,8 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
                     Hokm.HokmMatchConfig.I.ApplyRules("Friendly", serverHands, true);
 
-                    if (serverHands == 3 && toggle3Hands != null) toggle3Hands.isOn = true;
+                    if (serverHands == 1 && toggle1Hands != null) toggle1Hands.isOn = true;
+                    else if (serverHands == 3 && toggle3Hands != null) toggle3Hands.isOn = true;
                     else if (serverHands == 5 && toggle5Hands != null) toggle5Hands.isOn = true;
                     else if (serverHands == 7 && toggle7Hands != null) toggle7Hands.isOn = true;
 
@@ -460,7 +465,8 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
     public void SyncHandsUI(int hands)
     {
-        if (hands == 3 && toggle3Hands != null) toggle3Hands.isOn = true;
+        if (hands == 1 && toggle1Hands != null) toggle1Hands.isOn = true;
+        else if (hands == 3 && toggle3Hands != null) toggle3Hands.isOn = true;
         else if (hands == 5 && toggle5Hands != null) toggle5Hands.isOn = true;
         else if (hands == 7 && toggle7Hands != null) toggle7Hands.isOn = true;
     }
@@ -503,6 +509,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
     private void SetTogglesInteractable(bool state)
     {
+        if (toggle1Hands != null) toggle1Hands.interactable = state;
         if (toggle3Hands != null) toggle3Hands.interactable = state;
         if (toggle5Hands != null) toggle5Hands.interactable = state;
         if (toggle7Hands != null) toggle7Hands.interactable = state;
