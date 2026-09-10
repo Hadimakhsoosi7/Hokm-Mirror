@@ -165,6 +165,17 @@ public class CardDealAnimator : MonoBehaviour
         ApplyTurnIndicatorState(activePlayerIndex);
     }
 
+    private int GetActiveTurnPlayerIndex()
+    {
+        if (_session == null || _session.CurrentPhase != GamePhase.Playing)
+            return -1;
+
+        int activePlayerIndex = _session.CurrentTurnIndex;
+        return activePlayerIndex >= 0 && activePlayerIndex < _handCards.Length
+            ? activePlayerIndex
+            : -1;
+    }
+
     /// <summary>
     /// Shows the optional blue light on every card owned by the player whose
     /// turn it is, and hides it from every other hand.
@@ -1094,7 +1105,7 @@ public class CardDealAnimator : MonoBehaviour
         }
 
         _dealtCardsCounter = 0;
-        ApplyTurnIndicatorState(isLocalTurn ? _session.CurrentTurnIndex : -1);
+        ApplyTurnIndicatorState(GetActiveTurnPlayerIndex());
     }
 
     private CardView CreateSnapshotCard(
@@ -1162,7 +1173,7 @@ public class CardDealAnimator : MonoBehaviour
 
         // Keep the indicator in sync even when this callback is the first
         // presentation update after a reconnect/catch-up.
-        ApplyTurnIndicatorState(isMyTurn && _session != null ? _session.CurrentTurnIndex : -1);
+        ApplyTurnIndicatorState(GetActiveTurnPlayerIndex());
     }
 
     public void ReorderHand(int playerIndex, List<Card> sortedCards, bool isCatchingUp = false)
