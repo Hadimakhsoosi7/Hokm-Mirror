@@ -70,8 +70,7 @@ public class CardInteraction : MonoBehaviour,
         _isDragging = false;
         _isPlayable = false;
         _isInspectable = false;
-        _isInteractable = false;
-        _canvasGroup.blocksRaycasts = false;
+        _isInteractable = true;
     }
 
     public void UpdateRestPosition(Vector3 newLocalPos)
@@ -108,6 +107,8 @@ public class CardInteraction : MonoBehaviour,
         _isInspectable = inspectable;
         _isInteractable = playable || inspectable;
 
+        // Disabled cards may visually overlap a playable neighbour, but they
+        // should never consume that neighbour's pointer raycast.
         if (_canvasGroup != null)
             _canvasGroup.blocksRaycasts = _isInteractable;
 
@@ -145,11 +146,7 @@ public class CardInteraction : MonoBehaviour,
             float dist = Vector2.Distance(_dragStartScreenPos, eventData.position);
             if (dist <= dragThreshold)
             {
-                if (_isSelected)
-                {
-                    if (_isPlayable) PlayCard();
-                    else Deselect();
-                }
+                if (_isSelected) PlayCard();
                 else Select();
             }
         }
@@ -253,7 +250,7 @@ public class CardInteraction : MonoBehaviour,
         _dragConfirmed = false;
         _canvasGroup.blocksRaycasts = true;
 
-        if (_isPlayable && CanInteract() && IsOverDropZone(eventData))
+        if (CanInteract() && IsOverDropZone(eventData))
         {
             PlayCard();
         }
@@ -276,8 +273,8 @@ public class CardInteraction : MonoBehaviour,
 
     private void PlayCard()
     {
-        // Inspect-only cards must never reach gameplay, even if a pointer event
-        // arrives during the exact frame in which the turn changes.
+        // Inspect-only cards can be selected and dragged while it is the
+        // opponent's turn, but they must never be submitted as a play.
         if (!_isPlayable || !CanAllCardsInteract)
         {
             ResetToRest(false);
@@ -295,44 +292,6 @@ public class CardInteraction : MonoBehaviour,
         LeanTween.cancel(gameObject);
 
         OnCardPlayed?.Invoke(this);
-    }
-
-    public void ResetForTurnStart()
-    {
-        ResetToRest(true);
-    }
-
-    private void ResetToRest(bool animate)
-    {
-        _trackedPointerId = null;
-        _dragConfirmed = false;
-        _isDragging = false;
-        _isSelected = false;
-
-        if (_currentSelected == this)
-            _currentSelected = null;
-
-        if (_canvasGroup != null)
-            _canvasGroup.blocksRaycasts = _isInteractable;
-
-        _cardView?.SetPickedUp(false);
-        LeanTween.cancel(gameObject);
-        _rt.SetSiblingIndex(_originalSiblingIndex);
-
-        if (!animate)
-        {
-            _rt.localPosition = _originalLocalPos;
-            _rt.localRotation = _originalLocalRotation;
-            _rt.localScale = Vector3.one;
-            return;
-        }
-
-        LeanTween.moveLocal(gameObject, _originalLocalPos, returnAnimDuration)
-            .setEase(LeanTweenType.easeOutCubic);
-        LeanTween.rotateLocal(gameObject, _originalLocalRotation.eulerAngles, returnAnimDuration)
-            .setEase(LeanTweenType.easeOutCubic);
-        LeanTween.scale(gameObject, Vector3.one, returnAnimDuration)
-            .setEase(LeanTweenType.easeOutCubic);
     }
 
     public void AnimateToTable(Vector3 worldTargetPos, float targetRotationZ, float duration = 0.3f, Action onComplete = null)
@@ -387,7 +346,42 @@ public class CardInteraction : MonoBehaviour,
     private bool CanInteract()
     {
         return _isInteractable &&
-               (_isPlayable || _isInspectable) &&
-               CanAllCardsInteract;
+               // Inspect-only cards remain selectable while it is the
+               // opponent's turn. PlayCard() still enforces the global turn
+               // gate, so inspecting can never submit a card.
+               (_isInspectable || CanAllCardsInteract);
+    }
+
+    private void ResetToRest(bool animate)
+    {
+        _trackedPointerId = null;
+        _dragConfirmed = false;
+        _isDragging = false;
+        _isSelected = false;
+
+        if (_currentSelected == this)
+            _currentSelected = null;
+
+        if (_canvasGroup != null)
+            _canvasGroup.blocksRaycasts = _isInteractable;
+
+        _cardView?.SetPickedUp(false);
+        LeanTween.cancel(gameObject);
+        _rt.SetSiblingIndex(_originalSiblingIndex);
+
+        if (!animate)
+        {
+            _rt.localPosition = _originalLocalPos;
+            _rt.localRotation = _originalLocalRotation;
+            _rt.localScale = Vector3.one;
+            return;
+        }
+
+        LeanTween.moveLocal(gameObject, _originalLocalPos, returnAnimDuration)
+            .setEase(LeanTweenType.easeOutCubic);
+        LeanTween.rotateLocal(gameObject, _originalLocalRotation.eulerAngles, returnAnimDuration)
+            .setEase(LeanTweenType.easeOutCubic);
+        LeanTween.scale(gameObject, Vector3.one, returnAnimDuration)
+            .setEase(LeanTweenType.easeOutCubic);
     }
 }

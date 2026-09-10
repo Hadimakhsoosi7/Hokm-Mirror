@@ -141,7 +141,6 @@ public class CardDealAnimator : MonoBehaviour
         if (_catchUpVisualMode) return;
 
         _catchUpVisualMode = true;
-        CardInteraction.DeselectCurrent();
         InvalidatePendingPresentation();
         RemoveDynamicDeckVisual();
         ClearTableInstant();
@@ -1139,7 +1138,6 @@ public class CardDealAnimator : MonoBehaviour
     {
         if (playerIndex != _localPlayerIndex) return;
 
-        bool didBecomeMyTurn = isMyTurn && !_isLocalTurn;
         _isLocalTurn = isMyTurn;
         _playableCardIds.Clear();
 
@@ -1156,15 +1154,13 @@ public class CardDealAnimator : MonoBehaviour
             var interaction = cv.GetComponent<CardInteraction>();
             if (interaction != null)
             {
-                if (didBecomeMyTurn)
-                    interaction.ResetForTurnStart();
-
                 interaction.SetInteractionState(canPlay, !isMyTurn);
 
                 var img = cv.GetComponent<UnityEngine.UI.Image>();
                 if (img != null)
                     img.color = showAsDisabled ? new Color(0.6f, 0.6f, 0.6f, 1f) : Color.white;
 
+                if (!isMyTurn && interaction.IsSelected) interaction.Deselect();
             }
             else
             {
