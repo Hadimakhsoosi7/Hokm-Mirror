@@ -119,6 +119,7 @@ public class CardDealAnimator : MonoBehaviour
         {
             _session.OnCatchupCompletedEvent += HandleCatchUpCompleted;
             _session.OnDealAllDone += HandleDealAllDone;
+            _session.OnTurnChanged += HandleTurnChanged;
             _localPlayerIndex = _session.MyPlayerIndex;
         }
     }
@@ -129,6 +130,7 @@ public class CardDealAnimator : MonoBehaviour
         {
             _session.OnCatchupCompletedEvent -= HandleCatchUpCompleted;
             _session.OnDealAllDone -= HandleDealAllDone;
+            _session.OnTurnChanged -= HandleTurnChanged;
         }
 
         _session = null;
@@ -156,6 +158,28 @@ public class CardDealAnimator : MonoBehaviour
         // of truth here. Catch-up may rebuild the first five cards and leave
         // only 47 animated cards, so that counter can never reach 52.
         RemoveDynamicDeckVisual();
+    }
+
+    private void HandleTurnChanged(int activePlayerIndex)
+    {
+        ApplyTurnIndicatorState(activePlayerIndex);
+    }
+
+    /// <summary>
+    /// Shows the optional blue light on every card owned by the player whose
+    /// turn it is, and hides it from every other hand.
+    /// </summary>
+    private void ApplyTurnIndicatorState(int activePlayerIndex)
+    {
+        for (int playerIndex = 0; playerIndex < _handCards.Length; playerIndex++)
+        {
+            bool isActiveHand = playerIndex == activePlayerIndex;
+            foreach (CardView cardView in _handCards[playerIndex])
+            {
+                if (cardView != null)
+                    cardView.SetTurnIndicatorActive(isActiveHand);
+            }
+        }
     }
 
     private void InvalidatePendingPresentation()
@@ -574,6 +598,9 @@ public class CardDealAnimator : MonoBehaviour
 
         CardView target = hand[targetIdx];
         hand.RemoveAt(targetIdx);
+        // The played card is leaving the hand, so its turn light must stay off
+        // even if the interaction below clears the selected state.
+        target.SetTurnIndicatorActive(false);
 
         bool isLocal = playerIndex == _localPlayerIndex;
         bool shouldBeFaceUp = flipToFaceUp || debugShowAllFaceUp;
@@ -929,6 +956,7 @@ public class CardDealAnimator : MonoBehaviour
         InvalidatePendingPresentation();
         _isLocalTurn = false;
         _playableCardIds.Clear();
+        ApplyTurnIndicatorState(-1);
         _dealtCardsCounter = 0;
         RemoveDynamicDeckVisual();
 
@@ -1066,6 +1094,7 @@ public class CardDealAnimator : MonoBehaviour
         }
 
         _dealtCardsCounter = 0;
+        ApplyTurnIndicatorState(isLocalTurn ? _session.CurrentTurnIndex : -1);
     }
 
     private CardView CreateSnapshotCard(
@@ -1130,6 +1159,10 @@ public class CardDealAnimator : MonoBehaviour
             }
         }
         RepositionHand(playerIndex, false);
+
+        // Keep the indicator in sync even when this callback is the first
+        // presentation update after a reconnect/catch-up.
+        ApplyTurnIndicatorState(isMyTurn && _session != null ? _session.CurrentTurnIndex : -1);
     }
 
     public void ReorderHand(int playerIndex, List<Card> sortedCards, bool isCatchingUp = false)
@@ -1190,6 +1223,7 @@ public class CardDealAnimator : MonoBehaviour
     {
         _isLocalTurn = false;
         _playableCardIds.Clear();
+        ApplyTurnIndicatorState(-1);
 
         foreach (var cv in _handCards[_localPlayerIndex].Where(c => c != null))
         {
