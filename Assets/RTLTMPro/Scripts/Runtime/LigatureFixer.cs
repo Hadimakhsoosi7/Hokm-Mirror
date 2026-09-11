@@ -177,8 +177,7 @@ namespace RTLTMPro
 
                 FlushBufferToOutput(LtrTextHolder, output);
 
-                if (characterAtThisIndex != 0xFFFF &&
-                    characterAtThisIndex != (int)SpecialCharacters.ZeroWidthNoJoiner)
+                if (characterAtThisIndex != 0xFFFF)
                 {
                     output.Append(characterAtThisIndex);
                 }
