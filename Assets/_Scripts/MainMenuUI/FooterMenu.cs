@@ -1,5 +1,6 @@
 ﻿using UnityEngine;
 using System.Collections.Generic;
+using UnityEngine.UI;
 using UnityEngine.EventSystems; // این بخش برای سیستم استاندارد لمس اضافه شد
 
 public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
@@ -19,6 +20,24 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     public Animator clanAnimator;
     public Animator cosmeticsAnimator;
     public Animator socialAnimator;
+
+    [System.Serializable]
+    public class FooterBackground
+    {
+        public Image image;
+        public Animator animator;
+    }
+
+    [Header("Footer Backgrounds")]
+    public FooterBackground shopBackground = new FooterBackground();
+    public FooterBackground homeBackground = new FooterBackground();
+    public FooterBackground clanBackground = new FooterBackground();
+    public FooterBackground cosmeticsBackground = new FooterBackground();
+    public FooterBackground socialBackground = new FooterBackground();
+
+    [Header("Footer Background Sprites")]
+    public Sprite defaultBackgroundSprite;
+    public Sprite selectedBackgroundSprite;
 
     [Header("Settings")]
     public float slideDuration = 0.35f; // زمان کمی بیشتر شد تا نرمی انیمیشن بهتر دیده شود
@@ -74,6 +93,14 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
         if (cosmeticsAnimator) cosmeticsAnimator.enabled = false;
         if (socialAnimator) socialAnimator.enabled = false;
 
+        for (int index = 0; index < 5; index++)
+        {
+            FooterBackground background = GetBackground(index);
+            if (background != null && background.animator)
+                background.animator.enabled = false;
+            UpdateBackground(index, false, false);
+        }
+
         if (footerContainer != null)
         {
             footerContainer.anchoredPosition = new Vector2(footerContainer.anchoredPosition.x, footerVisibleY);
@@ -89,6 +116,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
             defaultAnim.enabled = true;
             defaultAnim.SetTrigger("Forward");
         }
+        UpdateBackground(currentTab, true, true);
     }
 
     void Update()
@@ -270,6 +298,38 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
         if (oldAnim) { oldAnim.enabled = true; oldAnim.SetTrigger("Reverse"); }
         if (newAnim) { newAnim.enabled = true; newAnim.SetTrigger("Forward"); }
+
+        UpdateBackground(oldIndex, false, true);
+        UpdateBackground(newIndex, true, true);
+    }
+
+    private FooterBackground GetBackground(int index)
+    {
+        switch (index)
+        {
+            case 0: return cosmeticsBackground;
+            case 1: return shopBackground;
+            case 2: return homeBackground;
+            case 3: return socialBackground;
+            case 4: return clanBackground;
+            default: return null;
+        }
+    }
+
+    private void UpdateBackground(int index, bool selected, bool animate)
+    {
+        FooterBackground background = GetBackground(index);
+        if (background == null) return;
+
+        if (animate && background.animator)
+        {
+            background.animator.enabled = true;
+            background.animator.SetTrigger(selected ? "Forward" : "Reverse");
+        }
+
+        Sprite sprite = selected ? selectedBackgroundSprite : defaultBackgroundSprite;
+        if (background.image && sprite)
+            background.image.sprite = sprite;
     }
 
     Animator GetAnimator(int index)
