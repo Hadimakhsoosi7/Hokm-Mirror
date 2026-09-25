@@ -6,6 +6,10 @@ using Tetra;
 using Newtonsoft.Json.Linq;
 using System.IO;
 using System.Text;
+using System;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using RTLTMPro;
 
 public class LoginManager : MonoBehaviour
 {
@@ -14,6 +18,11 @@ public class LoginManager : MonoBehaviour
 
     [Tooltip("Panel displayed in case of an error")]
     [SerializeField] private GameObject retryPanel;
+
+    [Header("Restricted Account")]
+    [SerializeField] private GameObject bannedPanel;
+    [SerializeField] private RTLTextMeshPro banMessageText;
+    [SerializeField] private RTLTextMeshPro banTimeText;
 
     [Header("Terms & Conditions")]
     [SerializeField] private GameObject termsPanel;
@@ -26,6 +35,11 @@ public class LoginManager : MonoBehaviour
 
     private Coroutine connectionTimeoutCoroutine;
     private bool isConnecting = false;
+    private bool isBanned;
+    private DateTimeOffset? banEndsAt;
+    private string banDurationLabel;
+    private float nextBanTimeRefresh;
+    private Tetra.Core.GameConnection loginResponseConnection;
 
     private UpdateManager updateManager;
 
@@ -35,6 +49,7 @@ public class LoginManager : MonoBehaviour
         TetraServer.Disconnect(true);
 
         if (retryPanel != null) retryPanel.SetActive(false);
+        if (bannedPanel != null) bannedPanel.SetActive(false);
         progressBar.value = 0f;
 
         if (PlayerPrefs.GetInt("TermsAccepted", 0) == 0)
@@ -70,6 +85,7 @@ public class LoginManager : MonoBehaviour
         TetraServer.Wakeup();
         TetraServer.OnConnectToServer += OnServerConnected;
         TetraServer.OnLoginToServer += OnLoginSuccess;
+        TetraServer.OnLimitedAccount += OnLimitedAccount;
         TetraServer.OnDisconnect += OnTetraDisconnected;
 
         StartConnectionProcess();
@@ -77,8 +93,12 @@ public class LoginManager : MonoBehaviour
 
     private void StartConnectionProcess()
     {
+        isBanned = false;
+        banEndsAt = null;
+        banDurationLabel = null;
         isConnecting = true;
         if (retryPanel != null) retryPanel.SetActive(false);
+        if (bannedPanel != null) bannedPanel.SetActive(false);
         progressBar.value = 0.1f;
 
         if (!TetraServer.IsConnected)
@@ -89,6 +109,8 @@ public class LoginManager : MonoBehaviour
         {
             OnServerConnected();
         }
+
+        BindLoginResponseListener();
 
         if (connectionTimeoutCoroutine != null) StopCoroutine(connectionTimeoutCoroutine);
         connectionTimeoutCoroutine = StartCoroutine(ConnectionTimeoutRoutine());
@@ -188,6 +210,253 @@ public class LoginManager : MonoBehaviour
         }
     }
 
+    private void OnLimitedAccount()
+    {
+        isConnecting = false;
+        isBanned = true;
+        if (connectionTimeoutCoroutine != null)
+        {
+            StopCoroutine(connectionTimeoutCoroutine);
+            connectionTimeoutCoroutine = null;
+        }
+
+        if (banMessageText != null)
+            banMessageText.text = "حساب شما محدود شده است";
+        if (retryPanel != null) retryPanel.SetActive(false);
+        if (bannedPanel != null) bannedPanel.SetActive(true);
+        progressBar.value = 0f;
+        RefreshBanTime();
+    }
+
+    private void BindLoginResponseListener()
+    {
+        Tetra.Core.GameConnection connection = null;
+        foreach (TetraServer server in Resources.FindObjectsOfTypeAll<TetraServer>())
+        {
+            if (server.gameObject.name == "TETRA")
+            {
+                connection = server.gameConnection;
+                break;
+            }
+        }
+
+        if (loginResponseConnection == connection) return;
+        if (loginResponseConnection != null)
+            loginResponseConnection.OnRecievedString -= OnLoginResponseReceived;
+
+        loginResponseConnection = connection;
+        if (loginResponseConnection != null)
+            loginResponseConnection.OnRecievedString += OnLoginResponseReceived;
+    }
+
+    private void OnLoginResponseReceived(string message)
+    {
+        if (!isBanned) return;
+
+        try
+        {
+            JObject packet = JObject.Parse(message);
+            if (!string.Equals((string)packet["type"], "Response", StringComparison.OrdinalIgnoreCase)) return;
+
+            JObject result = packet["data"]?["result"] as JObject;
+            if (!string.Equals((string)result?["Status"], "LimitedAccount", StringComparison.OrdinalIgnoreCase)) return;
+
+            banEndsAt = FindBanEnd(result);
+            JObject details = GetLimitedAccountDetails(result);
+            string reason = (string)details.GetValue("reason", StringComparison.OrdinalIgnoreCase);
+            string duration = (string)details.GetValue("time", StringComparison.OrdinalIgnoreCase);
+            if (string.IsNullOrWhiteSpace(duration))
+                duration = (string)result.GetValue("time", StringComparison.OrdinalIgnoreCase);
+            banDurationLabel = FormatBanDuration(duration);
+            if (banMessageText != null)
+                banMessageText.text = FormatBanMessage(reason);
+            JObject safeResult = (JObject)result.DeepClone();
+            RedactSensitiveFields(safeResult);
+            Debug.Log($"[LoginManager] LimitedAccount response: {safeResult}");
+            RefreshBanTime();
+        }
+        catch (Newtonsoft.Json.JsonException)
+        {
+            // Other server messages may not be JSON responses.
+        }
+    }
+
+    private static JObject GetLimitedAccountDetails(JObject result)
+    {
+        JToken reason = result.GetValue("Reason", StringComparison.OrdinalIgnoreCase);
+        if (reason is JObject reasonObject) return reasonObject;
+
+        string raw = reason?.ToString();
+        if (!string.IsNullOrWhiteSpace(raw) && raw.TrimStart().StartsWith("{"))
+        {
+            try { return JObject.Parse(raw); }
+            catch (Newtonsoft.Json.JsonException) { }
+        }
+
+        return result;
+    }
+
+    private static string FormatBanMessage(string reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason)) return "حساب شما محدود شده است";
+
+        string explanation = string.Equals(reason, "SwearWord", StringComparison.OrdinalIgnoreCase)
+            ? "استفاده از الفاظ نامناسب"
+            : reason;
+        return $"حساب شما به‌دلیل {explanation} محدود شده است";
+    }
+
+    private static string FormatBanDuration(string duration)
+    {
+        if (string.IsNullOrWhiteSpace(duration)) return null;
+
+        Match match = Regex.Match(duration, @"^\s*(\d+)\s*([MHDW])\s*$", RegexOptions.IgnoreCase);
+        if (!match.Success || !int.TryParse(match.Groups[1].Value, out int amount) || amount <= 0)
+            return null;
+
+        string unit;
+        switch (char.ToUpperInvariant(match.Groups[2].Value[0]))
+        {
+            case 'M': unit = "دقیقه"; break;
+            case 'H': unit = "ساعت"; break;
+            case 'D': unit = "روز"; break;
+            case 'W': unit = "هفته"; break;
+            default: return null;
+        }
+
+        return $"مدت محدودیت: {ToPersianDigits(amount.ToString(CultureInfo.InvariantCulture))} {unit}";
+    }
+
+    private static string ToPersianDigits(string value)
+    {
+        char[] digits = value.ToCharArray();
+        for (int i = 0; i < digits.Length; i++)
+            if (digits[i] >= '0' && digits[i] <= '9')
+                digits[i] = (char)('۰' + digits[i] - '0');
+        return new string(digits);
+    }
+
+    private static void RedactSensitiveFields(JToken token)
+    {
+        if (token is JObject obj)
+        {
+            foreach (JProperty property in obj.Properties())
+            {
+                string name = property.Name.ToLowerInvariant();
+                if (name.Contains("token") || name.Contains("password") || name.Contains("secret") ||
+                    name.Contains("key") || name.Contains("auth") || name.Contains("email") ||
+                    name.Contains("phone") || name.Contains("device") || name == "id" ||
+                    name.EndsWith("id") || name.Contains("guid"))
+                    property.Value = "[REDACTED]";
+                else
+                    RedactSensitiveFields(property.Value);
+            }
+        }
+        else if (token is JArray array)
+        {
+            foreach (JToken item in array)
+                RedactSensitiveFields(item);
+        }
+    }
+
+    private static DateTimeOffset? FindBanEnd(JObject response)
+    {
+        if (response == null) return null;
+
+        string[] dateKeys = { "BanUntilUtc", "BanUntil", "BanEndDateTime", "BanEndTime", "BanExpireDateTime", "LimitEndDateTime", "LimitUntil", "LimitedUntil", "LimitedEndDateTime", "EndDateTime", "ExpireAt", "ExpiresAt", "ExpirationDate" };
+        string[] remainingSecondsKeys = { "BanRemainingSeconds", "LimitRemainingSeconds", "RemainingSeconds" };
+        string[] containers = { "Ban", "BanInfo", "Limit", "LimitedAccount" };
+
+        foreach (string key in dateKeys)
+        {
+            DateTimeOffset? value = ParseBanEnd(response.GetValue(key, StringComparison.OrdinalIgnoreCase));
+            if (value.HasValue) return value;
+        }
+        foreach (string key in remainingSecondsKeys)
+        {
+            DateTimeOffset? value = ParseRemainingSeconds(response.GetValue(key, StringComparison.OrdinalIgnoreCase));
+            if (value.HasValue) return value;
+        }
+
+        foreach (string key in containers)
+        {
+            JObject nested = response.GetValue(key, StringComparison.OrdinalIgnoreCase) as JObject;
+            if (nested == null) continue;
+            foreach (string dateKey in dateKeys)
+            {
+                DateTimeOffset? value = ParseBanEnd(nested.GetValue(dateKey, StringComparison.OrdinalIgnoreCase));
+                if (value.HasValue) return value;
+            }
+            foreach (string remainingKey in remainingSecondsKeys)
+            {
+                DateTimeOffset? value = ParseRemainingSeconds(nested.GetValue(remainingKey, StringComparison.OrdinalIgnoreCase));
+                if (value.HasValue) return value;
+            }
+        }
+
+        return null;
+    }
+
+    private static DateTimeOffset? ParseBanEnd(JToken token)
+    {
+        if (token == null || token.Type == JTokenType.Null) return null;
+
+        string raw = token.ToString();
+        if (long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out long timestamp))
+        {
+            try
+            {
+                return Math.Abs(timestamp) >= 100000000000L
+                    ? DateTimeOffset.FromUnixTimeMilliseconds(timestamp)
+                    : DateTimeOffset.FromUnixTimeSeconds(timestamp);
+            }
+            catch (ArgumentOutOfRangeException) { return null; }
+        }
+
+        return DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTimeOffset date)
+            ? date : (DateTimeOffset?)null;
+    }
+
+    private static DateTimeOffset? ParseRemainingSeconds(JToken token)
+    {
+        if (token == null || !double.TryParse(token.ToString(), NumberStyles.Float,
+            CultureInfo.InvariantCulture, out double seconds) || seconds < 0 || seconds > 315360000)
+            return null;
+
+        return DateTimeOffset.UtcNow.AddSeconds(seconds);
+    }
+
+    private void Update()
+    {
+        if (!isBanned || !banEndsAt.HasValue || Time.unscaledTime < nextBanTimeRefresh) return;
+        RefreshBanTime();
+    }
+
+    private void RefreshBanTime()
+    {
+        nextBanTimeRefresh = Time.unscaledTime + 1f;
+        if (banTimeText == null) return;
+
+        if (!banEndsAt.HasValue)
+        {
+            banTimeText.text = banDurationLabel ?? string.Empty;
+            return;
+        }
+
+        TimeSpan remaining = banEndsAt.Value - DateTimeOffset.UtcNow;
+        if (remaining <= TimeSpan.Zero)
+        {
+            banTimeText.text = "زمان محرومیت پایان یافته است";
+            return;
+        }
+
+        int days = (int)remaining.TotalDays;
+        banTimeText.text = days > 0
+            ? $"{days} روز {remaining.Hours:00}:{remaining.Minutes:00}:{remaining.Seconds:00}"
+            : $"{remaining.Hours:00}:{remaining.Minutes:00}:{remaining.Seconds:00}";
+    }
+
     private IEnumerator PreloadAndLoadMenu()
     {
         bool isAnnouncementPreloadDone = false;
@@ -267,6 +536,7 @@ public class LoginManager : MonoBehaviour
 
     private void OnConnectionFailed()
     {
+        if (isBanned) return;
         isConnecting = false;
         if (connectionTimeoutCoroutine != null)
         {
@@ -282,6 +552,7 @@ public class LoginManager : MonoBehaviour
 
     public void OnRetryButtonClicked()
     {
+        if (isBanned) return;
         Debug.Log("<color=cyan>[LoginManager] Retrying Connection...</color>");
         StartConnectionProcess();
     }
@@ -300,8 +571,11 @@ public class LoginManager : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (loginResponseConnection != null)
+            loginResponseConnection.OnRecievedString -= OnLoginResponseReceived;
         TetraServer.OnConnectToServer -= OnServerConnected;
         TetraServer.OnLoginToServer -= OnLoginSuccess;
+        TetraServer.OnLimitedAccount -= OnLimitedAccount;
         TetraServer.OnDisconnect -= OnTetraDisconnected;
     }
 }

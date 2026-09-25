@@ -10,6 +10,7 @@ using UnityEngine.Networking;
 public sealed class SpecialOfferData
 {
     public bool isActive;
+    public string productId;
     public DateTime endTimeUtc;
     public string imageUrl;
     public string buttonText;
@@ -21,8 +22,6 @@ public sealed class SpecialOfferData
 
 public static class SpecialOfferManager
 {
-    public const string ProductId = "Specialoffer";
-
     public const int DefaultRewardCoins = 1000;
     public const int DefaultRewardCash = 2;
     public const bool DefaultIsOneTimePurchase = true;
@@ -31,6 +30,7 @@ public static class SpecialOfferManager
     private const string EntityGroup = "Manager";
 
     public static SpecialOfferData CachedData { get; private set; }
+    public static string ProductId => CachedData?.productId;
     public static Sprite CachedSprite { get; private set; }
     public static bool IsPreloaded { get; private set; }
 
@@ -51,8 +51,10 @@ public static class SpecialOfferManager
         {
             return CachedData != null &&
                    CachedData.isActive &&
+                   !string.IsNullOrWhiteSpace(CachedData.productId) &&
                    CachedData.endTimeUtc > ServerUtcNow &&
-                   CachedSprite != null;
+                   CachedSprite != null &&
+                   TetraServer.Market.ShopProducts?.Exists(p => p.ProductId == CachedData.productId) == true;
         }
     }
 
@@ -138,9 +140,18 @@ public static class SpecialOfferManager
                     return;
                 }
 
+                string productId = ReadString(entity, "SKU", "sku")?.Trim() ?? string.Empty;
+                if (string.IsNullOrEmpty(productId))
+                {
+                    Debug.LogError("[SpecialOfferManager] Active offer requires a SKU matching a shop product ID.");
+                    onConfigLoaded?.Invoke(null);
+                    return;
+                }
+
                 SpecialOfferData data = new SpecialOfferData
                 {
                     isActive = true,
+                    productId = productId,
                     endTimeUtc = endTimeUtc,
                     imageUrl = ReadString(entity, "Image", "image"),
                     buttonText = ReadPersianLString(entity, "btnText"),
