@@ -67,19 +67,20 @@ public class MatchResultUILogic
             if (!isFriendly)
             {
                 // === منطق بازی عادی (برد) ===
-                int baseCoin = 250;
-                int baseXp = 15;
-                int baseTrophy = 50;
+                GameModeConfig activeMode = TableConfigManager.GetActiveMode();
+                int baseCoin = 0;
+                int baseXp = 0;
+                int baseTrophy = 0;
 
-                if (MatchmakingManager.CurrentMode != null)
+                if (activeMode != null)
                 {
-                    baseCoin = MatchmakingManager.CurrentMode.rewardAmount;
-                    baseXp = MatchmakingManager.CurrentMode.xpReward;
-                    baseTrophy = MatchmakingManager.CurrentMode.winTrophy;
+                    baseCoin = activeMode.rewardAmount;
+                    baseXp = activeMode.xpReward;
+                    baseTrophy = activeMode.winTrophy;
                 }
                 else
                 {
-                    Debug.LogWarning("[Result] CurrentMode is NULL! Using fallback values.");
+                    Debug.LogError("[Result] Active table reward config is unavailable after reconnect.");
                 }
 
                 float multiplier = 1.0f;
@@ -116,14 +117,16 @@ public class MatchResultUILogic
             if (!isFriendly)
             {
                 // === منطق بازی عادی (باخت) ===
-                int basePenalty = 25;
-                int baseXp = 15;
+                int basePenalty = 0;
+                int baseXp = 0;
 
-                if (MatchmakingManager.CurrentMode != null)
+                GameModeConfig activeMode = TableConfigManager.GetActiveMode();
+                if (activeMode != null)
                 {
-                    basePenalty = MatchmakingManager.CurrentMode.loseTrophyPenalty;
-                    baseXp = MatchmakingManager.CurrentMode.xpReward;
+                    basePenalty = activeMode.loseTrophyPenalty;
+                    baseXp = activeMode.xpReward;
                 }
+                else Debug.LogError("[Result] Active table reward config is unavailable after reconnect.");
 
                 int finalPenalty = basePenalty;
                 int currentTrophies = TetraServer.ProfileFlexData["Progress"]["Trophy"].asIntDef(0);

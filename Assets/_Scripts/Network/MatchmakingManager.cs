@@ -146,6 +146,7 @@ public class MatchmakingManager : MonoBehaviour
         matchTimer = 0f;
         timerStarted = true;
         CurrentMode = selectedMode;
+        TableConfigManager.SaveActiveMode(selectedMode);
 
         int winsNeeded = selectedMode.handsPerRound;
         if (HokmMatchConfig.TryGetWinsNeededForMode(selectedMode.modeName, out int configuredWins))

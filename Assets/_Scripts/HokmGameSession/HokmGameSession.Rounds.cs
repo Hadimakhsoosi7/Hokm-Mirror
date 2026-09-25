@@ -555,20 +555,18 @@ public partial class HokmGameSession
             }
         }, "MatchResultAudio");
 
-        string activeModeName = MatchmakingManager.CurrentMode != null
-            ? MatchmakingManager.CurrentMode.modeName
-            : PlayerPrefs.GetString(HokmMatchConfig.ActiveModePrefKey, string.Empty);
+        string activeModeName = PlayerPrefs.GetString(HokmMatchConfig.ActiveModePrefKey, string.Empty);
+        GameModeConfig activeMode = TableConfigManager.GetActiveMode();
 
         bool isFriendlyMatch = MatchmakingManager.IsFriendlyMatch || activeModeName == "Friendly";
 
         if (!isFriendlyMatch &&
             HokmMatchConfig.TryGetWinsNeededForMode(activeModeName, out _))
         {
-            CurrencyType rewardType = MatchmakingManager.CurrentMode != null
-                ? MatchmakingManager.CurrentMode.rewardType
-                : CurrencyType.Coin;
-
-            RequestMatchReward(activeModeName, rewardType, isWinner, myPoints);
+            if (activeMode != null)
+                RequestMatchReward(activeMode, isWinner, myPoints);
+            else
+                RequestMatchReward(activeModeName, CurrencyType.Coin, isWinner, myPoints);
         }
         else if (isFriendlyMatch)
         {
