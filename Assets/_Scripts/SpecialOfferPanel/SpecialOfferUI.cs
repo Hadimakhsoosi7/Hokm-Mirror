@@ -143,9 +143,10 @@ public sealed class SpecialOfferUI : MonoBehaviour
 
     private void HandleBuyClicked()
     {
-        if (isPurchaseInProgress)
+        if (isPurchaseInProgress || !SpecialOfferManager.CanPurchase)
             return;
 
+        string productId = SpecialOfferManager.ProductId;
         onBuyClicked?.Invoke();
 
         isPurchaseInProgress = true;
@@ -153,7 +154,7 @@ public sealed class SpecialOfferUI : MonoBehaviour
         buyButtonText.text = "در حال اتصال...";
 
         ShopManager.PurchaseProduct(
-            SpecialOfferManager.ProductId,
+            productId,
             string.Empty,
             HandlePurchaseCompleted);
     }
@@ -171,7 +172,7 @@ public sealed class SpecialOfferUI : MonoBehaviour
         }
 
         if (buyButton != null)
-            buyButton.interactable = IsOfferStillActive();
+            buyButton.interactable = SpecialOfferManager.CanPurchase;
 
         if (buyButtonText != null)
             buyButtonText.text = defaultBuyButtonText;

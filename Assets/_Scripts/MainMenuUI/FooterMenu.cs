@@ -1,6 +1,5 @@
 ﻿using UnityEngine;
 using System.Collections.Generic;
-using UnityEngine.UI;
 using UnityEngine.EventSystems; // این بخش برای سیستم استاندارد لمس اضافه شد
 
 public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
@@ -11,33 +10,11 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     public RectTransform shopPanel;
     public RectTransform homePanel;
     public RectTransform clanPanel;
-    public RectTransform cosmeticsPanel;
-    public RectTransform socialPanel;
 
     [Header("Animators")]
     public Animator shopAnimator;
     public Animator homeAnimator;
     public Animator clanAnimator;
-    public Animator cosmeticsAnimator;
-    public Animator socialAnimator;
-
-    [System.Serializable]
-    public class FooterBackground
-    {
-        public Image image;
-        public Animator animator;
-    }
-
-    [Header("Footer Backgrounds")]
-    public FooterBackground shopBackground = new FooterBackground();
-    public FooterBackground homeBackground = new FooterBackground();
-    public FooterBackground clanBackground = new FooterBackground();
-    public FooterBackground cosmeticsBackground = new FooterBackground();
-    public FooterBackground socialBackground = new FooterBackground();
-
-    [Header("Footer Background Sprites")]
-    public Sprite defaultBackgroundSprite;
-    public Sprite selectedBackgroundSprite;
 
     [Header("Settings")]
     public float slideDuration = 0.35f; // زمان کمی بیشتر شد تا نرمی انیمیشن بهتر دیده شود
@@ -58,7 +35,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     [Header("Auto-Close Panels")]
     public List<GameObject> autoClosePanels;
 
-    private int currentTab = 2;
+    private int currentTab = 1;
     private float screenWidth;
     private float canvasScaleFactor;
 
@@ -82,41 +59,17 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
         shopPanel.gameObject.SetActive(true);
         homePanel.gameObject.SetActive(true);
         clanPanel.gameObject.SetActive(true);
-        cosmeticsPanel.gameObject.SetActive(true);
-        socialPanel.gameObject.SetActive(true);
 
         UpdatePanelsPosition(0);
 
         if (homeAnimator) homeAnimator.enabled = false;
         if (shopAnimator) shopAnimator.enabled = false;
         if (clanAnimator) clanAnimator.enabled = false;
-        if (cosmeticsAnimator) cosmeticsAnimator.enabled = false;
-        if (socialAnimator) socialAnimator.enabled = false;
-
-        for (int index = 0; index < 5; index++)
-        {
-            FooterBackground background = GetBackground(index);
-            if (background != null && background.animator)
-                background.animator.enabled = false;
-            UpdateBackground(index, false, false);
-        }
 
         if (footerContainer != null)
         {
             footerContainer.anchoredPosition = new Vector2(footerContainer.anchoredPosition.x, footerVisibleY);
         }
-
-        // Start on the default tab (Home). Uses the exact same GetAnimator() +
-        // enable/SetTrigger("Forward") logic that TriggerAnimators() uses for every
-        // other tab - the only difference is there's no previous tab to "Reverse",
-        // since Home (currentTab) is active by default when the menu scene starts.
-        Animator defaultAnim = GetAnimator(currentTab);
-        if (defaultAnim)
-        {
-            defaultAnim.enabled = true;
-            defaultAnim.SetTrigger("Forward");
-        }
-        UpdateBackground(currentTab, true, true);
     }
 
     void Update()
@@ -151,7 +104,6 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
             LeanTween.cancel(shopPanel);
             LeanTween.cancel(homePanel);
             LeanTween.cancel(clanPanel);
-            LeanTween.cancel(cosmeticsPanel); LeanTween.cancel(socialPanel);
         }
     }
 
@@ -162,7 +114,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
         float dragDeltaX = (eventData.position.x - eventData.pressPosition.x) / canvasScaleFactor;
 
         // ایجاد مقاومت فنری (Rubber-band effect) در لبه‌های منو (تب اول و آخر)
-        if ((currentTab == 0 && dragDeltaX > 0) || (currentTab == 4 && dragDeltaX < 0))
+        if ((currentTab == 0 && dragDeltaX > 0) || (currentTab == 2 && dragDeltaX < 0))
         {
             dragDeltaX /= 3f;
         }
@@ -196,7 +148,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
         // شرط اصلی: آیا مسافت کافی طی شده؟ **یا** سرعت پرتاب انگشت بالا بوده؟
         if (dragDeltaX < -screenWidth * swipeThreshold || swipeVelocity < -fastSwipeVelocity)
         {
-            if (currentTab < 4)
+            if (currentTab < 2)
             {
                 currentTab++;
                 movedToNextTab = true;
@@ -268,27 +220,21 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
     private void UpdatePanelsPosition(float offset)
     {
-        shopPanel.anchoredPosition = new Vector2((1 - currentTab) * screenWidth + offset, 0);
-        homePanel.anchoredPosition = new Vector2((2 - currentTab) * screenWidth + offset, 0);
-        clanPanel.anchoredPosition = new Vector2((4 - currentTab) * screenWidth + offset, 0);
-        socialPanel.anchoredPosition = new Vector2((3 - currentTab) * screenWidth + offset, 0);
-        cosmeticsPanel.anchoredPosition = new Vector2((0 - currentTab) * screenWidth + offset, 0);
+        shopPanel.anchoredPosition = new Vector2((0 - currentTab) * screenWidth + offset, 0);
+        homePanel.anchoredPosition = new Vector2((1 - currentTab) * screenWidth + offset, 0);
+        clanPanel.anchoredPosition = new Vector2((2 - currentTab) * screenWidth + offset, 0);
     }
 
     private void SnapToTab(int tabIndex)
     {
-        float targetShopX = (1 - tabIndex) * screenWidth;
-        float targetHomeX = (2 - tabIndex) * screenWidth;
-        float targetClanX = (4 - tabIndex) * screenWidth;
-        float targetSocialX = (3 - tabIndex) * screenWidth;
-        float targetCosmeticsX = (0 - tabIndex) * screenWidth;
+        float targetShopX = (0 - tabIndex) * screenWidth;
+        float targetHomeX = (1 - tabIndex) * screenWidth;
+        float targetClanX = (2 - tabIndex) * screenWidth;
 
         // تغییر نوع Ease به easeOutQuint برای انیمیشن بسیار روان‌تر و طبیعی‌تر
         LeanTween.moveX(shopPanel, targetShopX, slideDuration).setEase(LeanTweenType.easeOutQuint);
         LeanTween.moveX(homePanel, targetHomeX, slideDuration).setEase(LeanTweenType.easeOutQuint);
         LeanTween.moveX(clanPanel, targetClanX, slideDuration).setEase(LeanTweenType.easeOutQuint);
-        LeanTween.moveX(socialPanel, targetSocialX, slideDuration).setEase(LeanTweenType.easeOutQuint);
-        LeanTween.moveX(cosmeticsPanel, targetCosmeticsX, slideDuration).setEase(LeanTweenType.easeOutQuint);
     }
 
     private void TriggerAnimators(int oldIndex, int newIndex)
@@ -298,50 +244,16 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
         if (oldAnim) { oldAnim.enabled = true; oldAnim.SetTrigger("Reverse"); }
         if (newAnim) { newAnim.enabled = true; newAnim.SetTrigger("Forward"); }
-
-        UpdateBackground(oldIndex, false, true);
-        UpdateBackground(newIndex, true, true);
-    }
-
-    private FooterBackground GetBackground(int index)
-    {
-        switch (index)
-        {
-            case 0: return cosmeticsBackground;
-            case 1: return shopBackground;
-            case 2: return homeBackground;
-            case 3: return socialBackground;
-            case 4: return clanBackground;
-            default: return null;
-        }
-    }
-
-    private void UpdateBackground(int index, bool selected, bool animate)
-    {
-        FooterBackground background = GetBackground(index);
-        if (background == null) return;
-
-        if (animate && background.animator)
-        {
-            background.animator.enabled = true;
-            background.animator.SetTrigger(selected ? "Forward" : "Reverse");
-        }
-
-        Sprite sprite = selected ? selectedBackgroundSprite : defaultBackgroundSprite;
-        if (background.image && sprite)
-            background.image.sprite = sprite;
     }
 
     Animator GetAnimator(int index)
     {
-        return index == 0 ? cosmeticsAnimator : index == 1 ? shopAnimator : index == 2 ? homeAnimator : index == 3 ? socialAnimator : clanAnimator;
+        return index == 0 ? shopAnimator : index == 1 ? homeAnimator : clanAnimator;
     }
 
-    public void OnShopClicked() => OpenTab(1);
-    public void OnCosmeticsClicked() => OpenTab(0);
-    public void OnHomeClicked() => OpenTab(2);
-    public void OnSocialClicked() => OpenTab(3);
-    public void OnClanClicked() => OpenTab(4);
+    public void OnShopClicked() => OpenTab(0);
+    public void OnHomeClicked() => OpenTab(1);
+    public void OnClanClicked() => OpenTab(2);
 
     private void OpenTab(int tabIndex)
     {
