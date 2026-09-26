@@ -998,9 +998,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DailyRewardDayUI
   lockIcon: {fileID: 2101461887}
   claimedIcon: {fileID: 1560614617}
-  slotButton: {fileID: 1316702856}
   coinAmountText: {fileID: 1045451686}
   cashAmountText: {fileID: 0}
+  slotButton: {fileID: 1316702856}
 --- !u!114 &11658859
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5076,7 +5076,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 558.3472, y: -2819.4724}
+  m_AnchoredPosition: {x: 558.3472, y: -2400.898}
   m_SizeDelta: {x: 1116.6945, y: 171.79915}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &72201961
@@ -6432,7 +6432,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 558.3472, y: -4036.8757}
+  m_AnchoredPosition: {x: 558.3472, y: -3618.3013}
   m_SizeDelta: {x: 1116.6945, y: 502.71548}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &92096475
@@ -7153,7 +7153,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 558.3472, y: -5921.0015}
+  m_AnchoredPosition: {x: 558.3472, y: -5502.4272}
   m_SizeDelta: {x: 1116.6945, y: 167.47626}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &102299256
@@ -7685,8 +7685,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: -126.14331}
-  m_SizeDelta: {x: 0, y: 4204.7964}
+  m_AnchoredPosition: {x: 0, y: -113.58683}
+  m_SizeDelta: {x: 0, y: 3786.2222}
   m_Pivot: {x: 0.5, y: 0.97}
 --- !u!114 &115735464
 MonoBehaviour:
@@ -8607,11 +8607,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 141570738663967084, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
       propertyPath: m_SizeDelta.y
-      value: 0.0001255484
+      value: -0.000022996828
       objectReference: {fileID: 0}
     - target: {fileID: 1072043864327309598, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
       propertyPath: m_fontSize
-      value: 89.2
+      value: 71.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 1492691149352471528, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 0.000035902554
       objectReference: {fileID: 0}
     - target: {fileID: 2045866950648179866, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
       propertyPath: m_fontSize
@@ -8659,7 +8663,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4042966678612582452, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
       propertyPath: m_SizeDelta.y
-      value: 0.000010910179
+      value: -42.426003
       objectReference: {fileID: 0}
     - target: {fileID: 4042966678612582452, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
       propertyPath: m_LocalPosition.x
@@ -8723,7 +8727,7 @@ PrefabInstance:
       objectReference: {fileID: 807393325}
     - target: {fileID: 5630073529417284267, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
       propertyPath: m_fontSize
-      value: 88.95
+      value: 58.6
       objectReference: {fileID: 0}
     - target: {fileID: 5794157491380405882, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
       propertyPath: m_fontSize
@@ -8735,7 +8739,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6371279552289175460, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
       propertyPath: m_fontSize
-      value: 91.25
+      value: 62.95
       objectReference: {fileID: 0}
     - target: {fileID: 6371279552289175460, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
       propertyPath: originalText
@@ -8747,11 +8751,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6618640723784133295, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
       propertyPath: m_SizeDelta.y
-      value: -0.00006199303
+      value: -4.19403
       objectReference: {fileID: 0}
     - target: {fileID: 6678975812159755714, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
       propertyPath: m_fontSize
-      value: 88.95
+      value: 58.85
+      objectReference: {fileID: 0}
+    - target: {fileID: 7882262932341346681, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 0.000007997294
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -9323,9 +9331,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DailyRewardDayUI
   lockIcon: {fileID: 634482558}
   claimedIcon: {fileID: 1608680294}
-  slotButton: {fileID: 1705235282}
   coinAmountText: {fileID: 1842579511}
   cashAmountText: {fileID: 0}
+  slotButton: {fileID: 1705235282}
 --- !u!114 &151296670
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -16088,7 +16096,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 558.3472, y: -1524.2072}
+  m_AnchoredPosition: {x: 558.3472, y: -1105.6327}
   m_SizeDelta: {x: 1116.6945, y: 171.79915}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &317794904
@@ -29951,8 +29959,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 558.3472, y: -830.05334}
-  m_SizeDelta: {x: 1116.6945, y: 1116.5084}
+  m_AnchoredPosition: {x: 558.3472, y: -620.7661}
+  m_SizeDelta: {x: 1116.6945, y: 697.934}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &608544042
 MonoBehaviour:
@@ -30005,7 +30013,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 1
-  m_AspectRatio: 1.0001667
+  m_AspectRatio: 1.6
 --- !u!1 &609227261
 GameObject:
   m_ObjectHideFlags: 0
@@ -33812,9 +33820,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DailyRewardDayUI
   lockIcon: {fileID: 671232566}
   claimedIcon: {fileID: 1063176359}
-  slotButton: {fileID: 1919458828}
   coinAmountText: {fileID: 1903630418}
   cashAmountText: {fileID: 1188839478}
+  slotButton: {fileID: 1919458828}
 --- !u!114 &653842919
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -35227,7 +35235,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 558.3472, y: -5701.3633}
+  m_AnchoredPosition: {x: 558.3472, y: -5282.789}
   m_SizeDelta: {x: 1116.6945, y: 171.79915}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &682077330
@@ -37881,9 +37889,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DailyRewardDayUI
   lockIcon: {fileID: 1771783167}
   claimedIcon: {fileID: 582911566}
-  slotButton: {fileID: 444701765}
   coinAmountText: {fileID: 0}
   cashAmountText: {fileID: 671165172}
+  slotButton: {fileID: 444701765}
 --- !u!114 &750414999
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -50146,7 +50154,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 558.3472, y: -4424.133}
+  m_AnchoredPosition: {x: 558.3472, y: -4005.5588}
   m_SizeDelta: {x: 1116.6945, y: 171.79915}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &999173055
@@ -56704,7 +56712,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 558.3472, y: -3649.6187}
+  m_AnchoredPosition: {x: 558.3472, y: -3231.0442}
   m_SizeDelta: {x: 1116.6945, y: 171.79915}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1118117912
@@ -57747,9 +57755,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DailyRewardDayUI
   lockIcon: {fileID: 2022718109}
   claimedIcon: {fileID: 2014525630}
-  slotButton: {fileID: 600627260}
   coinAmountText: {fileID: 480881781}
   cashAmountText: {fileID: 0}
+  slotButton: {fileID: 600627260}
 --- !u!114 &1143582441
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -59149,7 +59157,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 558.3472, y: -2171.8398}
+  m_AnchoredPosition: {x: 558.3472, y: -1753.2654}
   m_SizeDelta: {x: 1116.6945, y: 1023.466}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1168049637
@@ -64834,7 +64842,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 558.3472, y: -3234.5454}
+  m_AnchoredPosition: {x: 558.3472, y: -2815.971}
   m_SizeDelta: {x: 1116.6945, y: 558.3472}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1288129485
@@ -70945,9 +70953,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DailyRewardDayUI
   lockIcon: {fileID: 492793593}
   claimedIcon: {fileID: 1358816108}
-  slotButton: {fileID: 1477355074}
   coinAmountText: {fileID: 452627844}
   cashAmountText: {fileID: 0}
+  slotButton: {fileID: 1477355074}
 --- !u!114 &1415783788
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -72517,9 +72525,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DailyRewardDayUI
   lockIcon: {fileID: 659674264}
   claimedIcon: {fileID: 1719509846}
-  slotButton: {fileID: 358784084}
   coinAmountText: {fileID: 1182177029}
   cashAmountText: {fileID: 0}
+  slotButton: {fileID: 358784084}
 --- !u!114 &1447317937
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -84358,8 +84366,8 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1940084146}
   m_HandleRect: {fileID: 1940084145}
   m_Direction: 2
-  m_Value: 0.9999999
-  m_Size: 0.31122428
+  m_Value: 1
+  m_Size: 0.33333746
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
@@ -91051,7 +91059,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 558.3472, y: -5062.7485}
+  m_AnchoredPosition: {x: 558.3472, y: -4644.1743}
   m_SizeDelta: {x: 1116.6945, y: 1005.4312}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1795541759
@@ -99207,7 +99215,7 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 244580519}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0.6887757}
+  m_AnchorMin: {x: 0, y: 0.6666626}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 20, y: 20}
