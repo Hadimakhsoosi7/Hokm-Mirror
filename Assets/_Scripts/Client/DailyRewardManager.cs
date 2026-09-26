@@ -1,8 +1,7 @@
 ﻿using System;
-using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 using Tetra;
-using Tetra.Data;
 
 public class DailyRewardManager : MonoBehaviour
 {
@@ -17,8 +16,10 @@ public class DailyRewardManager : MonoBehaviour
         [TextArea] public string description;
     }
 
-    [Header("Rewards Config")]
-    [SerializeField] private DayReward[] rewards = new DayReward[7];
+    // Matches the supplied server reward arrays until GetDailyRewardConfig is available.
+    private DayReward[] rewards = CreateRewards(
+        new[] { 200, 400, 600, 1000, 0, 2000, 3000 },
+        new[] { 0, 0, 0, 0, 1, 0, 3 });
 
     private const string ENTITY_GROUP = "Manager";
     private const string ENTITY_NAME = "DailyReward";
@@ -27,9 +28,11 @@ public class DailyRewardManager : MonoBehaviour
     public event Action OnRewardAvailable;
     public event Action<DayReward> OnRewardClaimed;
     public event Action OnAllRewardsClaimed;
+    public event Action OnRewardsUpdated;
 
     public bool IsRewardAvailable { get; private set; }
     private bool _isProcessing;
+    private bool _isInitializing;
 
     public int CurrentDay => TetraServer.ClientFlexData[CATEGORY]["CurrentDay"].asIntDef(1);
     public bool IsCompleted => TetraServer.ClientFlexData[CATEGORY]["Completed"].asInt == 1;
@@ -49,15 +52,90 @@ public class DailyRewardManager : MonoBehaviour
 
     public void Initialize()
     {
+        if (_isInitializing) return;
+        _isInitializing = true;
+
         TetraServer.CheckSyncClientFlexData(() =>
         {
+            _isInitializing = false;
             UpdateAvailability();
+            FetchRewardConfig();
 
             if (IsRewardAvailable && !IsCompleted)
-            {
                 OnRewardAvailable?.Invoke();
-            }
         });
+    }
+
+    private void FetchRewardConfig()
+    {
+        try
+        {
+            Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
+            if (entity == null)
+            {
+                Debug.LogWarning("[DailyReward] Entity not found; keeping current reward values.");
+                return;
+            }
+
+            entity.RPC("GetDailyRewardConfig", (RPCCallBack cb) =>
+            {
+                if (cb.Success && TryParseRewards(cb.Value, out DayReward[] serverRewards))
+                {
+                    rewards = serverRewards;
+                    OnRewardsUpdated?.Invoke();
+                }
+                else
+                {
+                    Debug.LogWarning("[DailyReward] Reward config unavailable; keeping current reward values.");
+                }
+            });
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("[DailyReward] Reward config request failed: " + exception.Message);
+        }
+    }
+
+    private static bool TryParseRewards(string value, out DayReward[] parsedRewards)
+    {
+        parsedRewards = null;
+        if (string.IsNullOrWhiteSpace(value)) return false;
+
+        string[] groups = value.Split('|');
+        if (groups.Length != 2) return false;
+
+        string[] coins = groups[0].Split(',');
+        string[] cash = groups[1].Split(',');
+        if (coins.Length != 7 || cash.Length != 7) return false;
+
+        int[] coinAmounts = new int[7];
+        int[] cashAmounts = new int[7];
+        for (int i = 0; i < 7; i++)
+        {
+            if (!int.TryParse(coins[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out coinAmounts[i]) ||
+                !int.TryParse(cash[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out cashAmounts[i]) ||
+                coinAmounts[i] < 0 || cashAmounts[i] < 0)
+                return false;
+        }
+
+        parsedRewards = CreateRewards(coinAmounts, cashAmounts);
+        return true;
+    }
+
+    private static DayReward[] CreateRewards(int[] coins, int[] cash)
+    {
+        DayReward[] result = new DayReward[7];
+        for (int i = 0; i < result.Length; i++)
+        {
+            result[i] = new DayReward
+            {
+                day = i + 1,
+                coinAmount = coins[i],
+                cashAmount = cash[i]
+            };
+        }
+
+        return result;
     }
 
     private void UpdateAvailability()
