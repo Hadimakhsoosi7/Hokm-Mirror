@@ -26,6 +26,7 @@ public static class SpecialOfferManager
     public const int DefaultRewardCoins = 1000;
     public const int DefaultRewardCash = 2;
     public const bool DefaultIsOneTimePurchase = true;
+    private const decimal MinimumAppVersion = 1.75m;
 
     private const string EntityName = "SpecialOffer";
     private const string EntityGroup = "Manager";
@@ -154,6 +155,12 @@ public static class SpecialOfferManager
                     return;
                 }
 
+                if (!IsAppVersionSupported())
+                {
+                    onConfigLoaded?.Invoke(new SpecialOfferData { isActive = false });
+                    return;
+                }
+
                 string rawEndTime = ReadString(entity, "EndTime", "endTime");
                 if (!TryParseUtcDateTime(rawEndTime, out DateTime endTimeUtc))
                 {
@@ -243,6 +250,42 @@ public static class SpecialOfferManager
             return entity[primaryName].AsString;
 
         return entity.HasProperty(fallbackName) ? entity[fallbackName].AsString : string.Empty;
+    }
+
+    private static bool IsAppVersionSupported()
+    {
+        if (!TryReadNumericVersion(Application.version, out decimal current))
+        {
+            Debug.LogError($"[SpecialOfferManager] Invalid app version '{Application.version}'.");
+            return false;
+        }
+
+        return current >= MinimumAppVersion;
+    }
+
+    private static bool TryReadNumericVersion(string rawVersion, out decimal numericVersion)
+    {
+        numericVersion = 0m;
+        if (string.IsNullOrWhiteSpace(rawVersion))
+            return false;
+
+        string[] parts = rawVersion.Trim().Split('.');
+        if (parts.Length < 2 ||
+            !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out _) ||
+            !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out _))
+            return false;
+
+        for (int i = 2; i < parts.Length; i++)
+        {
+            if (!int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out _))
+                return false;
+        }
+
+        return decimal.TryParse(
+            parts[0] + "." + parts[1],
+            NumberStyles.AllowDecimalPoint,
+            CultureInfo.InvariantCulture,
+            out numericVersion);
     }
 
     private static string ReadPersianLString(Entity entity, string propertyName)
