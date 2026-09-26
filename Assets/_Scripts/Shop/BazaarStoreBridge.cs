@@ -24,14 +24,6 @@ public class BazaarStoreBridge : MonoBehaviour, IStoreBridge
     [Tooltip("کلید RSA مربوط به برنامه شما در پیشخان بازار")]
     public string RSA_KEY = "MIHNMA0GCSqGSIb3DQEBAQUAA4G7ADCBtwKBrwCjfV8AwLJWGPFcj2speMKm1Di2UfEmZ7OlzZDRs5xH2ktXwz4V7mjBCMLJyxDPp6HZQwcdtjY2HKCP5DwaEJSY3WOI6KRGoT0vlaAfpOniKMXcqxAKExMRUoresl+8YH2nSiJ2aanx4EFwzzdUtjd1qyIvN9pPOP04DsJbVc/NPCseYdq4hw4PI9Z/+zsNHz6w0qtdFJR97c0Gw1gej3zaBqCJm4wYiAVbGFRZCVcCAwEAAQ==";
 
-    private readonly string[] skuList = new string[]
-    {
-        "gem1", "gem2", "gem3", "gem4", "gem5", "gem6",
-        "bundle1", "bundle2", "bundle3", "goldenpath2",
-        "booster_bronze", "booster_silver", "booster_gold",
-        SpecialOfferManager.ProductId
-    };
-
     private static string logPath;
     private Payment payment;
 
@@ -131,7 +123,7 @@ public class BazaarStoreBridge : MonoBehaviour, IStoreBridge
                 _isInitializing = false;
 
                 // دریافت اطلاعات محصولات
-                string skusJoined = string.Join(",", skuList);
+                string skusJoined = string.Join(",", GetProductIdsForInventory());
                 var skuResult = await payment.GetSkuDetails(skusJoined);
                 if (skuResult.status == BZStatus.Success)
                 {
@@ -331,6 +323,22 @@ public class BazaarStoreBridge : MonoBehaviour, IStoreBridge
             return item.price;
         }
         return "???";
+    }
+
+    private static string[] GetProductIdsForInventory()
+    {
+        List<string> productIds = new List<string>
+        {
+            "gem1", "gem2", "gem3", "gem4", "gem5", "gem6",
+            "bundle1", "bundle2", "bundle3", "goldenpath2",
+            "booster_bronze", "booster_silver", "booster_gold"
+        };
+
+        string offerProductId = SpecialOfferManager.ProductId;
+        if (!string.IsNullOrWhiteSpace(offerProductId) && !productIds.Contains(offerProductId))
+            productIds.Add(offerProductId);
+
+        return productIds.ToArray();
     }
 
     public void Disconnect()
