@@ -108,9 +108,16 @@ public static class ShopManager
         }
     }
 
-    public static void PurchaseProduct(string productId, string payload, Action<PurchaseResult> onComplete = null)
+    public static void PurchaseProduct(string productId, string specialOfferId, Action<PurchaseResult> onComplete = null)
     {
         LogToFile($"=== PurchaseProduct: {productId} ===");
+
+        if (IsOneTimeProductOwned(productId))
+        {
+            LogToFile($"Purchase blocked: {productId} is already owned");
+            onComplete?.Invoke(new PurchaseResult { success = false, productId = productId, errorMessage = "Product already purchased" });
+            return;
+        }
 
         var tetraProduct = TetraServer.Market.ShopProducts?.Find(p => p.ProductId == productId);
         if (tetraProduct == null)
@@ -130,9 +137,11 @@ public static class ShopManager
 
         LogToFile("1. Calling TetraServer PreOrder...");
 
-        FlexData emptyFlexData = new FlexData();
+        FlexData orderFlexData = new FlexData();
+        if (!string.IsNullOrWhiteSpace(specialOfferId))
+            orderFlexData["SpecialOfferId"].asString = specialOfferId;
 
-        TetraServer.Market.PreOrder(tetraProduct, emptyFlexData,
+        TetraServer.Market.PreOrder(tetraProduct, orderFlexData,
             (TetraServer.Market.Purchase preOrderPurchase) =>
             {
                 LogToFile($"PreOrder Success. OrderId: {preOrderPurchase.OrderId}. Opening store...");
@@ -204,6 +213,10 @@ public static class ShopManager
                     ShopProduct product = Products.Find(p => p.productId == productId);
                     if (product != null) product.isPurchased = true;
 
+                    string offerId = validPurchase.ProductFlexData?["SpecialOfferId"].asStringDef("");
+                    if (!string.IsNullOrWhiteSpace(offerId))
+                        SpecialOfferManager.MarkPurchasedLocally(offerId);
+
                     OnPurchaseCompleted?.Invoke(purchaseResult);
                     onComplete?.Invoke(purchaseResult);
                 });
@@ -246,7 +259,23 @@ public static class ShopManager
     public static bool IsProductPurchased(string productId)
     {
         ShopProduct product = Products.Find(p => p.productId == productId);
-        return product?.isPurchased ?? false;
+        return (product?.isPurchased ?? false) || IsOneTimeProductOwned(productId);
+    }
+
+    public static bool IsOneTimeProductOwned(string productId)
+    {
+        if (productId != "bundle2")
+            return false;
+
+        try
+        {
+            return TetraServer.ClientFlexData["Inventory"]["AghazinBought"].asIntDef(0) == 1;
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("[ShopManager] Could not verify bundle2 ownership; blocking purchase: " + exception.Message);
+            return true;
+        }
     }
 
     public static void RecoverPendingPurchases()
