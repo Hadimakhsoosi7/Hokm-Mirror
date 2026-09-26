@@ -1,4 +1,5 @@
 ﻿using System;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -7,8 +8,20 @@ public class DailyRewardDayUI : MonoBehaviour
     [SerializeField] private GameObject lockIcon;
     [SerializeField] private GameObject claimedIcon;
 
+    [Header("Reward Amounts")]
+    [SerializeField] private TMP_Text coinAmountText;
+    [SerializeField] private TMP_Text cashAmountText;
+
     [Header("Interaction")]
     [SerializeField] private Button slotButton;
+
+    public void SetRewardAmounts(DailyRewardManager.DayReward reward)
+    {
+        if (reward == null) return;
+
+        if (coinAmountText != null) coinAmountText.text = reward.coinAmount.ToString();
+        if (cashAmountText != null) cashAmountText.text = reward.cashAmount.ToString();
+    }
 
     public void Setup(DailyRewardManager.DayStatus status, Action onSlotClicked = null)
     {

@@ -29,6 +29,8 @@ public class DailyRewardUI : MonoBehaviour
         manager.OnRewardAvailable += OnRewardBecameAvailable;
         manager.OnRewardClaimed += OnRewardWasClaimed;
         manager.OnAllRewardsClaimed += OnAllDone;
+        manager.OnRewardsUpdated += OnRewardsUpdated;
+        RefreshRewardAmounts();
     }
 
     private void OnDestroy()
@@ -38,6 +40,7 @@ public class DailyRewardUI : MonoBehaviour
             manager.OnRewardAvailable -= OnRewardBecameAvailable;
             manager.OnRewardClaimed -= OnRewardWasClaimed;
             manager.OnAllRewardsClaimed -= OnAllDone;
+            manager.OnRewardsUpdated -= OnRewardsUpdated;
         }
     }
 
@@ -85,6 +88,8 @@ public class DailyRewardUI : MonoBehaviour
 
     private void RefreshUI()
     {
+        RefreshRewardAmounts();
+
         if (manager.IsCompleted)
         {
             for (int i = 0; i < daySlots.Length; i++)
@@ -119,6 +124,22 @@ public class DailyRewardUI : MonoBehaviour
             claimButton.gameObject.SetActive(true);
             claimButton.interactable = false;
             isTimerRunning = true;
+        }
+    }
+
+    private void OnRewardsUpdated()
+    {
+        RefreshRewardAmounts();
+    }
+
+    private void RefreshRewardAmounts()
+    {
+        if (manager == null || daySlots == null) return;
+
+        for (int i = 0; i < daySlots.Length; i++)
+        {
+            if (daySlots[i] != null)
+                daySlots[i].SetRewardAmounts(manager.GetRewardForDay(i + 1));
         }
     }
 
