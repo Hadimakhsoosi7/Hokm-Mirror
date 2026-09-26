@@ -1,13 +1,15 @@
 using System;
 using System.Collections;
 using TMPro;
+using Tetra;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
 public sealed class SpecialOfferUI : MonoBehaviour
 {
-    private static bool hasShownThisSession;
+    private static string lastShownOfferId;
+    private static string lastShownAccountId;
 
     [Header("Panel")]
     [SerializeField] private GameObject offerPanel;
@@ -39,7 +41,8 @@ public sealed class SpecialOfferUI : MonoBehaviour
         // Let every scene component finish Start first, especially AnnouncementUI.
         yield return null;
 
-        if (hasShownThisSession || !SpecialOfferManager.CanPurchase)
+        if ((lastShownOfferId == SpecialOfferManager.OfferId &&
+             lastShownAccountId == TetraServer.AccountId) || !SpecialOfferManager.CanPurchase)
             yield break;
 
         while (announcementUI != null && announcementUI.IsPanelVisible)
@@ -50,13 +53,17 @@ public sealed class SpecialOfferUI : MonoBehaviour
             yield return null;
         }
 
+        if (!SpecialOfferManager.CanPurchase)
+            yield break;
+
         if (!ValidateReferences())
             yield break;
 
         ApplyContent(SpecialOfferManager.CachedData);
         SetupButtons();
 
-        hasShownThisSession = true;
+        lastShownOfferId = SpecialOfferManager.OfferId;
+        lastShownAccountId = TetraServer.AccountId;
         offerPanel.SetActive(true);
         countdownCoroutine = StartCoroutine(UpdateCountdown());
     }
@@ -147,6 +154,7 @@ public sealed class SpecialOfferUI : MonoBehaviour
             return;
 
         string productId = SpecialOfferManager.ProductId;
+        string offerId = SpecialOfferManager.OfferId;
         onBuyClicked?.Invoke();
 
         isPurchaseInProgress = true;
@@ -155,18 +163,18 @@ public sealed class SpecialOfferUI : MonoBehaviour
 
         ShopManager.PurchaseProduct(
             productId,
-            string.Empty,
-            HandlePurchaseCompleted);
+            offerId,
+            result => HandlePurchaseCompleted(result, offerId));
     }
 
-    private void HandlePurchaseCompleted(ShopManager.PurchaseResult result)
+    private void HandlePurchaseCompleted(ShopManager.PurchaseResult result, string offerId)
     {
         isPurchaseInProgress = false;
 
         if (result != null && result.success)
         {
-            SpecialOfferManager.MarkPurchasedLocally();
-            Debug.Log($"[SpecialOfferUI] Purchase completed: {SpecialOfferManager.ProductId}");
+            SpecialOfferManager.MarkPurchasedLocally(offerId);
+            Debug.Log($"[SpecialOfferUI] Purchase completed: {result.productId}, offer: {offerId}");
             ClosePanel();
             return;
         }

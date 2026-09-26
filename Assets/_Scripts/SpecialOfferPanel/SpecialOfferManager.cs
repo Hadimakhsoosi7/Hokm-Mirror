@@ -10,6 +10,7 @@ using UnityEngine.Networking;
 public sealed class SpecialOfferData
 {
     public bool isActive;
+    public string offerId;
     public string productId;
     public DateTime endTimeUtc;
     public string imageUrl;
@@ -28,8 +29,10 @@ public static class SpecialOfferManager
 
     private const string EntityName = "SpecialOffer";
     private const string EntityGroup = "Manager";
+    private const string PurchasedOffersKey = "PurchasedOffers";
 
     public static SpecialOfferData CachedData { get; private set; }
+    public static string OfferId => CachedData?.offerId;
     public static string ProductId => CachedData?.productId;
     public static Sprite CachedSprite { get; private set; }
     public static bool IsPreloaded { get; private set; }
@@ -51,6 +54,7 @@ public static class SpecialOfferManager
         {
             return CachedData != null &&
                    CachedData.isActive &&
+                   !string.IsNullOrWhiteSpace(CachedData.offerId) &&
                    !string.IsNullOrWhiteSpace(CachedData.productId) &&
                    CachedData.endTimeUtc > ServerUtcNow &&
                    CachedSprite != null &&
@@ -62,36 +66,56 @@ public static class SpecialOfferManager
     {
         get
         {
-            if (CachedData != null && CachedData.isPurchased)
+            if (CachedData == null || string.IsNullOrWhiteSpace(CachedData.offerId))
+                return false;
+
+            if (CachedData.isPurchased)
                 return true;
 
             try
             {
-                return TetraServer.ClientFlexData["SpecialOffer"]["Purchased"].asIntDef(0) == 1;
+                return TetraServer.ClientFlexData["SpecialOffer"][PurchasedOffersKey]
+                    [CachedData.offerId].asIntDef(0) == 1;
             }
-            catch
+            catch (Exception exception)
             {
-                return false;
+                Debug.LogWarning("[SpecialOfferManager] Could not read offer purchase history: " + exception.Message);
+                return true;
             }
         }
     }
 
     public static bool CanPurchase => HasActiveOffer &&
+                                      !ShopManager.IsOneTimeProductOwned(ProductId) &&
                                       (!CachedData.isOneTimePurchase || !HasBeenPurchased);
 
-    public static void MarkPurchasedLocally()
+    public static void MarkPurchasedLocally(string offerId)
     {
-        if (CachedData != null)
+        if (string.IsNullOrWhiteSpace(offerId))
+            return;
+
+        if (CachedData != null && CachedData.offerId == offerId)
             CachedData.isPurchased = true;
+
+        try
+        {
+            TetraServer.ClientFlexData["SpecialOffer"][PurchasedOffersKey][offerId].asInt = 1;
+            TetraServer.CheckSyncClientFlexData(() =>
+            {
+                Debug.Log("[SpecialOfferManager] Purchase history synced for offer: " + offerId);
+            });
+        }
+        catch (Exception exception)
+        {
+            Debug.LogError("[SpecialOfferManager] Could not save offer purchase history: " + exception.Message);
+        }
     }
 
     public static void PreloadSpecialOffer(MonoBehaviour coroutineRunner, Action onComplete)
     {
-        if (IsPreloaded)
-        {
-            onComplete?.Invoke();
-            return;
-        }
+        IsPreloaded = false;
+        CachedData = null;
+        CachedSprite = null;
 
         FetchSpecialOfferConfig(data =>
         {
@@ -148,9 +172,18 @@ public static class SpecialOfferManager
                     return;
                 }
 
+                string offerId = ReadString(entity, "OfferId", "offerId")?.Trim() ?? string.Empty;
+                if (string.IsNullOrEmpty(offerId))
+                {
+                    Debug.LogError("[SpecialOfferManager] Active offer requires a unique OfferId.");
+                    onConfigLoaded?.Invoke(null);
+                    return;
+                }
+
                 SpecialOfferData data = new SpecialOfferData
                 {
                     isActive = true,
+                    offerId = offerId,
                     productId = productId,
                     endTimeUtc = endTimeUtc,
                     imageUrl = ReadString(entity, "Image", "image"),

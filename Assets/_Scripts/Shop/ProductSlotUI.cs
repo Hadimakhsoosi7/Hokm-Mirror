@@ -54,7 +54,7 @@ public class ProductSlotUI : MonoBehaviour
         // --- چک کردن باندل آغازین (کد قبلی خودت) ---
         if (targetProductId == "bundle2")
         {
-            bool isAlreadyBought = product.isPurchased || Tetra.TetraServer.ClientFlexData["Inventory"]["AghazinBought"].asIntDef(0) == 1;
+            bool isAlreadyBought = product.isPurchased || ShopManager.IsOneTimeProductOwned(targetProductId);
             if (isAlreadyBought)
             {
                 gameObject.SetActive(false);
