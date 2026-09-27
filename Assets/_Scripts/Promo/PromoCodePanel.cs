@@ -2,6 +2,8 @@
 using UnityEngine.UI;
 using TMPro;
 using System.Collections;
+using UMI;
+using UnityEngine.EventSystems;
 
 public class PromoCodePanel : MonoBehaviour
 {
@@ -17,11 +19,19 @@ public class PromoCodePanel : MonoBehaviour
     private RectTransform storeViewport;
     private Vector2 originalViewportOffsetMin;
     private bool keyboardInsetApplied;
+    private bool giftCodeFocused;
     private int screenHeightBeforeKeyboard;
+    private MobileInputField mobileCodeInput;
+    private RectTransform canvasRect;
 
     private void Awake()
     {
         if (codeInputField == null) return;
+
+        mobileCodeInput = codeInputField.GetComponent<MobileInputField>();
+        Canvas canvas = codeInputField.GetComponentInParent<Canvas>();
+        if (canvas != null)
+            canvasRect = canvas.rootCanvas.GetComponent<RectTransform>();
 
         storeScrollRect = codeInputField.GetComponentInParent<ScrollRect>();
         if (storeScrollRect != null)
@@ -35,8 +45,14 @@ public class PromoCodePanel : MonoBehaviour
     private void OnEnable()
     {
         screenHeightBeforeKeyboard = Screen.height;
+        MobileInput.Init();
+        MobileInput.OnKeyboardAction += OnKeyboardAction;
+        if (mobileCodeInput != null)
+            mobileCodeInput.OnFocusChanged += OnGiftCodeFocusChanged;
+
         // هر بار که کاربر وارد تب فروشگاه می‌شود، فیلدها را ریست می‌کنیم
         codeInputField.text = "";
+        if (mobileCodeInput != null) mobileCodeInput.Text = "";
         if (statusText != null) statusText.text = "";
         HideInvalidText();
 
@@ -45,33 +61,44 @@ public class PromoCodePanel : MonoBehaviour
 
     private void OnDisable()
     {
+        MobileInput.OnKeyboardAction -= OnKeyboardAction;
+        if (mobileCodeInput != null)
+        {
+            mobileCodeInput.OnFocusChanged -= OnGiftCodeFocusChanged;
+            mobileCodeInput.SetFocus(false);
+        }
+        giftCodeFocused = false;
         submitButton.onClick.RemoveListener(OnSubmitClicked);
         HideInvalidText();
         RestoreStoreViewport();
     }
 
-    private void LateUpdate()
+    private void OnGiftCodeFocusChanged(bool isFocused)
     {
-#if UNITY_ANDROID && !UNITY_EDITOR
-        if (codeInputField == null || !codeInputField.isFocused || !TouchScreenKeyboard.visible)
+        giftCodeFocused = isFocused;
+        if (!isFocused)
+            RestoreStoreViewport();
+    }
+
+    private void OnKeyboardAction(bool isVisible, int keyboardHeightPixels)
+    {
+        if (!isVisible)
         {
             RestoreStoreViewport();
             return;
         }
 
-        if (storeViewport == null || storeScrollRect == null) return;
+        bool inputSelected = EventSystem.current != null &&
+            EventSystem.current.currentSelectedGameObject == codeInputField.gameObject;
+        if ((!giftCodeFocused && !inputSelected) || storeViewport == null || storeScrollRect == null || canvasRect == null)
+            return;
 
-        // Android may resize the Unity view itself. In that case the scroll area
-        // already ends above the keyboard and needs no additional inset.
-        float keyboardPixels = Screen.height < screenHeightBeforeKeyboard * 0.9f
-            ? 0f
-            : TouchScreenKeyboard.area.height;
-        if (keyboardPixels <= 0f && Screen.height >= screenHeightBeforeKeyboard * 0.9f)
-            keyboardPixels = Screen.height * 0.45f;
-
-        Canvas canvas = codeInputField.GetComponentInParent<Canvas>();
-        float scale = canvas != null ? canvas.rootCanvas.scaleFactor : 1f;
-        float inset = keyboardPixels > 0f ? keyboardPixels / Mathf.Max(scale, 0.01f) + 20f : 0f;
+        float inset = 0f;
+        if (Screen.height >= screenHeightBeforeKeyboard * 0.9f && keyboardHeightPixels > 0)
+        {
+            float ratio = (float)Screen.height / canvasRect.rect.height / MobileInput.GetScreenScale();
+            inset = keyboardHeightPixels / Mathf.Max(ratio, 0.01f) + 20f;
+        }
         Vector2 targetOffset = originalViewportOffsetMin + Vector2.up * inset;
 
         if (!keyboardInsetApplied || Mathf.Abs(storeViewport.offsetMin.y - targetOffset.y) > 1f)
@@ -79,9 +106,9 @@ public class PromoCodePanel : MonoBehaviour
             storeViewport.offsetMin = targetOffset;
             keyboardInsetApplied = true;
             storeScrollRect.StopMovement();
+            Canvas.ForceUpdateCanvases();
             storeScrollRect.verticalNormalizedPosition = 0f;
         }
-#endif
     }
 
     private void RestoreStoreViewport()
@@ -114,8 +141,16 @@ public class PromoCodePanel : MonoBehaviour
                 {
                     ShowStatusMessage($"دریافت شد! {coins} سکه و {cash} اسکناس.", Color.green);
                     PlayRewardVfx(coins, cash);
-                    codeInputField.DeactivateInputField();
-                    codeInputField.text = ""; // پاک کردن فیلد پس از موفقیت
+                    if (mobileCodeInput != null)
+                    {
+                        mobileCodeInput.SetFocus(false);
+                        mobileCodeInput.Text = "";
+                    }
+                    else
+                    {
+                        codeInputField.DeactivateInputField();
+                        codeInputField.text = "";
+                    }
                 }
                 else
                 {
