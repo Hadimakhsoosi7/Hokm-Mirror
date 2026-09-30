@@ -596,7 +596,7 @@ public partial class HokmGameSession
 
                 if (realPlayerCount > 1)
                 {
-                    ChatRoomUI.Instance.OpenMatchChat($"match_{chatRoomId}");
+                    ChatRoomUI.Instance.PrepareMatchChat($"match_{chatRoomId}");
                     StartCoroutine(IE_BotGoodbyeChatSequence(chatRoomId));
                 }
                 else
