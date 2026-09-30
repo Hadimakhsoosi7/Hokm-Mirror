@@ -48,6 +48,9 @@ public class ChatRoomUI : MonoBehaviour
     [SerializeField] private MobileInputField matchMessageInput;
     [SerializeField] private Button matchSendButton;
 
+    private string preparedMatchChatId;
+    private bool matchChatOpenRequested;
+
     private Coroutine sendTimeoutCoroutine;
 
     void Awake()
@@ -126,6 +129,7 @@ public class ChatRoomUI : MonoBehaviour
 
     public void CloseChatUI()
     {
+        matchChatOpenRequested = false;
         if (globalMessageInput != null) globalMessageInput.SetFocus(false);
         if (privateMessageInput != null) privateMessageInput.SetFocus(false);
         if (matchMessageInput != null) matchMessageInput.SetFocus(false);
@@ -192,8 +196,11 @@ public class ChatRoomUI : MonoBehaviour
         }
         else if (isMatch)
         {
-            if (matchChatPanel != null) matchChatPanel.SetActive(true);
-            if (matchFooterPanel != null) matchFooterPanel.SetActive(true);
+            if (matchChatOpenRequested)
+            {
+                if (matchChatPanel != null) matchChatPanel.SetActive(true);
+                if (matchFooterPanel != null) matchFooterPanel.SetActive(true);
+            }
         }
         else
         {
@@ -286,10 +293,33 @@ public class ChatRoomUI : MonoBehaviour
         ChatRoomManager.Instance.JoinPrivateChat(targetAccountId);
     }
 
+    public void PrepareMatchChat(string matchId)
+    {
+        preparedMatchChatId = matchId;
+        matchChatOpenRequested = false;
+        if (matchChatPanel != null) matchChatPanel.SetActive(false);
+        if (matchFooterPanel != null) matchFooterPanel.SetActive(false);
+        if (ChatRoomManager.Instance != null)
+            ChatRoomManager.Instance.JoinMatchChat(matchId);
+    }
+
+    public void OpenPreparedMatchChat()
+    {
+        if (string.IsNullOrEmpty(preparedMatchChatId)) return;
+        OpenMatchChat(preparedMatchChatId);
+    }
+
     public void OpenMatchChat(string matchId)
     {
+        if (ChatRoomManager.Instance == null) return;
+        preparedMatchChatId = matchId;
+        matchChatOpenRequested = true;
         UpdateRedDot(false);
-        ChatRoomManager.Instance.JoinMatchChat(matchId);
+        if (ChatRoomManager.Instance.IsConnected && ChatRoomManager.Instance.IsMatchChat &&
+            ChatRoomManager.Instance.CurrentRoom.Id == (matchId.StartsWith("match_") ? matchId : $"match_{matchId}"))
+            OnRoomJoined();
+        else
+            ChatRoomManager.Instance.JoinMatchChat(matchId);
     }
 
     private void ClosePanelWithAnimation(GameObject panel)
@@ -355,8 +385,11 @@ public class ChatRoomUI : MonoBehaviour
         if (isPV && privateChatPanel != null) privateChatPanel.SetActive(true);
         else if (isMatch)
         {
-            if (matchChatPanel != null) matchChatPanel.SetActive(true);
-            if (matchFooterPanel != null) matchFooterPanel.SetActive(true);
+            if (matchChatOpenRequested)
+            {
+                if (matchChatPanel != null) matchChatPanel.SetActive(true);
+                if (matchFooterPanel != null) matchFooterPanel.SetActive(true);
+            }
         }
         else if (globalChatPanel != null) globalChatPanel.SetActive(true);
     }
