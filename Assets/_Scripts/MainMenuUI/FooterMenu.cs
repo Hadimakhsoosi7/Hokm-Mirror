@@ -59,6 +59,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     public List<GameObject> autoClosePanels;
 
     private int currentTab = 2;
+    public int CurrentTab => currentTab;
     private float screenWidth;
     private float canvasScaleFactor;
 
