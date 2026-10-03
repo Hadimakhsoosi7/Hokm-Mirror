@@ -51,7 +51,7 @@ namespace Avrin.Localization.Editor
             EditorGUI.DrawRect(header, new Color(.075f, .105f, .145f));
             EditorGUI.DrawRect(new Rect(header.x, header.y, 5, header.height), Accent);
             GUI.Label(new Rect(24, header.y + 15, 650, 34), "Localization Studio", headingStyle);
-            GUI.Label(new Rect(26, header.y + 54, 750, 20), "AVRIN  /  Persian first  /  21 languages  /  Reusable Unity package", subtitle);
+            GUI.Label(new Rect(26, header.y + 54, 750, 20), "AVRIN  /  Persian first  /  " + LanguageCatalog.Codes.Length + " languages  /  Reusable Unity package", subtitle);
             GUILayout.Space(10);
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -130,7 +130,7 @@ namespace Avrin.Localization.Editor
             scroll = EditorGUILayout.BeginScrollView(scroll);
             using (new EditorGUILayout.VerticalScope(card))
             {
-                Heading("01  Create your workspace", "Configure all 21 languages, Persian fallback, preloaded tables and saved language selection.");
+                Heading("01  Create your workspace", "Configure all " + LanguageCatalog.Codes.Length + " languages, Persian fallback, preloaded tables and saved language selection.");
                 if (Primary(LocalizationWorkspace.Collection ? "Check / repair workspace" : "Set up localization"))
                 { LocalizationWorkspace.Setup(); notice = "Workspace is ready. Open Bulk setup to connect your texts."; }
             }
