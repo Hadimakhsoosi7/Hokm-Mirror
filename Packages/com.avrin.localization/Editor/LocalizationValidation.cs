@@ -43,6 +43,29 @@ namespace Avrin.Localization.Editor
                 try { TranslationCsv.Read("a,\"unfinished"); } catch (FormatException) { rejected = true; }
                 Assert(rejected, "Malformed CSV was accepted");
             });
+            Check("Code phrase scan skips comments, interpolation and concatenation", () =>
+            {
+                var phrases = ScriptSourceExtractor.Extract("// label.text = \"comment\";\nlabel.text = \"Hello\"; label.SetText(\"Score: {0}\", 12); label.text = \"Prefix\" + player; label.text = $\"Player {player}\"; label.text = ok ? \"Yes\" : \"No\";").ToArray();
+                Assert(phrases.Contains("Hello") && phrases.Contains("Score: {0}") && phrases.Contains("Yes") && phrases.Contains("No"), "Static phrases were missed");
+                Assert(!phrases.Contains("comment") && !phrases.Contains("Prefix") && !phrases.Any(x => x.Contains("Player")), "Unsafe phrases were extracted");
+            });
+            Check("Source index resolves numeric templates and rejects ambiguous text", () =>
+            {
+                var table = ScriptableObject.CreateInstance<UnityEngine.Localization.Tables.StringTable>();
+                var shared = ScriptableObject.CreateInstance<UnityEngine.Localization.Tables.SharedTableData>();
+                table.SharedData = shared;
+                try
+                {
+                    table.AddEntry("a", "شروع"); table.AddEntry("b", "شروع");
+                    table.AddEntry("score", "امتیاز: {0}");
+                    SourceTextIndex.Rebuild(table);
+                    Assert(!SourceTextIndex.TryResolve("شروع", null, out _), "Ambiguous source was guessed");
+                    Assert(SourceTextIndex.TryResolve("شروع", "b", out var exact) && exact.key == "b", "Existing key was ignored");
+                    Assert(SourceTextIndex.TryResolve("امتیاز: ۱۲۳", null, out var numeric) && (decimal)numeric.arguments[0] == 123, "Persian numeric argument was lost");
+                    Assert(!SourceTextIndex.TryResolve("Player_123", null, out _) && !SourceTextIndex.TryResolve("امتیاز: {0}", null, out _), "Unknown/template text was translated");
+                }
+                finally { UnityEngine.Object.DestroyImmediate(table); UnityEngine.Object.DestroyImmediate(shared); }
+            });
             Check("Digit conversion preserves rich text tags", () =>
             {
                 Assert(Localization.FormatDigits("<color=#123456>12</color>", DigitStyle.Persian) == "<color=#123456>۱۲</color>", "Tag corruption");

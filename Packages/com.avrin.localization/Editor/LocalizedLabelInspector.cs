@@ -14,6 +14,7 @@ namespace Avrin.Localization.Editor
             EditorGUILayout.PropertyField(serializedObject.FindProperty("reference"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("alignment"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("useLanguageDigits"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("autoTranslateWrittenText"));
             using (new EditorGUI.DisabledScope(true)) EditorGUILayout.PropertyField(serializedObject.FindProperty("sourceText"));
             serializedObject.ApplyModifiedProperties();
             if (!LocalizationWorkspace.Collection) return;

@@ -8,7 +8,7 @@ namespace Avrin.Localization.Editor
         static LocalizationFirstRun() => EditorApplication.delayCall += Initialize;
         private static void Initialize()
         {
-            if (EditorApplication.isPlayingOrWillChangePlaymode || LocalizationWorkspace.Profile) return;
+            if (EditorApplication.isPlayingOrWillChangePlaymode || (LocalizationWorkspace.Profile && LocalizationWorkspace.Profile.schemaVersion >= 2)) return;
             try { LocalizationWorkspace.Setup(); Debug.Log("Avrin Localization ready: Tools > Avrin > Localization Studio"); }
             catch (System.Exception ex) { Debug.LogWarning("Avrin setup can be retried from Localization Studio: " + ex.Message); }
         }
