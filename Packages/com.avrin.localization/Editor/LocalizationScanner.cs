@@ -13,6 +13,8 @@ namespace Avrin.Localization.Editor
     public sealed class ScanRow
     {
         public TMP_Text target;
+        public TMP_FontAsset font;
+        public bool fontConnected;
         public string assetPath, hierarchy, text, key, status;
         public bool selected;
     }
@@ -41,7 +43,7 @@ namespace Avrin.Localization.Editor
             string hierarchy = Hierarchy(text.transform);
             string slug = Regex.Replace(text.name.ToLowerInvariant(), "[^a-z0-9]+", ".").Trim('.');
             string identity = AssetDatabase.AssetPathToGUID(path) + "/" + hierarchy;
-            return new ScanRow { target = text, assetPath = path, hierarchy = hierarchy, text = source,
+            return new ScanRow { target = text, font = text.font, fontConnected = text.GetComponent<LocalizedFont>(), assetPath = path, hierarchy = hierarchy, text = source,
                 key = label ? label.reference.TableEntryReference.Key : "ui." + (slug.Length > 0 ? slug : "text") + "." + LocalizationWorkspace.SourceHash(identity).ToLowerInvariant(),
                 status = status, selected = status == "Ready" };
         }
@@ -100,19 +102,19 @@ namespace Avrin.Localization.Editor
             return rows;
         }
 
-        public static void Bind(TMP_Text text, ScanRow row, LabelAlignment alignment)
+        public static void Bind(TMP_Text text, ScanRow row, LabelAlignment alignment, bool autoOnly = false)
         {
             if (text.GetComponent<LocalizedLabel>() || Ignored(text)) return;
             // Never overwrite a different source if a user enters a shared key by mistake.
-            string existing = LocalizationWorkspace.Value(row.key, "fa");
+            string existing = autoOnly ? "" : LocalizationWorkspace.Value(row.key, "fa");
             if (!string.IsNullOrEmpty(existing) && existing != row.text)
                 throw new InvalidOperationException("Key has a different Persian source: " + row.key);
-            if (string.IsNullOrWhiteSpace(row.key) || string.IsNullOrWhiteSpace(row.text)) return;
-            LocalizationWorkspace.SetValue(row.key, "fa", row.text);
+            if (!autoOnly && (string.IsNullOrWhiteSpace(row.key) || string.IsNullOrWhiteSpace(row.text))) return;
+            if (!autoOnly) LocalizationWorkspace.SetValue(row.key, "fa", row.text);
             var label = Undo.AddComponent<LocalizedLabel>(text.gameObject);
-            label.sourceText = row.text;
+            label.sourceText = autoOnly ? "" : row.text;
             label.alignment = alignment;
-            label.reference.SetReference(LocalizationWorkspace.Profile.table, row.key);
+            if (!autoOnly) label.reference.SetReference(LocalizationWorkspace.Profile.table, row.key);
             var renderer = Type.GetType("Avrin.Localization.RTL.LocalizedRTLRenderer, Avrin.Localization.RTL");
             if (renderer != null && !text.GetComponent(renderer)) Undo.AddComponent(text.gameObject, renderer);
             EditorUtility.SetDirty(label);
@@ -126,11 +128,21 @@ namespace Avrin.Localization.Editor
             if (text.gameObject.scene.IsValid()) EditorSceneManager.MarkSceneDirty(text.gameObject.scene);
         }
 
-        public static int Apply(List<ScanRow> rows, LabelAlignment alignment, bool exclude = false)
+        public static void BindFont(TMP_Text text)
+        {
+            if (text.GetComponent<LocalizedFont>() || Ignored(text)) return;
+            var binding = Undo.AddComponent<LocalizedFont>(text.gameObject);
+            binding.authoredFont = text.font;
+            EditorUtility.SetDirty(binding);
+            if (PrefabUtility.IsPartOfPrefabInstance(text)) PrefabUtility.RecordPrefabInstancePropertyModifications(binding);
+            if (text.gameObject.scene.IsValid()) EditorSceneManager.MarkSceneDirty(text.gameObject.scene);
+        }
+
+        public static int Apply(List<ScanRow> rows, LabelAlignment alignment, bool exclude = false, bool autoOnly = false, bool fontOnly = false)
         {
             LocalizationScenePreview.Stop();
-            var selected = rows.Where(x => x.selected && x.status != "Connected" && x.status != "Excluded").ToList();
-            foreach (var group in selected.Where(x => !exclude).GroupBy(x => x.key))
+            var selected = rows.Where(x => x.selected && (fontOnly ? !x.fontConnected : x.status != "Connected") && x.status != "Excluded").ToList();
+            foreach (var group in selected.Where(x => !exclude && !autoOnly && !fontOnly).GroupBy(x => x.key))
             {
                 if (string.IsNullOrWhiteSpace(group.Key) || group.Select(x => x.text).Distinct().Count() > 1)
                     throw new InvalidOperationException("Invalid or conflicting key: " + group.Key);
@@ -161,8 +173,8 @@ namespace Avrin.Localization.Editor
                         {
                             var t = root.GetComponentsInChildren<TMP_Text>(true).FirstOrDefault(x => Hierarchy(x.transform) == row.hierarchy);
                             if (!t || Original(t) != row.text) continue;
-                            if (exclude) ExcludeText(t); else Bind(t, row, alignment);
-                            count++; row.status = exclude ? "Excluded" : "Connected"; row.selected = false;
+                            if (fontOnly) BindFont(t); else if (exclude) ExcludeText(t); else Bind(t, row, alignment, autoOnly);
+                            count++; if (fontOnly) row.fontConnected = true; else row.status = exclude ? "Excluded" : "Connected"; row.selected = false;
                         }
                         PrefabUtility.SaveAsPrefabAsset(root, path);
                     }
@@ -180,8 +192,8 @@ namespace Avrin.Localization.Editor
                             var t = row.target;
                             if (!t && scene.IsValid()) t = scene.GetRootGameObjects().SelectMany(x => x.GetComponentsInChildren<TMP_Text>(true)).FirstOrDefault(x => Hierarchy(x.transform) == row.hierarchy);
                             if (!t || Original(t) != row.text) continue;
-                            if (exclude) ExcludeText(t); else Bind(t, row, alignment);
-                            count++; row.status = exclude ? "Excluded" : "Connected"; row.selected = false;
+                            if (fontOnly) BindFont(t); else if (exclude) ExcludeText(t); else Bind(t, row, alignment, autoOnly);
+                            count++; if (fontOnly) row.fontConnected = true; else row.status = exclude ? "Excluded" : "Connected"; row.selected = false;
                         }
                         if (opened && scene.IsValid()) EditorSceneManager.SaveScene(scene);
                     }

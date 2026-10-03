@@ -56,6 +56,7 @@ namespace Avrin.Localization.Editor
                 var text = label.GetComponent<TMP_Text>();
                 if (!text) continue;
                 // RTLTMPro stores its source separately; regenerate its display after restoration.
+                text.GetType().GetMethod("ResetTextWriteTracking", Type.EmptyTypes)?.Invoke(text, null);
                 text.GetType().GetMethod("UpdateText", Type.EmptyTypes)?.Invoke(text, null);
                 text.havePropertiesChanged = true;
                 text.SetAllDirty();

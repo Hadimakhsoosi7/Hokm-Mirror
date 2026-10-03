@@ -13,12 +13,20 @@ namespace Avrin.Localization
         public string table = "Game";
         public string defaultLanguage = "fa";
         public string preferenceKey = "avrin.language";
+        [HideInInspector] public int schemaVersion;
         public LanguageStyle[] languages = {
             new LanguageStyle { code = "fa", rightToLeft = true },
             new LanguageStyle { code = "en" },
             new LanguageStyle { code = "ar", rightToLeft = true }
         };
         public LanguageStyle Find(string code) => Array.Find(languages, x => x.code == code);
+        public TMP_FontAsset ResolveFont(TMP_FontAsset source, string code)
+        {
+            var style = Find(code);
+            if (style == null) return source;
+            var replacement = Array.Find(style.fontReplacements ?? Array.Empty<FontReplacement>(), x => x.source == source && x.replacement);
+            return replacement != null ? replacement.replacement : style.font ? style.font : source;
+        }
     }
 
     [Serializable]
@@ -27,7 +35,15 @@ namespace Avrin.Localization
         public string code;
         public bool rightToLeft;
         public TMP_FontAsset font;
+        public FontReplacement[] fontReplacements = Array.Empty<FontReplacement>();
         [Range(0.5f, 2f)] public float fontScale = 1;
         public DigitStyle digits;
+    }
+
+    [Serializable]
+    public sealed class FontReplacement
+    {
+        public TMP_FontAsset source;
+        public TMP_FontAsset replacement;
     }
 }
