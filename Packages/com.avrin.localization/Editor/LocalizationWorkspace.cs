@@ -14,7 +14,7 @@ namespace Avrin.Localization.Editor
     public static class LocalizationWorkspace
     {
         public const string Root = "Assets/Localization";
-        public static readonly string[] Codes = { "fa", "en", "ar" };
+        public static readonly string[] Codes = LanguageCatalog.Codes;
         public static LocalizationProfile Profile => AssetDatabase.LoadAssetAtPath<LocalizationProfile>(Root + "/Resources/AvrinLocalization.asset");
         public static StringTableCollection Collection => LocalizationEditorSettings.GetStringTableCollection(Profile ? Profile.table : "Game");
         public static StringTable Table(string code) => Collection ? Collection.GetTable(code) as StringTable : null;
@@ -28,6 +28,11 @@ namespace Avrin.Localization.Editor
             AssetDatabase.Refresh();
             if (!Profile)
                 AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<LocalizationProfile>(), Root + "/Resources/AvrinLocalization.asset");
+            var styles = Profile.languages.ToList();
+            foreach (string code in Codes)
+                if (!styles.Any(x => x.code == code)) styles.Add(new LanguageStyle { code = code, rightToLeft = code == "fa" || code == "ar" });
+            Profile.languages = styles.ToArray();
+            EditorUtility.SetDirty(Profile);
             var settings = LocalizationEditorSettings.ActiveLocalizationSettings;
             if (!settings)
             {
@@ -50,7 +55,7 @@ namespace Avrin.Localization.Editor
                 LocalizationEditorSettings.AddLocale(locale);
             }
             var fa = LocalizationEditorSettings.GetLocales().First(x => x.Identifier.Code == "fa");
-            foreach (var locale in LocalizationEditorSettings.GetLocales().Where(x => x.Identifier.Code == "en" || x.Identifier.Code == "ar"))
+            foreach (var locale in LocalizationEditorSettings.GetLocales().Where(x => Codes.Contains(x.Identifier.Code) && x.Identifier.Code != "fa"))
             {
                 if (locale.Metadata.GetMetadata<FallbackLocale>() == null)
                 {
@@ -62,6 +67,7 @@ namespace Avrin.Localization.Editor
                 LocalizationEditorSettings.GetLocales().Where(x => Codes.Contains(x.Identifier.Code)).ToList());
             foreach (string code in Codes) if (!Table(code)) Collection.AddNewTable(code);
             Collection.SetPreloadTableFlag(true);
+            Profile.schemaVersion = 2;
             AssetDatabase.SaveAssets();
         }
 

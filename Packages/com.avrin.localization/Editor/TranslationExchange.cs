@@ -22,12 +22,12 @@ namespace Avrin.Localization.Editor
     {
         public static void Export(string path)
         {
-            var rows = new List<string[]> { new[] { "Key", "Id", "fa", "en", "ar", "Smart", "SourceHash" } };
+            var rows = new List<string[]> { new[] { "Key", "Id" }.Concat(LocalizationWorkspace.Codes).Concat(new[] { "Smart", "SourceHash" }).ToArray() };
             foreach (var entry in LocalizationWorkspace.Collection.SharedData.Entries)
             {
                 string fa = LocalizationWorkspace.Value(entry.Key, "fa");
-                rows.Add(new[] { entry.Key, entry.Id.ToString(), fa, LocalizationWorkspace.Value(entry.Key, "en"),
-                    LocalizationWorkspace.Value(entry.Key, "ar"), (LocalizationWorkspace.Table("fa").GetEntry(entry.Id)?.IsSmart ?? false).ToString(), LocalizationWorkspace.SourceHash(fa) });
+                rows.Add(new[] { entry.Key, entry.Id.ToString() }.Concat(LocalizationWorkspace.Codes.Select(code => LocalizationWorkspace.Value(entry.Key, code)))
+                    .Concat(new[] { (LocalizationWorkspace.Table("fa").GetEntry(entry.Id)?.IsSmart ?? false).ToString(), LocalizationWorkspace.SourceHash(fa) }).ToArray());
             }
             File.WriteAllText(path, TranslationCsv.Write(rows), new UTF8Encoding(true));
         }
@@ -39,7 +39,7 @@ namespace Avrin.Localization.Editor
             try { rows = TranslationCsv.Read(text); }
             catch (Exception ex) { result.errors.Add(ex.Message); return result; }
             if (rows.Count == 0) { result.errors.Add("CSV is empty."); return result; }
-            var required = new[] { "Key", "Id", "fa", "en", "ar", "Smart", "SourceHash" };
+            var required = new[] { "Key", "Id", "fa", "Smart", "SourceHash" };
             var header = rows[0];
             if (header.Distinct().Count() != header.Length || required.Any(x => !header.Contains(x)))
             { result.errors.Add("Required unique columns: " + string.Join(", ", required)); return result; }
@@ -58,7 +58,7 @@ namespace Avrin.Localization.Editor
                 bool smart = LocalizationWorkspace.Table("fa").GetEntry(key)?.IsSmart ?? false;
                 if (!bool.TryParse(Get("Smart"), out bool importedSmart) || smart != importedSmart)
                 { result.errors.Add("Do not change Smart in translation files: " + key); continue; }
-                foreach (string code in new[] { "en", "ar" })
+                foreach (string code in LocalizationWorkspace.Codes.Where(x => x != "fa" && header.Contains(x)))
                 {
                     string value = Get(code);
                     if (string.IsNullOrWhiteSpace(value)) continue; // Empty cells preserve existing translations.

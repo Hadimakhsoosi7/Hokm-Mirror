@@ -10,7 +10,9 @@ namespace Avrin.Localization.Editor
 {
     public sealed class LocalizationStudio : EditorWindow
     {
-        private readonly string[] tabs = { "Overview", "Bulk setup", "Translations", "Code audit", "Guide" };
+        private readonly string[] tabs = { "Overview", "Bulk setup", "Translations", "Code audit", "Fonts", "Guide" };
+        private readonly LocalizationFontPanel fontPanel = new LocalizationFontPanel();
+        private int previewLanguage;
         private int tab, scope, page, language;
         private string search = "", folder = "Assets/_Prefabs", notice = "", newKey = "", source = "";
         private string scriptFolder = "Assets/_Scripts";
@@ -19,6 +21,7 @@ namespace Avrin.Localization.Editor
         private Vector2 scroll;
         private List<ScanRow> rows = new List<ScanRow>();
         private List<string> findings = new List<string>();
+        private List<string> scriptPhrases = new List<string>();
         private TranslationImport import;
         private UnityEditor.Editor profileEditor;
         private const int PageSize = 40;
@@ -48,7 +51,7 @@ namespace Avrin.Localization.Editor
             EditorGUI.DrawRect(header, new Color(.075f, .105f, .145f));
             EditorGUI.DrawRect(new Rect(header.x, header.y, 5, header.height), Accent);
             GUI.Label(new Rect(24, header.y + 15, 650, 34), "Localization Studio", headingStyle);
-            GUI.Label(new Rect(26, header.y + 54, 750, 20), "AVRIN  /  Persian first  /  English + Arabic  /  Reusable Unity package", subtitle);
+            GUI.Label(new Rect(26, header.y + 54, 750, 20), "AVRIN  /  Persian first  /  21 languages  /  Reusable Unity package", subtitle);
             GUILayout.Space(10);
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -66,11 +69,12 @@ namespace Avrin.Localization.Editor
                 {
                     ScenePreviewToolbar();
                     if (tab == 0) Overview();
-                    else if (!LocalizationWorkspace.Collection && tab != 4)
+                    else if (!LocalizationWorkspace.Collection && tab != 5)
                     { EditorGUILayout.HelpBox("Create the localization workspace from Overview first.", MessageType.Info); }
                     else if (tab == 1) Bulk();
                     else if (tab == 2) Translations();
                     else if (tab == 3) Audit();
+                    else if (tab == 4) fontPanel.Draw();
                     else Guide();
                 }
                 catch (ExitGUIException) { throw; }
@@ -94,6 +98,8 @@ namespace Avrin.Localization.Editor
                     PreviewButton("Persian / FA", "fa");
                     PreviewButton("English / EN", "en");
                     PreviewButton("Arabic / AR", "ar");
+                    previewLanguage = EditorGUILayout.Popup(previewLanguage, LanguageCatalog.Names, GUILayout.Width(165));
+                    PreviewButton("Preview", LocalizationWorkspace.Codes[previewLanguage]);
                     using (new EditorGUI.DisabledScope(!LocalizationScenePreview.IsActive))
                         if (GUILayout.Button("Restore", GUILayout.Height(28), GUILayout.Width(80))) LocalizationScenePreview.Stop();
                 }
@@ -124,7 +130,7 @@ namespace Avrin.Localization.Editor
             scroll = EditorGUILayout.BeginScrollView(scroll);
             using (new EditorGUILayout.VerticalScope(card))
             {
-                Heading("01  Create your workspace", "Configure Persian, English and Arabic, Persian fallback, preloaded tables and saved language selection.");
+                Heading("01  Create your workspace", "Configure all 21 languages, Persian fallback, preloaded tables and saved language selection.");
                 if (Primary(LocalizationWorkspace.Collection ? "Check / repair workspace" : "Set up localization"))
                 { LocalizationWorkspace.Setup(); notice = "Workspace is ready. Open Bulk setup to connect your texts."; }
             }
@@ -215,6 +221,10 @@ namespace Avrin.Localization.Editor
                             notice = LocalizationScanner.Apply(rows, alignment) + " rows processed. Save your loaded scenes when ready.";
                     if (GUILayout.Button("Exclude selected", GUILayout.Height(30))) Exclude();
                 }
+                using (new EditorGUI.DisabledScope(!rows.Any(x => x.selected)))
+                    if (GUILayout.Button("Attach auto translation for script-written text", GUILayout.Height(27)))
+                        notice = LocalizationScanner.Apply(rows, alignment, autoOnly: true) + " text watchers attached. Registered Persian strings written with .text / SetText will be translated automatically.";
+                GUILayout.Label("For empty/dynamic labels, select their review rows and attach auto translation. Add script phrases in Translations or Code audit.", EditorStyles.wordWrappedMiniLabel);
             }
         }
         private void Exclude()
@@ -261,10 +271,10 @@ namespace Avrin.Localization.Editor
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
                 search = GUILayout.TextField(search, EditorStyles.toolbarSearchField);
-                language = EditorGUILayout.Popup(language, new[] { "English", "Arabic" }, GUILayout.Width(100));
+                language = EditorGUILayout.Popup(language, LanguageCatalog.Names.Skip(1).ToArray(), GUILayout.Width(180));
                 onlyMissing = GUILayout.Toggle(onlyMissing, "Missing only", EditorStyles.toolbarButton, GUILayout.Width(100));
             }
-            string code = language == 0 ? "en" : "ar";
+            string code = LocalizationWorkspace.Codes[language + 1];
             var entries = LocalizationWorkspace.Collection.SharedData.Entries.Where(x => Matches(x.Key, LocalizationWorkspace.Value(x.Key, "fa")) &&
                 (!onlyMissing || string.IsNullOrWhiteSpace(LocalizationWorkspace.Value(x.Key, code)))).ToList();
             Pagination(entries.Count);
@@ -281,7 +291,7 @@ namespace Avrin.Localization.Editor
                     if (EditorGUI.EndChangeCheck())
                     {
                         LocalizationWorkspace.SetValue(entry.Key, "fa", newSource, newSmart);
-                        foreach (string translated in new[] { "en", "ar" })
+                        foreach (string translated in LocalizationWorkspace.Codes.Where(x => x != "fa"))
                             if (LocalizationWorkspace.Table(translated).GetEntry(entry.Key) != null)
                                 LocalizationWorkspace.SetValue(entry.Key, translated, LocalizationWorkspace.Value(entry.Key, translated), newSmart);
                     }
@@ -316,7 +326,7 @@ namespace Avrin.Localization.Editor
         }
         private void Audit()
         {
-            Heading("Script-generated text", "Find assignments that may override localization. This is a review aid, not a complete C# analysis. User names, chat, timers and numeric counters usually stay dynamic.");
+            Heading("Script-generated text", "Keep using .text and SetText. Register source phrases here, translate them, and enable auto translation on their UI labels. User names and chat should be excluded.");
             scriptFolder = EditorGUILayout.TextField("Script folder", scriptFolder);
             if (Primary("Scan C# assignments"))
             {
@@ -331,7 +341,40 @@ namespace Avrin.Localization.Editor
                 }
                 notice = findings.Count + " possible text assignments found.";
             }
+            if (GUILayout.Button("Find Persian source phrases in code", GUILayout.Height(28)))
+            {
+                if (!AssetDatabase.IsValidFolder(scriptFolder)) throw new ArgumentException("Choose a valid Assets folder.");
+                scriptPhrases = AssetDatabase.FindAssets("t:MonoScript", new[] { scriptFolder })
+                    .Select(AssetDatabase.GUIDToAssetPath).SelectMany(path => ScriptSourceExtractor.Extract(File.ReadAllText(path)))
+                    .Where(value => value.Any(c => c >= '\u0600' && c <= '\u06ff')).Distinct().ToList();
+                notice = scriptPhrases.Count + " source phrases found. Review below, then add them to the translation table.";
+            }
+            if (scriptPhrases.Count > 0)
+            {
+                using (new EditorGUILayout.VerticalScope(card))
+                {
+                    GUILayout.Label(scriptPhrases.Count + " source phrases ready for review", EditorStyles.boldLabel);
+                    GUILayout.Label("Static assignments, simple ternaries and numbered SetText templates are supported. Concatenated/interpolated sentences need a numeric template entered in Translations.", EditorStyles.wordWrappedMiniLabel);
+                    if (GUILayout.Button("Add reviewed phrases to translation table"))
+                    {
+                        int count = 0;
+                        foreach (string phrase in scriptPhrases)
+                        {
+                            if (LocalizationWorkspace.Table("fa").Values.Any(x => x.Value == phrase)) continue;
+                            LocalizationWorkspace.SetValue("code." + LocalizationWorkspace.SourceHash(phrase).ToLowerInvariant(), "fa", phrase);
+                            count++;
+                        }
+                        AssetDatabase.SaveAssets(); notice = count + " new phrases registered. Complete English and Arabic in Translations / CSV.";
+                    }
+                }
+            }
             scroll = EditorGUILayout.BeginScrollView(scroll);
+            foreach (string phrase in scriptPhrases)
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUILayout.SelectableLabel(phrase, wrap, GUILayout.MinHeight(28));
+                    if (GUILayout.Button("Remove", GUILayout.Width(65))) { scriptPhrases.Remove(phrase); GUIUtility.ExitGUI(); }
+                }
             foreach (string item in findings)
                 if (GUILayout.Button(item, EditorStyles.wordWrappedLabel))
                 {

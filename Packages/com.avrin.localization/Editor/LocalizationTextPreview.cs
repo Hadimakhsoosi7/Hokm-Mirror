@@ -61,7 +61,7 @@ namespace Avrin.Localization.Editor
             EditorGUILayout.HelpBox("Isolated preview using the selected text's font and styling. Your scene is not modified.", MessageType.Info);
             if (preview == null) { GUILayout.Label("Choose Preview on selected text in Localization Studio."); return; }
             EditorGUI.BeginChangeCheck();
-            language = GUILayout.Toolbar(language, new[] { "Persian", "English", "Arabic" });
+            language = EditorGUILayout.Popup(language, LanguageCatalog.Names);
             value = EditorGUILayout.TextArea(value, GUILayout.Height(60));
             if (EditorGUI.EndChangeCheck())
             {

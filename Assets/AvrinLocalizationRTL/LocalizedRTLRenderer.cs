@@ -6,8 +6,9 @@ using UnityEngine;
 namespace Avrin.Localization.RTL
 {
     [DisallowMultipleComponent]
-    public sealed class LocalizedRTLRenderer : MonoBehaviour, ILocalizedTextRenderer
+    public sealed class LocalizedRTLRenderer : MonoBehaviour, ILocalizedTextRenderer, ILocalizedTextSource
     {
+        public string ReadSource(TMP_Text target) => target is RTLTextMeshPro native ? native.OriginalText : target.text;
         public void Render(TMP_Text target, string text, string language, bool rtl)
         {
             // Persian fallback must still be shaped when English is selected.

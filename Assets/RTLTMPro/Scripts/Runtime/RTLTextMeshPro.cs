@@ -21,6 +21,9 @@ namespace RTLTMPro
 
                 originalText = value;
 
+                // A direct assignment supersedes any earlier inherited SetText write.
+                lastProcessedText = base.text;
+
                 UpdateText();
             }
         }
@@ -93,6 +96,22 @@ namespace RTLTMPro
         [SerializeField] protected bool forceFix;
 
         protected readonly FastStringBuilder finalText = new FastStringBuilder(RTLSupport.DefaultBufferSize);
+        private string lastProcessedText;
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            if (lastProcessedText == null)
+            {
+                // Handles SetText written while an object was initially inactive.
+                string visible = base.text;
+                if (!string.IsNullOrEmpty(visible) && visible != originalText && visible != GetFixedText(originalText ?? ""))
+                    originalText = visible;
+                lastProcessedText = visible;
+            }
+        }
+
+        public void ResetTextWriteTracking() => lastProcessedText = base.text;
 
         protected void Update()
         {
@@ -104,6 +123,10 @@ namespace RTLTMPro
 
         public void UpdateText()
         {
+            // TMP.SetText is not virtual and writes the base backing string directly.
+            // Preserve that source before the RTL update would otherwise overwrite it.
+            if (lastProcessedText != null && base.text != lastProcessedText)
+                originalText = base.text;
             if (originalText == null)
                 originalText = "";
 
@@ -117,6 +140,7 @@ namespace RTLTMPro
                 base.text = GetFixedText(originalText);
             }
 
+            lastProcessedText = base.text;
             havePropertiesChanged = true;
         }
 
