@@ -1,0 +1,33 @@
+using Avrin.Localization;
+using RTLTMPro;
+using TMPro;
+using UnityEngine;
+
+namespace Avrin.Localization.RTL
+{
+    [DisallowMultipleComponent]
+    public sealed class LocalizedRTLRenderer : MonoBehaviour, ILocalizedTextRenderer
+    {
+        public void Render(TMP_Text target, string text, string language, bool rtl)
+        {
+            // Persian fallback must still be shaped when English is selected.
+            if (!rtl && !string.IsNullOrEmpty(text))
+                foreach (char c in text) if (c >= '\u0600' && c <= '\u06ff') { rtl = true; language = "fa"; break; }
+            if (target is RTLTextMeshPro native)
+            {
+                native.Farsi = language == "fa";
+                native.ForceFix = rtl;
+                native.PreserveNumbers = true;
+                native.text = text;
+                native.UpdateText();
+                return;
+            }
+            target.isRightToLeftText = rtl;
+            if (!rtl) { target.text = text; return; }
+            var buffer = new FastStringBuilder(RTLSupport.DefaultBufferSize);
+            RTLSupport.FixRTL(text ?? "", buffer, language == "fa", true, true);
+            buffer.Reverse();
+            target.text = buffer.ToString();
+        }
+    }
+}
