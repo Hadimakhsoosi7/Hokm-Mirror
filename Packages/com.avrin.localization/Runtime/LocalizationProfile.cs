@@ -27,6 +27,12 @@ namespace Avrin.Localization
             var replacement = Array.Find(style.fontReplacements ?? Array.Empty<FontReplacement>(), x => x.source == source && x.replacement);
             return replacement != null ? replacement.replacement : style.font ? style.font : source;
         }
+        public Font ResolveLegacyFont(Font source, string code)
+        {
+            var style = Find(code);
+            var rule = Array.Find(style?.legacyFontReplacements ?? Array.Empty<LegacyFontReplacement>(), x => x.source == source && x.replacement);
+            return rule != null ? rule.replacement : source;
+        }
     }
 
     [Serializable]
@@ -36,6 +42,7 @@ namespace Avrin.Localization
         public bool rightToLeft;
         public TMP_FontAsset font;
         public FontReplacement[] fontReplacements = Array.Empty<FontReplacement>();
+        public LegacyFontReplacement[] legacyFontReplacements = Array.Empty<LegacyFontReplacement>();
         [Range(0.5f, 2f)] public float fontScale = 1;
         public DigitStyle digits;
     }
@@ -45,5 +52,11 @@ namespace Avrin.Localization
     {
         public TMP_FontAsset source;
         public TMP_FontAsset replacement;
+    }
+    [Serializable]
+    public sealed class LegacyFontReplacement
+    {
+        public Font source;
+        public Font replacement;
     }
 }

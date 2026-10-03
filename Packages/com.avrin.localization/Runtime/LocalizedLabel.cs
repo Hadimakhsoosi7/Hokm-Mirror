@@ -19,6 +19,7 @@ namespace Avrin.Localization
         [TextArea] public string sourceText;
         private TMP_Text target;
         private TMP_FontAsset originalFont;
+        private Material originalMaterial;
         private float originalSize, originalMin, originalMax;
         private TextAlignmentOptions originalAlignment;
         private bool captured;
@@ -97,6 +98,7 @@ namespace Avrin.Localization
             target = GetComponent<TMP_Text>();
             var fontBinding = GetComponent<LocalizedFont>();
             originalFont = fontBinding ? fontBinding.SourceFont : target.font;
+            originalMaterial = fontBinding && fontBinding.authoredMaterial ? fontBinding.authoredMaterial : target.fontSharedMaterial;
             originalSize = target.fontSize;
             originalMin = target.fontSizeMin;
             originalMax = target.fontSizeMax;
@@ -135,6 +137,7 @@ namespace Avrin.Localization
             var style = Localization.Profile ? Localization.Profile.Find(language) : null;
             bool rtl = style != null && style.rightToLeft;
             target.font = Localization.Profile ? Localization.Profile.ResolveFont(originalFont, language) : originalFont;
+            if (target.font == originalFont && originalMaterial) target.fontSharedMaterial = originalMaterial;
             float scale = style == null ? 1 : style.fontScale;
             target.fontSize = originalSize * scale;
             target.fontSizeMin = originalMin * scale;
