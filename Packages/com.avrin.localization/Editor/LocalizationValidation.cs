@@ -79,6 +79,84 @@ namespace Avrin.Localization.Editor
                 Assert(english.Metadata.GetMetadata<UnityEngine.Localization.Metadata.FallbackLocale>().Locale.Identifier.Code == "fa", "Missing Persian fallback");
                 Assert(LocalizationWorkspace.Collection.IsPreloadTableFlagSet(), "Tables are not preloaded");
             });
+            Check("All screenshot languages have tables, styles and Persian fallback", () =>
+            {
+                Assert(LocalizationWorkspace.Codes.Length == 29 && LocalizationWorkspace.Codes.Distinct().Count() == 29, "Incorrect language count");
+                Assert(LocalizationWorkspace.Profile.Find("ckb").rightToLeft && !LocalizationWorkspace.Profile.Find("ku").rightToLeft, "Incorrect Kurdish direction");
+                foreach (string code in LocalizationWorkspace.Codes)
+                {
+                    Assert(LocalizationWorkspace.Profile.Find(code) != null && LocalizationWorkspace.Table(code), "Missing style/table: " + code);
+                    var locale = UnityEditor.Localization.LocalizationEditorSettings.GetLocales().First(x => x.Identifier.Code == code);
+                    if (code != "fa") Assert(locale.Metadata.GetMetadata<UnityEngine.Localization.Metadata.FallbackLocale>().Locale.Identifier.Code == "fa", "Fallback missing: " + code);
+                }
+                string path = "Temp/avrin-language-export.csv";
+                try
+                {
+                    TranslationExchange.Export(path);
+                    var header = TranslationCsv.Read(File.ReadAllText(path))[0];
+                    Assert(LocalizationWorkspace.Codes.All(header.Contains), "Export omitted a language");
+                    Assert(TranslationExchange.Preview(File.ReadAllText(path)).errors.Count == 0, "Export cannot be imported");
+                }
+                finally { if (File.Exists(path)) File.Delete(path); }
+            });
+            Check("Specific font rules override default fonts and font-only preview restores", () =>
+            {
+                var profile = LocalizationWorkspace.Profile;
+                var style = profile.Find("ja");
+                var previousRules = style.fontReplacements; var previousFont = style.font;
+                var original = TMP_Settings.defaultFontAsset;
+                var replacement = UnityEngine.Object.Instantiate(original);
+                var fallback = UnityEngine.Object.Instantiate(original);
+                var customMaterial = UnityEngine.Object.Instantiate(original.material);
+                var item = new GameObject("Font-only fixture", typeof(RectTransform)); item.SetActive(false);
+                try
+                {
+                    style.font = fallback;
+                    style.fontReplacements = new[] { new FontReplacement { source = original, replacement = replacement } };
+                    Assert(profile.ResolveFont(original, "ja") == replacement, "Specific rule lost priority");
+                    Assert(profile.ResolveFont(replacement, "ja") == fallback, "Default font not used");
+                    var text = item.AddComponent<TextMeshProUGUI>(); text.font = original; text.fontSharedMaterial = customMaterial; text.text = "Authored";
+                    LocalizationScanner.BindFont(text); LocalizationScanner.BindFont(text);
+                    Assert(item.GetComponents<LocalizedFont>().Length == 1 && text.font == original, "Font binding changed source or duplicated");
+                    var binding = item.GetComponent<LocalizedFont>();
+                    LocalizationScenePreview.Show("ja", Array.Empty<LocalizedLabel>(), new[] { binding });
+                    Assert(text.font == replacement && text.text == "Authored", "Font-only preview failed");
+                    LocalizationScenePreview.Stop();
+                    Assert(text.font == original && text.fontSharedMaterial == customMaterial && text.text == "Authored", "Font-only preview did not restore");
+                    binding.ApplyPreview("ja"); binding.ApplyPreview("fa");
+                    Assert(text.font == profile.ResolveFont(original, "fa"), "Switch back lost original font");
+                    if (text.font == original) Assert(text.fontSharedMaterial == customMaterial, "Authored material was lost on switching back");
+                }
+                finally
+                {
+                    LocalizationScenePreview.Stop(); style.fontReplacements = previousRules; style.font = previousFont;
+                    UnityEngine.Object.DestroyImmediate(item); UnityEngine.Object.DestroyImmediate(replacement); UnityEngine.Object.DestroyImmediate(fallback); UnityEngine.Object.DestroyImmediate(customMaterial);
+                }
+            });
+            Check("Legacy UI Text and TextMesh font preview restores font and material", () =>
+            {
+                var style = LocalizationWorkspace.Profile.Find("ko"); var previous = style.legacyFontReplacements;
+                var original = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                var replacement = UnityEngine.Object.Instantiate(original);
+                var uiObject = new GameObject("Legacy UI", typeof(RectTransform)); uiObject.SetActive(false);
+                var meshObject = new GameObject("Legacy Mesh"); meshObject.SetActive(false);
+                try
+                {
+                    style.legacyFontReplacements = new[] { new LegacyFontReplacement { source = original, replacement = replacement } };
+                    var ui = uiObject.AddComponent<UnityEngine.UI.Text>(); ui.font = original; ui.text = "UI authored";
+                    var uiBinding = uiObject.AddComponent<LocalizedLegacyFont>(); uiBinding.authoredFont = original;
+                    var mesh = meshObject.AddComponent<TextMesh>(); mesh.font = original; mesh.text = "Mesh authored";
+                    var meshBinding = meshObject.AddComponent<LocalizedLegacyFont>(); meshBinding.authoredFont = original;
+                    var renderer = mesh.GetComponent<Renderer>(); renderer.sharedMaterial = original.material;
+                    meshBinding.authoredMaterial = renderer.sharedMaterial;
+                    LocalizationScenePreview.Show("ko", Array.Empty<LocalizedLabel>(), legacyFonts: new[] { uiBinding, meshBinding });
+                    Assert(ui.font == replacement && mesh.font == replacement && renderer.sharedMaterial == replacement.material, "Legacy replacement failed");
+                    LocalizationScenePreview.Stop();
+                    Assert(ui.font == original && mesh.font == original && renderer.sharedMaterial == original.material, "Legacy restoration failed");
+                    Assert(ui.text == "UI authored" && mesh.text == "Mesh authored", "Legacy text changed");
+                }
+                finally { LocalizationScenePreview.Stop(); style.legacyFontReplacements = previous; UnityEngine.Object.DestroyImmediate(uiObject); UnityEngine.Object.DestroyImmediate(meshObject); UnityEngine.Object.DestroyImmediate(replacement); }
+            });
             string key = "__avrin_validation_" + Guid.NewGuid().ToString("N");
             var testScene = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
             var go = new GameObject("Validation label", typeof(RectTransform));

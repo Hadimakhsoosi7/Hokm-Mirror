@@ -30,7 +30,7 @@ namespace Avrin.Localization.Editor
                 AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<LocalizationProfile>(), Root + "/Resources/AvrinLocalization.asset");
             var styles = Profile.languages.ToList();
             foreach (string code in Codes)
-                if (!styles.Any(x => x.code == code)) styles.Add(new LanguageStyle { code = code, rightToLeft = code == "fa" || code == "ar" });
+                if (!styles.Any(x => x.code == code)) styles.Add(new LanguageStyle { code = code, rightToLeft = LanguageCatalog.IsRightToLeft(code) });
             Profile.languages = styles.ToArray();
             EditorUtility.SetDirty(Profile);
             var settings = LocalizationEditorSettings.ActiveLocalizationSettings;
@@ -67,7 +67,7 @@ namespace Avrin.Localization.Editor
                 LocalizationEditorSettings.GetLocales().Where(x => Codes.Contains(x.Identifier.Code)).ToList());
             foreach (string code in Codes) if (!Table(code)) Collection.AddNewTable(code);
             Collection.SetPreloadTableFlag(true);
-            Profile.schemaVersion = 2;
+            Profile.schemaVersion = LanguageCatalog.SchemaVersion;
             AssetDatabase.SaveAssets();
         }
 

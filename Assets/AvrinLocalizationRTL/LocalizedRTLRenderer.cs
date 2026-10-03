@@ -16,7 +16,7 @@ namespace Avrin.Localization.RTL
                 foreach (char c in text) if (c >= '\u0600' && c <= '\u06ff') { rtl = true; language = "fa"; break; }
             if (target is RTLTextMeshPro native)
             {
-                native.Farsi = language == "fa";
+                native.Farsi = language == "fa" || language == "ckb";
                 native.ForceFix = rtl;
                 native.PreserveNumbers = true;
                 native.text = text;
@@ -26,7 +26,7 @@ namespace Avrin.Localization.RTL
             target.isRightToLeftText = rtl;
             if (!rtl) { target.text = text; return; }
             var buffer = new FastStringBuilder(RTLSupport.DefaultBufferSize);
-            RTLSupport.FixRTL(text ?? "", buffer, language == "fa", true, true);
+            RTLSupport.FixRTL(text ?? "", buffer, language == "fa" || language == "ckb", true, true);
             buffer.Reverse();
             target.text = buffer.ToString();
         }

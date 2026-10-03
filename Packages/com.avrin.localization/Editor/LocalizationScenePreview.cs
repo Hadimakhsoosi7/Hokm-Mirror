@@ -23,6 +23,8 @@ namespace Avrin.Localization.Editor
             "m_textAlignment", "m_isRightToLeft", "originalText", "farsi", "forceFix", "preserveNumbers"
         };
         private static readonly List<LocalizedLabel> rendered = new List<LocalizedLabel>();
+        private static readonly List<TMP_Text> fontRendered = new List<TMP_Text>();
+        private static readonly List<UnityEngine.UI.Text> legacyRendered = new List<UnityEngine.UI.Text>();
         private static AnimationModeDriver driver;
         public static string Language { get; private set; }
         public static int LabelCount { get; private set; }
@@ -62,6 +64,10 @@ namespace Avrin.Localization.Editor
                 text.SetAllDirty();
             }
             rendered.Clear();
+            foreach (var text in fontRendered) if (text) { text.havePropertiesChanged = true; text.SetAllDirty(); }
+            fontRendered.Clear();
+            foreach (var text in legacyRendered) if (text) text.SetAllDirty();
+            legacyRendered.Clear();
             Language = null;
             LabelCount = FallbackCount = UnformattedCount = 0;
             if (driver) UnityEngine.Object.DestroyImmediate(driver);
@@ -81,11 +87,13 @@ namespace Avrin.Localization.Editor
                 .Where(s => s.isLoaded).SelectMany(s => s.GetRootGameObjects()).ToList();
             var prefab = PrefabStageUtility.GetCurrentPrefabStage();
             if (prefab != null && prefab.prefabContentsRoot) roots.Add(prefab.prefabContentsRoot);
-            Show(language, roots.SelectMany(x => x.GetComponentsInChildren<LocalizedLabel>(true)).Distinct());
+            Show(language, roots.SelectMany(x => x.GetComponentsInChildren<LocalizedLabel>(true)).Distinct(),
+                roots.SelectMany(x => x.GetComponentsInChildren<LocalizedFont>(true)).Distinct(),
+                roots.SelectMany(x => x.GetComponentsInChildren<LocalizedLegacyFont>(true)).Distinct());
         }
 
         // Explicit scope keeps integration tests isolated from the user's loaded scenes.
-        internal static void Show(string language, IEnumerable<LocalizedLabel> labels)
+        internal static void Show(string language, IEnumerable<LocalizedLabel> labels, IEnumerable<LocalizedFont> fonts = null, IEnumerable<LocalizedLegacyFont> legacyFonts = null)
         {
             Stop();
             if (AnimationMode.InAnimationMode()) throw new InvalidOperationException("Another animation preview is active.");
@@ -131,6 +139,30 @@ namespace Avrin.Localization.Editor
                     LabelCount++;
                     if (fallback && language != LocalizationWorkspace.Profile.defaultLanguage) FallbackCount++;
                 }
+                foreach (var font in fonts ?? Enumerable.Empty<LocalizedFont>())
+                {
+                    if (!font || !font.enabled || EditorUtility.IsPersistent(font)) continue;
+                    var text = font.GetComponent<TMP_Text>();
+                    if (!text || LocalizationScanner.Ignored(text) || rendered.Any(x => x.gameObject == font.gameObject)) continue;
+                    RegisterProperties(text);
+                    fontRendered.Add(text);
+                    font.ApplyPreview(language);
+                    text.havePropertiesChanged = true; text.SetAllDirty();
+                }
+                foreach (var font in legacyFonts ?? Enumerable.Empty<LocalizedLegacyFont>())
+                {
+                    if (!font || !font.enabled || EditorUtility.IsPersistent(font)) continue;
+                    var ui = font.GetComponent<UnityEngine.UI.Text>();
+                    var mesh = font.GetComponent<TextMesh>();
+                    if (ui) { RegisterObjectProperty(ui, "m_FontData.m_Font"); legacyRendered.Add(ui); }
+                    if (mesh)
+                    {
+                        RegisterObjectProperty(mesh, "m_Font");
+                        var renderer = mesh.GetComponent<Renderer>();
+                        if (renderer) RegisterObjectProperty(renderer, "m_Materials.Array.data[0]");
+                    }
+                    font.ApplyPreview(language);
+                }
                 SceneView.RepaintAll();
                 EditorApplication.QueuePlayerLoopUpdate();
             }
@@ -160,6 +192,16 @@ namespace Avrin.Localization.Editor
                         : EditorCurveBinding.FloatCurve("", text.GetType(), path);
                     AnimationMode.AddPropertyModification(binding, modification, property.prefabOverride);
                 }
+        }
+        private static void RegisterObjectProperty(UnityEngine.Object target, string path)
+        {
+            using (var serialized = new SerializedObject(target))
+            {
+                var property = serialized.FindProperty(path);
+                if (property == null) return;
+                AnimationMode.AddPropertyModification(EditorCurveBinding.PPtrCurve("", target.GetType(), path),
+                    new PropertyModification { target = target, propertyPath = path, objectReference = property.objectReferenceValue }, property.prefabOverride);
+            }
         }
     }
 

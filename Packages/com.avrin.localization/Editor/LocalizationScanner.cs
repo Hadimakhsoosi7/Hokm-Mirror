@@ -36,7 +36,7 @@ namespace Avrin.Localization.Editor
         {
             string source = Original(text);
             var label = text.GetComponent<LocalizedLabel>();
-            string status = label ? "Connected" : Ignored(text) ? "Excluded" :
+            string status = Ignored(text) ? "Excluded" : label ? "Connected" :
                 text.GetComponentInParent<TMP_InputField>(true) ? "Input field: review" :
                 string.IsNullOrWhiteSpace(source) ? "Empty: review" :
                 !source.Any(char.IsLetter) ? "Number / symbol: review" : "Ready";
@@ -44,7 +44,7 @@ namespace Avrin.Localization.Editor
             string slug = Regex.Replace(text.name.ToLowerInvariant(), "[^a-z0-9]+", ".").Trim('.');
             string identity = AssetDatabase.AssetPathToGUID(path) + "/" + hierarchy;
             return new ScanRow { target = text, font = text.font, fontConnected = text.GetComponent<LocalizedFont>(), assetPath = path, hierarchy = hierarchy, text = source,
-                key = label ? label.reference.TableEntryReference.Key : "ui." + (slug.Length > 0 ? slug : "text") + "." + LocalizationWorkspace.SourceHash(identity).ToLowerInvariant(),
+                key = label ? label.reference.TableEntryReference.Key ?? LocalizationWorkspace.Collection?.SharedData.GetEntry(label.reference.TableEntryReference.KeyId)?.Key : "ui." + (slug.Length > 0 ? slug : "text") + "." + LocalizationWorkspace.SourceHash(identity).ToLowerInvariant(),
                 status = status, selected = status == "Ready" };
         }
 
@@ -59,7 +59,7 @@ namespace Avrin.Localization.Editor
             return texts.Select(t => Describe(t, t.gameObject.scene.path)).ToList();
         }
 
-        public static List<ScanRow> ScanAssets(string folder, bool scenes, bool prefabs)
+        public static List<ScanRow> ScanAssets(string folder, bool scenes, bool prefabs, Action<GameObject, string> inspectRoot = null)
         {
             LocalizationScenePreview.Stop();
             if (!AssetDatabase.IsValidFolder(folder) || !folder.StartsWith("Assets", StringComparison.Ordinal))
@@ -77,24 +77,28 @@ namespace Avrin.Localization.Editor
                     if (path.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase))
                     {
                         var root = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                        inspectRoot?.Invoke(root, path);
                         foreach (var t in root.GetComponentsInChildren<TMP_Text>(true)) rows.Add(Describe(t, path));
                     }
                     else
                     {
                         var loaded = SceneManager.GetSceneByPath(path);
                         bool opened = !loaded.IsValid() || !loaded.isLoaded;
-                        var scene = opened ? EditorSceneManager.OpenScene(path, OpenSceneMode.Additive) : loaded;
+                        var scene = opened ? EditorSceneManager.OpenPreviewScene(path) : loaded;
                         try
                         {
                             foreach (var root in scene.GetRootGameObjects())
+                            {
+                                inspectRoot?.Invoke(root, path);
                                 foreach (var t in root.GetComponentsInChildren<TMP_Text>(true))
                                 {
                                     var row = Describe(t, path);
                                     if (opened) row.target = null;
                                     rows.Add(row);
                                 }
+                            }
                         }
-                        finally { if (opened) EditorSceneManager.CloseScene(scene, true); }
+                        finally { if (opened) EditorSceneManager.ClosePreviewScene(scene); }
                     }
                 }
             }
@@ -133,6 +137,7 @@ namespace Avrin.Localization.Editor
             if (text.GetComponent<LocalizedFont>() || Ignored(text)) return;
             var binding = Undo.AddComponent<LocalizedFont>(text.gameObject);
             binding.authoredFont = text.font;
+            binding.authoredMaterial = text.fontSharedMaterial;
             EditorUtility.SetDirty(binding);
             if (PrefabUtility.IsPartOfPrefabInstance(text)) PrefabUtility.RecordPrefabInstancePropertyModifications(binding);
             if (text.gameObject.scene.IsValid()) EditorSceneManager.MarkSceneDirty(text.gameObject.scene);
