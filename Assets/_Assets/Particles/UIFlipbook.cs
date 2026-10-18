@@ -7,6 +7,13 @@ public class UIFlipbook : MonoBehaviour
     public Sprite[] frames;
     public float fps = 10f;
     public bool playOnEnable = true;
+
+    [Tooltip("Restart the animation after the last frame when Don't Destroy is enabled.")]
+    public bool loop = false;
+
+    [InspectorName("Don't Destroy")]
+    [Tooltip("Keep the object active on the last frame when playback ends. Otherwise, deactivate it after the hide delay.")]
+    public bool dontDestroy = false;
     public float delayBeforeHide = 0.5f;
 
 
@@ -136,6 +143,12 @@ public class UIFlipbook : MonoBehaviour
 
             if (index >= frames.Length)
             {
+                if (loop && dontDestroy)
+                {
+                    PlayFromStart();
+                    return;
+                }
+
                 index = frames.Length - 1;
 
                 img.sprite = frames[index];
@@ -143,7 +156,7 @@ public class UIFlipbook : MonoBehaviour
                 playing = false;
 
 
-                waitingToHide = true;
+                waitingToHide = !dontDestroy;
                 hideTimer = 0f;
             }
             else
