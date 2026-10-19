@@ -53,6 +53,9 @@ public class TestProgram {
  Check(State(compatibilityUser).ToString()==compatibilityState&&compatibilityUser.ClientFlexData["Resource"]["Coin"].asInt==compatibilityCoins,"legacy claim and session replay do not pay twice");
  Check((int)Read(c,compatibilityUser)["GoldenPath"]["HandsWon"]==2,"legacy version pass points");
  }
+ var priceUser=User();Read(c,priceUser);c.SettleFinishedMatch(priceUser,"price-first","Table_1_v2",true,1);id=(string)State(priceUser)["Slots"][0]["ChestId"];Act(c,priceUser,"OpenChest",Params("ChestId",id));c.SettleFinishedMatch(priceUser,"price-second","Table_1_v2",true,1);id=(string)State(priceUser)["Slots"][0]["ChestId"];Act(c,priceUser,"StartChest",Params("ChestId",id));int cashBeforePrice=priceUser.ClientFlexData["Resource"]["Cash"].asInt;
+ Error(Act(c,priceUser,"SpeedupChest",new JObject{{"ChestId",id},{"MaxCashCost",0}}),"PriceChanged");Check(priceUser.ClientFlexData["Resource"]["Cash"].asInt==cashBeforePrice&&State(priceUser)["Slots"][0] is JObject,"price ceiling cannot spend or remove chest");
+ var priceReceipt=Act(c,priceUser,"SpeedupChest",new JObject{{"ChestId",id},{"MaxCashCost",1}});Check((string)priceReceipt["Status"]=="Success"&&(string)priceReceipt["ChestType"]=="Wooden","confirmed speedup returns typed reward receipt");
  var passUser=User();string passSeason=(string)Read(c,passUser)["SeasonId"];passUser.ClientFlexData["GoldenPath"]["SeasonId"].asString=passSeason;passUser.ClientFlexData["GoldenPath"]["HandsWon"].asInt=12;
  c.CaptureFinishedMatch(passUser,"pass-win","Table_1_v2",true,3);Check(passUser.ClientFlexData["GoldenPath"]["HandsWon"].asInt==15,"pass preserves previous season progress and adds won hands");
  Check((int)Read(c,passUser)["GoldenPath"]["HandsWon"]==15,"pass public state exposes committed progress");

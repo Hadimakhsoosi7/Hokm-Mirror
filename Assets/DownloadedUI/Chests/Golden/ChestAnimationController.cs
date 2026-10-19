@@ -3,6 +3,19 @@ using UnityEngine;
 
 public class ChestAnimationController : MonoBehaviour
 {
+    public event System.Action<int> RewardRevealed;
+    public event System.Action SequenceFinished;
+    public bool IsPlaying => sequenceIsPlaying;
+
+    public void ConfigureRewards(int count)
+    {
+        maxCardCollectionClicks = Mathf.Max(1, count);
+        if (chestAnimator) chestAnimator.updateMode = AnimatorUpdateMode.UnscaledTime;
+        if (cardsAnimator) cardsAnimator.updateMode = AnimatorUpdateMode.UnscaledTime;
+        ResetChest();
+        if (chestAnimator) chestAnimator.Rebind();
+        if (cardsAnimator) cardsAnimator.Rebind();
+    }
     [Header("Animators")]
     [SerializeField] private Animator chestAnimator;
     [SerializeField] private Animator cardsAnimator;
@@ -152,11 +165,12 @@ public class ChestAnimationController : MonoBehaviour
 
             if (!cardStarted && elapsedTime >= cardStartTime)
             {
+                RewardRevealed?.Invoke(collectionClickCount - 1);
                 PlayAnimation(cardsAnimator, cardThrowAnimation);
                 cardStarted = true;
             }
 
-            elapsedTime += Time.deltaTime;
+            elapsedTime += Time.unscaledDeltaTime;
             yield return null;
         }
 
@@ -172,7 +186,7 @@ public class ChestAnimationController : MonoBehaviour
             Mathf.Max(chestEndTime, cardEndTime) - elapsedTime;
 
         if (remainingTime > 0f)
-            yield return new WaitForSeconds(remainingTime);
+            yield return new WaitForSecondsRealtime(remainingTime);
     }
 
     private IEnumerator FinishSequence()
@@ -204,7 +218,7 @@ public class ChestAnimationController : MonoBehaviour
                 cardStarted = true;
             }
 
-            elapsedTime += Time.deltaTime;
+            elapsedTime += Time.unscaledDeltaTime;
             yield return null;
         }
 
@@ -220,9 +234,10 @@ public class ChestAnimationController : MonoBehaviour
             Mathf.Max(chestEndTime, cardEndTime) - elapsedTime;
 
         if (remainingTime > 0f)
-            yield return new WaitForSeconds(remainingTime);
+            yield return new WaitForSecondsRealtime(remainingTime);
 
         sequenceIsPlaying = false;
+        SequenceFinished?.Invoke();
     }
 
     private static void CalculateRelativeStartTimes(
@@ -246,7 +261,7 @@ public class ChestAnimationController : MonoBehaviour
 
     private void StartSparklesAudio()
     {
-        if (sparklesAudioSource == null)
+        if (sparklesAudioSource == null || !gameObject.activeInHierarchy)
             return;
 
         sparklesAudioSource.enabled = true;
