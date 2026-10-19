@@ -1,0 +1,94 @@
+public class EntityCode
+{
+    private static readonly object[] Gates = CreateGates();
+    private static object[] CreateGates() { var a = new object[128]; for(int i=0;i<a.Length;i++) a[i]=new object(); return a; }
+    private object Gate(User user) { return Gates[(user.Id.GetHashCode() & 0x7fffffff) % Gates.Length]; }
+
+    private int IntValue(Newtonsoft.Json.Linq.JObject o, string key)
+    {
+        var t=o[key]; if(t==null || t.Type!=Newtonsoft.Json.Linq.JTokenType.Integer) throw new System.Exception("InvalidState");
+        long n=(long)t; if(n<0 || n>int.MaxValue) throw new System.Exception("InvalidState"); return (int)n;
+    }
+    private Newtonsoft.Json.Linq.JObject State(User user)
+    {
+        string raw=user.ServerFlexData["Gacha"]["InventoryJson"].asStringDef("");
+        if(raw!="") {
+            var old=Newtonsoft.Json.Linq.JObject.Parse(raw);
+            if(IntValue(old,"Version")!=1 || !(old["Items"] is Newtonsoft.Json.Linq.JObject)) throw new System.Exception("UnsupportedState");
+            return old;
+        }
+        var items=new Newtonsoft.Json.Linq.JObject();
+        for(int id=1;id<=10;id++) {
+            var e=Item(user,id); var rarity=e["Type"].AsEntity;
+            if(rarity==null)throw new System.Exception("MissingRarity");
+            var i=new Newtonsoft.Json.Linq.JObject(); i["Owned"]=e["InitialOwned"].AsBool;
+            i["Level"]=e["InitialOwned"].AsBool ? rarity["Start_level"].AsInt : 0; i["Cards"]=0;
+            items[id.ToString()]=i;
+        }
+        var state=new Newtonsoft.Json.Linq.JObject();state["Version"]=1;state["Items"]=items;state["Pending"]=null;
+        Store(user,state);return state;
+    }
+    private Entity Item(User user,int id)
+    {
+        string[] names={"","Table","Room","Carpet","Vase","Lamp","Sofa","DecorativeChest","Lion","Santur","Simorgh"};
+        if(id<1 || id>=names.Length)throw new System.Exception("InvalidItem");
+        var e=user.GetEntity(names[id],"GachaItem");if(e==null || e["ItemId"].AsInt!=id)throw new System.Exception("MissingItemConfig");return e;
+    }
+    private void Store(User user,Newtonsoft.Json.Linq.JObject state) { user.ServerFlexData["Gacha"]["InventoryJson"].asString=state.ToString(Newtonsoft.Json.Formatting.None); }
+    private Newtonsoft.Json.Linq.JObject Quote(User user,Newtonsoft.Json.Linq.JObject state,int id)
+    {
+        var config=Item(user,id);var i=(Newtonsoft.Json.Linq.JObject)state["Items"][id.ToString()];
+        if(i==null || i["Owned"]==null || i["Owned"].Type!=Newtonsoft.Json.Linq.JTokenType.Boolean)throw new System.Exception("InvalidState");
+        if(!(bool)i["Owned"])throw new System.Exception("ItemLocked");
+        int level=IntValue(i,"Level"),cards=IntValue(i,"Cards");var rarity=config["Type"].AsEntity;
+        int start=rarity["Start_level"].AsInt,cap=System.Math.Min(config["MaxLevel"].AsInt,user.GetEntity("Main","GachaConfig")["MaxLevel"].AsInt);
+        if(level<start || level>cap)throw new System.Exception("InvalidState");if(level==cap)throw new System.Exception("MaxLevel");
+        // Current displayed L -> target displayed L+1 -> target curve index L.
+        int count=Exact(rarity["Count"].AsCurve.Evalulate(level));
+        int coin=Exact(rarity["Coin"].AsCurve.Evalulate(level));int xp=Exact(rarity["Xp"].AsCurve.Evalulate(level));
+        if(count<=0)throw new System.Exception("InvalidUpgradeConfig");
+        var q=new Newtonsoft.Json.Linq.JObject();q["ItemId"]=id;q["FromLevel"]=level;q["ToLevel"]=level+1;q["CardsCost"]=count;q["CoinCost"]=coin;q["XpGiven"]=xp;
+        q["CanUpgrade"]=cards>=count && user.ClientFlexData["Resource"]["Coin"].asIntDef(0)>=coin;return q;
+    }
+    private int Exact(float n) { if(float.IsNaN(n)||float.IsInfinity(n)||n<0||n>int.MaxValue||System.Math.Abs(n-System.Math.Round(n))>0.001)throw new System.Exception("InvalidUpgradeConfig"); return checked((int)n); }
+    private void Recover(User user,Newtonsoft.Json.Linq.JObject state)
+    {
+        var p=state["Pending"] as Newtonsoft.Json.Linq.JObject;if(p==null)return;
+        // Compare both sides before applying any recovery writes. Ambiguous states fail closed.
+        int coin=user.ClientFlexData["Resource"]["Coin"].asIntDef(0),xp=user.ProfileFlexData["Progress"]["XP"].asIntDef(0);
+        if((coin!=(int)p["CoinBefore"] && coin!=(int)p["CoinAfter"]) || (xp!=(int)p["XpBefore"] && xp!=(int)p["XpAfter"]))throw new System.Exception("RecoveryConflict");
+        user.ClientFlexData["Resource"]["Coin"].asInt=(int)p["CoinAfter"];
+        user.ProfileFlexData["Progress"]["XP"].asInt=(int)p["XpAfter"];
+        state["Items"][(string)p["ItemId"]]=p["ItemAfter"].DeepClone();state["LastUpgrade"]=p["Receipt"].DeepClone();state["Pending"]=null;Store(user,state);
+    }
+    private void Reply(RPCResponse response,Newtonsoft.Json.Linq.JObject value) { value["Status"]="Success";response.Echo(value); }
+    private void Error(RPCResponse response,System.Exception e) {var o=new Newtonsoft.Json.Linq.JObject();o["Status"]="Error";o["Code"]=e is Newtonsoft.Json.JsonException?"InvalidState":e.Message;response.Echo(o);}
+
+    [RPC]
+    public void GetInventory(RPCResponse response,User user)
+    {
+        lock(Gate(user))try {var s=State(user);Recover(user,s);var o=new Newtonsoft.Json.Linq.JObject();o["Version"]=1;o["Items"]=s["Items"].DeepClone();Reply(response,o);}catch(System.Exception e){Error(response,e);}
+    }
+    [RPC]
+    public void GetUpgradeQuote(RPCResponse response,User user,int itemId)
+    {
+        lock(Gate(user))try {var s=State(user);Recover(user,s);Reply(response,Quote(user,s,itemId));}catch(System.Exception e){Error(response,e);}
+    }
+    [RPC]
+    public void UpgradeItem(RPCResponse response,User user,int itemId,int expectedLevel)
+    {
+        lock(Gate(user))try {
+            var s=State(user);Recover(user,s);var config=Item(user,itemId);var i=(Newtonsoft.Json.Linq.JObject)s["Items"][itemId.ToString()];
+            var last=s["LastUpgrade"] as Newtonsoft.Json.Linq.JObject;
+            if(last!=null && (int)last["ItemId"]==itemId && (int)last["FromLevel"]==expectedLevel && IntValue(i,"Level")==expectedLevel+1) {var replay=(Newtonsoft.Json.Linq.JObject)last.DeepClone();replay["Replayed"]=true;Reply(response,replay);return;}
+            if(IntValue(i,"Level")!=expectedLevel)throw new System.Exception("StaleLevel");
+            var q=Quote(user,s,itemId);int count=(int)q["CardsCost"],cost=(int)q["CoinCost"],gain=(int)q["XpGiven"];
+            if(IntValue(i,"Cards")<count)throw new System.Exception("InsufficientCards");
+            int coin=user.ClientFlexData["Resource"]["Coin"].asIntDef(0),xp=user.ProfileFlexData["Progress"]["XP"].asIntDef(0);
+            if(coin<cost)throw new System.Exception("InsufficientCoin");if(xp<0 || (long)xp+gain>int.MaxValue)throw new System.Exception("XpOverflow");
+            var next=(Newtonsoft.Json.Linq.JObject)i.DeepClone();next["Level"]=expectedLevel+1;next["Cards"]=IntValue(i,"Cards")-count;
+            var pending=new Newtonsoft.Json.Linq.JObject();pending["ItemId"]=itemId.ToString();pending["CoinBefore"]=coin;pending["CoinAfter"]=coin-cost;pending["XpBefore"]=xp;pending["XpAfter"]=xp+gain;pending["ItemAfter"]=next;pending["Receipt"]=q.DeepClone();
+            s["Pending"]=pending;Store(user,s);Recover(user,s);Reply(response,q);
+        }catch(System.Exception e){Error(response,e);}
+    }
+}

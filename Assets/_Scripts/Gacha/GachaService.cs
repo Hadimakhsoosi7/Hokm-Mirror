@@ -1,0 +1,187 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Tetra;
+using Tetra.Core;
+using Tetra.Data;
+using UnityEngine;
+
+/// <summary>UI-independent gateway. Prices, rolls, timers and inventory are authoritative on the server.</summary>
+public static class GachaService
+{
+    public static event Action StateChanged;
+    public static event Action CatalogChanged;
+    public static event Action<string> RequestFailed;
+    public static bool IsReady { get { return state != null; } }
+    public static bool HasPendingOperation { get { return pending != null; } }
+    public static bool IsBusy { get { return inFlight; } }
+    public static JObject StateSnapshot { get { return state == null ? null : (JObject)state.DeepClone(); } }
+    public static JObject CatalogSnapshot { get { return catalog == null ? null : (JObject)catalog.DeepClone(); } }
+    public static long Revision { get { return state == null ? -1 : (long)state["Revision"]; } }
+    public static long EstimatedServerUtcTicks { get { return serverTicks + (long)((Time.realtimeSinceStartupAsDouble - syncTime) * TimeSpan.TicksPerSecond); } }
+    private static JObject state, catalog;
+    private static Pending pending;
+    private static bool inFlight;
+    private static string account;
+    private static int epoch;
+    private static long serverTicks;
+    private static double syncTime;
+    private static GachaTransportRunner runner;
+    private static readonly List<Action> cancellations = new List<Action>();
+    private sealed class Pending { public string Id, Action, Payload, Account; public long Revision; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void Initialize()
+    {
+        TetraServer.OnLoginToServer -= LoggedIn;
+        TetraServer.OnLoginToServer += LoggedIn;
+        TetraServer.OnDisconnect -= Disconnected;
+        TetraServer.OnDisconnect += Disconnected;
+    }
+
+    private static void LoggedIn()
+    {
+        CancelRequests();
+        epoch++;
+        string current = TetraServer.AccountId;
+        if (account != current) { pending = null; catalog = null; }
+        account = current; state = null; inFlight = false;
+        StateChanged?.Invoke();
+        // Entity initialization is lazy; welcome-resource initialization remains owned by Economy.
+        Refresh(null, NotifyError);
+        LoadCatalog(null, NotifyError);
+    }
+
+    private static void Disconnected(DisconnectReason reason)
+    { epoch++; CancelRequests(); state = null; inFlight = false; StateChanged?.Invoke(); }
+
+    private static void CancelRequests()
+    { var callbacks = cancellations.ToArray(); cancellations.Clear(); foreach (var cancel in callbacks) cancel(); }
+
+    public static void Refresh(Action<JObject> success = null, Action<string> error = null)
+    {
+        Send("GetState", result =>
+        {
+            if (state == null || (long)result["Revision"] >= Revision)
+            {
+                state = (JObject)result.DeepClone();
+                serverTicks = (long)result["ServerUtcTicks"]; syncTime = Time.realtimeSinceStartupAsDouble;
+                StateChanged?.Invoke();
+            }
+            success?.Invoke((JObject)result.DeepClone());
+        }, error);
+    }
+
+    public static void LoadCatalog(Action<JObject> success = null, Action<string> error = null)
+    {
+        Send("GetCatalog", result =>
+        { catalog = (JObject)result.DeepClone(); CatalogChanged?.Invoke(); success?.Invoke((JObject)result.DeepClone()); }, error);
+    }
+
+    public static void GetUpgradeQuote(int itemId, Action<JObject> success, Action<string> error)
+    { Send("GetUpgradeQuote", success, error, itemId); }
+
+    public static void StartChest(string chestId, Action<JObject> success, Action<string> error)
+    { Mutate("StartChest", new JObject { ["ChestId"] = chestId }, success, error); }
+    public static void OpenChest(string chestId, Action<JObject> success, Action<string> error)
+    { Mutate("OpenChest", new JObject { ["ChestId"] = chestId }, success, error); }
+    public static void SpeedupChest(string chestId, Action<JObject> success, Action<string> error)
+    { Mutate("SpeedupChest", new JObject { ["ChestId"] = chestId }, success, error); }
+    public static void BuyChest(string offer, Action<JObject> success, Action<string> error)
+    { Mutate("BuyChest", new JObject { ["Offer"] = offer }, success, error); }
+    public static void ClaimRoad(int trophies, Action<JObject> success, Action<string> error)
+    { Mutate("ClaimRoad", new JObject { ["Trophies"] = trophies }, success, error); }
+    public static void ClaimMonthly(Action<JObject> success, Action<string> error)
+    { Mutate("ClaimMonthly", new JObject(), success, error); }
+    public static void UpgradeItem(int itemId, int expectedLevel, Action<JObject> success, Action<string> error)
+    { Mutate("UpgradeItem", new JObject { ["ItemId"] = itemId, ["ExpectedLevel"] = expectedLevel }, success, error); }
+    public static void SelectAppearance(int itemId, int level, Action<JObject> success, Action<string> error)
+    { Mutate("SelectAppearance", new JObject { ["ItemId"] = itemId, ["Level"] = level }, success, error); }
+
+    private static void Mutate(string action, JObject payload, Action<JObject> success, Action<string> error)
+    {
+        if (!IsReady) { error?.Invoke("GachaNotReady"); return; }
+        if (pending != null || inFlight) { error?.Invoke("GachaOperationPending"); return; }
+        pending = new Pending { Id = Guid.NewGuid().ToString("N"), Action = action, Payload = payload.ToString(Formatting.None), Revision = Revision, Account = TetraServer.AccountId };
+        RetryPending(success, error);
+    }
+
+    /// <summary>After timeout/reconnect, retry exactly the same operation rather than creating a second purchase.</summary>
+    public static void RetryPending(Action<JObject> success, Action<string> error)
+    {
+        if (inFlight) { error?.Invoke("GachaOperationPending"); return; }
+        if (pending == null) { error?.Invoke("NoPendingOperation"); return; }
+        if (pending.Account != TetraServer.AccountId) { pending = null; error?.Invoke("GachaAccountChanged"); return; }
+        var operation = pending;
+        var request = new FlexData();
+        request["RequestId"].asString = operation.Id;
+        request["Action"].asString = operation.Action;
+        request["Revision"].asString = operation.Revision.ToString(CultureInfo.InvariantCulture);
+        request["Payload"].asString = operation.Payload;
+        inFlight = true;
+        Send("Execute", result =>
+        {
+            pending = null;
+            Refresh(_ =>
+            {
+                inFlight = false;
+                CurrencyManager.Refresh(); ProgressManager.Refresh(); success?.Invoke(result);
+            }, refreshError =>
+            {
+                // The mutation succeeded. Report its receipt even if the follow-up refresh failed.
+                inFlight = false; NotifyError(refreshError); success?.Invoke(result);
+            });
+        }, code =>
+        {
+            inFlight = false;
+            // Business errors are final; transport errors retain the original request for a safe retry.
+            if (code != "GachaTimeout" && code != "GachaTransportError" && code != "GachaOffline") pending = null;
+            error?.Invoke(code);
+            if (code == "StaleRevision") Refresh(null, NotifyError);
+        }, request);
+    }
+
+    private static void NotifyError(string code) { RequestFailed?.Invoke(code); }
+    private static void Send(string method, Action<JObject> success, Action<string> error, params object[] args)
+    {
+        if (!TetraServer.IsOnline) { error?.Invoke("GachaOffline"); return; }
+        var entity = TetraServer.EntityManager.GetEntity("GachaInventory", "Manager");
+        if (entity == null) { error?.Invoke("GachaUnavailable"); return; }
+        int generation = epoch;
+        bool completed = false;
+        Action cancel = () => { if (completed) return; completed = true; error?.Invoke("GachaOffline"); };
+        cancellations.Add(cancel);
+        if (runner == null)
+        {
+            var go = new GameObject("GachaTransport");
+            UnityEngine.Object.DontDestroyOnLoad(go); runner = go.AddComponent<GachaTransportRunner>();
+        }
+        runner.StartCoroutine(Timeout(() => completed || generation != epoch, () => { completed = true; cancellations.Remove(cancel); error?.Invoke("GachaTimeout"); }));
+        entity.RPC(method, callback =>
+        {
+            if (completed || generation != epoch) return;
+            completed = true;
+            cancellations.Remove(cancel);
+            if (!callback.Success)
+            {
+                Debug.LogWarning("[Gacha] RPC " + method + " failed: " + callback.Error);
+                error?.Invoke("GachaTransportError"); return;
+            }
+            JObject result;
+            try { result = JObject.Parse(callback.Value); }
+            catch { error?.Invoke("InvalidGachaResponse"); return; }
+            if ((string)result["Status"] != "Success") { error?.Invoke((string)result["Code"] ?? "GachaRequestFailed"); return; }
+            success?.Invoke(result);
+        }, args);
+    }
+
+    private static IEnumerator Timeout(Func<bool> finished, Action timeout)
+    {
+        double end = Time.realtimeSinceStartupAsDouble + 15;
+        while (!finished() && Time.realtimeSinceStartupAsDouble < end) yield return null;
+        if (!finished()) timeout();
+    }
+}

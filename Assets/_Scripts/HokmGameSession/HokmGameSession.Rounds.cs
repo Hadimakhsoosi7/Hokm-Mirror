@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Hokm;
@@ -607,13 +607,12 @@ public partial class HokmGameSession
 
         foreach (var team in Teams)
         {
-            int teamScore;
-            if (team.TeamId == 0)
-                teamScore = team0MatchScore;
-            else
-                teamScore = team1MatchScore;
-
-            finishInfo.SetTeamScore(team.TeamId, teamScore);
+            // Tetra has four one-member teams. Hokm partnerships follow seat
+            // order (0+2 versus 1+3), not Tetra's team identifiers.
+            int seat = Members.FindIndex(member => member.TeamId == team.TeamId);
+            if (seat < 0)
+                throw new System.InvalidOperationException("Missing member for finished team " + team.TeamId);
+            finishInfo.SetTeamScore(team.TeamId, seat % 2 == 0 ? team0MatchScore : team1MatchScore);
         }
 
         if (PlayerPrefs.GetInt("IsFirstMatchEverPlayed", 0) == 0)
@@ -668,42 +667,30 @@ public partial class HokmGameSession
         int myPoints,
         GameModeConfig modeConfig = null)
     {
-        Entity economyEntity = TetraServer.EntityManager.GetEntity("Economy", "Manager");
+        // Keep the existing production server usable until the coordinated server upgrade.
+        // The new backend ignores client result claims and settles the Tetra session itself.
+        Entity gachaConfig = TetraServer.EntityManager.GetEntity("Main", "GachaConfig");
+        if (gachaConfig != null && gachaConfig.HasProperty("RuntimeImplemented") &&
+            gachaConfig["RuntimeImplemented"].AsBool) return;
 
-        if (economyEntity != null)
+        Entity economy = TetraServer.EntityManager.GetEntity("Economy", "Manager");
+        if (economy == null) return;
+        FlexData request = new FlexData();
+        request["ModeName"].asString = modeName;
+        request["IsWinner"].asBool = isWinner;
+        request["MyPoints"].asInt = myPoints;
+        request["RewardType"].asInt = (int)rewardType;
+        if (modeConfig != null)
         {
-            FlexData requestData = new FlexData();
-            requestData["ModeName"].asString = modeName;
-            requestData["IsWinner"].asBool = isWinner;
-
-            requestData["MyPoints"].asInt = myPoints;
-
-            requestData["RewardType"].asInt = (int)rewardType;
-
-            // Preserve the existing payload for the normal matchmaking path.
-            // The current server does not use these values, and reconnect can
-            // safely omit them when the runtime-only CurrentMode was lost.
-            if (modeConfig != null)
-            {
-                requestData["RewardAmount"].asInt = modeConfig.rewardAmount;
-                requestData["XpReward"].asInt = modeConfig.xpReward;
-                requestData["WinTrophy"].asInt = modeConfig.winTrophy;
-                requestData["LoseTrophyPenalty"].asInt = modeConfig.loseTrophyPenalty;
-            }
-
-            economyEntity.RPC("ClaimMatchReward", (RPCCallBack cb) =>
-            {
-                if (cb.Success)
-                {
-                    Debug.Log("[Reward] Match reward processed successfully.");
-                    CurrencyManager.Refresh();
-                }
-                else
-                {
-                    Debug.LogError("[Reward] Failed to claim match reward.");
-                }
-            }, requestData);
+            request["RewardAmount"].asInt = modeConfig.rewardAmount;
+            request["XpReward"].asInt = modeConfig.xpReward;
+            request["WinTrophy"].asInt = modeConfig.winTrophy;
+            request["LoseTrophyPenalty"].asInt = modeConfig.loseTrophyPenalty;
         }
+        economy.RPC("ClaimMatchReward", callback =>
+        {
+            if (callback.Success) CurrencyManager.Refresh();
+        }, request);
     }
 
     private void CommitNextTurnState(int nextPlayerIndex)

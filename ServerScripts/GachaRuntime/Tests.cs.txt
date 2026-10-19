@@ -1,0 +1,83 @@
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
+namespace TetraEngine.Data {
+ public class FlexData {Dictionary<string,FlexData> c=new Dictionary<string,FlexData>();object v;public FlexData this[string k]{get{if(!c.ContainsKey(k))c[k]=new FlexData();return c[k];}} public string asString{get{return Convert.ToString(v,System.Globalization.CultureInfo.InvariantCulture);}set{v=value;}} public string asStringDef(string d){return v==null?d:asString;}public int asInt{get{return Convert.ToInt32(v);}set{v=value;}}public int asIntDef(int d){return v==null?d:asInt;}public float asFloatDef(float d){return v==null?d:Convert.ToSingle(v);}public DateTime asDatetimeDef(DateTime d){return v==null?d:DateTime.Parse(asString);}}
+}
+namespace TetraEngine.Runtime {
+ [AttributeUsage(AttributeTargets.Method)]public class RPC:Attribute{}
+ public class RPCResponse {public JObject Value;public void Echo(object x){Value=(JObject)x;}}
+ public class Curve {public Dictionary<int,float> Points=new Dictionary<int,float>();public float Evalulate(float n){return Points[(int)n];}}
+ public class RawEntity {public string name;}
+ public class Prop {public int AsInt;public float AsFloat;public bool AsBool;public string AsString;public Entity AsEntity;public Curve AsCurve;}
+ public class Entity {public RawEntity _Entity=new RawEntity();public Dictionary<string,Prop>P=new Dictionary<string,Prop>();public Prop this[string k]{get{return P[k];}}public object Invoke(string name,object[] args){return null;}}
+ public class User {public string Id=Guid.NewGuid().ToString();public double Version=2;public TetraEngine.Data.FlexData ServerFlexData=new TetraEngine.Data.FlexData(),ClientFlexData=new TetraEngine.Data.FlexData(),ProfileFlexData=new TetraEngine.Data.FlexData();public Dictionary<string,Entity>E=new Dictionary<string,Entity>();public Entity GetEntity(string n,string g){Entity e;return E.TryGetValue(g+">"+n,out e)?e:null;}}
+}
+public class TestProgram {
+ static int count;static void Check(bool v,string n){count++;if(!v)throw new Exception(n);}
+ static string File(string n){return System.IO.Path.Combine(System.IO.Path.GetDirectoryName(typeof(TestProgram).Assembly.Location),n);}
+ static TetraEngine.Runtime.User User(){var u=new TetraEngine.Runtime.User();var all=JArray.Parse(System.IO.File.ReadAllText(File("entities.json")));foreach(JObject e in all)u.E[(string)e["group"]+">"+(string)e["name"]]=new TetraEngine.Runtime.Entity{_Entity=new TetraEngine.Runtime.RawEntity{name=(string)e["name"]}};
+ foreach(JObject e in all)foreach(JObject p in e["properties"]){var q=new TetraEngine.Runtime.Prop();string s=(string)p["data"],t=(string)p["type"];q.AsString=s;if(t=="Int"&&s!="")q.AsInt=int.Parse(s);if(t=="Float")q.AsFloat=float.Parse(s,System.Globalization.CultureInfo.InvariantCulture);if(t=="Bool")q.AsBool=bool.Parse(s);if(t=="Entity")q.AsEntity=u.E[s];if(t=="Curve"){q.AsCurve=new TetraEngine.Runtime.Curve();if(s!=""){var a=s.TrimEnd(',').Split(',');for(int i=0;i<a.Length;i+=2)q.AsCurve.Points[int.Parse(a[i])]=float.Parse(a[i+1],System.Globalization.CultureInfo.InvariantCulture);}}u.E[(string)e["group"]+">"+(string)e["name"]].P[(string)p["name"]]=q;}
+ u.ClientFlexData["Resource"]["Coin"].asInt=1000000;u.ClientFlexData["Resource"]["Cash"].asInt=10000;return u;}
+ static JObject State(TetraEngine.Runtime.User u){return JObject.Parse(u.ServerFlexData["Gacha"]["InventoryJson"].asString);}
+ static void Save(TetraEngine.Runtime.User u,JObject s){u.ServerFlexData["Gacha"]["InventoryJson"].asString=s.ToString();}
+ static JObject Read(EntityCode c,TetraEngine.Runtime.User u){var r=new TetraEngine.Runtime.RPCResponse();c.GetState(r,u);Check((string)r.Value["Status"]=="Success","read");return r.Value;}
+ static JObject Act(EntityCode c,TetraEngine.Runtime.User u,string action,JObject p,string id=null,long? rev=null){var r=new TetraEngine.Runtime.RPCResponse();var f=new TetraEngine.Data.FlexData();f["Action"].asString=action;f["RequestId"].asString=id??Guid.NewGuid().ToString("N");f["Revision"].asString=(rev??(long)State(u)["Revision"]).ToString();f["Payload"].asString=p.ToString();c.Execute(r,u,f);return r.Value;}
+ static JObject Params(string k,object v){return new JObject{{k,JToken.FromObject(v)}};}
+ static void Error(JObject r,string code){Check((string)r["Status"]=="Error"&&(string)r["Code"]==code,"expected "+code+" got "+r);}
+ public static void Main(){
+ var c=new EntityCode();var u=User();var read=Read(c,u);Check(((JObject)read["Items"]).Count==10,"10 items");Check((bool)read["Items"]["1"]["Owned"]&&!(bool)read["Items"]["10"]["Owned"],"initial");
+ var r=new TetraEngine.Runtime.RPCResponse();c.UpgradeItem(r,u,1,1);Error(r.Value,"InsufficientCards");
+ string friendlyBefore=State(u).ToString();int friendlyCoins=u.ClientFlexData["Resource"]["Coin"].asInt;
+ try {c.SettleFinishedMatch(u,"friendly-no-reward","Friendly",true,2);Check(false,"friendly must reject settlement");}catch(InvalidOperationException e){Check(e.Message=="InvalidMatchMode","friendly excluded");}
+ Check(State(u).ToString()==friendlyBefore&&u.ClientFlexData["Resource"]["Coin"].asInt==friendlyCoins,"friendly changes no inventory, cycle or wallet");
+ var match=c.SettleFinishedMatch(u,"session-1","Table_1_v2",true,2);Check(match["Chest"] is JObject,"win chest");int coins=u.ClientFlexData["Resource"]["Coin"].asInt;c.SettleFinishedMatch(u,"session-1","Table_1_v2",true,2);Check(u.ClientFlexData["Resource"]["Coin"].asInt==coins && (int)State(u)["CycleIndex"]==1,"match retry");
+ var chest=(JObject)State(u)["Slots"][0];string id=(string)chest["ChestId"];Check((bool)chest["FirstChest"] && (int)chest["UnlockMinutes"]==0,"tutorial instant");long rev=(long)State(u)["Revision"];var opened=Act(c,u,"OpenChest",Params("ChestId",id),"open-first",rev);Check((string)opened["Status"]=="Success","open tutorial");Check((int)opened["Reward"]["TotalCards"]==4 && (int)opened["Reward"]["Cards"]["1"]>=2,"tutorial within total");var old=Act(c,u,"OpenChest",Params("ChestId",id),"open-first",rev);Check((bool)old["Replayed"],"open retry");Error(Act(c,u,"OpenChest",Params("ChestId",id),"newid",rev),"StaleRevision");
+ Error(Act(c,u,"BuyChest",Params("Offer","ShopLegendary")),"OfferLocked");
+ for(int n=2;n<=6;n++)c.SettleFinishedMatch(u,"session-"+n,"Table_1_v2",true,2);Check(((JArray)State(u)["Slots"]).Count(x=>x is JObject)==4 && (int)State(u)["CycleIndex"]==5,"full slots cycle stalls");
+ var s=State(u);id=(string)s["Slots"][0]["ChestId"];Check((string)Act(c,u,"StartChest",Params("ChestId",id))["Status"]=="Success","start timer");string second=(string)State(u)["Slots"][1]["ChestId"];Error(Act(c,u,"StartChest",Params("ChestId",second)),"AnotherChestUnlocking");Error(Act(c,u,"OpenChest",Params("ChestId",id)),"ChestNotReady");int cash=u.ClientFlexData["Resource"]["Cash"].asInt;var sped=Act(c,u,"SpeedupChest",Params("ChestId",id));Check((int)sped["CashSpent"]==1 && u.ClientFlexData["Resource"]["Cash"].asInt==cash-1,"speed <=3 hours one cash");
+ s=State(u);s["HighestTrophies"]=10000;Save(u,s);u.ProfileFlexData["Progress"]["Trophy"].asInt=10000;
+ var road=Act(c,u,"ClaimRoad",Params("Trophies",10000));Check((string)road["Status"]=="Success"&&(bool)State(u)["Items"]["10"]["Owned"],"road legendary");Error(Act(c,u,"ClaimRoad",Params("Trophies",10000)),"AlreadyClaimed");Error(Act(c,u,"ClaimRoad",Params("Trophies",1234)),"InvalidRoadStep");
+ int cycle=(int)State(u)["CycleIndex"];int slots=((JArray)State(u)["Slots"]).Count(x=>x is JObject);cash=u.ClientFlexData["Resource"]["Cash"].asInt;var bought=Act(c,u,"BuyChest",Params("Offer","ShopLegendary"));Check((string)bought["Status"]=="Success" && (int)bought["Reward"]["Cards"]["10"]>=1,"shop guarantee");Check(u.ClientFlexData["Resource"]["Cash"].asInt==cash-40&&(int)State(u)["CycleIndex"]==cycle&&((JArray)State(u)["Slots"]).Count(x=>x is JObject)==slots,"shop immediate no cycle/slot");
+ // Every chest reward preserves total for many independently rolled pools.
+ foreach(string offer in new[]{"ShopGiant","ShopLegendary","ShopRoyal"})for(int k=0;k<40;k++){var b=Act(c,u,"BuyChest",Params("Offer",offer));Check((string)b["Status"]=="Success","buy "+b);Check(((JObject)b["Reward"]["Cards"]).Properties().Sum(p=>(int)p.Value)==(int)b["Reward"]["TotalCards"],"conservation");}
+ s=State(u);s["Items"]["1"]["Cards"]=100;Save(u,s);c.GetUpgradeQuote(r,u,1);Check((int)r.Value["CoinCost"]==8,"common index");c.UpgradeItem(r,u,1,1);Check((string)r.Value["Status"]=="Success","upgrade");coins=u.ClientFlexData["Resource"]["Coin"].asInt;c.UpgradeItem(r,u,1,1);Check((bool)r.Value["Replayed"]&&coins==u.ClientFlexData["Resource"]["Coin"].asInt,"upgrade retry");
+ c.SettleFinishedMatch(u,"loss-floor","Table_1_v2",false,0);Check(u.ProfileFlexData["Progress"]["Trophy"].asInt==10000,"permanent floor");
+ foreach(double clientVersion in new[]{1.30,1.35,1.75,1.76}) {
+ var compatibilityUser=User();compatibilityUser.Version=clientVersion;Read(c,compatibilityUser);
+ c.CaptureFinishedMatch(compatibilityUser,"legacy-settle","Table_1_v2",true,2);
+ string compatibilityState=State(compatibilityUser).ToString();int compatibilityCoins=compatibilityUser.ClientFlexData["Resource"]["Coin"].asInt;
+ var legacyReceipt=c.LastMatch(compatibilityUser);foreach(string key in new[]{"Status","Mode","IsWinner","XpGiven","TrophyChange","CoinsGiven","BoosterMultiplier"})Check(legacyReceipt[key]!=null,"legacy receipt contract "+key);
+ c.LastMatch(compatibilityUser);c.CaptureFinishedMatch(compatibilityUser,"legacy-settle","Table_1_v2",true,2);
+ Check(State(compatibilityUser).ToString()==compatibilityState&&compatibilityUser.ClientFlexData["Resource"]["Coin"].asInt==compatibilityCoins,"legacy claim and session replay do not pay twice");
+ Check((int)Read(c,compatibilityUser)["GoldenPath"]["HandsWon"]==2,"legacy version pass points");
+ }
+ var passUser=User();string passSeason=(string)Read(c,passUser)["SeasonId"];passUser.ClientFlexData["GoldenPath"]["SeasonId"].asString=passSeason;passUser.ClientFlexData["GoldenPath"]["HandsWon"].asInt=12;
+ c.CaptureFinishedMatch(passUser,"pass-win","Table_1_v2",true,3);Check(passUser.ClientFlexData["GoldenPath"]["HandsWon"].asInt==15,"pass preserves previous season progress and adds won hands");
+ Check((int)Read(c,passUser)["GoldenPath"]["HandsWon"]==15,"pass public state exposes committed progress");
+ c.CaptureFinishedMatch(passUser,"pass-win","Table_1_v2",true,3);Check((int)Read(c,passUser)["GoldenPath"]["HandsWon"]==15,"pass settlement replay does not double count");
+ c.CaptureFinishedMatch(passUser,"pass-loss","Table_1_v2",false,1);Check((int)Read(c,passUser)["GoldenPath"]["HandsWon"]==16,"losing match retains its won hands as legacy behavior");
+ passUser.ClientFlexData["GoldenPath"]["HandsWon"].asInt=0;Check((int)Read(c,passUser)["GoldenPath"]["HandsWon"]==16&&passUser.ClientFlexData["GoldenPath"]["HandsWon"].asInt==16,"pass projection restores stale legacy node");
+ var fresh=User();Read(c,fresh);fresh.ClientFlexData["Resource"]["Cash"].asInt=0;s=State(fresh);s["HighestTrophies"]=10000;Save(fresh,s);Error(Act(c,fresh,"BuyChest",Params("Offer","ShopRoyal")),"InsufficientCash");Check((long)State(fresh)["Revision"]==0,"failed op no revision");
+ fresh.ServerFlexData["Gacha"]["InventoryJson"].asString="broken";c.GetState(r,fresh);Check((string)r.Value["Status"]=="Error"&&fresh.ServerFlexData["Gacha"]["InventoryJson"].asString=="broken","no corrupt reset");
+ // Journal recovery after a wallet write, before the state write.
+ fresh=User();Read(c,fresh);s=State(fresh);s["Revision"]=1;var before=new JObject{{"Coin",1000000},{"Cash",10000},{"XP",0},{"Trophy",0}};var after=(JObject)before.DeepClone();after["Coin"]=999990;fresh.ServerFlexData["Gacha"]["JournalJson"].asString=new JObject{{"Before",before},{"After",after},{"State",s}}.ToString();fresh.ClientFlexData["Resource"]["Coin"].asInt=999990;Read(c,fresh);Check((long)State(fresh)["Revision"]==1&&fresh.ClientFlexData["Resource"]["Coin"].asInt==999990,"journal replay");
+ fresh.ServerFlexData["Gacha"]["JournalJson"].asString=new JObject{{"Before",before},{"After",after},{"State",s}}.ToString();fresh.ClientFlexData["Resource"]["Coin"].asInt=7;c.GetState(r,fresh);Error(r.Value,"RecoveryConflict");Check(fresh.ClientFlexData["Resource"]["Coin"].asInt==7,"no conflict overwrite");
+ // Catalog uses actual entities rather than client defaults.
+ c.GetCatalog(r,u);Check((string)r.Value["Status"]=="Success"&&((JArray)r.Value["Items"]).Count==10&&((JArray)r.Value["Chests"]).Count==7,"catalog");
+ Error(Act(c,u,"SelectAppearance",new JObject{{"ItemId",1},{"Level",15}}),"AppearanceLocked");Check((string)Act(c,u,"SelectAppearance",new JObject{{"ItemId",1},{"Level",1}})["Status"]=="Success","appearance");
+ // Monthly is tied to the existing pass's real season, once, after legendary unlock.
+ string season=(string)Read(c,u)["SeasonId"];s=State(u);s["Pass"]=new JObject{{"SeasonId",season},{"HandsWon",60}};Save(u,s);Read(c,u);var month=Act(c,u,"ClaimMonthly",new JObject());Check((string)month["Status"]=="Success"&&(int)month["Copies"]==2,"monthly");Error(Act(c,u,"ClaimMonthly",new JObject()),"AlreadyClaimed");
+ // The earned chest's row stays fixed after the designer edits live config.
+ fresh=User();Read(c,fresh);c.SettleFinishedMatch(fresh,"snapshot","Table_1_v2",true,2);s=State(fresh);id=(string)s["Slots"][0]["ChestId"];fresh.GetEntity("Wooden","GachaChest")["minCoin"].AsCurve.Points[0]=99999;var snap=Act(c,fresh,"OpenChest",Params("ChestId",id));Check((int)snap["Reward"]["Coin"]<=24,"frozen reward row");
+ // Parallel copies of one purchase spend once even if two connections issue them.
+ fresh=User();Read(c,fresh);s=State(fresh);s["HighestTrophies"]=10000;Save(fresh,s);long revision=(long)s["Revision"];cash=fresh.ClientFlexData["Resource"]["Cash"].asInt;var answers=new JObject[8];var threads=new System.Threading.Thread[8];for(int k=0;k<8;k++){int local=k;threads[k]=new System.Threading.Thread(()=>{answers[local]=Act(c,fresh,"BuyChest",Params("Offer","ShopRoyal"),"parallel",revision);});threads[k].Start();}foreach(var thread in threads)thread.Join();Check(answers.All(a=>(string)a["Status"]=="Success")&&fresh.ClientFlexData["Resource"]["Cash"].asInt==cash-100,"concurrent purchase");
+ Error(Act(c,fresh,"BuyChest",Params("Offer","ShopGiant"),"parallel",revision),"RequestIdConflict");
+ // Absolute leaderboard targets can be replayed without adding the same delta twice.
+ fresh=User();Read(c,fresh);c.SettleFinishedMatch(fresh,"lb","Table_1_v2",true,2);s=State(fresh);string period=((JObject)s["LeaderboardDeltas"]).Properties().First(p=>p.Name.StartsWith("daily_")).Name;Check(c.LeaderboardTarget(fresh,period,100)==150&&c.LeaderboardTarget(fresh,period,150)==150,"leaderboard absolute replay");c.MarkLeaderboardSynced(fresh,period,150);Check(State(fresh)["LeaderboardOutbox"][period]==null,"leaderboard ack");
+ // A persisted, trusted session ticket is recovered on the next state request.
+ fresh=User();Read(c,fresh);fresh.ServerFlexData["Gacha"]["PendingMatchesJson"].asString=new JObject{{"pending",new JObject{{"SessionId","pending"},{"Mode","Table_1_v2"},{"Winner",true},{"Points",2}}}}.ToString();Read(c,fresh);Check((int)State(fresh)["CycleIndex"]==1&&fresh.ServerFlexData["Gacha"]["PendingMatchesJson"].asString=="{}","trusted ticket recovery");
+ Console.WriteLine("PASS "+count+" runtime behavioral checks");
+ }
+}
