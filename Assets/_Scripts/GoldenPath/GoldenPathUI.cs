@@ -119,6 +119,7 @@ public class GoldenPathUI : MonoBehaviour
         {
             GoldenPathManager.Instance.OnDataUpdated += RefreshUI;
             RefreshUI();
+            GoldenPathManager.Instance.Refresh();
         }
 
         if (timerCoroutine != null) StopCoroutine(timerCoroutine);
