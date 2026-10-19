@@ -1,0 +1,17 @@
+public class EntityCode
+{
+private static object GachaGate(User user) { return string.Intern("Hokm.Economy.Gate."+((user.Id.GetHashCode() & 0x7fffffff)%128)); }
+
+    public string Example(User user)
+    {
+lock(GachaGate(user)) { var gacha = user.GetEntity("GachaInventory", "Manager"); if(gacha == null) throw new Exception("GachaUnavailable"); gacha.Invoke("RecoverForEconomy", new object[]{user});
+
+        return user.Nickname;
+    
+}
+}
+    public string Example()
+    {
+        return "TEST";
+    }
+}

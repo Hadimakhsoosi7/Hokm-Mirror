@@ -1,0 +1,2116 @@
+[
+  {
+    "name": "Common",
+    "group": "GachaRarity",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "DesignId",
+        "type": "String",
+        "data": "common"
+      },
+      {
+        "name": "Start_level",
+        "type": "Int",
+        "data": "1"
+      },
+      {
+        "name": "MaxLevel",
+        "type": "Int",
+        "data": "15"
+      },
+      {
+        "name": "Count",
+        "type": "Curve",
+        "data": "0,1,1,2,2,4,3,10,4,20,5,50,6,100,7,200,8,400,9,800,10,1000,11,2000,12,5000,13,8000,14,11000,"
+      },
+      {
+        "name": "Coin",
+        "type": "Curve",
+        "data": "0,0,1,8,2,30,3,75,4,225,5,600,6,1500,7,3000,8,6000,9,12000,10,30000,11,75000,12,150000,13,240000,14,330000,"
+      },
+      {
+        "name": "Xp",
+        "type": "Curve",
+        "data": "0,0,1,4,2,5,3,6,4,10,5,25,6,50,7,100,8,200,9,400,10,600,11,800,12,1600,13,2560,14,3520,"
+      },
+      {
+        "name": "CoinCost",
+        "type": "Int",
+        "data": "15"
+      },
+      {
+        "name": "GemCost",
+        "type": "Float",
+        "data": "0.025"
+      },
+      {
+        "name": "DonationEnabled",
+        "type": "Bool",
+        "data": "false"
+      },
+      {
+        "name": "DonateRequestCount",
+        "type": "Curve",
+        "data": ""
+      },
+      {
+        "name": "MaxUserDonate",
+        "type": "Curve",
+        "data": ""
+      },
+      {
+        "name": "DonateValue",
+        "type": "Int",
+        "data": ""
+      },
+      {
+        "name": "DonateXp",
+        "type": "Int",
+        "data": ""
+      },
+      {
+        "name": "DonateCoin",
+        "type": "Int",
+        "data": ""
+      }
+    ]
+  },
+  {
+    "name": "Rare",
+    "group": "GachaRarity",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "DesignId",
+        "type": "String",
+        "data": "rare"
+      },
+      {
+        "name": "Start_level",
+        "type": "Int",
+        "data": "3"
+      },
+      {
+        "name": "MaxLevel",
+        "type": "Int",
+        "data": "15"
+      },
+      {
+        "name": "Count",
+        "type": "Curve",
+        "data": "0,0,1,0,2,1,3,2,4,4,5,10,6,20,7,50,8,100,9,200,10,400,11,800,12,1000,13,2000,14,5000,"
+      },
+      {
+        "name": "Coin",
+        "type": "Curve",
+        "data": "0,0,1,0,2,0,3,75,4,225,5,600,6,1500,7,3000,8,6000,9,12000,10,30000,11,75000,12,150000,13,240000,14,330000,"
+      },
+      {
+        "name": "Xp",
+        "type": "Curve",
+        "data": "0,0,1,0,2,0,3,6,4,10,5,25,6,50,7,100,8,200,9,400,10,600,11,800,12,1600,13,2560,14,3520,"
+      },
+      {
+        "name": "CoinCost",
+        "type": "Int",
+        "data": "150"
+      },
+      {
+        "name": "GemCost",
+        "type": "Float",
+        "data": "0.25"
+      },
+      {
+        "name": "DonationEnabled",
+        "type": "Bool",
+        "data": "false"
+      },
+      {
+        "name": "DonateRequestCount",
+        "type": "Curve",
+        "data": ""
+      },
+      {
+        "name": "MaxUserDonate",
+        "type": "Curve",
+        "data": ""
+      },
+      {
+        "name": "DonateValue",
+        "type": "Int",
+        "data": ""
+      },
+      {
+        "name": "DonateXp",
+        "type": "Int",
+        "data": ""
+      },
+      {
+        "name": "DonateCoin",
+        "type": "Int",
+        "data": ""
+      }
+    ]
+  },
+  {
+    "name": "Epic",
+    "group": "GachaRarity",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "DesignId",
+        "type": "String",
+        "data": "epic"
+      },
+      {
+        "name": "Start_level",
+        "type": "Int",
+        "data": "6"
+      },
+      {
+        "name": "MaxLevel",
+        "type": "Int",
+        "data": "15"
+      },
+      {
+        "name": "Count",
+        "type": "Curve",
+        "data": "0,0,1,0,2,0,3,0,4,0,5,1,6,2,7,4,8,10,9,20,10,50,11,100,12,200,13,400,14,800,"
+      },
+      {
+        "name": "Coin",
+        "type": "Curve",
+        "data": "0,0,1,0,2,0,3,0,4,0,5,0,6,600,7,3000,8,6000,9,12000,10,30000,11,75000,12,150000,13,240000,14,330000,"
+      },
+      {
+        "name": "Xp",
+        "type": "Curve",
+        "data": "0,0,1,0,2,0,3,0,4,0,5,0,6,25,7,100,8,200,9,400,10,600,11,800,12,1600,13,2560,14,3520,"
+      },
+      {
+        "name": "CoinCost",
+        "type": "Int",
+        "data": "1500"
+      },
+      {
+        "name": "GemCost",
+        "type": "Float",
+        "data": "2.5"
+      },
+      {
+        "name": "DonationEnabled",
+        "type": "Bool",
+        "data": "false"
+      },
+      {
+        "name": "DonateRequestCount",
+        "type": "Curve",
+        "data": ""
+      },
+      {
+        "name": "MaxUserDonate",
+        "type": "Curve",
+        "data": ""
+      },
+      {
+        "name": "DonateValue",
+        "type": "Int",
+        "data": ""
+      },
+      {
+        "name": "DonateXp",
+        "type": "Int",
+        "data": ""
+      },
+      {
+        "name": "DonateCoin",
+        "type": "Int",
+        "data": ""
+      }
+    ]
+  },
+  {
+    "name": "Legendary",
+    "group": "GachaRarity",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "DesignId",
+        "type": "String",
+        "data": "legendary"
+      },
+      {
+        "name": "Start_level",
+        "type": "Int",
+        "data": "9"
+      },
+      {
+        "name": "MaxLevel",
+        "type": "Int",
+        "data": "15"
+      },
+      {
+        "name": "Count",
+        "type": "Curve",
+        "data": "0,0,1,0,2,0,3,0,4,0,5,0,6,0,7,0,8,1,9,2,10,4,11,10,12,20,13,50,14,100,"
+      },
+      {
+        "name": "Coin",
+        "type": "Curve",
+        "data": "0,0,1,0,2,0,3,0,4,0,5,0,6,0,7,0,8,0,9,7500,10,30000,11,75000,12,150000,13,240000,14,330000,"
+      },
+      {
+        "name": "Xp",
+        "type": "Curve",
+        "data": "0,0,1,0,2,0,3,0,4,0,5,0,6,0,7,0,8,0,9,250,10,600,11,800,12,1600,13,2560,14,3520,"
+      },
+      {
+        "name": "CoinCost",
+        "type": "Int",
+        "data": "60000"
+      },
+      {
+        "name": "GemCost",
+        "type": "Float",
+        "data": "100"
+      },
+      {
+        "name": "DonationEnabled",
+        "type": "Bool",
+        "data": "false"
+      },
+      {
+        "name": "DonateRequestCount",
+        "type": "Curve",
+        "data": ""
+      },
+      {
+        "name": "MaxUserDonate",
+        "type": "Curve",
+        "data": ""
+      },
+      {
+        "name": "DonateValue",
+        "type": "Int",
+        "data": ""
+      },
+      {
+        "name": "DonateXp",
+        "type": "Int",
+        "data": ""
+      },
+      {
+        "name": "DonateCoin",
+        "type": "Int",
+        "data": ""
+      }
+    ]
+  },
+  {
+    "name": "Room",
+    "group": "GachaItem",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"اتاق\"}"
+      },
+      {
+        "name": "ItemId",
+        "type": "Int",
+        "data": "2"
+      },
+      {
+        "name": "Type",
+        "type": "Entity",
+        "data": "GachaRarity>Common"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "MaxLevel",
+        "type": "Int",
+        "data": "15"
+      },
+      {
+        "name": "InitialOwned",
+        "type": "Bool",
+        "data": "true"
+      }
+    ]
+  },
+  {
+    "name": "Table",
+    "group": "GachaItem",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"میز\"}"
+      },
+      {
+        "name": "ItemId",
+        "type": "Int",
+        "data": "1"
+      },
+      {
+        "name": "Type",
+        "type": "Entity",
+        "data": "GachaRarity>Common"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "MaxLevel",
+        "type": "Int",
+        "data": "15"
+      },
+      {
+        "name": "InitialOwned",
+        "type": "Bool",
+        "data": "true"
+      }
+    ]
+  },
+  {
+    "name": "Carpet",
+    "group": "GachaItem",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"فرش\"}"
+      },
+      {
+        "name": "ItemId",
+        "type": "Int",
+        "data": "3"
+      },
+      {
+        "name": "Type",
+        "type": "Entity",
+        "data": "GachaRarity>Common"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "MaxLevel",
+        "type": "Int",
+        "data": "15"
+      },
+      {
+        "name": "InitialOwned",
+        "type": "Bool",
+        "data": "true"
+      }
+    ]
+  },
+  {
+    "name": "Vase",
+    "group": "GachaItem",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"گلدان\"}"
+      },
+      {
+        "name": "ItemId",
+        "type": "Int",
+        "data": "4"
+      },
+      {
+        "name": "Type",
+        "type": "Entity",
+        "data": "GachaRarity>Common"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "1000"
+      },
+      {
+        "name": "MaxLevel",
+        "type": "Int",
+        "data": "15"
+      },
+      {
+        "name": "InitialOwned",
+        "type": "Bool",
+        "data": "false"
+      }
+    ]
+  },
+  {
+    "name": "Santur",
+    "group": "GachaItem",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"سنتور\"}"
+      },
+      {
+        "name": "ItemId",
+        "type": "Int",
+        "data": "9"
+      },
+      {
+        "name": "Type",
+        "type": "Entity",
+        "data": "GachaRarity>Rare"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "5000"
+      },
+      {
+        "name": "MaxLevel",
+        "type": "Int",
+        "data": "15"
+      },
+      {
+        "name": "InitialOwned",
+        "type": "Bool",
+        "data": "false"
+      }
+    ]
+  },
+  {
+    "name": "Lion",
+    "group": "GachaItem",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"مجسمه شیر\"}"
+      },
+      {
+        "name": "ItemId",
+        "type": "Int",
+        "data": "8"
+      },
+      {
+        "name": "Type",
+        "type": "Entity",
+        "data": "GachaRarity>Epic"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "7000"
+      },
+      {
+        "name": "MaxLevel",
+        "type": "Int",
+        "data": "15"
+      },
+      {
+        "name": "InitialOwned",
+        "type": "Bool",
+        "data": "false"
+      }
+    ]
+  },
+  {
+    "name": "Simorgh",
+    "group": "GachaItem",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"مجسمه سیمرغ\"}"
+      },
+      {
+        "name": "ItemId",
+        "type": "Int",
+        "data": "10"
+      },
+      {
+        "name": "Type",
+        "type": "Entity",
+        "data": "GachaRarity>Legendary"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "10000"
+      },
+      {
+        "name": "MaxLevel",
+        "type": "Int",
+        "data": "15"
+      },
+      {
+        "name": "InitialOwned",
+        "type": "Bool",
+        "data": "false"
+      }
+    ]
+  },
+  {
+    "name": "DecorativeChest",
+    "group": "GachaItem",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"صندوقچه\"}"
+      },
+      {
+        "name": "ItemId",
+        "type": "Int",
+        "data": "7"
+      },
+      {
+        "name": "Type",
+        "type": "Entity",
+        "data": "GachaRarity>Rare"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "4000"
+      },
+      {
+        "name": "MaxLevel",
+        "type": "Int",
+        "data": "15"
+      },
+      {
+        "name": "InitialOwned",
+        "type": "Bool",
+        "data": "false"
+      }
+    ]
+  },
+  {
+    "name": "Lamp",
+    "group": "GachaItem",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"چراغ\"}"
+      },
+      {
+        "name": "ItemId",
+        "type": "Int",
+        "data": "5"
+      },
+      {
+        "name": "Type",
+        "type": "Entity",
+        "data": "GachaRarity>Common"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "2000"
+      },
+      {
+        "name": "MaxLevel",
+        "type": "Int",
+        "data": "15"
+      },
+      {
+        "name": "InitialOwned",
+        "type": "Bool",
+        "data": "false"
+      }
+    ]
+  },
+  {
+    "name": "Sofa",
+    "group": "GachaItem",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"مبل\"}"
+      },
+      {
+        "name": "ItemId",
+        "type": "Int",
+        "data": "6"
+      },
+      {
+        "name": "Type",
+        "type": "Entity",
+        "data": "GachaRarity>Rare"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "3000"
+      },
+      {
+        "name": "MaxLevel",
+        "type": "Int",
+        "data": "15"
+      },
+      {
+        "name": "InitialOwned",
+        "type": "Bool",
+        "data": "false"
+      }
+    ]
+  },
+  {
+    "name": "Wooden",
+    "group": "GachaChest",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"صندوق چوبی\"}"
+      },
+      {
+        "name": "DesignId",
+        "type": "String",
+        "data": "silver"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "UnlockMinutes",
+        "type": "Int",
+        "data": "180"
+      },
+      {
+        "name": "UsesSlot",
+        "type": "Bool",
+        "data": "true"
+      },
+      {
+        "name": "PureLegendary",
+        "type": "Bool",
+        "data": "false"
+      },
+      {
+        "name": "totalCards",
+        "type": "Curve",
+        "data": "0,4,1000,6,2000,7,3000,9,4000,10,5000,12,6000,13,7000,15,8000,16,9000,18,10000,19,"
+      },
+      {
+        "name": "minCoin",
+        "type": "Curve",
+        "data": "0,21,1000,29,2000,37,3000,44,4000,52,5000,60,6000,68,7000,76,8000,83,9000,91,10000,99,"
+      },
+      {
+        "name": "maxCoin",
+        "type": "Curve",
+        "data": "0,24,1000,33,2000,42,3000,51,4000,60,5000,69,6000,78,7000,87,8000,96,9000,105,10000,114,"
+      },
+      {
+        "name": "GuaranteedRareCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,1,6000,1,7000,1,8000,1,9000,1,10000,1,"
+      },
+      {
+        "name": "GuaranteedEpicCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,0,8000,0,9000,0,10000,0,"
+      },
+      {
+        "name": "GuaranteedLegendaryCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,0,8000,0,9000,0,10000,0,"
+      },
+      {
+        "name": "newCharacters",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,0,8000,0,9000,0,10000,0,"
+      },
+      {
+        "name": "minDiffCards",
+        "type": "Curve",
+        "data": "0,1,1000,1,2000,1,3000,1,4000,1,5000,1,6000,1,7000,1,8000,1,9000,1,10000,1,"
+      },
+      {
+        "name": "maxDiffCards",
+        "type": "Curve",
+        "data": "0,5,1000,5,2000,5,3000,5,4000,5,5000,5,6000,5,7000,5,8000,5,9000,5,10000,5,"
+      },
+      {
+        "name": "rareFactor",
+        "type": "Float",
+        "data": "12"
+      },
+      {
+        "name": "epicFactor",
+        "type": "Float",
+        "data": "500"
+      },
+      {
+        "name": "legendaryFactor",
+        "type": "Float",
+        "data": "10000"
+      }
+    ]
+  },
+  {
+    "name": "Silver",
+    "group": "GachaChest",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"صندوق نقره‌ای\"}"
+      },
+      {
+        "name": "DesignId",
+        "type": "String",
+        "data": "gold"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "UnlockMinutes",
+        "type": "Int",
+        "data": "480"
+      },
+      {
+        "name": "UsesSlot",
+        "type": "Bool",
+        "data": "true"
+      },
+      {
+        "name": "PureLegendary",
+        "type": "Bool",
+        "data": "false"
+      },
+      {
+        "name": "totalCards",
+        "type": "Curve",
+        "data": "0,8,1000,11,2000,14,3000,17,4000,20,5000,23,6000,26,7000,29,8000,32,9000,35,10000,38,"
+      },
+      {
+        "name": "minCoin",
+        "type": "Curve",
+        "data": "0,84,1000,116,2000,147,3000,179,4000,210,5000,242,6000,273,7000,305,8000,336,9000,368,10000,399,"
+      },
+      {
+        "name": "maxCoin",
+        "type": "Curve",
+        "data": "0,96,1000,132,2000,168,3000,204,4000,240,5000,276,6000,312,7000,348,8000,384,9000,420,10000,456,"
+      },
+      {
+        "name": "GuaranteedRareCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,1,4000,2,5000,2,6000,2,7000,2,8000,3,9000,3,10000,3,"
+      },
+      {
+        "name": "GuaranteedEpicCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,0,8000,0,9000,0,10000,0,"
+      },
+      {
+        "name": "GuaranteedLegendaryCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,0,8000,0,9000,0,10000,0,"
+      },
+      {
+        "name": "newCharacters",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,0,8000,0,9000,0,10000,0,"
+      },
+      {
+        "name": "minDiffCards",
+        "type": "Curve",
+        "data": "0,1,1000,1,2000,1,3000,1,4000,1,5000,1,6000,1,7000,1,8000,1,9000,1,10000,1,"
+      },
+      {
+        "name": "maxDiffCards",
+        "type": "Curve",
+        "data": "0,5,1000,5,2000,5,3000,5,4000,5,5000,5,6000,5,7000,5,8000,5,9000,5,10000,5,"
+      },
+      {
+        "name": "rareFactor",
+        "type": "Float",
+        "data": "10"
+      },
+      {
+        "name": "epicFactor",
+        "type": "Float",
+        "data": "285"
+      },
+      {
+        "name": "legendaryFactor",
+        "type": "Float",
+        "data": "5700"
+      }
+    ]
+  },
+  {
+    "name": "Golden",
+    "group": "GachaChest",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"صندوق طلایی\"}"
+      },
+      {
+        "name": "DesignId",
+        "type": "String",
+        "data": "giant"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "UnlockMinutes",
+        "type": "Int",
+        "data": "720"
+      },
+      {
+        "name": "UsesSlot",
+        "type": "Bool",
+        "data": "true"
+      },
+      {
+        "name": "PureLegendary",
+        "type": "Bool",
+        "data": "false"
+      },
+      {
+        "name": "totalCards",
+        "type": "Curve",
+        "data": "0,20,1000,27,2000,35,3000,42,4000,50,5000,57,6000,64,7000,72,8000,79,9000,87,10000,94,"
+      },
+      {
+        "name": "minCoin",
+        "type": "Curve",
+        "data": "0,240,1000,329,2000,418,3000,506,4000,595,5000,684,6000,773,7000,862,8000,950,9000,1039,10000,1128,"
+      },
+      {
+        "name": "maxCoin",
+        "type": "Curve",
+        "data": "0,240,1000,329,2000,418,3000,506,4000,595,5000,684,6000,773,7000,862,8000,950,9000,1039,10000,1128,"
+      },
+      {
+        "name": "GuaranteedRareCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,4,4000,5,5000,5,6000,6,7000,7,8000,7,9000,8,10000,9,"
+      },
+      {
+        "name": "GuaranteedEpicCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,0,8000,0,9000,0,10000,0,"
+      },
+      {
+        "name": "GuaranteedLegendaryCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,0,8000,0,9000,0,10000,0,"
+      },
+      {
+        "name": "newCharacters",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,0,8000,0,9000,0,10000,0,"
+      },
+      {
+        "name": "minDiffCards",
+        "type": "Curve",
+        "data": "0,1,1000,1,2000,1,3000,1,4000,1,5000,1,6000,1,7000,1,8000,1,9000,1,10000,1,"
+      },
+      {
+        "name": "maxDiffCards",
+        "type": "Curve",
+        "data": "0,5,1000,5,2000,5,3000,5,4000,5,5000,5,6000,5,7000,5,8000,5,9000,5,10000,5,"
+      },
+      {
+        "name": "rareFactor",
+        "type": "Float",
+        "data": "10"
+      },
+      {
+        "name": "epicFactor",
+        "type": "Float",
+        "data": "500"
+      },
+      {
+        "name": "legendaryFactor",
+        "type": "Float",
+        "data": "10000"
+      }
+    ]
+  },
+  {
+    "name": "Magical",
+    "group": "GachaChest",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"صندوق جادویی\"}"
+      },
+      {
+        "name": "DesignId",
+        "type": "String",
+        "data": "magical"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "UnlockMinutes",
+        "type": "Int",
+        "data": "720"
+      },
+      {
+        "name": "UsesSlot",
+        "type": "Bool",
+        "data": "true"
+      },
+      {
+        "name": "PureLegendary",
+        "type": "Bool",
+        "data": "false"
+      },
+      {
+        "name": "totalCards",
+        "type": "Curve",
+        "data": "0,70,1000,96,2000,122,3000,148,4000,174,5000,200,6000,225,7000,251,8000,277,9000,303,10000,329,"
+      },
+      {
+        "name": "minCoin",
+        "type": "Curve",
+        "data": "0,472,1000,647,2000,822,3000,996,4000,1171,5000,1346,6000,1521,7000,1696,8000,1870,9000,2045,10000,2220,"
+      },
+      {
+        "name": "maxCoin",
+        "type": "Curve",
+        "data": "0,472,1000,647,2000,822,3000,996,4000,1171,5000,1346,6000,1521,7000,1696,8000,1870,9000,2045,10000,2220,"
+      },
+      {
+        "name": "GuaranteedRareCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,29,4000,34,5000,40,6000,45,7000,50,8000,55,9000,60,10000,65,"
+      },
+      {
+        "name": "GuaranteedEpicCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,8,8000,9,9000,10,10000,10,"
+      },
+      {
+        "name": "GuaranteedLegendaryCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,0,8000,0,9000,0,10000,0,"
+      },
+      {
+        "name": "newCharacters",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,0,8000,0,9000,0,10000,0,"
+      },
+      {
+        "name": "minDiffCards",
+        "type": "Curve",
+        "data": "0,1,1000,1,2000,1,3000,1,4000,1,5000,1,6000,1,7000,1,8000,1,9000,1,10000,1,"
+      },
+      {
+        "name": "maxDiffCards",
+        "type": "Curve",
+        "data": "0,5,1000,5,2000,5,3000,5,4000,5,5000,5,6000,5,7000,5,8000,5,9000,5,10000,5,"
+      },
+      {
+        "name": "rareFactor",
+        "type": "Float",
+        "data": "5"
+      },
+      {
+        "name": "epicFactor",
+        "type": "Float",
+        "data": "30"
+      },
+      {
+        "name": "legendaryFactor",
+        "type": "Float",
+        "data": "600"
+      }
+    ]
+  },
+  {
+    "name": "ShopGiant",
+    "group": "GachaChest",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"صندوق غول‌آسا\"}"
+      },
+      {
+        "name": "DesignId",
+        "type": "String",
+        "data": "shop_giant"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "3000"
+      },
+      {
+        "name": "UnlockMinutes",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "UsesSlot",
+        "type": "Bool",
+        "data": "false"
+      },
+      {
+        "name": "PureLegendary",
+        "type": "Bool",
+        "data": "false"
+      },
+      {
+        "name": "totalCards",
+        "type": "Curve",
+        "data": "0,81,1000,86,2000,91,3000,95,4000,100,5000,105,6000,110,7000,115,8000,119,9000,124,10000,129,"
+      },
+      {
+        "name": "minCoin",
+        "type": "Curve",
+        "data": "0,615,1000,651,2000,687,3000,723,4000,759,5000,795,6000,831,7000,867,8000,903,9000,939,10000,975,"
+      },
+      {
+        "name": "maxCoin",
+        "type": "Curve",
+        "data": "0,615,1000,651,2000,687,3000,723,4000,759,5000,795,6000,831,7000,867,8000,903,9000,939,10000,975,"
+      },
+      {
+        "name": "GuaranteedRareCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,9,4000,10,5000,10,6000,11,7000,11,8000,11,9000,12,10000,12,"
+      },
+      {
+        "name": "GuaranteedEpicCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,0,8000,0,9000,0,10000,0,"
+      },
+      {
+        "name": "GuaranteedLegendaryCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,0,8000,0,9000,0,10000,0,"
+      },
+      {
+        "name": "newCharacters",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,0,8000,0,9000,0,10000,0,"
+      },
+      {
+        "name": "minDiffCards",
+        "type": "Curve",
+        "data": "0,1,1000,1,2000,1,3000,1,4000,1,5000,1,6000,1,7000,1,8000,1,9000,1,10000,1,"
+      },
+      {
+        "name": "maxDiffCards",
+        "type": "Curve",
+        "data": "0,5,1000,5,2000,5,3000,5,4000,5,5000,5,6000,5,7000,5,8000,5,9000,5,10000,5,"
+      },
+      {
+        "name": "rareFactor",
+        "type": "Float",
+        "data": "10"
+      },
+      {
+        "name": "epicFactor",
+        "type": "Float",
+        "data": "500"
+      },
+      {
+        "name": "legendaryFactor",
+        "type": "Float",
+        "data": "10000"
+      }
+    ]
+  },
+  {
+    "name": "ShopGiant",
+    "group": "GachaShop",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"صندوق غول‌آسا\"}"
+      },
+      {
+        "name": "Chest",
+        "type": "Entity",
+        "data": "GachaChest>ShopGiant"
+      },
+      {
+        "name": "GemCost",
+        "type": "Int",
+        "data": "15"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "3000"
+      }
+    ]
+  },
+  {
+    "name": "ShopLegendary",
+    "group": "GachaChest",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"صندوق افسانه‌ای\"}"
+      },
+      {
+        "name": "DesignId",
+        "type": "String",
+        "data": "shop_legendary"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "10000"
+      },
+      {
+        "name": "UnlockMinutes",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "UsesSlot",
+        "type": "Bool",
+        "data": "false"
+      },
+      {
+        "name": "PureLegendary",
+        "type": "Bool",
+        "data": "false"
+      },
+      {
+        "name": "totalCards",
+        "type": "Curve",
+        "data": "0,162,1000,172,2000,181,3000,191,4000,200,5000,210,6000,220,7000,229,8000,239,9000,248,10000,258,"
+      },
+      {
+        "name": "minCoin",
+        "type": "Curve",
+        "data": "0,1650,1000,1755,2000,1860,3000,1965,4000,2070,5000,2175,6000,2280,7000,2385,8000,2490,9000,2595,10000,2700,"
+      },
+      {
+        "name": "maxCoin",
+        "type": "Curve",
+        "data": "0,1650,1000,1755,2000,1860,3000,1965,4000,2070,5000,2175,6000,2280,7000,2385,8000,2490,9000,2595,10000,2700,"
+      },
+      {
+        "name": "GuaranteedRareCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,38,4000,40,5000,42,6000,44,7000,45,8000,47,9000,49,10000,51,"
+      },
+      {
+        "name": "GuaranteedEpicCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,7,8000,7,9000,8,10000,8,"
+      },
+      {
+        "name": "GuaranteedLegendaryCards",
+        "type": "Curve",
+        "data": "0,1,1000,1,2000,1,3000,1,4000,1,5000,1,6000,1,7000,1,8000,1,9000,1,10000,1,"
+      },
+      {
+        "name": "newCharacters",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,0,8000,0,9000,0,10000,0,"
+      },
+      {
+        "name": "minDiffCards",
+        "type": "Curve",
+        "data": "0,1,1000,1,2000,1,3000,1,4000,1,5000,1,6000,1,7000,1,8000,1,9000,1,10000,1,"
+      },
+      {
+        "name": "maxDiffCards",
+        "type": "Curve",
+        "data": "0,5,1000,5,2000,5,3000,5,4000,5,5000,5,6000,5,7000,5,8000,5,9000,5,10000,5,"
+      },
+      {
+        "name": "rareFactor",
+        "type": "Float",
+        "data": "5"
+      },
+      {
+        "name": "epicFactor",
+        "type": "Float",
+        "data": "30"
+      },
+      {
+        "name": "legendaryFactor",
+        "type": "Float",
+        "data": "600"
+      }
+    ]
+  },
+  {
+    "name": "ShopLegendary",
+    "group": "GachaShop",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"صندوق افسانه‌ای\"}"
+      },
+      {
+        "name": "Chest",
+        "type": "Entity",
+        "data": "GachaChest>ShopLegendary"
+      },
+      {
+        "name": "GemCost",
+        "type": "Int",
+        "data": "40"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "10000"
+      }
+    ]
+  },
+  {
+    "name": "ShopRoyal",
+    "group": "GachaChest",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"صندوق شاهانه\"}"
+      },
+      {
+        "name": "DesignId",
+        "type": "String",
+        "data": "shop_royal"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "10000"
+      },
+      {
+        "name": "UnlockMinutes",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "UsesSlot",
+        "type": "Bool",
+        "data": "false"
+      },
+      {
+        "name": "PureLegendary",
+        "type": "Bool",
+        "data": "false"
+      },
+      {
+        "name": "totalCards",
+        "type": "Curve",
+        "data": "0,240,1000,252,2000,264,3000,276,4000,288,5000,300,6000,312,7000,324,8000,336,9000,348,10000,360,"
+      },
+      {
+        "name": "minCoin",
+        "type": "Curve",
+        "data": "0,4350,1000,4560,2000,4770,3000,4980,4000,5190,5000,5400,6000,5610,7000,5820,8000,6030,9000,6240,10000,6450,"
+      },
+      {
+        "name": "maxCoin",
+        "type": "Curve",
+        "data": "0,4350,1000,4560,2000,4770,3000,4980,4000,5190,5000,5400,6000,5610,7000,5820,8000,6030,9000,6240,10000,6450,"
+      },
+      {
+        "name": "GuaranteedRareCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,55,4000,57,5000,60,6000,62,7000,64,8000,67,9000,69,10000,72,"
+      },
+      {
+        "name": "GuaranteedEpicCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,10,8000,11,9000,11,10000,12,"
+      },
+      {
+        "name": "GuaranteedLegendaryCards",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,0,8000,0,9000,0,10000,0,"
+      },
+      {
+        "name": "newCharacters",
+        "type": "Curve",
+        "data": "0,0,1000,0,2000,0,3000,0,4000,0,5000,0,6000,0,7000,0,8000,0,9000,0,10000,0,"
+      },
+      {
+        "name": "minDiffCards",
+        "type": "Curve",
+        "data": "0,1,1000,1,2000,1,3000,1,4000,1,5000,1,6000,1,7000,1,8000,1,9000,1,10000,1,"
+      },
+      {
+        "name": "maxDiffCards",
+        "type": "Curve",
+        "data": "0,5,1000,5,2000,5,3000,5,4000,5,5000,5,6000,5,7000,5,8000,5,9000,5,10000,5,"
+      },
+      {
+        "name": "rareFactor",
+        "type": "Float",
+        "data": "5"
+      },
+      {
+        "name": "epicFactor",
+        "type": "Float",
+        "data": "30"
+      },
+      {
+        "name": "legendaryFactor",
+        "type": "Float",
+        "data": "600"
+      }
+    ]
+  },
+  {
+    "name": "ShopRoyal",
+    "group": "GachaShop",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Title",
+        "type": "LString",
+        "data": "{\"Fa\":\"صندوق شاهانه\"}"
+      },
+      {
+        "name": "Chest",
+        "type": "Entity",
+        "data": "GachaChest>ShopRoyal"
+      },
+      {
+        "name": "GemCost",
+        "type": "Int",
+        "data": "100"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "10000"
+      }
+    ]
+  },
+  {
+    "name": "Main",
+    "group": "GachaCycle",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "CycleCount",
+        "type": "Int",
+        "data": "240"
+      },
+      {
+        "name": "IndexBase",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "Sequence",
+        "type": "ArrayEntity",
+        "data": "GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Magical,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Golden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Magical,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Magical,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Golden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Golden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Magical,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Golden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Wooden,GachaChest>Silver"
+      },
+      {
+        "name": "Count_Wooden",
+        "type": "Int",
+        "data": "180"
+      },
+      {
+        "name": "Count_Silver",
+        "type": "Int",
+        "data": "52"
+      },
+      {
+        "name": "Count_Golden",
+        "type": "Int",
+        "data": "4"
+      },
+      {
+        "name": "Count_Magical",
+        "type": "Int",
+        "data": "4"
+      }
+    ]
+  },
+  {
+    "name": "T00000",
+    "group": "GachaRoad",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Trophies",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "UnlockItems",
+        "type": "ArrayEntity",
+        "data": "GachaItem>Room,GachaItem>Table,GachaItem>Carpet"
+      },
+      {
+        "name": "FirstCardPerItem",
+        "type": "Int",
+        "data": "1"
+      },
+      {
+        "name": "Coin",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "IsTrophyFloor",
+        "type": "Bool",
+        "data": "true"
+      },
+      {
+        "name": "ClaimOnce",
+        "type": "Bool",
+        "data": "true"
+      }
+    ]
+  },
+  {
+    "name": "T01000",
+    "group": "GachaRoad",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Trophies",
+        "type": "Int",
+        "data": "1000"
+      },
+      {
+        "name": "UnlockItems",
+        "type": "ArrayEntity",
+        "data": "GachaItem>Vase"
+      },
+      {
+        "name": "FirstCardPerItem",
+        "type": "Int",
+        "data": "1"
+      },
+      {
+        "name": "Coin",
+        "type": "Int",
+        "data": "200"
+      },
+      {
+        "name": "IsTrophyFloor",
+        "type": "Bool",
+        "data": "true"
+      },
+      {
+        "name": "ClaimOnce",
+        "type": "Bool",
+        "data": "true"
+      }
+    ]
+  },
+  {
+    "name": "T02000",
+    "group": "GachaRoad",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Trophies",
+        "type": "Int",
+        "data": "2000"
+      },
+      {
+        "name": "UnlockItems",
+        "type": "ArrayEntity",
+        "data": "GachaItem>Lamp"
+      },
+      {
+        "name": "FirstCardPerItem",
+        "type": "Int",
+        "data": "1"
+      },
+      {
+        "name": "Coin",
+        "type": "Int",
+        "data": "300"
+      },
+      {
+        "name": "IsTrophyFloor",
+        "type": "Bool",
+        "data": "true"
+      },
+      {
+        "name": "ClaimOnce",
+        "type": "Bool",
+        "data": "true"
+      }
+    ]
+  },
+  {
+    "name": "T03000",
+    "group": "GachaRoad",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Trophies",
+        "type": "Int",
+        "data": "3000"
+      },
+      {
+        "name": "UnlockItems",
+        "type": "ArrayEntity",
+        "data": "GachaItem>Sofa"
+      },
+      {
+        "name": "FirstCardPerItem",
+        "type": "Int",
+        "data": "1"
+      },
+      {
+        "name": "Coin",
+        "type": "Int",
+        "data": "500"
+      },
+      {
+        "name": "IsTrophyFloor",
+        "type": "Bool",
+        "data": "true"
+      },
+      {
+        "name": "ClaimOnce",
+        "type": "Bool",
+        "data": "true"
+      }
+    ]
+  },
+  {
+    "name": "T04000",
+    "group": "GachaRoad",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Trophies",
+        "type": "Int",
+        "data": "4000"
+      },
+      {
+        "name": "UnlockItems",
+        "type": "ArrayEntity",
+        "data": "GachaItem>DecorativeChest"
+      },
+      {
+        "name": "FirstCardPerItem",
+        "type": "Int",
+        "data": "1"
+      },
+      {
+        "name": "Coin",
+        "type": "Int",
+        "data": "750"
+      },
+      {
+        "name": "IsTrophyFloor",
+        "type": "Bool",
+        "data": "true"
+      },
+      {
+        "name": "ClaimOnce",
+        "type": "Bool",
+        "data": "true"
+      }
+    ]
+  },
+  {
+    "name": "T05000",
+    "group": "GachaRoad",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Trophies",
+        "type": "Int",
+        "data": "5000"
+      },
+      {
+        "name": "UnlockItems",
+        "type": "ArrayEntity",
+        "data": "GachaItem>Santur"
+      },
+      {
+        "name": "FirstCardPerItem",
+        "type": "Int",
+        "data": "1"
+      },
+      {
+        "name": "Coin",
+        "type": "Int",
+        "data": "1000"
+      },
+      {
+        "name": "IsTrophyFloor",
+        "type": "Bool",
+        "data": "true"
+      },
+      {
+        "name": "ClaimOnce",
+        "type": "Bool",
+        "data": "true"
+      }
+    ]
+  },
+  {
+    "name": "T06000",
+    "group": "GachaRoad",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Trophies",
+        "type": "Int",
+        "data": "6000"
+      },
+      {
+        "name": "UnlockItems",
+        "type": "ArrayEntity",
+        "data": ""
+      },
+      {
+        "name": "FirstCardPerItem",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "Coin",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "IsTrophyFloor",
+        "type": "Bool",
+        "data": "false"
+      },
+      {
+        "name": "ClaimOnce",
+        "type": "Bool",
+        "data": "true"
+      }
+    ]
+  },
+  {
+    "name": "T07000",
+    "group": "GachaRoad",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Trophies",
+        "type": "Int",
+        "data": "7000"
+      },
+      {
+        "name": "UnlockItems",
+        "type": "ArrayEntity",
+        "data": "GachaItem>Lion"
+      },
+      {
+        "name": "FirstCardPerItem",
+        "type": "Int",
+        "data": "1"
+      },
+      {
+        "name": "Coin",
+        "type": "Int",
+        "data": "1500"
+      },
+      {
+        "name": "IsTrophyFloor",
+        "type": "Bool",
+        "data": "true"
+      },
+      {
+        "name": "ClaimOnce",
+        "type": "Bool",
+        "data": "true"
+      }
+    ]
+  },
+  {
+    "name": "T08000",
+    "group": "GachaRoad",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Trophies",
+        "type": "Int",
+        "data": "8000"
+      },
+      {
+        "name": "UnlockItems",
+        "type": "ArrayEntity",
+        "data": ""
+      },
+      {
+        "name": "FirstCardPerItem",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "Coin",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "IsTrophyFloor",
+        "type": "Bool",
+        "data": "false"
+      },
+      {
+        "name": "ClaimOnce",
+        "type": "Bool",
+        "data": "true"
+      }
+    ]
+  },
+  {
+    "name": "T09000",
+    "group": "GachaRoad",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Trophies",
+        "type": "Int",
+        "data": "9000"
+      },
+      {
+        "name": "UnlockItems",
+        "type": "ArrayEntity",
+        "data": ""
+      },
+      {
+        "name": "FirstCardPerItem",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "Coin",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "IsTrophyFloor",
+        "type": "Bool",
+        "data": "false"
+      },
+      {
+        "name": "ClaimOnce",
+        "type": "Bool",
+        "data": "true"
+      }
+    ]
+  },
+  {
+    "name": "T10000",
+    "group": "GachaRoad",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Trophies",
+        "type": "Int",
+        "data": "10000"
+      },
+      {
+        "name": "UnlockItems",
+        "type": "ArrayEntity",
+        "data": "GachaItem>Simorgh"
+      },
+      {
+        "name": "FirstCardPerItem",
+        "type": "Int",
+        "data": "1"
+      },
+      {
+        "name": "Coin",
+        "type": "Int",
+        "data": "2000"
+      },
+      {
+        "name": "IsTrophyFloor",
+        "type": "Bool",
+        "data": "true"
+      },
+      {
+        "name": "ClaimOnce",
+        "type": "Bool",
+        "data": "true"
+      }
+    ]
+  },
+  {
+    "name": "LegendaryBonus",
+    "group": "GachaMonthly",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "Item",
+        "type": "Entity",
+        "data": "GachaItem>Simorgh"
+      },
+      {
+        "name": "UnlockTrophies",
+        "type": "Int",
+        "data": "10000"
+      },
+      {
+        "name": "Copies",
+        "type": "Int",
+        "data": "2"
+      },
+      {
+        "name": "RequiredStep",
+        "type": "Int",
+        "data": "30"
+      },
+      {
+        "name": "SeasonDays",
+        "type": "Int",
+        "data": "30"
+      },
+      {
+        "name": "OncePerSeason",
+        "type": "Bool",
+        "data": "true"
+      }
+    ]
+  },
+  {
+    "name": "Main",
+    "group": "GachaConfig",
+    "Private": false,
+    "SubEntity": false,
+    "properties": [
+      {
+        "name": "SchemaVersion",
+        "type": "Int",
+        "data": "1"
+      },
+      {
+        "name": "MaxLevel",
+        "type": "Int",
+        "data": "15"
+      },
+      {
+        "name": "ChestSlots",
+        "type": "Int",
+        "data": "4"
+      },
+      {
+        "name": "TrophyMin",
+        "type": "Int",
+        "data": "0"
+      },
+      {
+        "name": "TrophyMax",
+        "type": "Int",
+        "data": "10000"
+      },
+      {
+        "name": "TrophyStep",
+        "type": "Int",
+        "data": "1000"
+      },
+      {
+        "name": "CoinsPerCash",
+        "type": "Int",
+        "data": "600"
+      },
+      {
+        "name": "SpeedupMinutesPerCash",
+        "type": "Int",
+        "data": "180"
+      },
+      {
+        "name": "FirstChestTableCards",
+        "type": "Int",
+        "data": "2"
+      },
+      {
+        "name": "Cycle",
+        "type": "Entity",
+        "data": "GachaCycle>Main"
+      },
+      {
+        "name": "MonthlyBonus",
+        "type": "Entity",
+        "data": "GachaMonthly>LegendaryBonus"
+      },
+      {
+        "name": "FirstChestInstant",
+        "type": "Bool",
+        "data": "true"
+      },
+      {
+        "name": "DonationEnabled",
+        "type": "Bool",
+        "data": "false"
+      },
+      {
+        "name": "RuntimeImplemented",
+        "type": "Bool",
+        "data": "false"
+      },
+      {
+        "name": "SourceSHA256",
+        "type": "String",
+        "data": "06f6aa991fccc777ed94870e60082ddebe88da1dcb3953b05080fcd95d0934bb"
+      },
+      {
+        "name": "RewardLookup",
+        "type": "String",
+        "data": "FloorTrophyStep"
+      },
+      {
+        "name": "UpgradeLookup",
+        "type": "String",
+        "data": "TargetDisplayLevelMinusOne"
+      },
+      {
+        "name": "CoinSampling",
+        "type": "String",
+        "data": "UniformIntegerInclusive"
+      },
+      {
+        "name": "RarityRoll",
+        "type": "String",
+        "data": "FloorMeanPlusBernoulliFraction"
+      },
+      {
+        "name": "Overflow",
+        "type": "String",
+        "data": "KeepCards"
+      },
+      {
+        "name": "RewardTrophySource",
+        "type": "String",
+        "data": "CurrentAtEarn"
+      },
+      {
+        "name": "PoolTrophySource",
+        "type": "String",
+        "data": "HighestAtEarn"
+      },
+      {
+        "name": "SnapshotPolicy",
+        "type": "String",
+        "data": "جام فعلی، بالاترین جامِ بازشده، ردیف پاداش و استخر واجد دریافت هنگام کسب صندوق تثبیت می‌شوند؛ در فروشگاه هنگام خرید. حداقل/حداکثر پاداش صندوق قدیمی با ویرایش تنظیمات یا افزایش جام عوض نمی‌شود. آیتم جدید نسبت به مالکیت هنگام بازکردن سنجیده شود؛ خروجی یک بار روی سرور ثبت شود."
+      },
+      {
+        "name": "SelectionPolicy",
+        "type": "String",
+        "data": "تعداد آیتم متفاوت به‌صورت یکنواخت از بازهٔ ممکن انتخاب می‌شود؛ سپس از زیرمجموعه‌های معتبر به‌صورت یکنواخت انتخاب می‌کنیم. هر کمیابی با کارت مثبت حداقل یک آیتم دارد؛ نسخه‌ها بین آیتم‌های منتخب همان کمیابی تقسیم می‌شوند. تضمین آیتم جدید با تعداد واجدان دریافتِ کشف‌نشده محدود می‌شود. این قواعد طراحی حکم‌اند و از تصویر سرور قابل اثبات نیستند."
+      },
+      {
+        "name": "RoadPolicy",
+        "type": "String",
+        "data": "بالاترین جام ثبت‌شده شرط پاداش و استخر است؛ هر آستانهٔ آیتم یک دروازهٔ دائمی دارد. باخت از آخرین دروازه پایین‌تر نمی‌رود. بازنشانی فصلی نداریم. هر جایزهٔ مسیر یک‌بار برای حساب؛ اولین کارت در آستانه اهدا می‌شود."
+      },
+      {
+        "name": "MonthlyPolicy",
+        "type": "String",
+        "data": "پس از آزادسازی سیمرغ در ۱۰٬۰۰۰ جام، تکمیل پلهٔ ۳۰ مسیر رایگان ماهانه دو کارت لجندری افزوده می‌دهد؛ یک بار در هر فصل ۳۰روزه. کارت آغازینِ مسیر جام جداست."
+      },
+      {
+        "name": "PremiumQueue",
+        "type": "String",
+        "data": "نیازمند تصمیم: شروع تایمر بعدی؛ دریافت خودکار جایزه جداگانه تعیین شود"
+      },
+      {
+        "name": "FirstChestAllocation",
+        "type": "String",
+        "data": "ReplaceWithinTotal: guarantee 2 Table copies within totalCards"
+      },
+      {
+        "name": "DirectCardCashPurchase",
+        "type": "String",
+        "data": "Pending: fractional prices require bundle policy"
+      }
+    ]
+  }
+]

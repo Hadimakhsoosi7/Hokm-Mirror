@@ -61409,6 +61409,7 @@ GameObject:
   - component: {fileID: 985607644}
   - component: {fileID: 985607646}
   - component: {fileID: 985607645}
+  - component: {fileID: 2140000101}
   m_Layer: 5
   m_Name: ChestSlotsBG
   m_TagString: Untagged
@@ -146154,3 +146155,36 @@ SceneRoots:
   - {fileID: 175188280}
   - {fileID: 80426055}
   - {fileID: 1406405751}
+--- !u!114 &2140000101
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 985607643}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f3f4597aab4e450f8efd3a97f6acf2e6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  slots:
+  - chest: {fileID: 308241577}
+    time: {fileID: 1332102496}
+    timerBackground: {fileID: 41412374}
+    lockedPanel: {fileID: 1783695422}
+  - chest: {fileID: 1708843596}
+    time: {fileID: 1196503860}
+    timerBackground: {fileID: 341177180}
+    lockedPanel: {fileID: 338936671}
+  - chest: {fileID: 1693532015}
+    time: {fileID: 27177029}
+    timerBackground: {fileID: 949624684}
+    lockedPanel: {fileID: 849508922}
+  - chest: {fileID: 849748393}
+    time: {fileID: 1204963060}
+    timerBackground: {fileID: 42776580}
+    lockedPanel: {fileID: 2021157008}
+  wooden: {fileID: 21300000, guid: 5f175713bf1953e4aab4df0db4370868, type: 3}
+  silver: {fileID: 21300000, guid: 67028cccaebafdf4cb515e56e64ab7c5, type: 3}
+  golden: {fileID: 21300000, guid: f284794b16e5d3140b2cb4bb2345c0c8, type: 3}
+  magical: {fileID: 21300000, guid: 5122ef76a7d2ed74ea044af33a528a18, type: 3}
