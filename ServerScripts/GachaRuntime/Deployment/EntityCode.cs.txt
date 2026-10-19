@@ -117,7 +117,7 @@ public class EntityCode
             switch(action){
                 case "StartChest":result=Start(user,s,(string)p["ChestId"]);break;
                 case "OpenChest":result=Open(user,s,after,(string)p["ChestId"],false);break;
-                case "SpeedupChest":result=Open(user,s,after,(string)p["ChestId"],true);break;
+                case "SpeedupChest":result=Open(user,s,after,(string)p["ChestId"],true,p["MaxCashCost"]==null?-1:I(p,"MaxCashCost"));break;
                 case "BuyChest":result=Buy(user,s,after,(string)p["Offer"]);break;
                 case "ClaimRoad":result=Road(user,s,after,I(p,"Trophies"));break;
                 case "ClaimMonthly":result=Monthly(user,s);break;
@@ -141,11 +141,11 @@ public class EntityCode
         foreach(var t in (JArray)s["Slots"])if(t is JObject&&(long)t["ReadyUtcTicks"]>Now())throw Fail("AnotherChestUnlocking");
         long now=Now();c["StartedUtcTicks"]=now;c["ReadyUtcTicks"]=checked(now+(long)(int)c["UnlockMinutes"]*TimeSpan.TicksPerMinute);return new JObject{{"ChestId",id},{"ReadyUtcTicks",c["ReadyUtcTicks"]}};
     }
-    private JObject Open(User u,JObject s,JObject wallet,string id,bool speed)
+    private JObject Open(User u,JObject s,JObject wallet,string id,bool speed,int maxCashCost=-1)
     {
         int index;var c=Find(s,id,out index);long ready=(long)c["ReadyUtcTicks"],now=Now();int cost=0;
-        if(ready==0)throw Fail("ChestNotStarted");if(ready>now){if(!speed)throw Fail("ChestNotReady");int unit=Config(u)["SpeedupMinutesPerCash"].AsInt;if(unit<1)throw Fail("InvalidConfig");cost=checked((int)Math.Ceiling((ready-now)/(double)TimeSpan.TicksPerMinute/unit));Delta(wallet,"Cash",-cost);}
-        var reward=Roll(u,s,c);ApplyReward(u,s,wallet,reward);((JArray)s["Slots"])[index]=JValue.CreateNull();return new JObject{{"ChestId",id},{"CashSpent",cost},{"Reward",reward}};
+        if(ready==0)throw Fail("ChestNotStarted");if(ready>now){if(!speed)throw Fail("ChestNotReady");int unit=Config(u)["SpeedupMinutesPerCash"].AsInt;if(unit<1)throw Fail("InvalidConfig");cost=checked((int)Math.Ceiling((ready-now)/(double)TimeSpan.TicksPerMinute/unit));if(maxCashCost>=0&&cost>maxCashCost)throw Fail("PriceChanged");Delta(wallet,"Cash",-cost);}
+        var reward=Roll(u,s,c);ApplyReward(u,s,wallet,reward);((JArray)s["Slots"])[index]=JValue.CreateNull();return new JObject{{"ChestId",id},{"ChestType",c["ChestType"]},{"CashSpent",cost},{"Reward",reward}};
     }
     private JObject Buy(User u,JObject s,JObject wallet,string offer)
     {
