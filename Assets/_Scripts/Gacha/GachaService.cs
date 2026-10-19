@@ -88,8 +88,12 @@ public static class GachaService
     { Mutate("StartChest", new JObject { ["ChestId"] = chestId }, success, error); }
     public static void OpenChest(string chestId, Action<JObject> success, Action<string> error)
     { Mutate("OpenChest", new JObject { ["ChestId"] = chestId }, success, error); }
-    public static void SpeedupChest(string chestId, Action<JObject> success, Action<string> error)
-    { Mutate("SpeedupChest", new JObject { ["ChestId"] = chestId }, success, error); }
+    public static void SpeedupChest(string chestId, Action<JObject> success, Action<string> error, int maxCashCost = -1)
+    {
+        var payload = new JObject { ["ChestId"] = chestId };
+        if (maxCashCost >= 0) payload["MaxCashCost"] = maxCashCost;
+        Mutate("SpeedupChest", payload, success, error);
+    }
     public static void BuyChest(string offer, Action<JObject> success, Action<string> error)
     { Mutate("BuyChest", new JObject { ["Offer"] = offer }, success, error); }
     public static void ClaimRoad(int trophies, Action<JObject> success, Action<string> error)

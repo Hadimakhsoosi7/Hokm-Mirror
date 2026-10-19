@@ -26,6 +26,24 @@ public sealed class MenuChestSlots : MonoBehaviour
     private string lastError;
     private long loggedRevision = -1;
 
+    private void Awake()
+    {
+        foreach (var view in slots)
+        {
+            var root = view.chest.transform.parent.gameObject;
+            var button = root.GetComponent<Button>() ?? root.AddComponent<Button>();
+            button.targetGraphic = root.GetComponent<Image>();
+            button.onClick = new Button.ButtonClickedEvent();
+            SlotView captured = view;
+            button.onClick.AddListener(() =>
+            {
+                int index = Array.IndexOf(slots, captured);
+                var chest = ChestAt(index);
+                if (chest != null) GetComponent<MenuChestFlow>().Show((string)chest["ChestId"], captured.chest.sprite);
+            });
+        }
+    }
+
     private void OnEnable()
     {
         GachaService.StateChanged += RenderState;
