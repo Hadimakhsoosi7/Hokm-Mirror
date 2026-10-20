@@ -64,6 +64,7 @@ public class GoldenPathUI : MonoBehaviour
     [Header("Main Buy Button Visuals")]
     [SerializeField] private Image mainBuyButtonImage; // کامپوننت Image دکمه اصلی
     [SerializeField] private TMP_Text mainBuyButtonText; // متن داخل دکمه اصلی
+    [SerializeField] private TMP_Text mainBuyButtonTextOutline; // متن اوت لاین داخل دکمه اصلی
 
     [Tooltip("تنظیمات زمانی که بازیکن هنوز اشتراک را نخریده است")]
     [SerializeField] private string textWhenNotPurchased = "خرید اشتراک طلایی";
@@ -243,9 +244,10 @@ public class GoldenPathUI : MonoBehaviour
                 mainBuyButtonImage.sprite = hasPass ? spriteWhenPurchased : spriteWhenNotPurchased;
             }
 
-            if (mainBuyButtonText != null)
+            if (mainBuyButtonText != null && mainBuyButtonTextOutline != null)
             {
                 mainBuyButtonText.text = hasPass ? textWhenPurchased : textWhenNotPurchased;
+                mainBuyButtonTextOutline.text = hasPass ? textWhenPurchased : textWhenNotPurchased;
             }
         }
         // ---------------------------------------------------------
