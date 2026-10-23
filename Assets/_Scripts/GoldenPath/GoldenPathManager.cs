@@ -15,10 +15,8 @@ public class GoldenPathManager : MonoBehaviour
 
     public event Action OnDataUpdated;
 
-    public string CurrentSeason => (string)GachaService.StateSnapshot?[CATEGORY]?["SeasonId"]
-        ?? TetraServer.ClientFlexData[CATEGORY]["SeasonId"].asStringDef("");
-    public int HandsWon => (int?)GachaService.StateSnapshot?[CATEGORY]?["HandsWon"]
-        ?? TetraServer.ClientFlexData[CATEGORY]["HandsWon"].asIntDef(0);
+    public string CurrentSeason => TetraServer.ClientFlexData[CATEGORY]["SeasonId"].asStringDef("");
+    public int HandsWon => TetraServer.ClientFlexData[CATEGORY]["HandsWon"].asIntDef(0);
     public bool IsPremium => TetraServer.ProfileFlexData[CATEGORY]["IsPremium"].asInt == 1;
 
     private string ClaimedFreeStr => TetraServer.ClientFlexData[CATEGORY]["ClaimedFree"].asStringDef(",");
@@ -33,19 +31,11 @@ public class GoldenPathManager : MonoBehaviour
 
     private bool _isProcessing;
 
-    private void OnEnable() { GachaService.StateChanged += OnGachaStateChanged; }
-    private void OnDisable() { GachaService.StateChanged -= OnGachaStateChanged; }
-    private void OnGachaStateChanged() { OnDataUpdated?.Invoke(); }
-
     public void Refresh()
     {
         if (!TetraServer.IsOnline) return;
-        // The match can settle after the first end-game refresh. Read the
-        // authoritative pass projection whenever its screen is opened as well.
-        if (GachaService.IsReady)
-            GachaService.Refresh(_ => SyncLegacyData(), error =>
-                Debug.LogWarning("[GoldenPath] Progress refresh failed: " + error));
-        else SyncLegacyData();
+        // GoldenPath remains independent of gacha availability and errors.
+        SyncLegacyData();
     }
 
     private void SyncLegacyData()
