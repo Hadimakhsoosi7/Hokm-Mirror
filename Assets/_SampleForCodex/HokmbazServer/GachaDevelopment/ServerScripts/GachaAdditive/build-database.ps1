@@ -1,6 +1,7 @@
-﻿$ErrorActionPreference='Stop'
+$ErrorActionPreference='Stop'
 $baseline=Join-Path $PSScriptRoot 'Setup.baseline.db'
-$output=Join-Path $PSScriptRoot 'Setup.db'
+$targetOutput=Join-Path $PSScriptRoot 'Setup.db'
+$output=Join-Path $PSScriptRoot 'Setup.build-staged.db'
 Add-Type -Path (Join-Path $PSScriptRoot '..\..\..\LiteDB.dll')
 function Snapshot($path) {
  $db=[LiteDB.LiteDatabase]::new("Filename=$path;ReadOnly=true");$result=@{}
@@ -44,5 +45,9 @@ foreach($name in $before.Keys){
 }
 if($added -ne 39 -or $changed.Count -ne 1){throw 'Unexpected change count'}
 if((Get-FileHash -LiteralPath $baseline).Hash -ne $hash){throw 'Baseline changed'}
+$archive=Join-Path $PSScriptRoot '..\..\Archive'
+$rollback=Join-Path $archive ('Setup.before-rebuild.'+(Get-Date -Format yyyyMMdd-HHmmss)+'.db')
+if(Test-Path -LiteralPath $targetOutput){[IO.File]::Replace($output,$targetOutput,$rollback)}else{[IO.File]::Move($output,$targetOutput)}
+$output=$targetOutput
 @{baselineSHA256=$hash;outputSHA256=(Get-FileHash -LiteralPath $output).Hash;newEntities=$added;changedExisting=$changed;allMatchConfigsUnchanged=$true;goldenPathUnchanged=$true;allOtherCollectionsUnchanged=$true;baselineUnchanged=$true}|ConvertTo-Json -Depth 6|Set-Content (Join-Path $PSScriptRoot 'database-validation.json') -Encoding UTF8
 Get-Content (Join-Path $PSScriptRoot 'database-validation.json')

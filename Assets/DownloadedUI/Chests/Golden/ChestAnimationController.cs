@@ -5,6 +5,7 @@ public class ChestAnimationController : MonoBehaviour
 {
     public event System.Action<int> RewardRevealed;
     public event System.Action SequenceFinished;
+    public event System.Action SummaryStarted;
     public bool IsPlaying => sequenceIsPlaying;
 
     public void ConfigureRewards(int count)
@@ -214,6 +215,7 @@ public class ChestAnimationController : MonoBehaviour
 
             if (!cardStarted && elapsedTime >= cardStartTime)
             {
+                SummaryStarted?.Invoke();
                 PlayAnimation(cardsAnimator, cardFinishAnimation);
                 cardStarted = true;
             }

@@ -82,7 +82,7 @@ public class EntityCode
     {
         var result=new JObject{{"Version",2},{"Revision",s["Revision"].DeepClone()},{"Items",s["Items"].DeepClone()},{"SelectedItems",s["SelectedItems"].DeepClone()},{"HighestTrophies",s["HighestTrophies"].DeepClone()},{"Wallet",Wallet(u)},{"ServerUtcTicks",Now()}};
         result["GoldenPath"]=new JObject{{"SeasonId",u.ClientFlexData["GoldenPath"]["SeasonId"].asStringDef("")},{"HandsWon",u.ClientFlexData["GoldenPath"]["HandsWon"].asIntDef(0)}};
-        var slots=new JArray();foreach(var token in (JArray)s["Slots"]){if(token.Type==JTokenType.Null){slots.Add(JValue.CreateNull());continue;}var c=(JObject)token;slots.Add(new JObject{{"ChestId",c["ChestId"]},{"ChestType",c["ChestType"]},{"EarnedUtcTicks",c["EarnedUtcTicks"]},{"UnlockMinutes",c["UnlockMinutes"]},{"StartedUtcTicks",c["StartedUtcTicks"]},{"ReadyUtcTicks",c["ReadyUtcTicks"]},{"FirstChest",c["FirstChest"]},{"RewardRow",c["RewardRow"].DeepClone()}});}
+        var slots=new JArray();foreach(var token in (JArray)s["Slots"]){if(token.Type==JTokenType.Null){slots.Add(JValue.CreateNull());continue;}var c=(JObject)token;slots.Add(new JObject{{"ChestId",c["ChestId"]},{"ChestType",c["ChestType"]},{"EarnedUtcTicks",c["EarnedUtcTicks"]},{"UnlockMinutes",c["UnlockMinutes"]},{"StartedUtcTicks",c["StartedUtcTicks"]},{"ReadyUtcTicks",c["ReadyUtcTicks"]},{"IsParallelUnlock",(bool?)c["IsParallelUnlock"]??false},{"FirstChest",c["FirstChest"]},{"RewardRow",c["RewardRow"].DeepClone()}});}
         result["Slots"]=slots;result["RoadClaims"]=s["RoadClaims"].DeepClone();result["MonthlyClaims"]=s["MonthlyClaims"].DeepClone();result["CycleIndex"]=s["CycleIndex"];result["LastMatch"]=s["LastMatch"]==null?JValue.CreateNull():s["LastMatch"].DeepClone();result["SeasonId"]=Season(DateTime.UtcNow);return result;
     }
     private void Reply(RPCResponse r,JObject value) {value["Status"]="Success";r.Echo(value);}
@@ -101,8 +101,8 @@ public class EntityCode
         lock(Gate(user))try {
             var s=Load(user);var items=new JArray();for(int id=1;id<ItemNames.Length;id++){var e=Item(user,id);var rarity=e["Type"].AsEntity;items.Add(new JObject{{"ItemId",id},{"Name",ItemNames[id]},{"Title",e["Title"].AsString},{"Rarity",rarity._Entity.name},{"UnlockTrophies",e["UnlockTrophies"].AsInt},{"MaxLevel",e["MaxLevel"].AsInt},{"StartLevel",rarity["Start_level"].AsInt}});}
             var rarities=new JArray();foreach(string name in RarityNames){var e=user.GetEntity(name,"GachaRarity");var curve=new JArray();for(int index=0;index<Config(user)["MaxLevel"].AsInt;index++)curve.Add(new JObject{{"Index",index},{"Count",Exact(e["Count"].AsCurve.Evalulate(index))},{"Coin",Exact(e["Coin"].AsCurve.Evalulate(index))},{"XP",Exact(e["Xp"].AsCurve.Evalulate(index))}});rarities.Add(new JObject{{"Name",name},{"StartLevel",e["Start_level"].AsInt},{"CoinCost",e["CoinCost"].AsInt},{"CashValuePerCard",e["GemCost"].AsFloat},{"Curve",curve}});}
-            var chests=new JArray();foreach(string name in ChestNames){var e=Chest(user,name);var rows=new JArray();int step=Config(user)["TrophyStep"].AsInt;if(step<=0)throw Fail("InvalidConfig");for(int t=0;t<=Config(user)["TrophyMax"].AsInt;t+=step){var row=new JObject{{"Trophies",t}};foreach(string key in new[]{"totalCards","minCoin","maxCoin","GuaranteedRareCards","GuaranteedEpicCards","GuaranteedLegendaryCards","newCharacters","minDiffCards","maxDiffCards"})row[key]=Exact(e[key].AsCurve.Evalulate(t));rows.Add(row);}var c=new JObject{{"Name",name},{"Title",e["Title"].AsString},{"UnlockTrophies",e["UnlockTrophies"].AsInt},{"UnlockMinutes",e["UnlockMinutes"].AsInt},{"Rows",rows},{"RareFactor",e["rareFactor"].AsFloat},{"EpicFactor",e["epicFactor"].AsFloat},{"LegendaryFactor",e["legendaryFactor"].AsFloat}};if(name.StartsWith("Shop"))c["CashCost"]=user.GetEntity(name,"GachaShop")["GemCost"].AsInt;chests.Add(c);}
-            Reply(response,new JObject{{"Items",items},{"Rarities",rarities},{"Chests",chests},{"ChestSlots",Config(user)["ChestSlots"].AsInt},{"SpeedupMinutesPerCash",Config(user)["SpeedupMinutesPerCash"].AsInt},{"TrophyStep",Config(user)["TrophyStep"].AsInt},{"TrophyMax",Config(user)["TrophyMax"].AsInt},{"PremiumQueueEnabled",false},{"DirectCardCashPurchaseEnabled",false},{"SeasonId",Season(DateTime.UtcNow)}});
+            var chests=new JArray();foreach(string name in ChestNames){var e=Chest(user,name);var rows=new JArray();int step=Config(user)["TrophyStep"].AsInt;if(step<=0)throw Fail("InvalidConfig");for(int t=0;t<=Config(user)["TrophyMax"].AsInt;t+=step){var row=new JObject{{"Trophies",t}};foreach(string key in new[]{"totalCards","minCoin","maxCoin","GuaranteedRareCards","GuaranteedEpicCards","GuaranteedLegendaryCards","newCharacters","minDiffCards","maxDiffCards"})row[key]=Exact(e[key].AsCurve.Evalulate(t));rows.Add(row);}var c=new JObject{{"Name",name},{"Title",e["Title"].AsString},{"UnlockTrophies",e["UnlockTrophies"].AsInt},{"ParallelStartCashCost",e.HasProperty("ParallelStartCashCost")?e["ParallelStartCashCost"].AsInt:0},{"UnlockMinutes",e["UnlockMinutes"].AsInt},{"Rows",rows},{"RareFactor",e["rareFactor"].AsFloat},{"EpicFactor",e["epicFactor"].AsFloat},{"LegendaryFactor",e["legendaryFactor"].AsFloat}};if(name.StartsWith("Shop"))c["CashCost"]=user.GetEntity(name,"GachaShop")["GemCost"].AsInt;chests.Add(c);}
+            Reply(response,new JObject{{"Items",items},{"Rarities",rarities},{"Chests",chests},{"ChestSlots",Config(user)["ChestSlots"].AsInt},{"SpeedupMinutesPerCash",Config(user)["SpeedupMinutesPerCash"].AsInt},{"TrophyStep",Config(user)["TrophyStep"].AsInt},{"TrophyMax",Config(user)["TrophyMax"].AsInt},{"ParallelUnlockEnabled",true},{"PremiumQueueEnabled",false},{"DirectCardCashPurchaseEnabled",false},{"SeasonId",Season(DateTime.UtcNow)}});
         }catch(Exception e){Error(response,e);}
     }
     [RPC] public void UpgradeItem(RPCResponse response,User user,int itemId,int expectedLevel)
@@ -126,6 +126,8 @@ public class EntityCode
             if(receipts[id]!=null){var cached=(JObject)receipts[id];if((string)cached["Signature"]!=signature)throw Fail("RequestIdConflict");var replay=(JObject)cached["Result"].DeepClone();replay["Replayed"]=true;Reply(response,replay);return;}
             if(revision!=(long)s["Revision"])throw Fail("StaleRevision");var before=Wallet(user);var after=(JObject)before.DeepClone();JObject result;
             switch(action){
+                case "GrantTestChest":result=GrantTestChest(user,s,(string)p["ChestType"],(bool?)p["ReadyImmediately"]??true);break;
+                case "StartParallelChest":result=StartParallel(user,s,after,(string)p["ChestId"],p["MaxCashCost"]==null?-1:I(p,"MaxCashCost"));break;
                 case "StartChest":result=Start(user,s,(string)p["ChestId"]);break;
                 case "OpenChest":result=Open(user,s,after,(string)p["ChestId"],false);break;
                 case "SpeedupChest":result=Open(user,s,after,(string)p["ChestId"],true,p["MaxCashCost"]==null?-1:I(p,"MaxCashCost"));break;
@@ -148,10 +150,12 @@ public class EntityCode
     private JObject Find(JObject s,string id,out int index) {if(string.IsNullOrEmpty(id))throw Fail("InvalidChestId");var slots=(JArray)s["Slots"];for(index=0;index<slots.Count;index++)if(slots[index] is JObject && (string)slots[index]["ChestId"]==id)return (JObject)slots[index];throw Fail("ChestNotFound");}
     private JObject Start(User u,JObject s,string id)
     {
-        int index;var c=Find(s,id,out index);if((long)c["ReadyUtcTicks"]>0)throw Fail("ChestAlreadyStarted");
-        foreach(var t in (JArray)s["Slots"])if(t is JObject&&(long)t["ReadyUtcTicks"]>Now())throw Fail("AnotherChestUnlocking");
-        long now=Now();c["StartedUtcTicks"]=now;c["ReadyUtcTicks"]=checked(now+(long)(int)c["UnlockMinutes"]*TimeSpan.TicksPerMinute);return new JObject{{"ChestId",id},{"ReadyUtcTicks",c["ReadyUtcTicks"]}};
-    }
+
+ int index;var c=Find(s,id,out index);if((long)c["ReadyUtcTicks"]>0)throw Fail("ChestAlreadyStarted");
+ long now=Now();foreach(var t in (JArray)s["Slots"])if(t is JObject&&(long)t["ReadyUtcTicks"]>now&&!((bool?)t["IsParallelUnlock"]??false))throw Fail("AnotherChestUnlocking");
+ c["IsParallelUnlock"]=false;c["StartedUtcTicks"]=now;c["ReadyUtcTicks"]=checked(now+(long)(int)c["UnlockMinutes"]*TimeSpan.TicksPerMinute);return new JObject{{"ChestId",id},{"ReadyUtcTicks",c["ReadyUtcTicks"]}};
+
+}
     private JObject Open(User u,JObject s,JObject wallet,string id,bool speed,int maxCashCost=-1)
     {
         int index;var c=Find(s,id,out index);long ready=(long)c["ReadyUtcTicks"],now=Now();int cost=0;
@@ -236,6 +240,34 @@ public class EntityCode
     }
     private JObject Select(User u,JObject s,int id,int level){var config=Item(u,id);if(!(bool)s["Items"][id.ToString()]["Owned"])throw Fail("ItemLocked");if(level<config["Type"].AsEntity["Start_level"].AsInt||level>(int)s["Items"][id.ToString()]["Level"])throw Fail("AppearanceLocked");s["SelectedItems"][id.ToString()]=level;return new JObject{{"ItemId",id},{"Level",level}};}
 
+
+    private JObject StartParallel(User u,JObject s,JObject wallet,string id,int maxCashCost)
+    {
+        int index;var c=Find(s,id,out index);if((long)c["ReadyUtcTicks"]>0)throw Fail("ChestAlreadyStarted");
+        long now=Now();var active=((JArray)s["Slots"]).OfType<JObject>().Where(x=>(long)x["ReadyUtcTicks"]>now).ToArray();
+        if(active.Length==0)throw Fail("ParallelNotNeeded");if(active.Length>=2||active.Any(x=>(bool?)x["IsParallelUnlock"]??false))throw Fail("ParallelLimitReached");
+        var config=Chest(u,(string)c["ChestType"]);int cost=config.HasProperty("ParallelStartCashCost")?config["ParallelStartCashCost"].AsInt:0;
+        if(cost<=0||(int)c["UnlockMinutes"]<=0)throw Fail("ParallelUnavailable");if(maxCashCost<0||cost>maxCashCost)throw Fail("PriceChanged");
+        Delta(wallet,"Cash",-cost);c["IsParallelUnlock"]=true;c["StartedUtcTicks"]=now;c["ReadyUtcTicks"]=checked(now+(long)(int)c["UnlockMinutes"]*TimeSpan.TicksPerMinute);
+        return new JObject{{"ChestId",id},{"CashSpent",cost},{"ReadyUtcTicks",c["ReadyUtcTicks"]}};
+    }
+
+    // Editor test helper: no public account can enable this using request data.
+    private JObject GrantTestChest(User user,JObject s,string type,bool readyImmediately)
+    {
+        var settings=user.GetEntity("GachaInventory","Manager");
+        if(settings==null||!settings.HasProperty("TestChestEnabled")||!settings["TestChestEnabled"].AsBool)throw Fail("TestChestDisabled");
+        if(!settings.HasProperty("TestChestAccountIds"))throw Fail("TestChestForbidden");
+        var allowed=settings["TestChestAccountIds"].AsString.Split(new[]{',',';','\n','\r'},StringSplitOptions.RemoveEmptyEntries).Select(x=>x.Trim());
+        if(!allowed.Any(x=>string.Equals(x,user.Id,StringComparison.Ordinal)))throw Fail("TestChestForbidden");
+        if(Array.IndexOf(new[]{"Wooden","Silver","Golden","Magical"},type)<0)throw Fail("InvalidChest");
+        var slots=(JArray)s["Slots"];int index=-1;for(int i=0;i<slots.Count;i++)if(slots[i].Type==JTokenType.Null){index=i;break;}
+        if(index<0)throw Fail("ChestSlotsFull");
+        var chest=Snapshot(user,s,type,false);
+        if(readyImmediately){long now=Now();chest["UnlockMinutes"]=0;chest["StartedUtcTicks"]=now;chest["ReadyUtcTicks"]=now;}
+        slots[index]=chest;
+        return new JObject{{"TestChest",true},{"Slot",index},{"ChestId",chest["ChestId"]},{"ChestType",type},{"ReadyImmediately",readyImmediately}};
+    }
 
     // Called AFTER the existing Economy reward. Changes gacha inventory only.
     public JObject RecordRewardedMatch(User user,string sessionId,string mode,bool winner)

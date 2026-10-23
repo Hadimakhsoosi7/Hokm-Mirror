@@ -14,14 +14,18 @@ public sealed class GachaRewardView : MonoBehaviour
     private Transform cards, card, coins;
     private TMP_Text nameLabel, rarityLabel, subjectLabel;
     private Sprite[] icons;
+    private Sprite coinIcon;
+    private bool summaryVisible;
+    private Transform collected;
     private bool finished;
     private int revealedIndex;
     private Transform chestParent;
     private string visibleChest;
 
-    public void Configure(JObject reward, string chestType, Sprite[] itemIcons)
+    public void Configure(JObject reward, string chestType, Sprite[] itemIcons, Sprite rewardCoinIcon)
     {
         icons = itemIcons;
+        coinIcon = rewardCoinIcon;
         animationController = GetComponent<ChestAnimationController>();
         cards = transform.Find("CardsParent");
         card = cards.Find("ChestCard_IMG");
@@ -48,6 +52,8 @@ public sealed class GachaRewardView : MonoBehaviour
         foreach (Transform child in cards.Find("CardsCollectedParent")) child.gameObject.SetActive(false);
         cards.Find("HandSlider").gameObject.SetActive(false);
         animationController.RewardRevealed += Reveal;
+        BuildSummary();
+        animationController.SummaryStarted += ShowSummary;
         animationController.SequenceFinished += Finished;
         animationController.ConfigureRewards(entries.Count);
         var button = transform.Find("Button").GetComponent<Button>();
@@ -65,85 +71,126 @@ public sealed class GachaRewardView : MonoBehaviour
         Reveal(0);
     }
 
+    private JObject CatalogItem(int id)
+    {
+        return (GachaService.CatalogSnapshot?["Items"] as JArray)?.OfType<JObject>()
+            .FirstOrDefault(item => (int)item["ItemId"] == id);
+    }
+
+    private static string LocalizedTitle(JToken title, string fallback)
+    {
+        if (title == null) return fallback;
+        if (title.Type == JTokenType.String)
+        {
+            string value = (string)title;
+            if (string.IsNullOrWhiteSpace(value)) return fallback;
+            if (!value.TrimStart().StartsWith("{")) return value;
+            try { title = JObject.Parse(value); } catch { return fallback; }
+        }
+        return (string)title["Fa"] ?? (string)title["fa"] ?? (string)title["En"] ?? fallback;
+    }
+
+    private void FillCard(Transform target, Entry entry)
+    {
+        target.GetComponentInChildren<TMP_Text>(true).text = "×" + entry.Count;
+        foreach (Transform child in target)
+            if (child.name.StartsWith("CardSubjectIMG")) child.gameObject.SetActive(child.name == "CardSubjectIMG");
+        Image image = target.Find("CardSubjectIMG").GetComponent<Image>();
+        image.sprite = entry.Id == 0 ? coinIcon :
+            icons != null && entry.Id > 0 && entry.Id <= icons.Length ? icons[entry.Id - 1] : null;
+        image.enabled = image.sprite != null;
+        image.preserveAspect = true;
+    }
+
     private void Reveal(int index)
     {
         if (index < 0 || index >= entries.Count) return;
         revealedIndex = index;
         Entry entry = entries[index];
-        card.gameObject.SetActive(entry.Id != 0);
+        FillCard(card, entry);
+        card.gameObject.SetActive(true);
         coins.gameObject.SetActive(entry.Id == 0);
-        cards.Find("HandSlider").gameObject.SetActive(false);
-        subjectLabel.text = $"{index + 1} از {entries.Count}";
         if (entry.Id == 0)
         {
-            coins.GetComponentInChildren<TMP_Text>(true).text = entry.Count.ToString();
-            nameLabel.text = "سکه";
-            rarityLabel.text = "جایزهٔ صندوق";
+            nameLabel.text = "طلا";
+            rarityLabel.text = "کارت منابع";
+            subjectLabel.text = "سکه های طلای شما";
+            UpdateCoinBalance();
             return;
         }
-        JObject catalogItem = (GachaService.CatalogSnapshot?["Items"] as JArray)?.OfType<JObject>()
-            .FirstOrDefault(item => (int)item["ItemId"] == entry.Id);
-        nameLabel.text = (string)catalogItem?["Title"] ?? "آیتم " + entry.Id;
-        string rarity = (string)catalogItem?["Rarity"];
+        JObject item = CatalogItem(entry.Id);
+        nameLabel.text = LocalizedTitle(item?["Title"], "آیتم " + entry.Id);
+        string rarity = (string)item?["Rarity"];
         rarityLabel.text = rarity == "Legendary" ? "افسانه‌ای" : rarity == "Epic" ? "حماسی" : rarity == "Rare" ? "کمیاب" : "معمولی";
-        card.GetComponentInChildren<TMP_Text>(true).text = "×" + entry.Count;
-        foreach (Transform child in card)
-            if (child.name.StartsWith("CardSubjectIMG")) child.gameObject.SetActive(child.name == "CardSubjectIMG");
-        Image image = card.Find("CardSubjectIMG").GetComponent<Image>();
-        image.sprite = entry.Id <= icons.Length ? icons[entry.Id - 1] : null;
-        image.enabled = image.sprite != null;
-        image.preserveAspect = true;
+        subjectLabel.text = "آیتم قصر";
     }
 
-    private void Finished()
+    private void UpdateCoinBalance()
     {
-        finished = true;
-        nameLabel.text = "جایزه‌ها دریافت شدند";
-        rarityLabel.text = "برای بستن بزن";
-        subjectLabel.text = "";
-        card.gameObject.SetActive(false);
-        coins.gameObject.SetActive(false);
-        TMP_Text summary = Instantiate(nameLabel, transform);
-        summary.name = "ConfirmedRewardSummary";
-        summary.gameObject.SetActive(true);
-        summary.color = Color.white;
-        summary.raycastTarget = false;
-        summary.enableAutoSizing = true;
-        summary.fontSizeMin = 18;
-        summary.fontSizeMax = 42;
-        summary.rectTransform.anchorMin = new Vector2(0.12f, 0.2f);
-        summary.rectTransform.anchorMax = new Vector2(0.88f, 0.75f);
-        summary.rectTransform.offsetMin = summary.rectTransform.offsetMax = Vector2.zero;
-        summary.text = "جایزه‌ها دریافت شدند\n";
-        var items = GachaService.CatalogSnapshot?["Items"] as JArray;
-        foreach (var entry in entries)
-        {
-            var item = items?.OfType<JObject>().FirstOrDefault(i => (int)i["ItemId"] == entry.Id);
-            summary.text += (entry.Id == 0 ? "سکه" : (string)item?["Title"] ?? "آیتم " + entry.Id) + " × " + entry.Count + "\n";
-        }
-        summary.text += "\nبرای بستن بزن";
+        coins.GetComponentInChildren<TMP_Text>(true).text = CurrencyManager.Coin.ToString();
     }
+
+    private void BuildSummary()
+    {
+        collected = cards.Find("CardsCollectedParent");
+        foreach (Transform child in collected) child.gameObject.SetActive(false);
+        var grid = collected.GetComponent<GridLayoutGroup>();
+        // Keep the prefab's finish-animation container and fit every receipt card inside it.
+        if (grid)
+        {
+            int columns = Mathf.Min(4, Mathf.Max(1, entries.Count));
+            int rows = Mathf.CeilToInt(entries.Count / (float)columns);
+            float width = ((RectTransform)collected).rect.width;
+            float height = ((RectTransform)collected).rect.height;
+            if (width <= 0) width = 948;
+            if (height <= 0) height = 762;
+            float cellWidth = Mathf.Min(240, width / columns);
+            float cellHeight = Mathf.Min(cellWidth * 1.4f, height / Mathf.Max(1, rows));
+            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            grid.constraintCount = columns;
+            grid.cellSize = new Vector2(cellHeight / 1.4f, cellHeight);
+        }
+        foreach (Entry entry in entries)
+        {
+            Transform tile = Instantiate(card, collected, false);
+            tile.name = "Reward_" + entry.Id;
+            var rect = (RectTransform)tile;
+            rect.localScale = Vector3.one;
+            rect.localRotation = Quaternion.identity;
+            FillCard(tile, entry);
+            tile.gameObject.SetActive(true);
+        }
+        collected.gameObject.SetActive(false);
+    }
+
+    private void ShowSummary()
+    {
+        summaryVisible = true;
+        collected.gameObject.SetActive(true);
+    }
+
+    private void Finished() { finished = true; }
 
     private void LateUpdate()
     {
-        // The sample clips keyframe active states of placeholder rewards.
-        // Keep their motion, but never show those hardcoded reward rows.
         if (!cards) return;
-        cards.Find("CardsCollectedParent").gameObject.SetActive(false);
         cards.Find("HandSlider").gameObject.SetActive(false);
         foreach (Transform child in chestParent)
             if (child.name.EndsWith("Chest")) child.gameObject.SetActive(child.name == visibleChest);
-        if (finished)
+        collected.gameObject.SetActive(summaryVisible);
+        if (summaryVisible)
         {
-            nameLabel.gameObject.SetActive(true);
-            rarityLabel.gameObject.SetActive(true);
+            nameLabel.gameObject.SetActive(false);
+            rarityLabel.gameObject.SetActive(false);
+            subjectLabel.gameObject.SetActive(false);
             card.gameObject.SetActive(false);
             coins.gameObject.SetActive(false);
         }
         else if (entries.Count > 0)
         {
-            card.gameObject.SetActive(entries[revealedIndex].Id != 0);
+            card.gameObject.SetActive(true);
             coins.gameObject.SetActive(entries[revealedIndex].Id == 0);
+            if (entries[revealedIndex].Id == 0) UpdateCoinBalance();
         }
     }
 
@@ -151,6 +198,7 @@ public sealed class GachaRewardView : MonoBehaviour
     {
         if (!animationController) return;
         animationController.RewardRevealed -= Reveal;
+        animationController.SummaryStarted -= ShowSummary;
         animationController.SequenceFinished -= Finished;
     }
 }

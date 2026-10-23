@@ -84,6 +84,14 @@ public static class GachaService
     public static void GetUpgradeQuote(int itemId, Action<JObject> success, Action<string> error)
     { Send("GetUpgradeQuote", success, error, itemId); }
 
+#if UNITY_EDITOR
+    public static void GrantTestChest(string chestType, bool readyImmediately, Action<JObject> success, Action<string> error)
+    { Mutate("GrantTestChest", new JObject { ["ChestType"] = chestType, ["ReadyImmediately"] = readyImmediately }, success, error); }
+#endif
+
+    public static void StartParallelChest(string chestId, int maxCashCost, Action<JObject> success, Action<string> error)
+    { Mutate("StartParallelChest", new JObject { ["ChestId"] = chestId, ["MaxCashCost"] = maxCashCost }, success, error); }
+
     public static void StartChest(string chestId, Action<JObject> success, Action<string> error)
     { Mutate("StartChest", new JObject { ["ChestId"] = chestId }, success, error); }
     public static void OpenChest(string chestId, Action<JObject> success, Action<string> error)
