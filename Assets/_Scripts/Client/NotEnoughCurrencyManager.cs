@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -61,10 +61,11 @@ public class NotEnoughCurrencyManager : MonoBehaviour
         }
     }
 
-    public void HandleCashShortage(int requiredCash, Action onGoToStoreClicked)
+    public void HandleCashShortage(int requiredCash, Action onGoToStoreClicked, bool serverConfirmedShortage = false)
     {
         int currentCash = CurrencyManager.Cash;
-        if (currentCash >= requiredCash) return;
+        // A server rejection can arrive before the local wallet has synchronized.
+        if (!serverConfirmedShortage && currentCash >= requiredCash) return;
 
         CloseRegisteredPanels(); // <--- پنل‌های ثبت شده (مثل آواتار) رو می‌بندیم
 

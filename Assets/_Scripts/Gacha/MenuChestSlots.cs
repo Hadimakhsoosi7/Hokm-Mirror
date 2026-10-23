@@ -16,10 +16,17 @@ public sealed class MenuChestSlots : MonoBehaviour
         public TMP_Text time;
         public GameObject timerBackground;
         public GameObject lockedPanel;
+        [NonSerialized] public TMP_FontAsset defaultFont;
+        [NonSerialized] public Material defaultMaterial;
+        [NonSerialized] public GameObject idleRoot;
+        [NonSerialized] public string idleType;
+        [NonSerialized] public bool showingReady;
     }
 
     [SerializeField] private SlotView[] slots;
     [SerializeField] private Sprite wooden, silver, golden, magical;
+    [SerializeField] private TMP_FontAsset readyFont;
+    [SerializeField] private RuntimeAnimatorController readyIdleController;
     private JArray snapshot;
     private float nextTick, nextRefresh;
     private bool refreshing;
@@ -30,6 +37,8 @@ public sealed class MenuChestSlots : MonoBehaviour
     {
         foreach (var view in slots)
         {
+            view.defaultFont = view.time.font;
+            view.defaultMaterial = view.time.fontSharedMaterial;
             var root = view.chest.transform.parent.gameObject;
             var button = root.GetComponent<Button>() ?? root.AddComponent<Button>();
             button.targetGraphic = root.GetComponent<Image>();
@@ -107,8 +116,8 @@ public sealed class MenuChestSlots : MonoBehaviour
             view.chest.gameObject.SetActive(chest != null && icon != null);
             view.chest.sprite = icon;
             view.chest.preserveAspect = true;
-            // All four slots are available; the reference scene's locks are mockups.
-            if (view.lockedPanel) view.lockedPanel.SetActive(false);
+            if (view.lockedPanel) view.lockedPanel.SetActive(chest != null && ((long?)chest["StartedUtcTicks"] ?? 0) == 0);
+            if (chest == null) SetReady(view, false, null);
             if (view.timerBackground) view.timerBackground.SetActive(chest != null);
             view.time.gameObject.SetActive(chest != null);
         }
@@ -130,6 +139,50 @@ public sealed class MenuChestSlots : MonoBehaviour
         }
     }
 
+    private void SetReady(SlotView view, bool ready, string type)
+    {
+        if (view.showingReady != ready)
+        {
+            view.showingReady = ready;
+            view.time.font = ready && readyFont ? readyFont : view.defaultFont;
+            view.time.fontSharedMaterial = ready && readyFont ? readyFont.material : view.defaultMaterial;
+        }
+        if (view.idleRoot && view.idleType != type)
+        {
+            view.idleRoot.SetActive(false);
+            Destroy(view.idleRoot);
+            view.idleRoot = null;
+        }
+        if (ready && !view.idleRoot && readyIdleController)
+        {
+            // The original idle clip animates named sprite children, rather than the slot transform.
+            view.idleType = type;
+            view.idleRoot = new GameObject("ReadyChestIdle", typeof(RectTransform), typeof(Animator));
+            var root = (RectTransform)view.idleRoot.transform;
+            root.SetParent(view.chest.transform, false);
+            root.anchorMin = Vector2.zero; root.anchorMax = Vector2.one;
+            root.offsetMin = root.offsetMax = Vector2.zero;
+            string childName = type == "Golden" ? "GoldeChest" : type + "Chest";
+            var imageObject = new GameObject(childName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            var rect = (RectTransform)imageObject.transform;
+            rect.SetParent(root, false);
+            rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            imageObject.layer = view.chest.gameObject.layer;
+            view.idleRoot.layer = view.chest.gameObject.layer;
+            var image = imageObject.GetComponent<Image>();
+            image.sprite = view.chest.sprite;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            var animator = view.idleRoot.GetComponent<Animator>();
+            animator.runtimeAnimatorController = readyIdleController;
+            animator.updateMode = AnimatorUpdateMode.UnscaledTime;
+            animator.Play("IDLEShakingAnimation", 0, 0);
+        }
+        if (view.idleRoot) view.idleRoot.SetActive(ready);
+        view.chest.enabled = !ready || !view.idleRoot;
+    }
+
     private void RenderTimers()
     {
         for (int i = 0; i < slots.Length; i++)
@@ -138,13 +191,18 @@ public sealed class MenuChestSlots : MonoBehaviour
             if (chest == null) continue;
             long ready = (long?)chest["ReadyUtcTicks"] ?? 0;
             long started = (long?)chest["StartedUtcTicks"] ?? 0;
+            bool isReady = started > 0 && ready <= GachaService.EstimatedServerUtcTicks;
+            SetReady(slots[i], isReady, (string)chest["ChestType"]);
+            if (slots[i].lockedPanel) slots[i].lockedPanel.SetActive(started == 0);
+            slots[i].time.gameObject.SetActive(started > 0);
+            if (slots[i].timerBackground) slots[i].timerBackground.SetActive(started > 0);
             if (started == 0)
             {
-                slots[i].time.text = "شروع نشده";
+                slots[i].time.text = "";
                 continue;
             }
             long seconds = Math.Max(0, (long)Math.Ceiling((ready - GachaService.EstimatedServerUtcTicks) / (double)TimeSpan.TicksPerSecond));
-            slots[i].time.text = seconds == 0 ? "آماده" : string.Format("{0:00}:{1:00}:{2:00}", seconds / 3600, seconds / 60 % 60, seconds % 60);
+            slots[i].time.text = seconds == 0 ? "بازش کن!" : string.Format("{0:00}:{1:00}:{2:00}", seconds / 3600, seconds / 60 % 60, seconds % 60);
         }
     }
 }

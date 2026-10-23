@@ -12,7 +12,7 @@ namespace TetraEngine.Runtime {
  public class Curve {public Dictionary<int,float> Points=new Dictionary<int,float>();public float Evalulate(float n){return Points[(int)n];}}
  public class RawEntity {public string name;}
  public class Prop {public int AsInt;public float AsFloat;public bool AsBool;public string AsString;public Entity AsEntity;public Curve AsCurve;}
- public class Entity {public RawEntity _Entity=new RawEntity();public Dictionary<string,Prop>P=new Dictionary<string,Prop>();public Prop this[string k]{get{return P[k];}}public Func<string,object[],object> Handler;public object Invoke(string name,object[] args){return Handler==null?null:Handler(name,args);}}
+ public class Entity {public RawEntity _Entity=new RawEntity();public Dictionary<string,Prop>P=new Dictionary<string,Prop>();public Prop this[string k]{get{return P[k];}}public bool HasProperty(string name){return P.ContainsKey(name);}public Func<string,object[],object> Handler;public object Invoke(string name,object[] args){return Handler==null?null:Handler(name,args);}}
  public class GameSession {public string Id="active-match";} public class User {public bool Active=true;public GameSession CurrentGameSession(){return Active?new GameSession():null;}public void Analytics(string n,int value,string reason){}public string Id=Guid.NewGuid().ToString();public double Version=2;public TetraEngine.Data.FlexData ServerFlexData=new TetraEngine.Data.FlexData(),ClientFlexData=new TetraEngine.Data.FlexData(),ProfileFlexData=new TetraEngine.Data.FlexData();public Dictionary<string,Entity>E=new Dictionary<string,Entity>();public Entity GetEntity(string n,string g){Entity e;return E.TryGetValue(g+">"+n,out e)?e:null;}}
 }
 

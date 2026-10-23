@@ -37,6 +37,29 @@ runtime=replaceMethod(runtime,'Load',`
  ValidateState(u,s);Save(u,s);return s;
 `);
 runtime=runtime.replace('Reconcile(user);','').replace('PublishPending(user,s);','');
+runtime=runtime.replace('case "StartChest":', 'case "GrantTestChest":result=GrantTestChest(user,s,(string)p["ChestType"],(bool?)p["ReadyImmediately"]??true);break;\n                case "StartChest":');
+// One normal timer plus one paid, per-chest timer. Existing wallet transaction owns payment.
+runtime=runtime.replace('case "StartChest":', 'case "StartParallelChest":result=StartParallel(user,s,after,(string)p["ChestId"],p["MaxCashCost"]==null?-1:I(p,"MaxCashCost"));break;\n                case "StartChest":');
+runtime=runtime.replace('{"FirstChest",c["FirstChest"]}', '{"IsParallelUnlock",(bool?)c["IsParallelUnlock"]??false},{"FirstChest",c["FirstChest"]}');
+runtime=runtime.replace('{"UnlockMinutes",e["UnlockMinutes"].AsInt}', '{"ParallelStartCashCost",e.HasProperty("ParallelStartCashCost")?e["ParallelStartCashCost"].AsInt:0},{"UnlockMinutes",e["UnlockMinutes"].AsInt}');
+runtime=runtime.replace('{"PremiumQueueEnabled",false}', '{"ParallelUnlockEnabled",true},{"PremiumQueueEnabled",false}');
+runtime=replaceMethod(runtime,'Start',`
+ int index;var c=Find(s,id,out index);if((long)c["ReadyUtcTicks"]>0)throw Fail("ChestAlreadyStarted");
+ long now=Now();foreach(var t in (JArray)s["Slots"])if(t is JObject&&(long)t["ReadyUtcTicks"]>now&&!((bool?)t["IsParallelUnlock"]??false))throw Fail("AnotherChestUnlocking");
+ c["IsParallelUnlock"]=false;c["StartedUtcTicks"]=now;c["ReadyUtcTicks"]=checked(now+(long)(int)c["UnlockMinutes"]*TimeSpan.TicksPerMinute);return new JObject{{"ChestId",id},{"ReadyUtcTicks",c["ReadyUtcTicks"]}};
+`);
+runtime+=`
+    private JObject StartParallel(User u,JObject s,JObject wallet,string id,int maxCashCost)
+    {
+        int index;var c=Find(s,id,out index);if((long)c["ReadyUtcTicks"]>0)throw Fail("ChestAlreadyStarted");
+        long now=Now();var active=((JArray)s["Slots"]).OfType<JObject>().Where(x=>(long)x["ReadyUtcTicks"]>now).ToArray();
+        if(active.Length==0)throw Fail("ParallelNotNeeded");if(active.Length>=2||active.Any(x=>(bool?)x["IsParallelUnlock"]??false))throw Fail("ParallelLimitReached");
+        var config=Chest(u,(string)c["ChestType"]);int cost=config.HasProperty("ParallelStartCashCost")?config["ParallelStartCashCost"].AsInt:0;
+        if(cost<=0||(int)c["UnlockMinutes"]<=0)throw Fail("ParallelUnavailable");if(maxCashCost<0||cost>maxCashCost)throw Fail("PriceChanged");
+        Delta(wallet,"Cash",-cost);c["IsParallelUnlock"]=true;c["StartedUtcTicks"]=now;c["ReadyUtcTicks"]=checked(now+(long)(int)c["UnlockMinutes"]*TimeSpan.TicksPerMinute);
+        return new JObject{{"ChestId",id},{"CashSpent",cost},{"ReadyUtcTicks",c["ReadyUtcTicks"]}};
+    }
+`;
 const golden=baseline.Entity.find(e=>e.group==='Manager'&&e.name==='GoldenPath').codeScript;
 const seasonAt=golden.indexOf('private string GetGoldenPathSeasonId');
 const seasonStart=golden.indexOf('{',seasonAt),seasonEnd=endBrace(golden,seasonStart);
@@ -44,6 +67,23 @@ runtime=replaceMethod(runtime,'Season',golden.slice(seasonStart+1,seasonEnd).rep
 const constant=/private static readonly System\.DateTime GoldenPathSolarCutoverUtc\s*=\s*new System\.DateTime\([^;]+;/s.exec(golden);
 assert(constant);runtime=runtime.replace('public class EntityCode\n{','public class EntityCode\n{\n    '+constant[0]);
 runtime+=`
+    // Editor test helper: no public account can enable this using request data.
+    private JObject GrantTestChest(User user,JObject s,string type,bool readyImmediately)
+    {
+        var settings=user.GetEntity("GachaInventory","Manager");
+        if(settings==null||!settings.HasProperty("TestChestEnabled")||!settings["TestChestEnabled"].AsBool)throw Fail("TestChestDisabled");
+        if(!settings.HasProperty("TestChestAccountIds"))throw Fail("TestChestForbidden");
+        var allowed=settings["TestChestAccountIds"].AsString.Split(new[]{',',';','\\n','\\r'},StringSplitOptions.RemoveEmptyEntries).Select(x=>x.Trim());
+        if(!allowed.Any(x=>string.Equals(x,user.Id,StringComparison.Ordinal)))throw Fail("TestChestForbidden");
+        if(Array.IndexOf(new[]{"Wooden","Silver","Golden","Magical"},type)<0)throw Fail("InvalidChest");
+        var slots=(JArray)s["Slots"];int index=-1;for(int i=0;i<slots.Count;i++)if(slots[i].Type==JTokenType.Null){index=i;break;}
+        if(index<0)throw Fail("ChestSlotsFull");
+        var chest=Snapshot(user,s,type,false);
+        if(readyImmediately){long now=Now();chest["UnlockMinutes"]=0;chest["StartedUtcTicks"]=now;chest["ReadyUtcTicks"]=now;}
+        slots[index]=chest;
+        return new JObject{{"TestChest",true},{"Slot",index},{"ChestId",chest["ChestId"]},{"ChestType",type},{"ReadyImmediately",readyImmediately}};
+    }
+
     // Called AFTER the existing Economy reward. Changes gacha inventory only.
     public JObject RecordRewardedMatch(User user,string sessionId,string mode,bool winner)
     {
@@ -80,6 +120,8 @@ economy=economy.slice(0,insertionAt)+grant+economy.slice(insertionAt);
 assert.equal(economy.replace(capture,'').replace(grant,''),originalEconomy);
 const entities=read('../GachaRuntime/entities.json').filter(e=>e.group!=='GachaMatch');
 entities.find(e=>e.group==='Manager'&&e.name==='GachaInventory').codeScript=runtime;
+entities.find(e=>e.group==='Manager'&&e.name==='GachaInventory').properties=[{name:'TestChestEnabled',type:'Bool',data:'false'},{name:'TestChestAccountIds',type:'String',data:''}];
+for(const e of entities.filter(e=>e.group==='GachaChest')){e.properties=e.properties.filter(p=>p.name!=='ParallelStartCashCost');e.properties.push({name:'ParallelStartCashCost',type:'Int',data:String(e.name==='Wooden'?1:e.name==='Silver'?2:(e.name==='Golden'||e.name==='Magical')?4:0)});}
 const cfg=entities.find(e=>e.group==='GachaConfig'&&e.name==='Main');
 cfg.properties=cfg.properties.filter(p=>!['RuntimeImplemented','MatchRewardSource','MonthlySeasonPolicy'].includes(p.name));
 // Older experimental clients used RuntimeImplemented to skip Economy claims.
