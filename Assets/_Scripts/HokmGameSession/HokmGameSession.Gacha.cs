@@ -6,6 +6,7 @@ public partial class HokmGameSession
     public override void OnFinishedGame(FinishResult result)
     {
         base.OnFinishedGame(result);
+        CurrencyManager.Refresh(() => ProgressManager.Refresh());
         // Rewards are settled by the server's session hook. The client only refreshes their result.
         UnityEngine.Debug.Log("[Gacha] Server FinishedGame received; refreshing settled rewards.");
         if (result != null)

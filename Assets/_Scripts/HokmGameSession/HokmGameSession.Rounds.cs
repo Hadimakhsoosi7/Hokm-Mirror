@@ -667,11 +667,8 @@ public partial class HokmGameSession
         int myPoints,
         GameModeConfig modeConfig = null)
     {
-        // Keep the existing production server usable until the coordinated server upgrade.
-        // The new backend ignores client result claims and settles the Tetra session itself.
-        Entity gachaConfig = TetraServer.EntityManager.GetEntity("Main", "GachaConfig");
-        if (gachaConfig != null && gachaConfig.HasProperty("RuntimeImplemented") &&
-            gachaConfig["RuntimeImplemented"].AsBool) return;
+        // Match money, trophies and GoldenPath stay owned by the original
+        // Economy RPC, including on servers with the additive gacha system.
 
         Entity economy = TetraServer.EntityManager.GetEntity("Economy", "Manager");
         if (economy == null) return;
