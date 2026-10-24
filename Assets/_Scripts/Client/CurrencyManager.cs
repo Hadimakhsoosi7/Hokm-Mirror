@@ -17,13 +17,33 @@ public static class CurrencyManager
     // 🔥 متغیرهای کَش برای محافظت در برابر باگ خالی شدن موقت دیتای سرور 🔥
     private static int _cachedCoin = 0;
     private static int _cachedCash = 0;
+    private static FlexData observedResource;
+    private static string cachedAccountId;
+
+    private static FlexData BindResource()
+    {
+        string account = TetraServer.AccountId;
+        if (!string.IsNullOrEmpty(account) && account != cachedAccountId)
+        {
+            cachedAccountId = account;
+            _cachedCoin = _cachedCash = 0;
+        }
+        var resource = TetraServer.ClientFlexData["Resource"];
+        if (!ReferenceEquals(resource, observedResource))
+        {
+            if (observedResource != null) observedResource.OnChange -= HandleResourceChange;
+            observedResource = resource;
+            observedResource.OnChange += HandleResourceChange;
+        }
+        return resource;
+    }
 
     public static int Coin
     {
         get
         {
             // به جای 0 از 1- استفاده می‌کنیم. اگر دیتا موقتا در دسترس نبود 1- می‌دهد و ما متوجه قطعی موقت می‌شویم
-            int val = TetraServer.ClientFlexData["Resource"]["Coin"].asIntDef(-1);
+            int val = BindResource()["Coin"].asIntDef(-1);
 
             // اگر عدد معتبر بود (صفر یا بیشتر) کَش را آپدیت کن
             if (val >= 0)
@@ -39,7 +59,7 @@ public static class CurrencyManager
     {
         get
         {
-            int val = TetraServer.ClientFlexData["Resource"]["Cash"].asIntDef(-1);
+            int val = BindResource()["Cash"].asIntDef(-1);
             if (val >= 0)
             {
                 _cachedCash = val;
@@ -50,14 +70,19 @@ public static class CurrencyManager
 
     public static void Init()
     {
+        BindResource();
         if (IsInitialized) return;
-
-        TetraServer.ClientFlexData["Resource"].OnChange -= HandleResourceChange;
-        TetraServer.ClientFlexData["Resource"].OnChange += HandleResourceChange;
+        TetraServer.OnLoginToServer += HandleLogin;
 
         IsInitialized = true;
         Debug.Log("[CurrencyManager] Initialized and listening to Resource changes.");
 
+        CallLoginOrRegisterRPC();
+    }
+
+    private static void HandleLogin()
+    {
+        BindResource();
         CallLoginOrRegisterRPC();
     }
 
@@ -92,7 +117,8 @@ public static class CurrencyManager
         // در اینجا هم چک می‌کنیم که مقادیر نامعتبرِ حین سینک به UI ارسال نشوند
         if (key == "Coin")
         {
-            int val = fd.asIntDef(-1);
+            // Tetra bubbles events with fd = Resource, not the changed leaf.
+            int val = TetraServer.ClientFlexData["Resource"]["Coin"].asIntDef(-1);
             if (val >= 0)
             {
                 _cachedCoin = val;
@@ -101,7 +127,7 @@ public static class CurrencyManager
         }
         else if (key == "Cash")
         {
-            int val = fd.asIntDef(-1);
+            int val = TetraServer.ClientFlexData["Resource"]["Cash"].asIntDef(-1);
             if (val >= 0)
             {
                 _cachedCash = val;
@@ -112,8 +138,10 @@ public static class CurrencyManager
 
     public static void Refresh(Action onComplete = null)
     {
+        BindResource();
         TetraServer.CheckSyncClientFlexData(() =>
         {
+            BindResource();
             // حالا با خیال راحت این رویدادها صدا زده می‌شوند، چون پراپرتی‌های بالا از باگ صفر شدن جلوگیری می‌کنند
             OnCoinChanged?.Invoke(Coin);
             OnCashChanged?.Invoke(Cash);

@@ -25,6 +25,8 @@ public class ProgressUI : MonoBehaviour
         ProgressManager.OnTrophyChanged += UpdateTrophyUI;
 
         ProgressManager.Init();
+        UpdateXpUI(ProgressManager.XP);
+        UpdateTrophyUI(ProgressManager.Trophy);
         ProgressManager.Refresh();
     }
 

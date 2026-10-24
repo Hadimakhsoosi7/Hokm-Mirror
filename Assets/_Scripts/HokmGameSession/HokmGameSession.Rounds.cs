@@ -594,7 +594,6 @@ public partial class HokmGameSession
                 if (realPlayerCount > 1)
                 {
                     ChatRoomUI.Instance.PrepareMatchChat($"match_{chatRoomId}");
-                    StartCoroutine(IE_BotGoodbyeChatSequence(chatRoomId));
                 }
                 else
                 {
@@ -623,34 +622,6 @@ public partial class HokmGameSession
         }
 
         FinishGame(finishInfo);
-    }
-
-    private IEnumerator IE_BotGoodbyeChatSequence(string chatRoomId)
-    {
-        const float connectionTimeoutSeconds = 10f;
-        float remainingTime = connectionTimeoutSeconds;
-
-        while (ChatRoomManager.Instance == null || !ChatRoomManager.Instance.IsConnected)
-        {
-            remainingTime -= UnityEngine.Time.unscaledDeltaTime;
-            if (remainingTime <= 0f)
-            {
-                Debug.LogWarning("[Chat] Timed out waiting for the match chat connection.");
-                yield break;
-            }
-
-            yield return null;
-        }
-
-        yield return new WaitForSeconds(0.5f);
-
-        if (MatchVoiceController.Instance != null)
-        {
-            MatchVoiceController.Instance.ActivateVoiceChatInScene(chatRoomId);
-        }
-
-        yield return new WaitForSeconds(0.5f);
-
     }
 
     public void RequestMatchReward(GameModeConfig modeConfig, bool isWinner, int myPoints)
