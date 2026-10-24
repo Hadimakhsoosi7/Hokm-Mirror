@@ -13,6 +13,8 @@ namespace devsaeed.livekit
         public static event Action<Participant> onParticipantConnected;
         public static event Action<Participant> onParticipantDisconnected;
         static bool isInit = false;
+        private static bool hasNativeRoom;
+        private static bool disconnectRequested;
 
         private static void Init()
         {
@@ -42,6 +44,8 @@ namespace devsaeed.livekit
             using (AndroidJavaClass bridge = new AndroidJavaClass(JAVA_CLASS))
             {
                 bridge.CallStatic("joinRoom", serverUrl, token);
+                hasNativeRoom = true;
+                disconnectRequested = false;
             }
 #endif
         }
@@ -58,9 +62,28 @@ namespace devsaeed.livekit
         public static void Disconnect()
         {
 #if UNITY_ANDROID  && !UNITY_EDITOR
+            Debug.Log("[ExitTrace] LiveKit.Disconnect init=" + isInit +
+                " room=" + hasNativeRoom + " pending=" + disconnectRequested);
+            // Bridge.disconnect launches a Kotlin coroutine that reads its
+            // lateinit room without a catch. Never invoke it before joinRoom,
+            // or launch concurrent disconnects while waiting for its callback.
+            if (!isInit || !hasNativeRoom || disconnectRequested)
+                return;
+
             using (AndroidJavaClass bridge = new AndroidJavaClass(JAVA_CLASS))
             {
+                // joinRoom catches setup failures internally, so returning
+                // from that call alone does not prove room was initialized.
+                using (var room = bridge.GetStatic<AndroidJavaObject>("room"))
+                {
+                    if (room == null)
+                        return;
+                }
+
+                disconnectRequested = true;
+                Debug.Log("[ExitTrace] Calling Android LiveKit Bridge.disconnect");
                 bridge.CallStatic("disconnect");
+                Debug.Log("[ExitTrace] Android Bridge.disconnect returned (async work may still be pending)");
             }
 #endif
 
@@ -105,6 +128,8 @@ namespace devsaeed.livekit
                     OnConnected?.Invoke();
                     break;
                 case "onDisconnected":
+                    hasNativeRoom = false;
+                    disconnectRequested = false;
                     OnDisconnected?.Invoke();
                     break;
                 case "connectedToRoom":

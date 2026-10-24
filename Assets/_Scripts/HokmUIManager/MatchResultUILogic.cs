@@ -199,6 +199,7 @@ public class MatchResultUILogic
     {
         if (isReturningToMenu) return;
         isReturningToMenu = true;
+        Debug.Log("[ExitTrace] Result exit pressed; target=" + ui.mainMenuSceneName);
 
         bool didIWin = ui.winPanel != null && ui.winPanel.activeSelf;
 
@@ -211,5 +212,6 @@ public class MatchResultUILogic
         RewardTransitionData.Trophies = actualTrophyChange;
 
         UnityEngine.SceneManagement.SceneManager.LoadScene(ui.mainMenuSceneName);
+        Debug.Log("[ExitTrace] Result LoadScene returned");
     }
 }

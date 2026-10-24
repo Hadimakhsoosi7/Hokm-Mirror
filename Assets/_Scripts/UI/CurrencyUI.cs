@@ -22,9 +22,12 @@ public class CurrencyUI : MonoBehaviour
         CurrencyManager.OnCashChanged += UpdateCashUI;
 
         CurrencyManager.Init();
+        UpdateCoinUI(CurrencyManager.Coin);
+        UpdateCashUI(CurrencyManager.Cash);
 
         CurrencyManager.Refresh(() =>
         {
+            if (this == null || !isActiveAndEnabled) return;
             InitializeDailyReward();
         });
     }

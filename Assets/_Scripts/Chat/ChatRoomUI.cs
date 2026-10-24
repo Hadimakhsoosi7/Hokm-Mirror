@@ -50,6 +50,8 @@ public class ChatRoomUI : MonoBehaviour
 
     private string preparedMatchChatId;
     private bool matchChatOpenRequested;
+    public bool IsMatchChatOpen => matchChatOpenRequested &&
+        matchChatPanel != null && matchChatPanel.activeInHierarchy;
 
     private Coroutine sendTimeoutCoroutine;
 
@@ -200,6 +202,9 @@ public class ChatRoomUI : MonoBehaviour
             {
                 if (matchChatPanel != null) matchChatPanel.SetActive(true);
                 if (matchFooterPanel != null) matchFooterPanel.SetActive(true);
+                if (MatchVoiceController.Instance != null)
+                    MatchVoiceController.Instance.ActivateVoiceChatInScene(
+                        preparedMatchChatId.StartsWith("match_") ? preparedMatchChatId.Substring(6) : preparedMatchChatId);
             }
         }
         else

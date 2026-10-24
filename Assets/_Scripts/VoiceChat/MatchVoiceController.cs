@@ -110,7 +110,8 @@ public class MatchVoiceController : MonoBehaviour
 
     public void ActivateVoiceChatInScene(string roomId)
     {
-        SetupMatchVoice(roomId);
+        if (ChatRoomUI.Instance == null || !ChatRoomUI.Instance.IsMatchChatOpen) return;
+        if (matchVoiceRoomId != $"voice_match_{roomId}") SetupMatchVoice(roomId);
 
         if (sceneVoiceInvitePanel != null)
         {
@@ -124,9 +125,6 @@ public class MatchVoiceController : MonoBehaviour
             sceneBtnJoinVoice.interactable = !isVoiceConnected;
         }
 
-        if (timerCoroutine != null) StopCoroutine(timerCoroutine);
-        timerCoroutine = StartCoroutine(GlobalVoiceTimerRoutine(freeTimeSeconds));
-
         if (sceneBtnLeaveVoice != null)
         {
             sceneBtnLeaveVoice.onClick.RemoveAllListeners();
@@ -136,6 +134,7 @@ public class MatchVoiceController : MonoBehaviour
 
     private void OnJoinSceneVoiceClicked()
     {
+        if (ChatRoomUI.Instance == null || !ChatRoomUI.Instance.IsMatchChatOpen) return;
         if (sceneBtnJoinVoice != null) sceneBtnJoinVoice.interactable = false;
 
         if (sceneVoiceInvitePanel != null) sceneVoiceInvitePanel.SetActive(false);
@@ -168,6 +167,7 @@ public class MatchVoiceController : MonoBehaviour
 
     private void OnJoinVoiceClicked()
     {
+        if (ChatRoomUI.Instance == null || !ChatRoomUI.Instance.IsMatchChatOpen) return;
         if (chatBtnJoin != null) chatBtnJoin.interactable = false;
         if (VoiceChatManager.Instance != null)
             VoiceChatManager.Instance.ConnectToRoom(matchVoiceRoomId);
@@ -196,6 +196,8 @@ public class MatchVoiceController : MonoBehaviour
 
         if (state == VoiceConnectionState.Connected)
         {
+            if (timerCoroutine == null)
+                timerCoroutine = StartCoroutine(GlobalVoiceTimerRoutine(hasPaid ? extendedTimeSeconds : freeTimeSeconds));
             if (hasPaid && txtTimer != null)
             {
                 txtTimer.text = "Unlimited";
@@ -204,6 +206,7 @@ public class MatchVoiceController : MonoBehaviour
         }
         else if (state == VoiceConnectionState.Disconnected || state == VoiceConnectionState.Error)
         {
+            StopTimer();
         }
     }
 
@@ -358,7 +361,8 @@ public class MatchVoiceController : MonoBehaviour
 
     public void JoinFromChatPrefab(string matchId)
     {
-        SetupMatchVoice(matchId);
+        if (ChatRoomUI.Instance == null || !ChatRoomUI.Instance.IsMatchChatOpen) return;
+        if (matchVoiceRoomId != $"voice_match_{matchId}") SetupMatchVoice(matchId);
         OnJoinVoiceClicked();
     }
 
@@ -369,8 +373,9 @@ public class MatchVoiceController : MonoBehaviour
 
         if (paywallPanel != null) paywallPanel.SetActive(false);
 
-        if (timerCoroutine != null) StopCoroutine(timerCoroutine);
-        timerCoroutine = StartCoroutine(GlobalVoiceTimerRoutine(extendedTimeSeconds));
+        StopTimer();
+        if (isVoiceConnected)
+            timerCoroutine = StartCoroutine(GlobalVoiceTimerRoutine(extendedTimeSeconds));
     }
 
     public void SafeDisconnectAndLeave()
