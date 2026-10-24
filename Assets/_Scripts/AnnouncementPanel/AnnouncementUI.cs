@@ -22,30 +22,54 @@ public class AnnouncementUI : MonoBehaviour
     private static bool hasShownThisSession;
 
     public bool IsPanelVisible => newsPanel != null && newsPanel.activeInHierarchy;
+    public bool IsLoadingPanel { get; private set; }
 
-    private void Start()
+    private System.Collections.IEnumerator Start()
     {
+        if (newsPanel == null) { Debug.LogError("[AnnouncementUI] newsPanel is not assigned.", this); yield break; }
         newsPanel.SetActive(false);
 
-        if (!hasShownThisSession)
+        while (!hasShownThisSession)
         {
-            hasShownThisSession = true;
-            LoadPanelData();
+            IsLoadingPanel = true;
+            bool loaded = false;
+            AnnouncementManager.PreloadAnnouncement(this, () => loaded = true);
+            float deadline = Time.realtimeSinceStartup + 91f;
+            while (!loaded && Time.realtimeSinceStartup < deadline) yield return null;
+            IsLoadingPanel = false;
+            // A slow announcement download must not hold the offer hostage.
+            // If the offer opened first, wait for its actual visible panel.
+            var offerUI = FindFirstObjectByType<SpecialOfferUI>();
+            while (offerUI != null && offerUI.IsPanelVisible) yield return null;
+            if (loaded && LoadPanelData())
+            {
+                hasShownThisSession = true;
+                yield break;
+            }
+            if (loaded && AnnouncementManager.CachedData != null && !AnnouncementManager.CachedData.isActive)
+                yield break;
+            yield return new WaitForSecondsRealtime(30f);
         }
     }
 
-    private void LoadPanelData()
+    private bool LoadPanelData()
     {
         AnnouncementData data = AnnouncementManager.CachedData;
         Sprite cachedSprite = AnnouncementManager.CachedSprite;
 
         if (data == null || !data.isActive)
-            return;
+            return false;
 
         if (cachedSprite == null)
         {
             Debug.LogWarning("[AnnouncementUI] Sprite is null. Panel will not be shown.");
-            return;
+            return false;
+        }
+
+        if (titleText == null || messageText == null || bannerImage == null)
+        {
+            Debug.LogError("[AnnouncementUI] Required text/image references are missing.", this);
+            return false;
         }
 
         titleText.text = data.title;
@@ -60,6 +84,7 @@ public class AnnouncementUI : MonoBehaviour
         bannerImage.sprite = cachedSprite;
 
         ShowPanel();
+        return true;
     }
 
     private void SetupButton(AnnouncementData data)
@@ -94,6 +119,7 @@ public class AnnouncementUI : MonoBehaviour
     private void ShowPanel()
     {
         newsPanel.SetActive(true);
+        Debug.Log("[AnnouncementUI] Showing panel; activeInHierarchy=" + newsPanel.activeInHierarchy);
     }
 
     public void ClosePanel()

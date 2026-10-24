@@ -19,65 +19,130 @@ public class AnnouncementData
     public string buttonColor;
 }
 
-public static class AnnouncementManager
+public class AnnouncementManager : MonoBehaviour
 {
+    private static AnnouncementManager downloadHost;
+
+    // Keep the host in this existing script so new-file import state cannot
+    // prevent either manager from compiling. Static callers remain unchanged.
+    public static void RunDownload(IEnumerator routine)
+    {
+        if (downloadHost == null)
+        {
+            var host = new GameObject("PanelDownloadHost");
+            DontDestroyOnLoad(host);
+            downloadHost = host.AddComponent<AnnouncementManager>();
+        }
+        downloadHost.StartCoroutine(routine);
+    }
+
+    public static IEnumerator DownloadPanelTexture(string url, Action<Texture2D> completed)
+    {
+#if UNITY_EDITOR
+        // Editor's native Curl/TLS transport can fail while Windows can reach
+        // the same URL. Try the managed transport with normal TLS validation.
+        using (var client = new System.Net.Http.HttpClient())
+        {
+            client.Timeout = TimeSpan.FromSeconds(25);
+            var task = client.GetByteArrayAsync(url);
+            while (!task.IsCompleted) yield return null;
+            if (!task.IsCanceled && !task.IsFaulted)
+            {
+                var texture = new Texture2D(2, 2);
+                if (texture.LoadImage(task.Result))
+                {
+                    Debug.Log("[PanelImage] Editor managed download succeeded: " + url);
+                    completed(texture);
+                    yield break;
+                }
+                Destroy(texture);
+                Debug.LogWarning("[PanelImage] URL did not return a decodable image: " + url);
+            }
+            else Debug.LogWarning("[PanelImage] Editor managed transport failed: " +
+                (task.Exception?.GetBaseException().Message ?? "request canceled") + "; URL=" + url);
+        }
+#endif
+        // Original image API remains the player transport and Editor fallback.
+        using (var request = UnityWebRequestTexture.GetTexture(url))
+        {
+            request.timeout = 45;
+            yield return request.SendWebRequest();
+            if (request.result == UnityWebRequest.Result.Success)
+                completed(DownloadHandlerTexture.GetContent(request));
+            else
+            {
+                Debug.LogError("[PanelImage] Native download failed; HTTP=" + request.responseCode +
+                    "; error=" + request.error + "; URL=" + url);
+                completed(null);
+            }
+        }
+    }
     private const string ENTITY_NAME = "Announcement";
     private const string ENTITY_GROUP = "Manager";
 
     public static AnnouncementData CachedData { get; private set; }
     public static Sprite CachedSprite { get; private set; }
     public static bool IsPreloaded { get; private set; }
+    private static bool isLoading;
+    private static int loadId;
+    private static readonly List<Action> pendingCallbacks = new List<Action>();
 
     public static void PreloadAnnouncement(MonoBehaviour coroutineRunner, Action onComplete)
     {
-        if (IsPreloaded)
+        if (IsPreloaded && CachedData != null && (!CachedData.isActive || CachedSprite != null))
         {
             onComplete?.Invoke();
             return;
         }
 
+        if (onComplete != null) pendingCallbacks.Add(onComplete);
+        if (isLoading) return;
+        isLoading = true;
+        int id = ++loadId;
+        RunDownload(LoadTimeout(id));
         FetchAnnouncementConfig(data =>
         {
+            if (id != loadId || !isLoading) return;
             CachedData = data;
 
             if (data != null && data.isActive && !string.IsNullOrWhiteSpace(data.imageUrl))
             {
-                coroutineRunner.StartCoroutine(DownloadImageCoroutine(data.imageUrl, onComplete));
+                RunDownload(DownloadImageCoroutine(data.imageUrl, id));
             }
             else
             {
-                IsPreloaded = true;
-                onComplete?.Invoke();
+                CompleteLoad();
             }
         });
     }
 
-    private static IEnumerator DownloadImageCoroutine(string url, Action onComplete)
+    private static IEnumerator LoadTimeout(int id)
     {
-        using (UnityWebRequest request = UnityWebRequestTexture.GetTexture(url))
-        {
-            yield return request.SendWebRequest();
+        // Includes config fetch plus the full image request budget.
+        yield return new WaitForSecondsRealtime(90f);
+        if (id != loadId || !isLoading) yield break;
+        Debug.LogWarning("[AnnouncementManager] Load timed out; menu can retry.");
+        ++loadId;
+        CompleteLoad();
+    }
 
-            if (request.result == UnityWebRequest.Result.Success)
-            {
-                Texture2D texture = DownloadHandlerTexture.GetContent(request);
-                if (texture != null && texture.width > 0 && texture.height > 0)
-                {
-                    CachedSprite = Sprite.Create(
-                        texture,
-                        new Rect(0, 0, texture.width, texture.height),
-                        new Vector2(0.5f, 0.5f)
-                    );
-                }
-            }
-            else
-            {
-                Debug.LogError("[AnnouncementManager] Preload image failed: " + request.error);
-            }
+    private static void CompleteLoad()
+    {
+        isLoading = false;
+        IsPreloaded = CachedData != null && (!CachedData.isActive || CachedSprite != null);
+        var callbacks = pendingCallbacks.ToArray();
+        pendingCallbacks.Clear();
+        foreach (var callback in callbacks) callback();
+    }
 
-            IsPreloaded = true;
-            onComplete?.Invoke();
-        }
+    private static IEnumerator DownloadImageCoroutine(string url, int id)
+    {
+        Texture2D texture = null;
+        yield return DownloadPanelTexture(url, result => texture = result);
+        if (id != loadId || !isLoading) { if (texture != null) Destroy(texture); yield break; }
+        if (texture != null && texture.width > 0 && texture.height > 0)
+            CachedSprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+        CompleteLoad();
     }
 
     public static void FetchAnnouncementConfig(Action<AnnouncementData> onConfigLoaded)

@@ -34,6 +34,9 @@ public static class SpecialOfferCampaignRegression
         offer.ScheduleMode = "Cycle"; offer.ActiveHours = 0;
         Check(!offer.TryGetWindow(start, out _, out _), "Invalid duration");
         Check(!SpecialOfferCampaign.TryUtc("2026-11-01T00:00:00", out _), "No device timezone inference");
+        Check(SpecialOfferCampaign.TryUtc("10/24/2026 00:00:00", out var legacyUtc) &&
+            legacyUtc == new DateTime(2026, 10, 24, 0, 0, 0, DateTimeKind.Utc) && legacyUtc.Kind == DateTimeKind.Utc,
+            "Reported Tetra date format must be interpreted as server UTC");
         Check(SpecialOfferCampaign.TryUtc("2026-11-01T03:30:00+03:30", out var utc) && utc == start, "UTC offset conversion");
         offer.ActiveHours = 48;
         var higher = new SpecialOfferCampaign { OfferId = "b", SKU = "coinpack", Image = "https://example.com/coins.png", StartTime = offer.StartTime, Priority = 10 };
@@ -51,6 +54,20 @@ public static class SpecialOfferCampaignRegression
         selected = SpecialOfferCampaign.Select(offers, start, id => true, sku => false, sku => true);
         Check(selected != null && selected.offerId == "b" && !selected.isOneTimePurchase &&
             selected.buttonText == "29000 تومان", "Property purchase flag and localized button text preserved");
+        higher.SKU = "goldenpath2";
+        higher.IsOneTimePurchase = true;
+        selected = SpecialOfferCampaign.Select(offers, start, id => false,
+            sku => SpecialOfferOwnership.IsOwned(sku, false, 1), sku => true);
+        Check(selected != null && selected.offerId == "a", "Premium owner skips Gold Pass and sees eligible starter");
+        selected = SpecialOfferCampaign.Select(offers, start, id => false,
+            sku => SpecialOfferOwnership.IsOwned(sku, false, 0), sku => true);
+        Check(selected != null && selected.offerId == "b", "Nonpremium user sees Gold Pass offer");
+        selected = SpecialOfferCampaign.Select(offers, start, id => false,
+            sku => SpecialOfferOwnership.IsOwned(sku, sku == "bundle2", 1), sku => true);
+        Check(selected == null, "Both products owned hides both offers");
+        Check(SpecialOfferOwnership.IsOwned("goldenpath2", false, -1), "Unknown premium state blocks pass offer");
+        Check(!SpecialOfferOwnership.IsOwned("coinpack", false, 1), "Premium flag does not hide currency offers");
+        Check(!SpecialOfferOwnership.IsOwned("goldenpath2", false, 0), "Inactive premium allows a future season's offer");
         offer.Image = higher.Image = null;
         selected = SpecialOfferCampaign.Select(offers, start, id => false, sku => false, sku => true);
         Check(selected == null, "Missing image excluded");

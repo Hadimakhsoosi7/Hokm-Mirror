@@ -1,15 +1,12 @@
 using System;
 using System.Collections;
 using TMPro;
-using Tetra;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
 public sealed class SpecialOfferUI : MonoBehaviour
 {
-    private static string lastShownOfferId;
-    private static string lastShownAccountId;
 
     [Header("Panel")]
     [SerializeField] private GameObject offerPanel;
@@ -32,6 +29,7 @@ public sealed class SpecialOfferUI : MonoBehaviour
     private Coroutine countdownCoroutine;
     private string defaultBuyButtonText;
     private bool isPurchaseInProgress;
+    public bool IsPanelVisible => offerPanel != null && offerPanel.activeInHierarchy;
 
     private IEnumerator Start()
     {
@@ -41,37 +39,7 @@ public sealed class SpecialOfferUI : MonoBehaviour
         // Let every scene component finish Start first, especially AnnouncementUI.
         yield return null;
 
-        if (SpecialOfferManager.UsesCampaigns)
-        {
-            yield return RunCampaigns();
-            yield break;
-        }
-
-        if ((lastShownOfferId == SpecialOfferManager.OfferId &&
-             lastShownAccountId == TetraServer.AccountId) || !SpecialOfferManager.CanPurchase)
-            yield break;
-
-        while (announcementUI != null && announcementUI.IsPanelVisible)
-        {
-            if (!IsOfferStillActive())
-                yield break;
-
-            yield return null;
-        }
-
-        if (!SpecialOfferManager.CanPurchase)
-            yield break;
-
-        if (!ValidateReferences())
-            yield break;
-
-        ApplyContent(SpecialOfferManager.CachedData);
-        SetupButtons();
-
-        lastShownOfferId = SpecialOfferManager.OfferId;
-        lastShownAccountId = TetraServer.AccountId;
-        offerPanel.SetActive(true);
-        countdownCoroutine = StartCoroutine(UpdateCountdown());
+        yield return RunCampaigns();
     }
 
     private bool ValidateReferences()
@@ -98,7 +66,8 @@ public sealed class SpecialOfferUI : MonoBehaviour
             if (buyButton != null) buyButton.interactable = false;
             bool loaded = false;
             SpecialOfferManager.PreloadSpecialOffer(this, () => loaded = true);
-            float deadline = Time.realtimeSinceStartup + 12f;
+            // Allow config requests and the complete 60-second image budget.
+            float deadline = Time.realtimeSinceStartup + 90f;
             while (!loaded && Time.realtimeSinceStartup < deadline) yield return null;
             if (!loaded)
             {
@@ -128,6 +97,7 @@ public sealed class SpecialOfferUI : MonoBehaviour
                     SetupButtons();
                     buyButton.interactable = true;
                     offerPanel.SetActive(true);
+                    Debug.Log("[SpecialOffersV2] Showing " + data.offerId + "; activeInHierarchy=" + offerPanel.activeInHierarchy);
                     countdownCoroutine = StartCoroutine(UpdateCountdown());
                     shownWindow = window;
                 }
@@ -194,8 +164,9 @@ public sealed class SpecialOfferUI : MonoBehaviour
 
     private bool IsOfferStillActive()
     {
-        SpecialOfferData data = SpecialOfferManager.CachedData;
-        return data != null && data.isActive && data.endTimeUtc > SpecialOfferManager.ServerUtcNow;
+        // Recheck current entitlement while visible too: the pass may have
+        // been purchased elsewhere after this banner was selected.
+        return SpecialOfferManager.CanPurchase;
     }
 
     private void RefreshCountdown(TimeSpan remaining)
