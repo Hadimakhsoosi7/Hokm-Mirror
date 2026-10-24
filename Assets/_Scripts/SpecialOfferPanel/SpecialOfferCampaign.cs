@@ -24,19 +24,28 @@ public sealed class SpecialOfferCampaign
 
     public bool TryGetWindow(DateTime now, out DateTime windowStart, out DateTime windowEnd)
     {
+        return TryGetWindow(now, out windowStart, out windowEnd, out _);
+    }
+
+    public bool TryGetWindow(DateTime now, out DateTime windowStart, out DateTime windowEnd, out string reason)
+    {
         windowStart = windowEnd = default;
-        if (!IsActive || string.IsNullOrWhiteSpace(OfferId) || string.IsNullOrWhiteSpace(SKU) ||
-            string.IsNullOrWhiteSpace(Image) || !TryUtc(StartTime, out DateTime start) || now < start)
-            return false;
+        reason = "";
+        if (!IsActive) { reason = "IsPanelActive is false or its property is missing"; return false; }
+        if (string.IsNullOrWhiteSpace(OfferId)) { reason = "OfferId is empty"; return false; }
+        if (string.IsNullOrWhiteSpace(SKU)) { reason = "SKU is empty"; return false; }
+        if (string.IsNullOrWhiteSpace(Image)) { reason = "Image is empty"; return false; }
+        if (!TryUtc(StartTime, out DateTime start)) { reason = "Invalid StartTime: [" + StartTime + "]"; return false; }
+        if (now < start) { reason = "Not started; StartTime=" + start.ToString("o"); return false; }
 
         DateTime limit = DateTime.MaxValue;
         if (!string.IsNullOrWhiteSpace(EndTime) && (!TryUtc(EndTime, out limit) || limit <= start))
-            return false;
-        if (now >= limit) return false;
+        { reason = "Invalid EndTime: [" + EndTime + "]"; return false; }
+        if (now >= limit) { reason = "EndTime reached: " + limit.ToString("o"); return false; }
 
         if (string.Equals(ScheduleMode, "Fixed", StringComparison.OrdinalIgnoreCase))
         {
-            if (string.IsNullOrWhiteSpace(EndTime)) return false;
+            if (string.IsNullOrWhiteSpace(EndTime)) { reason = "Fixed schedule requires EndTime"; return false; }
             windowStart = start;
             windowEnd = limit;
             return true;
@@ -44,14 +53,15 @@ public sealed class SpecialOfferCampaign
 
         if (!string.Equals(ScheduleMode, "Cycle", StringComparison.OrdinalIgnoreCase) ||
             ActiveHours <= 0 || InactiveHours < 0 || RepeatCount < 0 ||
-            ActiveHours > 876000 || InactiveHours > 876000) return false;
+            ActiveHours > 876000 || InactiveHours > 876000)
+        { reason = "Invalid schedule: Mode=[" + ScheduleMode + "] ActiveHours=" + ActiveHours + " InactiveHours=" + InactiveHours + " RepeatCount=" + RepeatCount; return false; }
 
         long activeTicks = (long)ActiveHours * TimeSpan.TicksPerHour;
         long cycleTicks = ((long)ActiveHours + InactiveHours) * TimeSpan.TicksPerHour;
         long elapsedTicks = now.Ticks - start.Ticks;
         long cycle = elapsedTicks / cycleTicks;
-        if ((RepeatCount > 0 && cycle >= RepeatCount) || elapsedTicks % cycleTicks >= activeTicks)
-            return false;
+        if (RepeatCount > 0 && cycle >= RepeatCount) { reason = "RepeatCount exhausted"; return false; }
+        if (elapsedTicks % cycleTicks >= activeTicks) { reason = "Currently in inactive part of cycle"; return false; }
         long startTicks = start.Ticks + cycle * cycleTicks;
         long endTicks = startTicks + Math.Min(activeTicks, DateTime.MaxValue.Ticks - startTicks);
         windowStart = new DateTime(startTicks, DateTimeKind.Utc);
@@ -62,9 +72,15 @@ public sealed class SpecialOfferCampaign
     public static bool TryUtc(string text, out DateTime utc)
     {
         utc = default;
-        // Require an explicit zone, preventing editor/device timezone differences.
+        // Older Tetra snapshots contain Json.NET's invariant date display
+        // format after losing the original ISO zone. Interpret only those
+        // exact legacy formats as server UTC, never the device's timezone.
         if (string.IsNullOrWhiteSpace(text)) return false;
         text = text.Trim();
+        if (DateTime.TryParseExact(text,
+            new[] { "MM/dd/yyyy HH:mm:ss", "M/d/yyyy HH:mm:ss", "MM/dd/yyyy H:mm:ss", "M/d/yyyy H:mm:ss" },
+            CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+            out utc)) return true;
         int timeIndex = text.IndexOf('T');
         if (timeIndex < 0 || (!text.EndsWith("Z", StringComparison.OrdinalIgnoreCase) &&
             text.IndexOf('+', timeIndex) < 0 && text.IndexOf('-', timeIndex) < 0)) return false;
@@ -74,7 +90,8 @@ public sealed class SpecialOfferCampaign
     }
 
     public static SpecialOfferData Select(IEnumerable<SpecialOfferCampaign> offers, DateTime now,
-        Func<string, bool> hasPurchased, Func<string, bool> ownsProduct, Func<string, bool> productExists)
+        Func<string, bool> hasPurchased, Func<string, bool> ownsProduct, Func<string, bool> productExists,
+        Action<string> report = null)
     {
         SpecialOfferData selected = null;
         int bestPriority = int.MinValue;
@@ -82,11 +99,20 @@ public sealed class SpecialOfferCampaign
         if (offers == null) return null;
         foreach (var offer in offers)
         {
-            if (offer == null || string.IsNullOrWhiteSpace(offer.OfferId) || !ids.Add(offer.OfferId) ||
-                !offer.TryGetWindow(now, out var start, out var end) ||
-                (selected != null && offer.Priority <= bestPriority) ||
-                (offer.IsOneTimePurchase && hasPurchased(offer.OfferId)) || ownsProduct(offer.SKU) || !productExists(offer.SKU) ||
-                !Uri.TryCreate(offer.Image, UriKind.Absolute, out var imageUri) || imageUri.Scheme != "https") continue;
+            if (offer == null) continue;
+            if (string.IsNullOrWhiteSpace(offer.OfferId) || !ids.Add(offer.OfferId))
+            { report?.Invoke("Missing or duplicate OfferId: " + offer.OfferId); continue; }
+            if (!offer.TryGetWindow(now, out var start, out var end, out var reason))
+            { report?.Invoke(offer.OfferId + ": " + reason + "; serverUTC=" + now.ToString("o")); continue; }
+            if (selected != null && offer.Priority <= bestPriority) continue;
+            if (offer.IsOneTimePurchase && hasPurchased(offer.OfferId))
+            { report?.Invoke(offer.OfferId + " already purchased"); continue; }
+            if (ownsProduct(offer.SKU))
+            { report?.Invoke(offer.OfferId + " SKU already owned or ownership unavailable: " + offer.SKU); continue; }
+            if (!productExists(offer.SKU))
+            { report?.Invoke(offer.OfferId + " SKU missing from shop: " + offer.SKU); continue; }
+            if (!Uri.TryCreate(offer.Image, UriKind.Absolute, out var imageUri) || imageUri.Scheme != "https")
+            { report?.Invoke(offer.OfferId + " invalid HTTPS image URL"); continue; }
             selected = new SpecialOfferData
             {
                 isActive = true, offerId = offer.OfferId, productId = offer.SKU,

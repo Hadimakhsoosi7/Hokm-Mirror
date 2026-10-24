@@ -70,7 +70,7 @@ public class NotificationManager : MonoBehaviour
 
     private void RequestNotificationPermission()
     {
-#if UNITY_ANDROID
+#if UNITY_ANDROID && !UNITY_EDITOR
         // درخواست پرمیشن فقط برای اندروید ۱۳ (API 33) و بالاتر
         using (var version = new AndroidJavaClass("android.os.Build$VERSION"))
         {

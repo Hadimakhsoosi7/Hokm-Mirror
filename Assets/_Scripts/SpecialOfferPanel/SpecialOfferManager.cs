@@ -1,8 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Globalization;
-using Newtonsoft.Json;
 using Tetra;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -27,24 +25,10 @@ public static class SpecialOfferManager
     public const int DefaultRewardCoins = 1000;
     public const int DefaultRewardCash = 2;
     public const bool DefaultIsOneTimePurchase = true;
-    private const decimal MinimumAppVersion = 1.75m;
 
-    private const string EntityName = "SpecialOffer";
     private const string EntityGroup = "Manager";
     private const string PurchasedOffersKey = "PurchasedOffers";
     private static int preloadRequest;
-
-    public static bool UsesCampaigns
-    {
-        get
-        {
-#if HOKMBAZ_SPECIAL_OFFERS_V2
-            return true;
-#else
-            return false;
-#endif
-        }
-    }
 
     public static SpecialOfferData CachedData { get; private set; }
     public static string OfferId => CachedData?.offerId;
@@ -54,7 +38,7 @@ public static class SpecialOfferManager
 
     public static void CancelPendingCampaignPreload()
     {
-        if (UsesCampaigns) ++preloadRequest;
+        ++preloadRequest;
     }
 
     public static DateTime ServerUtcNow
@@ -74,7 +58,7 @@ public static class SpecialOfferManager
         {
             return CachedData != null &&
                    CachedData.isActive &&
-                   (!UsesCampaigns || CachedData.startTimeUtc <= ServerUtcNow) &&
+                   CachedData.startTimeUtc <= ServerUtcNow &&
                    !string.IsNullOrWhiteSpace(CachedData.offerId) &&
                    !string.IsNullOrWhiteSpace(CachedData.productId) &&
                    CachedData.endTimeUtc > ServerUtcNow &&
@@ -107,8 +91,26 @@ public static class SpecialOfferManager
     }
 
     public static bool CanPurchase => HasActiveOffer &&
-                                      !ShopManager.IsOneTimeProductOwned(ProductId) &&
+                                      !IsOfferProductOwned(ProductId) &&
                                       (!CachedData.isOneTimePurchase || !HasBeenPurchased);
+
+    private static bool IsOfferProductOwned(string productId)
+    {
+        bool existingOwned = ShopManager.IsOneTimeProductOwned(productId);
+        if (productId != SpecialOfferOwnership.GoldenPassProductId)
+            return existingOwned;
+
+        try
+        {
+            int premium = TetraServer.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(-1);
+            return SpecialOfferOwnership.IsOwned(productId, existingOwned, premium);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("[SpecialOffersV2] Golden Pass ownership unavailable; hiding offer: " + e.Message);
+            return true;
+        }
+    }
 
     private static bool HasPurchasedOffer(string offerId)
     {
@@ -145,17 +147,16 @@ public static class SpecialOfferManager
         var previousData = CachedData;
         var previousSprite = CachedSprite;
         IsPreloaded = false;
-        if (!UsesCampaigns) { CachedData = null; CachedSprite = null; }
 
         FetchSpecialOfferConfig(data =>
         {
-            if (request != preloadRequest || coroutineRunner == null) { onComplete?.Invoke(); return; }
+            if (request != preloadRequest) { onComplete?.Invoke(); return; }
             if (data == null || !data.isActive || data.endTimeUtc <= ServerUtcNow ||
                 string.IsNullOrWhiteSpace(data.imageUrl))
             {
                 CachedData = data;
                 CachedSprite = null;
-                if (UsesCampaigns && previousSprite != null)
+                if (previousSprite != null)
                 {
                     UnityEngine.Object.Destroy(previousSprite.texture);
                     UnityEngine.Object.Destroy(previousSprite);
@@ -164,7 +165,7 @@ public static class SpecialOfferManager
                 return;
             }
 
-            if (UsesCampaigns && previousSprite != null && previousData?.imageUrl == data.imageUrl)
+            if (previousSprite != null && previousData?.imageUrl == data.imageUrl)
             {
                 CachedData = data;
                 CachedSprite = previousSprite;
@@ -172,100 +173,27 @@ public static class SpecialOfferManager
                 return;
             }
 
-            if (!UsesCampaigns) CachedData = data;
-            coroutineRunner.StartCoroutine(DownloadImageCoroutine(data, request, previousSprite, onComplete));
+            AnnouncementManager.RunDownload(DownloadImageCoroutine(data, request, previousSprite, onComplete));
         });
     }
 
     public static void FetchSpecialOfferConfig(Action<SpecialOfferData> onConfigLoaded)
     {
-        if (UsesCampaigns) { FetchCampaign(onConfigLoaded); return; }
-        Entity entity = TetraServer.EntityManager.GetEntity(EntityName, EntityGroup);
-
+        var entity = TetraServer.EntityManager.GetEntity("SpecialOffersV2", EntityGroup);
         if (entity == null)
         {
-            Debug.LogWarning($"[SpecialOfferManager] Entity '{EntityGroup}/{EntityName}' was not found.");
-            onConfigLoaded?.Invoke(null);
-            return;
+            Debug.LogWarning("[SpecialOffersV2] Catalog absent from login snapshot; requesting Manager/SpecialOffersV2 directly.");
+            entity = new Entity { name = "SpecialOffersV2", group = EntityGroup, properties = Array.Empty<Property>() };
         }
-
         entity.Update(() =>
         {
             try
             {
-                bool isActive = entity["isPanelActive"].AsBoolDef(false);
-                if (!isActive)
+                if (!entity["IsPanelActive"].AsBoolDef(false))
                 {
-                    onConfigLoaded?.Invoke(new SpecialOfferData { isActive = false });
-                    return;
+                    Debug.Log("[SpecialOffersV2] Catalog disabled or unavailable on server.");
+                    onConfigLoaded?.Invoke(null); return;
                 }
-
-                if (!IsAppVersionSupported())
-                {
-                    onConfigLoaded?.Invoke(new SpecialOfferData { isActive = false });
-                    return;
-                }
-
-                string rawEndTime = ReadString(entity, "EndTime", "endTime");
-                if (!TryParseUtcDateTime(rawEndTime, out DateTime endTimeUtc))
-                {
-                    Debug.LogError(
-                        "[SpecialOfferManager] EndTime is invalid. Use an ISO-8601 UTC value, " +
-                        "for example: 2026-09-15T20:30:00Z");
-                    onConfigLoaded?.Invoke(null);
-                    return;
-                }
-
-                string productId = ReadString(entity, "SKU", "sku")?.Trim() ?? string.Empty;
-                if (string.IsNullOrEmpty(productId))
-                {
-                    Debug.LogError("[SpecialOfferManager] Active offer requires a SKU matching a shop product ID.");
-                    onConfigLoaded?.Invoke(null);
-                    return;
-                }
-
-                string offerId = ReadString(entity, "OfferId", "offerId")?.Trim() ?? string.Empty;
-                if (string.IsNullOrEmpty(offerId))
-                {
-                    Debug.LogError("[SpecialOfferManager] Active offer requires a unique OfferId.");
-                    onConfigLoaded?.Invoke(null);
-                    return;
-                }
-
-                SpecialOfferData data = new SpecialOfferData
-                {
-                    isActive = true,
-                    offerId = offerId,
-                    productId = productId,
-                    endTimeUtc = endTimeUtc,
-                    imageUrl = ReadString(entity, "Image", "image"),
-                    buttonText = ReadPersianLString(entity, "btnText"),
-                    rewardCoins = ReadInt(entity, DefaultRewardCoins, "RewardCoins", "rewardCoins", "CoinReward"),
-                    rewardCash = ReadInt(entity, DefaultRewardCash, "RewardCash", "rewardCash", "CashReward"),
-                    isOneTimePurchase = ReadBool(entity, DefaultIsOneTimePurchase,
-                        "IsOneTimePurchase", "isOneTimePurchase", "OneTimePurchase"),
-                    isPurchased = false
-                };
-
-                onConfigLoaded?.Invoke(data);
-            }
-            catch (Exception exception)
-            {
-                Debug.LogError("[SpecialOfferManager] Error reading properties: " + exception.Message);
-                onConfigLoaded?.Invoke(null);
-            }
-        });
-    }
-
-    private static void FetchCampaign(Action<SpecialOfferData> onConfigLoaded)
-    {
-        var entity = TetraServer.EntityManager.GetEntity("SpecialOffersV2", EntityGroup);
-        if (entity == null) { onConfigLoaded?.Invoke(null); return; }
-        entity.Update(() =>
-        {
-            try
-            {
-                if (!entity["IsPanelActive"].AsBoolDef(false)) { onConfigLoaded?.Invoke(null); return; }
                 var names = entity["OfferEntities"].AsString.Split(new[] { ',', ';', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
                 var offers = new List<SpecialOfferCampaign>();
                 var entities = new List<Entity>();
@@ -276,10 +204,18 @@ public static class SpecialOfferManager
                     if (name.Length == 0 || !seen.Add(name)) continue;
                     if (entities.Count >= 32) throw new InvalidOperationException("Maximum 32 offer entities supported.");
                     var offerEntity = TetraServer.EntityManager.GetEntity(name, "SpecialOffersV2");
-                    if (offerEntity != null) entities.Add(offerEntity);
-                    else Debug.LogWarning("[SpecialOffersV2] Missing offer entity: " + name);
+                    if (offerEntity == null)
+                    {
+                        Debug.LogWarning("[SpecialOffersV2] Fetching offer absent from login snapshot: " + name);
+                        offerEntity = new Entity { name = name, group = "SpecialOffersV2", properties = Array.Empty<Property>() };
+                    }
+                    entities.Add(offerEntity);
                 }
-                if (entities.Count == 0) { onConfigLoaded?.Invoke(null); return; }
+                if (entities.Count == 0)
+                {
+                    Debug.LogWarning("[SpecialOffersV2] OfferEntities contains no offer names.");
+                    onConfigLoaded?.Invoke(null); return;
+                }
                 int pending = entities.Count;
                 foreach (var offerEntity in entities)
                 {
@@ -300,8 +236,9 @@ public static class SpecialOfferManager
                             // regardless of the order network responses arrived.
                             offers.Sort((a, b) => a.CatalogIndex.CompareTo(b.CatalogIndex));
                             onConfigLoaded?.Invoke(SpecialOfferCampaign.Select(offers, ServerUtcNow,
-                                HasPurchasedOffer, ShopManager.IsOneTimeProductOwned,
-                                sku => TetraServer.Market.ShopProducts?.Exists(p => p.ProductId == sku) == true));
+                                HasPurchasedOffer, IsOfferProductOwned,
+                                sku => TetraServer.Market.ShopProducts?.Exists(p => p.ProductId == sku) == true,
+                                reason => Debug.Log("[SpecialOffersV2] " + reason)));
                         }
                     });
                 }
@@ -326,10 +263,10 @@ public static class SpecialOfferManager
             SKU = ReadString(entity, "SKU", "sku").Trim(),
             Image = ReadString(entity, "Image", "image").Trim(),
             ButtonText = button,
-            IsActive = ReadBool(entity, false, "IsPanelActive", "isPanelActive"),
+            IsActive = ReadBool(entity, false, "IsPanelActive", "isPanelActive", "IsPanleActive", "isPanleActive"),
             IsOneTimePurchase = ReadBool(entity, true, "IsOneTimePurchase"),
             Priority = ReadInt(entity, 0, "Priority"),
-            ScheduleMode = ReadString(entity, "ScheduleMode", "scheduleMode"),
+            ScheduleMode = ReadString(entity, "ScheduleMode", "scheduleMode").Trim(),
             StartTime = ReadString(entity, "StartTime", "startTime"),
             EndTime = ReadString(entity, "EndTime", "endTime"),
             ActiveHours = ReadInt(entity, 48, "ActiveHours"),
@@ -342,35 +279,27 @@ public static class SpecialOfferManager
 
     private static IEnumerator DownloadImageCoroutine(SpecialOfferData data, int requestId, Sprite previousSprite, Action onComplete)
     {
-        using (UnityWebRequest request = UnityWebRequestTexture.GetTexture(data.imageUrl))
-        {
-            if (UsesCampaigns) request.timeout = 10;
-            yield return request.SendWebRequest();
-            if (requestId != preloadRequest) { onComplete?.Invoke(); yield break; }
+            Texture2D texture = null;
+            yield return AnnouncementManager.DownloadPanelTexture(data.imageUrl, result => texture = result);
+            if (requestId != preloadRequest)
+            {
+                if (texture != null) UnityEngine.Object.Destroy(texture);
+                onComplete?.Invoke(); yield break;
+            }
             CachedData = data;
             CachedSprite = null;
-
-            if (request.result == UnityWebRequest.Result.Success)
+            if (texture != null && texture.width > 0 && texture.height > 0)
             {
-                Texture2D texture = DownloadHandlerTexture.GetContent(request);
-                if (texture != null && texture.width > 0 && texture.height > 0)
-                {
                     CachedSprite = Sprite.Create(
                         texture,
                         new Rect(0, 0, texture.width, texture.height),
                         new Vector2(0.5f, 0.5f));
-                }
             }
-            else
-            {
-                Debug.LogError("[SpecialOfferManager] Image preload failed: " + request.error);
-            }
-            if (UsesCampaigns && previousSprite != null)
+            if (previousSprite != null)
             {
                 UnityEngine.Object.Destroy(previousSprite.texture);
                 UnityEngine.Object.Destroy(previousSprite);
             }
-        }
 
         FinishPreload(onComplete);
     }
@@ -387,67 +316,6 @@ public static class SpecialOfferManager
             return entity[primaryName].AsString;
 
         return entity.HasProperty(fallbackName) ? entity[fallbackName].AsString : string.Empty;
-    }
-
-    private static bool IsAppVersionSupported()
-    {
-        if (!TryReadNumericVersion(Application.version, out decimal current))
-        {
-            Debug.LogError($"[SpecialOfferManager] Invalid app version '{Application.version}'.");
-            return false;
-        }
-
-        return current >= MinimumAppVersion;
-    }
-
-    private static bool TryReadNumericVersion(string rawVersion, out decimal numericVersion)
-    {
-        numericVersion = 0m;
-        if (string.IsNullOrWhiteSpace(rawVersion))
-            return false;
-
-        string[] parts = rawVersion.Trim().Split('.');
-        if (parts.Length < 2 ||
-            !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out _) ||
-            !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out _))
-            return false;
-
-        for (int i = 2; i < parts.Length; i++)
-        {
-            if (!int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out _))
-                return false;
-        }
-
-        return decimal.TryParse(
-            parts[0] + "." + parts[1],
-            NumberStyles.AllowDecimalPoint,
-            CultureInfo.InvariantCulture,
-            out numericVersion);
-    }
-
-    private static string ReadPersianLString(Entity entity, string propertyName)
-    {
-        if (!entity.HasProperty(propertyName))
-            return string.Empty;
-
-        string rawValue = entity[propertyName].AsString;
-        if (string.IsNullOrWhiteSpace(rawValue))
-            return string.Empty;
-
-        try
-        {
-            Dictionary<string, string> values =
-                JsonConvert.DeserializeObject<Dictionary<string, string>>(rawValue);
-
-            return values != null && values.TryGetValue("Fa", out string persianText)
-                ? persianText ?? string.Empty
-                : string.Empty;
-        }
-        catch (Exception exception)
-        {
-            Debug.LogError($"[SpecialOfferManager] Invalid LString in {propertyName}: {exception.Message}");
-            return string.Empty;
-        }
     }
 
     private static int ReadInt(Entity entity, int fallback, params string[] propertyNames)
@@ -492,12 +360,4 @@ public static class SpecialOfferManager
         return fallback;
     }
 
-    private static bool TryParseUtcDateTime(string rawValue, out DateTime utcDateTime)
-    {
-        return DateTime.TryParse(
-            rawValue,
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.AllowWhiteSpaces | DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
-            out utcDateTime);
-    }
 }
