@@ -10,39 +10,68 @@ public static class ProgressManager
 
     public static bool IsInitialized { get; private set; }
 
-    // 🟢 تغییر یافت: خواندن از ProfileFlexData
-    public static int XP => TetraServer.ProfileFlexData["Progress"]["XP"].asIntDef(0);
-    public static int Trophy => TetraServer.ProfileFlexData["Progress"]["Trophy"].asIntDef(0);
+    private static FlexData observedProgress;
+    private static string cachedAccountId;
+    private static int cachedXp;
+    private static int cachedTrophy;
+
+    private static FlexData BindProgress()
+    {
+        string account = TetraServer.AccountId;
+        if (!string.IsNullOrEmpty(account) && account != cachedAccountId)
+        {
+            cachedAccountId = account;
+            cachedXp = cachedTrophy = 0;
+        }
+        var progress = TetraServer.ProfileFlexData["Progress"];
+        if (!ReferenceEquals(progress, observedProgress))
+        {
+            if (observedProgress != null) observedProgress.OnChange -= HandleProgressChange;
+            observedProgress = progress;
+            observedProgress.OnChange += HandleProgressChange;
+        }
+        return progress;
+    }
+
+    public static int XP
+    {
+        get { int value = BindProgress()["XP"].asIntDef(-1); if (value >= 0) cachedXp = value; return cachedXp; }
+    }
+    public static int Trophy
+    {
+        get { int value = BindProgress()["Trophy"].asIntDef(-1); if (value >= 0) cachedTrophy = value; return cachedTrophy; }
+    }
 
     // اضافه شدن دسترسی سریع به لول فعلی
     public static int CurrentLevel => GetLevelFromTotalXP(XP);
 
     public static void Init()
     {
+        BindProgress();
         if (IsInitialized) return;
-
-        // 🟢 تغییر یافت: ثبت رویداد روی ProfileFlexData
-        TetraServer.ProfileFlexData["Progress"].OnChange -= HandleProgressChange;
-        TetraServer.ProfileFlexData["Progress"].OnChange += HandleProgressChange;
+        TetraServer.OnLoginToServer += HandleLogin;
 
         IsInitialized = true;
         Debug.Log("[ProgressManager] Initialized and listening to Progress changes.");
     }
 
+    private static void HandleLogin() { BindProgress(); Refresh(); }
+
     private static void HandleProgressChange(string key, object value, FlexData fd)
     {
-        if (key == "XP")
+        if (key == "XP" && TetraServer.ProfileFlexData["Progress"]["XP"].asIntDef(-1) >= 0)
         {
-            OnXpChanged?.Invoke(fd.asInt);
+            OnXpChanged?.Invoke(XP);
         }
-        else if (key == "Trophy")
+        else if (key == "Trophy" && TetraServer.ProfileFlexData["Progress"]["Trophy"].asIntDef(-1) >= 0)
         {
-            OnTrophyChanged?.Invoke(fd.asInt);
+            OnTrophyChanged?.Invoke(Trophy);
         }
     }
 
     public static void Refresh(Action onComplete = null)
     {
+        BindProgress();
         // 🟢 تغییر یافت: سینک کردن ProfileFlexData
         TetraServer.CheckSyncProfileFlexData(() =>
         {

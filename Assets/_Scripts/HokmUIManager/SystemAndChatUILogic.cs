@@ -103,6 +103,7 @@ public class SystemAndChatUILogic
 
     private void OnGiveUpConfirmed()
     {
+        Debug.Log("[ExitTrace] Give-up confirmed");
         if (ui.giveUpConfirmPanel != null) ui.giveUpConfirmPanel.SetActive(false);
 
         bool isFriendlyMatch = PlayerPrefs.GetString("ActiveTableModeName", "") == "Friendly";
@@ -134,6 +135,8 @@ public class SystemAndChatUILogic
         }
 
         // بازگشت به منوی اصلی
+        Debug.Log("[ExitTrace] Give-up completed; loading " + ui.mainMenuSceneName);
         UnityEngine.SceneManagement.SceneManager.LoadScene(ui.mainMenuSceneName);
+        Debug.Log("[ExitTrace] Give-up LoadScene returned");
     }
 }
