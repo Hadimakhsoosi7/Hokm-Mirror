@@ -41,6 +41,12 @@ public sealed class SpecialOfferUI : MonoBehaviour
         // Let every scene component finish Start first, especially AnnouncementUI.
         yield return null;
 
+        if (SpecialOfferManager.UsesCampaigns)
+        {
+            yield return RunCampaigns();
+            yield break;
+        }
+
         if ((lastShownOfferId == SpecialOfferManager.OfferId &&
              lastShownAccountId == TetraServer.AccountId) || !SpecialOfferManager.CanPurchase)
             yield break;
@@ -78,6 +84,63 @@ public sealed class SpecialOfferUI : MonoBehaviour
 
         Debug.LogError("[SpecialOfferUI] One or more Inspector references are not assigned.", this);
         return false;
+    }
+
+    private IEnumerator RunCampaigns()
+    {
+        string shownWindow = null;
+        var refreshDelay = new WaitForSecondsRealtime(30f);
+        while (true)
+        {
+            while (isPurchaseInProgress) yield return null;
+            // Prevent purchasing the previous banner while a replacement
+            // campaign is being selected/downloaded asynchronously.
+            if (buyButton != null) buyButton.interactable = false;
+            bool loaded = false;
+            SpecialOfferManager.PreloadSpecialOffer(this, () => loaded = true);
+            float deadline = Time.realtimeSinceStartup + 12f;
+            while (!loaded && Time.realtimeSinceStartup < deadline) yield return null;
+            if (!loaded)
+            {
+                SpecialOfferManager.CancelPendingCampaignPreload();
+                if (buyButton != null) buyButton.interactable = SpecialOfferManager.CanPurchase;
+                Debug.LogWarning("[SpecialOffersV2] Refresh timed out; will retry.");
+                yield return refreshDelay;
+                continue;
+            }
+            if (!SpecialOfferManager.CanPurchase)
+            {
+                ClosePanel();
+                yield return refreshDelay;
+                continue;
+            }
+
+            var data = SpecialOfferManager.CachedData;
+            string window = data.offerId + ":" + data.startTimeUtc.Ticks;
+            if (window != shownWindow)
+            {
+                while (announcementUI != null && announcementUI.IsPanelVisible && SpecialOfferManager.CanPurchase)
+                    yield return null;
+                if (SpecialOfferManager.CanPurchase && ValidateReferences())
+                {
+                    if (countdownCoroutine != null) StopCoroutine(countdownCoroutine);
+                    ApplyContent(data);
+                    SetupButtons();
+                    buyButton.interactable = true;
+                    offerPanel.SetActive(true);
+                    countdownCoroutine = StartCoroutine(UpdateCountdown());
+                    shownWindow = window;
+                }
+            }
+            else if (offerPanel != null && offerPanel.activeInHierarchy)
+            {
+                // Remote text/image edits update the open panel without reopening
+                // a panel the player dismissed during this menu visit.
+                ApplyContent(data);
+                if (buyButton != null) buyButton.interactable = true;
+            }
+            yield return refreshDelay;
+        }
     }
 
     private void ApplyContent(SpecialOfferData data)
@@ -203,6 +266,7 @@ public sealed class SpecialOfferUI : MonoBehaviour
 
     private void OnDestroy()
     {
+        SpecialOfferManager.CancelPendingCampaignPreload();
         if (countdownCoroutine != null)
             StopCoroutine(countdownCoroutine);
 

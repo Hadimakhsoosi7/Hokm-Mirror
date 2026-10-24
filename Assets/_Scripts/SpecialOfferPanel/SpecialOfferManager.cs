@@ -13,6 +13,7 @@ public sealed class SpecialOfferData
     public string offerId;
     public string productId;
     public DateTime endTimeUtc;
+    public DateTime startTimeUtc;
     public string imageUrl;
     public string buttonText;
     public int rewardCoins;
@@ -31,12 +32,30 @@ public static class SpecialOfferManager
     private const string EntityName = "SpecialOffer";
     private const string EntityGroup = "Manager";
     private const string PurchasedOffersKey = "PurchasedOffers";
+    private static int preloadRequest;
+
+    public static bool UsesCampaigns
+    {
+        get
+        {
+#if HOKMBAZ_SPECIAL_OFFERS_V2
+            return true;
+#else
+            return false;
+#endif
+        }
+    }
 
     public static SpecialOfferData CachedData { get; private set; }
     public static string OfferId => CachedData?.offerId;
     public static string ProductId => CachedData?.productId;
     public static Sprite CachedSprite { get; private set; }
     public static bool IsPreloaded { get; private set; }
+
+    public static void CancelPendingCampaignPreload()
+    {
+        if (UsesCampaigns) ++preloadRequest;
+    }
 
     public static DateTime ServerUtcNow
     {
@@ -55,6 +74,7 @@ public static class SpecialOfferManager
         {
             return CachedData != null &&
                    CachedData.isActive &&
+                   (!UsesCampaigns || CachedData.startTimeUtc <= ServerUtcNow) &&
                    !string.IsNullOrWhiteSpace(CachedData.offerId) &&
                    !string.IsNullOrWhiteSpace(CachedData.productId) &&
                    CachedData.endTimeUtc > ServerUtcNow &&
@@ -90,6 +110,13 @@ public static class SpecialOfferManager
                                       !ShopManager.IsOneTimeProductOwned(ProductId) &&
                                       (!CachedData.isOneTimePurchase || !HasBeenPurchased);
 
+    private static bool HasPurchasedOffer(string offerId)
+    {
+        if (CachedData != null && CachedData.offerId == offerId && CachedData.isPurchased) return true;
+        try { return TetraServer.ClientFlexData["SpecialOffer"][PurchasedOffersKey][offerId].asIntDef(0) == 1; }
+        catch { return true; }
+    }
+
     public static void MarkPurchasedLocally(string offerId)
     {
         if (string.IsNullOrWhiteSpace(offerId))
@@ -114,27 +141,45 @@ public static class SpecialOfferManager
 
     public static void PreloadSpecialOffer(MonoBehaviour coroutineRunner, Action onComplete)
     {
+        int request = ++preloadRequest;
+        var previousData = CachedData;
+        var previousSprite = CachedSprite;
         IsPreloaded = false;
-        CachedData = null;
-        CachedSprite = null;
+        if (!UsesCampaigns) { CachedData = null; CachedSprite = null; }
 
         FetchSpecialOfferConfig(data =>
         {
-            CachedData = data;
-
+            if (request != preloadRequest || coroutineRunner == null) { onComplete?.Invoke(); return; }
             if (data == null || !data.isActive || data.endTimeUtc <= ServerUtcNow ||
                 string.IsNullOrWhiteSpace(data.imageUrl))
             {
+                CachedData = data;
+                CachedSprite = null;
+                if (UsesCampaigns && previousSprite != null)
+                {
+                    UnityEngine.Object.Destroy(previousSprite.texture);
+                    UnityEngine.Object.Destroy(previousSprite);
+                }
                 FinishPreload(onComplete);
                 return;
             }
 
-            coroutineRunner.StartCoroutine(DownloadImageCoroutine(data.imageUrl, onComplete));
+            if (UsesCampaigns && previousSprite != null && previousData?.imageUrl == data.imageUrl)
+            {
+                CachedData = data;
+                CachedSprite = previousSprite;
+                FinishPreload(onComplete);
+                return;
+            }
+
+            if (!UsesCampaigns) CachedData = data;
+            coroutineRunner.StartCoroutine(DownloadImageCoroutine(data, request, previousSprite, onComplete));
         });
     }
 
     public static void FetchSpecialOfferConfig(Action<SpecialOfferData> onConfigLoaded)
     {
+        if (UsesCampaigns) { FetchCampaign(onConfigLoaded); return; }
         Entity entity = TetraServer.EntityManager.GetEntity(EntityName, EntityGroup);
 
         if (entity == null)
@@ -212,11 +257,98 @@ public static class SpecialOfferManager
         });
     }
 
-    private static IEnumerator DownloadImageCoroutine(string url, Action onComplete)
+    private static void FetchCampaign(Action<SpecialOfferData> onConfigLoaded)
     {
-        using (UnityWebRequest request = UnityWebRequestTexture.GetTexture(url))
+        var entity = TetraServer.EntityManager.GetEntity("SpecialOffersV2", EntityGroup);
+        if (entity == null) { onConfigLoaded?.Invoke(null); return; }
+        entity.Update(() =>
         {
+            try
+            {
+                if (!entity["IsPanelActive"].AsBoolDef(false)) { onConfigLoaded?.Invoke(null); return; }
+                var names = entity["OfferEntities"].AsString.Split(new[] { ',', ';', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                var offers = new List<SpecialOfferCampaign>();
+                var entities = new List<Entity>();
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                foreach (string raw in names)
+                {
+                    string name = raw.Trim();
+                    if (name.Length == 0 || !seen.Add(name)) continue;
+                    if (entities.Count >= 32) throw new InvalidOperationException("Maximum 32 offer entities supported.");
+                    var offerEntity = TetraServer.EntityManager.GetEntity(name, "SpecialOffersV2");
+                    if (offerEntity != null) entities.Add(offerEntity);
+                    else Debug.LogWarning("[SpecialOffersV2] Missing offer entity: " + name);
+                }
+                if (entities.Count == 0) { onConfigLoaded?.Invoke(null); return; }
+                int pending = entities.Count;
+                foreach (var offerEntity in entities)
+                {
+                    int catalogIndex = entities.IndexOf(offerEntity);
+                    // Each offer is independently editable in Tetra's Properties UI.
+                    offerEntity.Update(() =>
+                    {
+                        try
+                        {
+                            var offer = ReadCampaignProperties(offerEntity);
+                            offer.CatalogIndex = catalogIndex;
+                            offers.Add(offer);
+                        }
+                        catch (Exception e) { Debug.LogError("[SpecialOffersV2] Invalid offer properties: " + e.Message); }
+                        if (--pending == 0)
+                        {
+                            // Restore catalog order for deterministic equal-priority selection,
+                            // regardless of the order network responses arrived.
+                            offers.Sort((a, b) => a.CatalogIndex.CompareTo(b.CatalogIndex));
+                            onConfigLoaded?.Invoke(SpecialOfferCampaign.Select(offers, ServerUtcNow,
+                                HasPurchasedOffer, ShopManager.IsOneTimeProductOwned,
+                                sku => TetraServer.Market.ShopProducts?.Exists(p => p.ProductId == sku) == true));
+                        }
+                    });
+                }
+            }
+            catch (Exception e) { Debug.LogError("[SpecialOffersV2] Invalid configuration: " + e.Message); onConfigLoaded?.Invoke(null); }
+        });
+    }
+
+    private static SpecialOfferCampaign ReadCampaignProperties(Entity entity)
+    {
+        string button = "";
+        if (entity.HasProperty("btnText"))
+        {
+            // Preserve Tetra's real LString language selection, not a Fa-only JSON field.
+            var localized = Tetra.Data.LString.Parse(entity["btnText"].AsString);
+            button = localized.Value;
+            if (string.IsNullOrWhiteSpace(button)) button = localized.Farsi;
+        }
+        return new SpecialOfferCampaign
+        {
+            OfferId = ReadString(entity, "OfferId", "offerId").Trim(),
+            SKU = ReadString(entity, "SKU", "sku").Trim(),
+            Image = ReadString(entity, "Image", "image").Trim(),
+            ButtonText = button,
+            IsActive = ReadBool(entity, false, "IsPanelActive", "isPanelActive"),
+            IsOneTimePurchase = ReadBool(entity, true, "IsOneTimePurchase"),
+            Priority = ReadInt(entity, 0, "Priority"),
+            ScheduleMode = ReadString(entity, "ScheduleMode", "scheduleMode"),
+            StartTime = ReadString(entity, "StartTime", "startTime"),
+            EndTime = ReadString(entity, "EndTime", "endTime"),
+            ActiveHours = ReadInt(entity, 48, "ActiveHours"),
+            InactiveHours = ReadInt(entity, 48, "InactiveHours"),
+            RepeatCount = ReadInt(entity, 0, "RepeatCount"),
+            RewardCoins = ReadInt(entity, DefaultRewardCoins, "RewardCoins"),
+            RewardCash = ReadInt(entity, DefaultRewardCash, "RewardCash")
+        };
+    }
+
+    private static IEnumerator DownloadImageCoroutine(SpecialOfferData data, int requestId, Sprite previousSprite, Action onComplete)
+    {
+        using (UnityWebRequest request = UnityWebRequestTexture.GetTexture(data.imageUrl))
+        {
+            if (UsesCampaigns) request.timeout = 10;
             yield return request.SendWebRequest();
+            if (requestId != preloadRequest) { onComplete?.Invoke(); yield break; }
+            CachedData = data;
+            CachedSprite = null;
 
             if (request.result == UnityWebRequest.Result.Success)
             {
@@ -232,6 +364,11 @@ public static class SpecialOfferManager
             else
             {
                 Debug.LogError("[SpecialOfferManager] Image preload failed: " + request.error);
+            }
+            if (UsesCampaigns && previousSprite != null)
+            {
+                UnityEngine.Object.Destroy(previousSprite.texture);
+                UnityEngine.Object.Destroy(previousSprite);
             }
         }
 
