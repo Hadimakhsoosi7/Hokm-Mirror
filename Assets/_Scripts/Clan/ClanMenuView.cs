@@ -55,6 +55,16 @@ namespace Hokm.Clans
         public GameObject EmblemRow;
         public TMP_Text EmblemLabel;
         public Button ChooseEmblem;
+        [Header("Designed clan UI")]
+        public bool DesignedLayout;
+        public TMP_InputField SettingsName, SettingsDescription;
+        public Button ChangeNameButton, SettingsSaveButton, SettingsCloseButton, SettingsOptionsButton;
+        public Toggle[] CreateMinimumToggles, CreateVisibilityToggles, SettingsMinimumToggles;
+        public ClanListItemView OwnMessageTemplate;
+        public ScrollRect DetailsMemberScroll;
+        public TMP_Text SettingsNotice, DetailsNotice;
+        private double settingsMinimum;
+        private ClanVisibility settingsVisibility;
         private int selectedEmblem;
         public TMP_Text BannerEmblem, DetailEmblem;
         public TMP_Text DetailName, DetailTag, DetailScore, StatMembers, StatType, StatMinimum;
@@ -120,6 +130,20 @@ namespace Hokm.Clans
         }
         private void Wire()
         {
+            if (DesignedLayout)
+            {
+                SettingsSaveButton.onClick.AddListener(() => SaveDesignedSettings(false));
+                ChangeNameButton.onClick.AddListener(() => SaveDesignedSettings(true));
+                SettingsCloseButton.onClick.AddListener(() => FormPanel.SetActive(false));
+                SettingsOptionsButton.onClick.AddListener(OpenSettingsOptions);
+                WireMinimum(CreateMinimumToggles, value => MinimumInput.text = value.ToString(CultureInfo.InvariantCulture));
+                WireMinimum(SettingsMinimumToggles, value => settingsMinimum = value);
+                for (int i = 0; i < CreateVisibilityToggles.Length; i++)
+                {
+                    int index = i;
+                    CreateVisibilityToggles[i].onValueChanged.AddListener(on => { if (on) VisibilityInput.value = index; });
+                }
+            }
             ExploreTab.onClick.AddListener(() => ShowPage(0));
             ChatTab.onClick.AddListener(() => ShowPage(1));
             MembersTab.onClick.AddListener(OpenOwnDetails);
@@ -205,16 +229,33 @@ namespace Hokm.Clans
         private void OpenForm(bool settings)
         {
             if (service == null) return;
+            if (settings && (!service.Snapshot.Exists || !ClanPermissions.CanManage(service.Role) || service.Busy)) return;
             editing = settings;
+            if (DesignedLayout && settings)
+            {
+                var current = service.Snapshot.Clan;
+                SettingsName.text = current.Name; SettingsDescription.text = current.Description;
+                settingsMinimum = current.MinimumScore; settingsVisibility = current.Visibility; selectedEmblem = current.EmblemIndex;
+                SelectMinimum(SettingsMinimumToggles, settingsMinimum);
+                FormPanel.SetActive(true); FormPanel.transform.SetAsLastSibling();
+                return;
+            }
             var clan = settings ? service.Snapshot.Clan : null;
             NameInput.text = clan?.Name ?? ""; DescriptionInput.text = clan?.Description ?? "";
             MinimumInput.text = (clan?.MinimumScore ?? 0).ToString(CultureInfo.InvariantCulture);
             VisibilityInput.value = (int)(clan?.Visibility ?? ClanVisibility.Public);
             FormTitle.text = settings ? "تنظیمات کلن" : "ساخت کلن";
-            SaveButton.GetComponentInChildren<TMP_Text>().text = settings ? "ذخیره" : "ایجاد کلن";
+            if (!DesignedLayout) SaveButton.GetComponentInChildren<TMP_Text>().text = settings ? "ذخیره" : "ایجاد کلن";
             FormBanner.gameObject.SetActive(!settings);
             EmblemRow.SetActive(settings); selectedEmblem = clan?.EmblemIndex ?? 0;
             EmblemLabel.text = "نماد " + (selectedEmblem + 1);
+            if (DesignedLayout)
+            {
+                SelectMinimum(CreateMinimumToggles, 0);
+                for (int i = 0; i < CreateVisibilityToggles.Length; i++) CreateVisibilityToggles[i].SetIsOnWithoutNotify(i == 0);
+                ShowPage(3);
+                return;
+            }
             if (settings)
             {
                 FormFields.SetParent(FormPanel.transform.GetChild(0), false);
@@ -229,6 +270,56 @@ namespace Hokm.Clans
                 FormFields.offsetMin = new Vector2(70, 32); FormFields.offsetMax = new Vector2(-70, -36);
                 ShowPage(3);
             }
+        }
+        private static readonly double[] MinimumOptions = { 0, 500, 1000, 2000 };
+        private static void WireMinimum(Toggle[] toggles, Action<double> changed)
+        {
+            for (int i = 0; i < toggles.Length; i++)
+            {
+                double value = MinimumOptions[i];
+                var toggle = toggles[i];
+                toggle.onValueChanged.AddListener(on =>
+                {
+                    if (!on) return;
+                    if (toggle.group != null) toggle.group.allowSwitchOff = false;
+                    changed(value);
+                });
+            }
+        }
+        private static void SelectMinimum(Toggle[] toggles, double value)
+        {
+            // Keep non-preset server values until the player explicitly selects a preset.
+            if (toggles.Length > 0 && toggles[0].group != null)
+                toggles[0].group.allowSwitchOff = !MinimumOptions.Contains(value);
+            for (int i = 0; i < toggles.Length; i++) toggles[i].SetIsOnWithoutNotify(value == MinimumOptions[i]);
+        }
+        private void OpenSettingsOptions()
+        {
+            var actions = new List<ClanListItemView.ItemAction>();
+            foreach (ClanVisibility visibility in Enum.GetValues(typeof(ClanVisibility)))
+            {
+                var selected = visibility;
+                actions.Add(new ClanListItemView.ItemAction { Label = (settingsVisibility == selected ? "✓ " : "") + VisibilityName(selected), Enabled = true,
+                    Invoke = () => settingsVisibility = selected });
+            }
+            for (int i = 0; i < 6; i++)
+            {
+                int emblem = i;
+                actions.Add(new ClanListItemView.ItemAction { Label = "نماد " + (i + 1), Enabled = true, Invoke = () => selectedEmblem = emblem });
+            }
+            ShowContext("نوع و نماد اتحاد", actions, (RectTransform)SettingsOptionsButton.transform);
+        }
+        private void SaveDesignedSettings(bool nameOnly)
+        {
+            var clan = service?.Snapshot.Clan;
+            if (clan == null || !service.Online || service.Busy || !ClanPermissions.CanManage(service.Role)) return;
+            var command = new ClanCommand { Operation = ClanOperation.Settings,
+                Name = nameOnly ? SettingsName.text : clan.Name,
+                Description = nameOnly ? clan.Description : SettingsDescription.text,
+                MinimumScore = nameOnly ? clan.MinimumScore : settingsMinimum,
+                Visibility = nameOnly ? clan.Visibility : settingsVisibility,
+                EmblemIndex = nameOnly ? clan.EmblemIndex : selectedEmblem };
+            Confirm(nameOnly ? "نام اتحاد تغییر کند؟" : "تنظیمات جدید ذخیره شود؟", () => Execute(command));
         }
         private void SaveForm()
         {
@@ -284,6 +375,14 @@ namespace Hokm.Clans
             ShareInviteButton.interactable = SendButton.interactable;
             RefreshMembers.interactable = clan != null && service.Online && !service.Busy;
             SaveButton.interactable = service.Online && !service.Busy;
+            if (DesignedLayout)
+            {
+                bool manage = service.Online && !service.Busy && clan != null && ClanPermissions.CanManage(service.Role);
+                SettingsSaveButton.interactable = ChangeNameButton.interactable = SettingsOptionsButton.interactable = manage;
+                SettingsNotice.text = DetailsNotice.text = service.Notice;
+                SettingsNotice.gameObject.SetActive(!string.IsNullOrEmpty(service.Notice));
+                DetailsNotice.gameObject.SetActive(!string.IsNullOrEmpty(service.Notice));
+            }
             LeaveButton.gameObject.SetActive(clan != null);
             LeaveButton.interactable = service.Online && !service.Busy;
             TypingLabel.text = string.IsNullOrEmpty(service.TypingText) ? "" : service.TypingText + " در حال نوشتن…";
@@ -301,7 +400,10 @@ namespace Hokm.Clans
             foreach (var clan in service.SearchResults)
             {
                 var row = Item(searchItems, index++, SearchTemplate, SearchRows);
-                row.Set(clan.Name, clan.MemberCount + "/" + clan.Capacity + " عضو\n" + clan.TotalScore.ToString("N0", CultureInfo.InvariantCulture) + " امتیاز");
+                row.Set(clan.Name, row.MemberCount != null ? "#" + clan.Tag : clan.MemberCount + "/" + clan.Capacity + " عضو\n" + clan.TotalScore.ToString("N0", CultureInfo.InvariantCulture) + " امتیاز");
+                if (row.Tag != null) row.Tag.text = "#" + clan.Tag;
+                if (row.Score != null) row.Score.text = clan.TotalScore.ToString("N0", CultureInfo.InvariantCulture);
+                if (row.MemberCount != null) row.MemberCount.text = clan.MemberCount + "/" + (clan.Capacity > 0 ? clan.Capacity.ToString() : "—");
                 string selected = clan.Id;
                 row.Clicked = _ => OpenPreview(selected);
             }
@@ -318,7 +420,9 @@ namespace Hokm.Clans
             BeginList(messageItems); int index = 0;
             foreach (var message in service.Messages.Concat(service.Outgoing))
             {
-                var row = Item(messageItems, index++, MessageTemplate, MessageRows);
+                var template = OwnMessageTemplate != null && message.SenderId == service.AccountId ? OwnMessageTemplate : MessageTemplate;
+                var row = Item(messageItems, index++, template, MessageRows);
+                row.LayoutChanged = () => adjustChatScroll = true;
                 string author = message.System ? "رویداد کلن" : message.SenderName ??
                     (message.SenderId == service.AccountId ? "شما" : "عضو کلن");
                 string delivery = message.Delivery == ClanDelivery.Pending ? "در انتظار تأیید" :
@@ -383,6 +487,8 @@ namespace Hokm.Clans
             var snapshot = CurrentDetails;
             bool own = !previewDetails;
             InformationBody.SetActive(!blacklist); BlacklistBody.SetActive(blacklist);
+            if (DetailsMemberScroll != null)
+                DetailsMemberScroll.content = (RectTransform)(blacklist ? BlacklistBody : InformationBody).transform;
             BlacklistTab.gameObject.SetActive(own && ClanPermissions.CanManage(service.Role));
             SettingsTab.gameObject.SetActive(own && ClanPermissions.CanManage(service.Role));
             LeaveButton.gameObject.SetActive(own); JoinButton.gameObject.SetActive(!own);
@@ -394,7 +500,7 @@ namespace Hokm.Clans
             DetailName.text = clan.Name; DetailTag.text = "#" + clan.Tag;
             DetailScore.text = clan.TotalScore.ToString("N0", CultureInfo.InvariantCulture) + " امتیاز";
             DetailText.text = clan.Description;
-            StatsText.text = "عملکرد";
+            StatsText.text = DesignedLayout ? "اعضا: " + clan.MemberCount + " • " + VisibilityName(clan.Visibility) + " • حداقل کاپ: " + clan.MinimumScore : "عملکرد";
             StatMembers.text = "اعضا\n" + clan.MemberCount + "/" + (clan.Capacity > 0 ? clan.Capacity.ToString() : "—");
             StatType.text = "نوع کلن\n" + VisibilityName(clan.Visibility);
             StatMinimum.text = "حداقل امتیاز\n" + clan.MinimumScore;
@@ -439,8 +545,23 @@ namespace Hokm.Clans
         {
             var clan = CurrentDetails?.Clan;
             if (clan == null) return;
-            ShowContext("امکانات", new[] { new ClanListItemView.ItemAction { Label = "گزارش تخلف", Enabled = service.Online,
-                Invoke = () => Confirm("دلیل گزارش کلن را وارد کنید.", () => Execute(new ClanCommand { Operation = ClanOperation.ReportClan, TargetId = clan.Id, Reason = ReportReason.text }), true) } }, (RectTransform)MoreButton.transform);
+            var actions = new List<ClanListItemView.ItemAction>();
+            if (DesignedLayout)
+            {
+                actions.Add(new ClanListItemView.ItemAction { Label = "دعوت دوستان", Enabled = true, Invoke = () => ClanInviteRequested?.Invoke(clan.Tag) });
+                if (!previewDetails)
+                    actions.Add(new ClanListItemView.ItemAction { Label = "تازه‌سازی اعضا", Enabled = service.Online && !service.Busy,
+                        Invoke = () => { if (service.Online && !service.Busy) _ = service.RefreshDetails(); } });
+                if (!previewDetails && ClanPermissions.CanManage(service.Role))
+                {
+                    actions.Add(new ClanListItemView.ItemAction { Label = "ویرایش اتحاد", Enabled = !service.Busy, Invoke = () => OpenForm(true) });
+                    actions.Add(new ClanListItemView.ItemAction { Label = blacklist ? "اعضای اتحاد" : "لیست سیاه", Enabled = true,
+                        Invoke = () => { blacklist = !blacklist; RenderDetails(); } });
+                }
+            }
+            actions.Add(new ClanListItemView.ItemAction { Label = "گزارش تخلف", Enabled = service.Online,
+                Invoke = () => Confirm("دلیل گزارش کلن را وارد کنید.", () => Execute(new ClanCommand { Operation = ClanOperation.ReportClan, TargetId = clan.Id, Reason = ReportReason.text }), true) });
+            ShowContext("امکانات", actions, (RectTransform)MoreButton.transform);
         }
         private void ShowItemMenu(ClanListItemView row)
         { if (row.MenuActions.Count > 0) ShowContext(row.HeadingText, row.MenuActions, (RectTransform)row.transform); }
@@ -470,8 +591,19 @@ namespace Hokm.Clans
         { foreach (var item in items) item.gameObject.SetActive(false); }
         private static ClanListItemView Item(List<ClanListItemView> items, int index, ClanListItemView template, RectTransform parent)
         {
-            if (index == items.Count) items.Add(Instantiate(template, parent, false));
-            var item = items[index]; item.gameObject.SetActive(true); return item;
+            if (index == items.Count)
+            {
+                var created = Instantiate(template, parent, false); created.TemplateSource = template; items.Add(created);
+            }
+            var item = items[index];
+            if (item.TemplateSource != template)
+            {
+                Destroy(item.gameObject);
+                item = items[index] = Instantiate(template, parent, false);
+            }
+            item.TemplateSource = template;
+            item.transform.SetSiblingIndex(index);
+            item.gameObject.SetActive(true); return item;
         }
         private static string VisibilityName(ClanVisibility value) => value == ClanVisibility.Public ? "عمومی" : value == ClanVisibility.Private ? "خصوصی" : "بسته";
         private static string RoleName(ClanRole value) => value == ClanRole.Owner ? "مالک" : value == ClanRole.Admin ? "ادمین" : value == ClanRole.Pending ? "در انتظار تأیید" : "عضو";

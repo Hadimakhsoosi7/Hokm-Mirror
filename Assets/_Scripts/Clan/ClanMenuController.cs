@@ -34,10 +34,11 @@ namespace Hokm.Clans
             if (view == null) view = contentRoot.GetComponentInChildren<ClanMenuView>(true);
             if (view == null)
             {
-                var prefab = Resources.Load<GameObject>("HokmClanPlaceholder");
+                var prefab = Resources.Load<GameObject>("HokmClanDesigned") ?? Resources.Load<GameObject>("HokmClanPlaceholder");
                 view = prefab != null ? Instantiate(prefab, contentRoot, false).GetComponent<ClanMenuView>()
                     : ClanPlaceholderBuilder.Build(contentRoot, placeholderFont);
             }
+            view.gameObject.SetActive(true);
             view.Bind(service);
             view.GameInviteRequested += JoinGame;
             view.ShareGameInviteRequested += ShareGame;

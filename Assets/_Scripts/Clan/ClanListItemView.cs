@@ -10,14 +10,18 @@ namespace Hokm.Clans
     public sealed class ClanListItemView : MonoBehaviour
     {
         public TMP_Text Heading, Body, Timestamp;
+        public TMP_Text Tag, Score, MemberCount;
+        [NonSerialized] public ClanListItemView TemplateSource;
         public RectTransform Actions;
         public Button ActionTemplate;
         public Image Background;
         public Color NormalColor = new Color(.10f, .15f, .23f, 1);
         public Color MineColor = new Color(.09f, .27f, .30f, 1);
         public bool UseContextMenu;
+        public bool FlexibleMessageHeight;
         public string HeadingText { get; private set; }
         public Action<ClanListItemView> Clicked;
+        public Action LayoutChanged;
         public readonly List<ItemAction> MenuActions = new List<ItemAction>();
         public sealed class ItemAction { public string Label; public Action Invoke; public bool Enabled; }
         private readonly List<Button> buttons = new List<Button>();
@@ -34,13 +38,29 @@ namespace Hokm.Clans
         {
             HeadingText = heading ?? "";
             Heading.text = HeadingText; Body.text = body ?? "";
+            if (Score != null) Score.text = "";
+            if (MemberCount != null) MemberCount.text = "";
             Body.gameObject.SetActive(!string.IsNullOrEmpty(body));
             if (Background != null) Background.color = mine ? MineColor : NormalColor;
             actionCount = 0;
             Clicked = null;
             MenuActions.Clear();
             foreach (var button in buttons) button.gameObject.SetActive(false);
-            Actions.gameObject.SetActive(false);
+            if (!UseContextMenu) Actions.gameObject.SetActive(false);
+        }
+        private void LateUpdate()
+        {
+            if (!FlexibleMessageHeight) return;
+            var layout = GetComponent<LayoutElement>();
+            if (layout == null || Body.rectTransform.rect.width <= 0) return;
+            float bodyFraction = Body.rectTransform.anchorMax.y - Body.rectTransform.anchorMin.y;
+            float preferred = Body.GetPreferredValues(Body.text, Body.rectTransform.rect.width, Mathf.Infinity).y;
+            float height = Mathf.Max(180, (preferred + 24) / Mathf.Max(.1f, bodyFraction));
+            if (!Mathf.Approximately(layout.preferredHeight, height))
+            {
+                layout.preferredHeight = height;
+                LayoutChanged?.Invoke();
+            }
         }
         public void AddAction(string label, Action action, bool enabled = true)
         {
