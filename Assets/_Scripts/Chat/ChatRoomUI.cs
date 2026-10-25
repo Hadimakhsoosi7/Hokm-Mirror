@@ -26,6 +26,15 @@ public class ChatRoomUI : MonoBehaviour
     [SerializeField] private Button closeGlobalBtn;
     [SerializeField] private MobileInputField globalMessageInput;
     [SerializeField] private Button globalSendButton;
+    [SerializeField] private SocialFooterUI socialFooter;
+    private bool embeddedGlobalVisible;
+
+    public void SetEmbeddedGlobalVisible(bool visible)
+    {
+        embeddedGlobalVisible = visible;
+        if (!visible && globalMessageInput != null) globalMessageInput.SetFocus(false);
+        if (globalChatPanel != null) globalChatPanel.SetActive(visible);
+    }
 
     [Header("Private Chat Panel (PV)")]
     [SerializeField] private GameObject privateChatPanel;
@@ -100,7 +109,7 @@ public class ChatRoomUI : MonoBehaviour
             }
         }
 
-        if (globalChatPanel != null) globalChatPanel.SetActive(false);
+        if (globalChatPanel != null) globalChatPanel.SetActive(socialFooter != null && embeddedGlobalVisible);
         if (privateChatPanel != null) privateChatPanel.SetActive(false);
         if (matchChatPanel != null) matchChatPanel.SetActive(false);
         if (matchFooterPanel != null) matchFooterPanel.SetActive(false);
@@ -123,6 +132,7 @@ public class ChatRoomUI : MonoBehaviour
 
     public void OpenChat()
     {
+        if (socialFooter != null) socialFooter.RevealGlobalChat();
         if (openGlobalBtn != null)
         {
             openGlobalBtn.interactable = false;
@@ -209,7 +219,7 @@ public class ChatRoomUI : MonoBehaviour
         }
         else
         {
-            if (globalChatPanel != null) globalChatPanel.SetActive(true);
+            if (globalChatPanel != null) globalChatPanel.SetActive(socialFooter == null || embeddedGlobalVisible);
         }
 
         UpdateCurrentList(ChatRoomManager.Instance.Messages);

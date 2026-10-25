@@ -1,0 +1,124 @@
+using Hokm.UI;
+using Tetra;
+using Tetra.Voice.UI;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+public sealed class SocialFooterUI : MonoBehaviour
+{
+    [SerializeField] private FooterMenu footer;
+    [SerializeField] private ChatRoomUI chat;
+    [SerializeField] private VoiceLobbyMenu voiceLobby;
+    [SerializeField] private Button globalTab, friendsTab, openVoice, backToChat, requestsButton;
+    [SerializeField] private GameObject globalPage, voicePage, friendsPage, requestsPanel;
+    [SerializeField] private GameObject globalTabShade, friendsTabShade;
+    [SerializeField] private TMP_Text requestsCount;
+    [SerializeField] private UMI.MobileInputField friendSearchInput, globalMessageInput;
+    private bool globalJoinRequested;
+
+    private void Awake()
+    {
+        globalTab.onClick.AddListener(OpenGlobalChat);
+        friendsTab.onClick.AddListener(OpenFriends);
+        openVoice.onClick.AddListener(OpenVoice);
+        backToChat.onClick.AddListener(OpenGlobalChat);
+        requestsButton.onClick.AddListener(OpenRequests);
+    }
+
+    private void OnEnable()
+    {
+        TetraServer.Friends.OnFriendRequest += RequestReceived;
+        FriendsButtonUI.OnForceUpdateBadges += RefreshBadge;
+        RefreshBadge();
+    }
+
+    private void OnDisable()
+    {
+        TetraServer.Friends.OnFriendRequest -= RequestReceived;
+        FriendsButtonUI.OnForceUpdateBadges -= RefreshBadge;
+        if (chat != null) chat.SetEmbeddedGlobalVisible(false);
+        requestsPanel.SetActive(false);
+    }
+
+    private void Start()
+    {
+        // Selecting the footer later joins the room; initial setup does not make a network request.
+        SelectPage(false, false);
+    }
+
+    public void RevealGlobalChat()
+    {
+        if (footer != null && footer.CurrentTab != 3) footer.OnSocialClicked();
+        SelectPage(false, false);
+    }
+
+    public void OpenGlobalChat()
+    {
+        RevealGlobalChat();
+        RequestGlobalJoin();
+    }
+
+    private void LateUpdate()
+    {
+        bool foreground = footer == null || footer.CurrentTab == 3;
+        SetInputVisible(friendSearchInput, foreground && friendsPage.activeInHierarchy && !requestsPanel.activeSelf);
+        SetInputVisible(globalMessageInput, foreground && globalPage.activeInHierarchy);
+        if (!globalJoinRequested && footer != null && footer.CurrentTab == 3 && globalPage.activeInHierarchy)
+            RequestGlobalJoin();
+    }
+
+    private static void SetInputVisible(UMI.MobileInputField input, bool visible)
+    {
+        if (input == null || input.Visible == visible) return;
+        if (!visible) input.SetFocus(false);
+        input.SetVisible(visible);
+    }
+
+    private void RequestGlobalJoin()
+    {
+        if (string.IsNullOrEmpty(TetraServer.AccountId)) return;
+        globalJoinRequested = true;
+        if (ChatRoomManager.Instance != null &&
+            (!ChatRoomManager.Instance.IsConnected || ChatRoomManager.Instance.IsPrivateChat || ChatRoomManager.Instance.IsMatchChat))
+            ChatRoomManager.Instance.JoinGlobalChat();
+    }
+
+    private void OpenFriends()
+    {
+        FriendsButtonUI.IsInviteModeActive = false;
+        SelectPage(true, false);
+    }
+
+    private void OpenVoice()
+    {
+        SelectPage(false, true);
+        voiceLobby.OpenMenu();
+    }
+
+    private void SelectPage(bool friends, bool voice)
+    {
+        if (friends || voice) globalJoinRequested = false;
+        if (!voice && voicePage.activeSelf) voiceLobby.CloseMenu();
+        chat.SetEmbeddedGlobalVisible(!friends && !voice);
+        globalPage.SetActive(!friends && !voice);
+        voicePage.SetActive(voice);
+        friendsPage.SetActive(friends);
+        globalTabShade.SetActive(friends);
+        friendsTabShade.SetActive(!friends);
+        requestsPanel.SetActive(false);
+    }
+
+    private void OpenRequests()
+    {
+        requestsPanel.SetActive(true);
+        requestsPanel.transform.SetAsLastSibling();
+    }
+
+    private void RequestReceived(TetraServer.Friends.Friend _) => RefreshBadge();
+    private void RefreshBadge()
+    {
+        int count = TetraServer.Friends.InBoxFriendRequestCount;
+        requestsCount.text = count > 99 ? "99+" : count.ToString();
+    }
+}

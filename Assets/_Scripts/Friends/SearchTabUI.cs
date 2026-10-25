@@ -14,6 +14,10 @@ namespace Hokm.UI
         [SerializeField] private Transform resultsContainer;
         [SerializeField] private GameObject resultItemPrefab;
         [SerializeField] private RTLTextMeshPro messageText;
+        [Header("Embedded friends page (optional)")]
+        [SerializeField] private GameObject friendsList;
+        [SerializeField] private GameObject resultsPanel;
+        private int searchVersion;
 
         private List<GameObject> resultItems = new List<GameObject>();
         private HashSet<string> displayedAccountIds = new HashSet<string>();
@@ -21,26 +25,65 @@ namespace Hokm.UI
         private void Awake()
         {
             searchButton.onClick.AddListener(OnSearchClicked);
+            searchInput.onValueChanged.AddListener(OnQueryChanged);
+            searchInput.onSubmit.AddListener(_ => OnSearchClicked());
             messageText.gameObject.SetActive(false);
+        }
+
+        private void OnEnable()
+        {
+            if (string.IsNullOrWhiteSpace(searchInput.text)) ShowResults(false);
+        }
+
+        private void OnDisable()
+        {
+            searchVersion++;
+            searchButton.interactable = true;
+        }
+
+        private void OnQueryChanged(string value)
+        {
+            searchVersion++;
+            searchButton.interactable = true;
+            if (!string.IsNullOrWhiteSpace(value)) return;
+            ClearResults();
+            messageText.gameObject.SetActive(false);
+            ShowResults(false);
+        }
+
+        private void ShowResults(bool show)
+        {
+            if (friendsList != null) friendsList.SetActive(!show);
+            if (resultsPanel != null) resultsPanel.SetActive(show);
         }
 
         private void OnSearchClicked()
         {
+            if (!searchButton.interactable) return;
             string searchText = searchInput.text.Trim();
 
             if (string.IsNullOrEmpty(searchText))
             {
+                if (friendsList != null)
+                {
+                    ShowResults(false);
+                    messageText.gameObject.SetActive(false);
+                    return;
+                }
                 ShowMessage("لطفاً Account ID را وارد کنید", true);
                 return;
             }
 
             searchButton.interactable = false;
+            ShowResults(true);
+            int version = ++searchVersion;
             ClearResults();
             messageText.gameObject.SetActive(false);
             displayedAccountIds.Clear();
 
             TetraServer.Friends.Search(searchText, (result) =>
             {
+                if (this == null || !isActiveAndEnabled || version != searchVersion) return;
                 searchButton.interactable = true;
 
                 if (result.status == TetraServer.Friends.SearchResult.Status.Successful)

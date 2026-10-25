@@ -3862,7 +3862,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 45364065}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
   m_Name: 
@@ -3913,7 +3913,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
   m_Color: {r: 0, g: 0, b: 0, a: 0.8}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
@@ -3947,6 +3947,7 @@ GameObject:
   m_Component:
   - component: {fileID: 46056086}
   - component: {fileID: 46056087}
+  - component: {fileID: 4200600006}
   m_Layer: 5
   m_Name: MyFriendsParent
   m_TagString: Untagged
@@ -4610,6 +4611,7 @@ GameObject:
   - component: {fileID: 49946457}
   - component: {fileID: 49946459}
   - component: {fileID: 49946458}
+  - component: {fileID: 4200600007}
   m_Layer: 5
   m_Name: FriendsTabPanel
   m_TagString: Untagged
@@ -22421,7 +22423,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
   m_Color: {r: 0, g: 0, b: 0, a: 0}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
@@ -29566,6 +29568,7 @@ GameObject:
   - component: {fileID: 379226311}
   - component: {fileID: 379226313}
   - component: {fileID: 379226312}
+  - component: {fileID: 4200600001}
   m_Layer: 5
   m_Name: GlobalChatTabBTN
   m_TagString: Untagged
@@ -51580,7 +51583,7 @@ MonoBehaviour:
     callback:
       m_PersistentCalls:
         m_Calls:
-        - m_Target: {fileID: 0}
+        - m_Target: {fileID: 2058257386}
           m_TargetAssemblyTypeName: MopsicusKeyboardAdjuster, Assembly-CSharp
           m_MethodName: CloseKeyboard
           m_Mode: 1
@@ -52591,6 +52594,7 @@ GameObject:
   - component: {fileID: 695107257}
   - component: {fileID: 695107259}
   - component: {fileID: 695107258}
+  - component: {fileID: 4200600005}
   m_Layer: 5
   m_Name: RequestsBTN
   m_TagString: Untagged
@@ -56198,6 +56202,7 @@ GameObject:
   - component: {fileID: 754468198}
   - component: {fileID: 754468200}
   - component: {fileID: 754468199}
+  - component: {fileID: 4200600004}
   m_Layer: 5
   m_Name: NormalChatChatBTN
   m_TagString: Untagged
@@ -75425,11 +75430,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 272e467c8a7ceff42805b0da0b94f3c8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Tetra.Voice.UI.VoiceLobbyMenu
-  voicePanel: {fileID: 2123184567}
+  voicePanel: {fileID: 1095731898}
   btnOpen: {fileID: 1823501723}
-  contentContainer: {fileID: 1722465561}
+  contentContainer: {fileID: 2130634075}
   roomItemPrefab: {fileID: 8114356874234112538, guid: b95edb2d3276b0747b04b2f0b1d1ed05, type: 3}
-  btnCreateVoiceChat: {fileID: 1220619006}
+  btnCreateVoiceChat: {fileID: 1321343421}
   btnClose: {fileID: 1048627718}
   activeRoomPanel: {fileID: 221577000}
   txtActivePlayerCount: {fileID: 190029296}
@@ -75442,7 +75447,7 @@ MonoBehaviour:
   txtConnectingStatus: {fileID: 1344819243}
   premiumPurchasePanel: {fileID: 1391968378}
   txtDebugLog: {fileID: 0}
-  panelAnimator: {fileID: 2123184569}
+  panelAnimator: {fileID: 0}
   btnNukeRooms: {fileID: 745398994}
 --- !u!1 &1009986656
 GameObject:
@@ -85919,7 +85924,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1153975698}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
   m_Name: 
@@ -85970,7 +85975,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
   m_Color: {r: 0, g: 0, b: 0, a: 0.8}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
@@ -91483,6 +91488,7 @@ GameObject:
   - component: {fileID: 1228242348}
   - component: {fileID: 1228242350}
   - component: {fileID: 1228242349}
+  - component: {fileID: 4200600002}
   m_Layer: 5
   m_Name: FriendsTabBTN
   m_TagString: Untagged
@@ -120090,6 +120096,7 @@ GameObject:
   - component: {fileID: 1634482457}
   - component: {fileID: 1634482459}
   - component: {fileID: 1634482458}
+  - component: {fileID: 4200600008}
   m_Layer: 5
   m_Name: FriendRequestsPanel
   m_TagString: Untagged
@@ -139664,7 +139671,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
   m_Color: {r: 0, g: 0, b: 0, a: 0}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
@@ -145121,7 +145128,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
   m_Color: {r: 0, g: 0, b: 0, a: 0}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
@@ -153070,6 +153077,7 @@ GameObject:
   - component: {fileID: 2055238903}
   - component: {fileID: 2055238905}
   - component: {fileID: 2055238904}
+  - component: {fileID: 4200600003}
   m_Layer: 5
   m_Name: VoiceChatBTN
   m_TagString: Untagged
@@ -153373,12 +153381,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ChatRoomUI
   mainChatRedDot: {fileID: 1865753145}
-  globalChatPanel: {fileID: 1457387330}
-  globalAdapter: {fileID: 255596891}
+  globalChatPanel: {fileID: 1107983698}
+  globalAdapter: {fileID: 682199519}
   openGlobalBtn: {fileID: 1149416844}
   closeGlobalBtn: {fileID: 969191306}
-  globalMessageInput: {fileID: 644948942}
-  globalSendButton: {fileID: 2096553315}
+  globalMessageInput: {fileID: 1540478206}
+  globalSendButton: {fileID: 1661631637}
   privateChatPanel: {fileID: 1327133966}
   privateAdapter: {fileID: 1694857971}
   privateHeaderTitle: {fileID: 0}
@@ -153393,6 +153401,8 @@ MonoBehaviour:
   closeMatchBtn: {fileID: 0}
   matchMessageInput: {fileID: 0}
   matchSendButton: {fileID: 0}
+  socialFooter: {fileID: 4200600000}
+
 --- !u!114 &2058257384
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -153441,10 +153451,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cb232777b4c2a9840baf3e00e3d6a814, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MopsicusKeyboardAdjuster
-  chatMobileInput: {fileID: 644948942}
+  chatMobileInput: {fileID: 1540478206}
   canvasScaler: {fileID: 392424501}
-  footerPanel: {fileID: 1160598421}
-  scrollView: {fileID: 255596887}
+  footerPanel: {fileID: 1656612439}
+  scrollView: {fileID: 682199515}
   keyboardClearance: 15
   chatAnimator: {fileID: 0}
   gameplaySceneName: GameScene - Copy
@@ -153452,7 +153462,7 @@ MonoBehaviour:
   OnKeyboardOpened:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 255596891}
+      - m_Target: {fileID: 682199519}
         m_TargetAssemblyTypeName: ChatScrollerController, Assembly-CSharp
         m_MethodName: ScrollToBottom
         m_Mode: 1
@@ -161494,6 +161504,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3000000301}
+  - component: {fileID: 4200600000}
   m_Layer: 5
   m_Name: SocialPanel
   m_TagString: Untagged
@@ -168759,3 +168770,302 @@ SceneRoots:
   - {fileID: 175188280}
   - {fileID: 80426055}
   - {fileID: 1406405751}
+--- !u!114 &4200600001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 379226310}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+  m_Navigation:
+    m_Mode: 3
+    m_WrapAround: 0
+    m_SelectOnUp: {fileID: 0}
+    m_SelectOnDown: {fileID: 0}
+    m_SelectOnLeft: {fileID: 0}
+    m_SelectOnRight: {fileID: 0}
+  m_Transition: 1
+  m_Colors:
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
+    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 1}
+    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_ColorMultiplier: 1
+    m_FadeDuration: 0.1
+  m_SpriteState:
+    m_HighlightedSprite: {fileID: 0}
+    m_PressedSprite: {fileID: 0}
+    m_SelectedSprite: {fileID: 0}
+    m_DisabledSprite: {fileID: 0}
+  m_AnimationTriggers:
+    m_NormalTrigger: Normal
+    m_HighlightedTrigger: Highlighted
+    m_PressedTrigger: Pressed
+    m_SelectedTrigger: Selected
+    m_DisabledTrigger: Disabled
+  m_Interactable: 1
+  m_TargetGraphic: {fileID: 379226312}
+  m_OnClick:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &4200600002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1228242347}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+  m_Navigation:
+    m_Mode: 3
+    m_WrapAround: 0
+    m_SelectOnUp: {fileID: 0}
+    m_SelectOnDown: {fileID: 0}
+    m_SelectOnLeft: {fileID: 0}
+    m_SelectOnRight: {fileID: 0}
+  m_Transition: 1
+  m_Colors:
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
+    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 1}
+    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_ColorMultiplier: 1
+    m_FadeDuration: 0.1
+  m_SpriteState:
+    m_HighlightedSprite: {fileID: 0}
+    m_PressedSprite: {fileID: 0}
+    m_SelectedSprite: {fileID: 0}
+    m_DisabledSprite: {fileID: 0}
+  m_AnimationTriggers:
+    m_NormalTrigger: Normal
+    m_HighlightedTrigger: Highlighted
+    m_PressedTrigger: Pressed
+    m_SelectedTrigger: Selected
+    m_DisabledTrigger: Disabled
+  m_Interactable: 1
+  m_TargetGraphic: {fileID: 1228242349}
+  m_OnClick:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &4200600003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2055238902}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+  m_Navigation:
+    m_Mode: 3
+    m_WrapAround: 0
+    m_SelectOnUp: {fileID: 0}
+    m_SelectOnDown: {fileID: 0}
+    m_SelectOnLeft: {fileID: 0}
+    m_SelectOnRight: {fileID: 0}
+  m_Transition: 1
+  m_Colors:
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
+    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 1}
+    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_ColorMultiplier: 1
+    m_FadeDuration: 0.1
+  m_SpriteState:
+    m_HighlightedSprite: {fileID: 0}
+    m_PressedSprite: {fileID: 0}
+    m_SelectedSprite: {fileID: 0}
+    m_DisabledSprite: {fileID: 0}
+  m_AnimationTriggers:
+    m_NormalTrigger: Normal
+    m_HighlightedTrigger: Highlighted
+    m_PressedTrigger: Pressed
+    m_SelectedTrigger: Selected
+    m_DisabledTrigger: Disabled
+  m_Interactable: 1
+  m_TargetGraphic: {fileID: 2055238904}
+  m_OnClick:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &4200600004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 754468197}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+  m_Navigation:
+    m_Mode: 3
+    m_WrapAround: 0
+    m_SelectOnUp: {fileID: 0}
+    m_SelectOnDown: {fileID: 0}
+    m_SelectOnLeft: {fileID: 0}
+    m_SelectOnRight: {fileID: 0}
+  m_Transition: 1
+  m_Colors:
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
+    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 1}
+    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_ColorMultiplier: 1
+    m_FadeDuration: 0.1
+  m_SpriteState:
+    m_HighlightedSprite: {fileID: 0}
+    m_PressedSprite: {fileID: 0}
+    m_SelectedSprite: {fileID: 0}
+    m_DisabledSprite: {fileID: 0}
+  m_AnimationTriggers:
+    m_NormalTrigger: Normal
+    m_HighlightedTrigger: Highlighted
+    m_PressedTrigger: Pressed
+    m_SelectedTrigger: Selected
+    m_DisabledTrigger: Disabled
+  m_Interactable: 1
+  m_TargetGraphic: {fileID: 754468199}
+  m_OnClick:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &4200600005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 695107256}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+  m_Navigation:
+    m_Mode: 3
+    m_WrapAround: 0
+    m_SelectOnUp: {fileID: 0}
+    m_SelectOnDown: {fileID: 0}
+    m_SelectOnLeft: {fileID: 0}
+    m_SelectOnRight: {fileID: 0}
+  m_Transition: 1
+  m_Colors:
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
+    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 1}
+    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_ColorMultiplier: 1
+    m_FadeDuration: 0.1
+  m_SpriteState:
+    m_HighlightedSprite: {fileID: 0}
+    m_PressedSprite: {fileID: 0}
+    m_SelectedSprite: {fileID: 0}
+    m_DisabledSprite: {fileID: 0}
+  m_AnimationTriggers:
+    m_NormalTrigger: Normal
+    m_HighlightedTrigger: Highlighted
+    m_PressedTrigger: Pressed
+    m_SelectedTrigger: Selected
+    m_DisabledTrigger: Disabled
+  m_Interactable: 1
+  m_TargetGraphic: {fileID: 695107258}
+  m_OnClick:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &4200600006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 46056085}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a34dd0850d905db4993d08fd8dbc8177, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Hokm.UI.FriendsTabUI
+  friendsContainer: {fileID: 1720679297}
+  friendItemPrefab: {fileID: 6461233698930496570, guid: b95ebe967613b0743924f572c1420017, type: 3}
+  emptyMessageText: {fileID: 618113997}
+--- !u!114 &4200600007
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 49946456}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7e43b09ff34e30743a2f5cdf91edbf3c, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Hokm.UI.SearchTabUI
+  searchInput: {fileID: 1561224839}
+  searchButton: {fileID: 938705180}
+  resultsContainer: {fileID: 1353952598}
+  resultItemPrefab: {fileID: 1110272262570558451, guid: 52e90a991e40eb147adeac204948cc4f, type: 3}
+  messageText: {fileID: 2103743615}
+  friendsList: {fileID: 46056085}
+  resultsPanel: {fileID: 1774414499}
+--- !u!114 &4200600008
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1634482456}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: acd87b3683310b04989b3f0e591a4f89, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Hokm.UI.RequestsTabUI
+  requestsContainer: {fileID: 321801009}
+  requestItemPrefab: {fileID: 6060574808003778769, guid: 6200a8f35cd2a354cbffbf2221a13c76, type: 3}
+  emptyMessageText: {fileID: 1080474943}
+  badgeText: {fileID: 1718327089}
+--- !u!114 &4200600000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3000000300}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 02a5d144c300433089d0368e516a573c, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SocialFooterUI
+  footer: {fileID: 730800078}
+  chat: {fileID: 2058257383}
+  voiceLobby: {fileID: 1007339583}
+  globalTab: {fileID: 4200600001}
+  friendsTab: {fileID: 4200600002}
+  openVoice: {fileID: 4200600003}
+  backToChat: {fileID: 4200600004}
+  requestsButton: {fileID: 4200600005}
+  globalPage: {fileID: 1107983698}
+  voicePage: {fileID: 1095731898}
+  friendsPage: {fileID: 49946456}
+  requestsPanel: {fileID: 1634482456}
+  globalTabShade: {fileID: 45364065}
+  friendsTabShade: {fileID: 1153975698}
+  requestsCount: {fileID: 1718327089}
+  friendSearchInput: {fileID: 1561224838}
+  globalMessageInput: {fileID: 1540478206}
