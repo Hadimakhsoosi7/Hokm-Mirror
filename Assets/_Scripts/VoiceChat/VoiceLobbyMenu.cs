@@ -164,7 +164,7 @@ namespace Tetra.Voice.UI
             });
         }
 
-        private void OpenMenu()
+        public void OpenMenu()
         {
             try
             {
@@ -202,7 +202,7 @@ namespace Tetra.Voice.UI
             }
         }
 
-        private void CloseMenu()
+        public void CloseMenu()
         {
             if (_refreshCoroutine != null)
             {
@@ -210,7 +210,7 @@ namespace Tetra.Voice.UI
                 _refreshCoroutine = null;
             }
 
-            if (VoiceChatManager.Instance.CurrentState == VoiceConnectionState.Connected)
+            if (VoiceChatManager.Instance != null && VoiceChatManager.Instance.CurrentState == VoiceConnectionState.Connected)
             {
                 VoiceChatManager.Instance.Disconnect();
             }
