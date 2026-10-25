@@ -14,6 +14,7 @@ namespace Hokm.UI
         [SerializeField] private RTLTextMeshPro badgeText;
 
         private List<GameObject> requestItems = new List<GameObject>();
+        private int refreshVersion;
 
         private void OnEnable()
         {
@@ -23,15 +24,18 @@ namespace Hokm.UI
 
         private void OnDisable()
         {
+            refreshVersion++;
             TetraServer.Friends.OnFriendRequest -= OnNewFriendRequest;
         }
 
         private void RefreshRequestsList()
         {
+            int version = ++refreshVersion;
             ClearList();
 
             TetraServer.Friends.GetInBoxFriendRequests((result) =>
             {
+                if (this == null || !isActiveAndEnabled || version != refreshVersion) return;
                 if (result.status == TetraServer.Friends.SearchResult.Status.Successful)
                 {
                     if (result.Items.Count == 0)
@@ -50,6 +54,11 @@ namespace Hokm.UI
                             CreateRequestItem(row);
                         }
                     }
+                }
+                else
+                {
+                    emptyMessageText.gameObject.SetActive(true);
+                    emptyMessageText.text = "دریافت درخواست‌ها ناموفق بود";
                 }
             });
         }
