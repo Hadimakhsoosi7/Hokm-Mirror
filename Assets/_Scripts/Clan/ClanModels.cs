@@ -13,15 +13,16 @@ namespace Hokm.Clans
     [Serializable]
     public sealed class ClanMember
     {
-        public string Id, Name;
+        public string Id, Name, Avatar;
         public ClanRole Role;
         public bool Online, InGame;
+        public double Trophy;
     }
 
     [Serializable]
     public sealed class ClanMessage
     {
-        public string Id, SenderId, SenderName, Body, Type, ClientId;
+        public string Id, SenderId, SenderName, Body, Type, ClientId, Avatar;
         public DateTime SentAt;
         public bool System;
         public ClanDelivery Delivery = ClanDelivery.Confirmed;
@@ -95,7 +96,7 @@ namespace Hokm.Clans
         public static bool CanModerate(ClanRole actor, ClanRole target) =>
             target != ClanRole.Owner && (actor == ClanRole.Owner || (actor == ClanRole.Admin && target != ClanRole.Admin));
         public static bool CanAssign(ClanRole actor, ClanRole target, ClanRole next) =>
-            CanModerate(actor, target) && next != ClanRole.Owner && next != ClanRole.Exited &&
+            CanModerate(actor, target) && (next != ClanRole.Owner || (actor == ClanRole.Owner && target != ClanRole.Pending)) && next != ClanRole.Exited &&
             next != ClanRole.Pending && (actor == ClanRole.Owner || next == ClanRole.Member);
     }
 

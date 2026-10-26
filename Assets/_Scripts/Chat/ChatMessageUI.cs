@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using Tetra;
@@ -173,15 +173,8 @@ public class ChatMessageUI : EnhancedScrollerCellView
         {
             messageClickButton.onClick.RemoveAllListeners();
 
-            if (!isMyMessage && !isInvite)
-            {
-                messageClickButton.enabled = true;
-                messageClickButton.onClick.AddListener(OnMessageClicked);
-            }
-            else
-            {
-                messageClickButton.enabled = false;
-            }
+            EnableMessageClick();
+            messageClickButton.onClick.AddListener(OnMessageClicked);
         }
 
         if (playAnimation)
@@ -205,6 +198,61 @@ public class ChatMessageUI : EnhancedScrollerCellView
                 if (canvasGroup != null) canvasGroup.alpha = 1f;
             }
         }
+    }
+
+    // Clan chat uses this same prefab and its authored fonts, bubble, avatar and spacing.
+    public void BindClanRow(Hokm.Clans.ClanListItemView row)
+    {
+        row.ChatStyle = this;
+        row.Heading = usernameText; row.Body = messageText; row.Timestamp = timeText;
+        row.Background = BackgroundImage; row.UseContextMenu = true;
+        row.FlexibleMessageHeight = true;
+    }
+
+    public void SetClanAvatar(string avatar) => SetAvatarFromString(avatar);
+
+    private void EnableMessageClick()
+    {
+        if (messageClickButton == null) return;
+        messageClickButton.enabled = true;
+        messageClickButton.interactable = true;
+        if (messageClickButton.targetGraphic != null) messageClickButton.targetGraphic.raycastTarget = true;
+        var group = GetComponent<CanvasGroup>();
+        group.interactable = true; group.blocksRaycasts = true;
+    }
+
+    public void SetupClan(string author, string body, bool mine, bool golden, Action clicked)
+    {
+        message = null;
+        usernameText.text = author;
+        usernameText_Outline.text = usernameText_Gold.text = author;
+        usernameText.gameObject.SetActive(!golden);
+        usernameText_Outline.gameObject.SetActive(golden);
+        usernameText_Gold.gameObject.SetActive(golden);
+        foreach (var text in new[] { usernameText, usernameText_Outline, usernameText_Gold, messageText, timeText })
+            text.alignment = mine ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
+        BackgroundImage.sprite = golden ? GoldenBackgroundImage : NormalBackgroundImage;
+        BackgroundImage.color = Color.white;
+        messageText.text = body;
+        messageText.color = timeText.color = golden ? Color.white : Color.black;
+        if (bubbleRect != null && bubbleRect.TryGetComponent<Image>(out var clanBubble))
+            clanBubble.color = mine ? myMessageColor : normalColor;
+        if (joinInviteButton != null) joinInviteButton.gameObject.SetActive(false);
+        if (inviteIcon != null) inviteIcon.SetActive(false);
+        if (avatarContainer != null) avatarContainer.gameObject.SetActive(!mine);
+        if (avatarImage != null)
+        {
+            avatarImage.gameObject.SetActive(!mine);
+            if (!mine && avatarDatabase != null) SetAvatar("Avatar01");
+        }
+        if (messageClickButton != null)
+        {
+            EnableMessageClick();
+            messageClickButton.onClick.RemoveAllListeners();
+            messageClickButton.onClick.AddListener(() => clicked?.Invoke());
+        }
+        if (bubbleRect != null) bubbleRect.localScale = Vector3.one;
+        GetComponent<CanvasGroup>().alpha = 1;
     }
 
     private void PlayAppleStyleAnimation()
@@ -282,7 +330,7 @@ public class ChatMessageUI : EnhancedScrollerCellView
         }
     }
 
-    private string GetRelativeTime(TimeSpan timeSpan)
+    public static string GetRelativeTime(TimeSpan timeSpan)
     {
         double totalMinutes = Math.Abs(timeSpan.TotalMinutes);
         double totalHours = Math.Abs(timeSpan.TotalHours);

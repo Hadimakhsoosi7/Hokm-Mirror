@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using System.Collections.Generic;
 using UnityEngine.UI;
 using UnityEngine.EventSystems; // این بخش برای سیستم استاندارد لمس اضافه شد
@@ -58,6 +58,13 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     [Header("Auto-Close Panels")]
     public List<GameObject> autoClosePanels;
 
+    [Header("Game header")]
+    public RectTransform gameHeader;
+    public float headerSlideDuration = .25f;
+    private Vector2 headerHome;
+    private bool headerHidden;
+    private int headerTween = -1;
+
     private int currentTab = 2;
     public int CurrentTab => currentTab;
     private float screenWidth;
@@ -86,6 +93,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
         cosmeticsPanel.gameObject.SetActive(true);
         socialPanel.gameObject.SetActive(true);
 
+        if (gameHeader != null) headerHome = gameHeader.anchoredPosition;
         UpdatePanelsPosition(0);
 
         if (homeAnimator) homeAnimator.enabled = false;
@@ -122,6 +130,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
     void Update()
     {
+        UpdateHeader();
         bool shouldHideFooter = IsAnySubPanelOpen() || IsAnyAutoClosePanelOpen();
 
         if (shouldHideFooter && isFooterVisible)
@@ -224,6 +233,32 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     }
 
     // ==========================================
+
+    private void UpdateHeader()
+    {
+        if (gameHeader == null) return;
+        bool hide = currentTab == 3 || currentTab == 4 ||
+            (mainMenuButtons != null && mainMenuButtons.dorhamiPanel != null &&
+             mainMenuButtons.dorhamiPanel.gameObject.activeInHierarchy);
+        if (hide == headerHidden) return;
+        headerHidden = hide;
+        if (headerTween >= 0) LeanTween.cancel(headerTween);
+        // Move the lowest edge above its parent's upper edge, including safe-area offsets.
+        var parent = (RectTransform)gameHeader.parent;
+        var corners = new Vector3[4];
+        gameHeader.GetWorldCorners(corners);
+        float bottom = parent.InverseTransformPoint(corners[0]).y;
+        float distance = Mathf.Max(0, parent.rect.yMax - bottom) + 32;
+        float target = hide ? gameHeader.anchoredPosition.y + distance : headerHome.y;
+        headerTween = LeanTween.value(gameHeader.gameObject, gameHeader.anchoredPosition.y, target, headerSlideDuration)
+            .setOnUpdate((float y) => gameHeader.anchoredPosition = new Vector2(headerHome.x, y))
+            .setEase(LeanTweenType.easeOutQuad).setIgnoreTimeScale(true).id;
+    }
+
+    private void OnDestroy()
+    {
+        if (headerTween >= 0) LeanTween.cancel(headerTween);
+    }
 
     private void HideFooter()
     {

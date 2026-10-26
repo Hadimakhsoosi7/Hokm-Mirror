@@ -128,6 +128,7 @@ public class ProfilePanelUI : MonoBehaviour
     {
         if (string.IsNullOrEmpty(accountId)) return;
 
+        profilePanel.transform.SetAsLastSibling();
         profilePanel.SetActive(true);
 
         // 🟢 قبل از لود، مطمئن می‌شویم منوی گزینه‌ها بسته است
@@ -210,6 +211,7 @@ public class ProfilePanelUI : MonoBehaviour
         LoadSocialMediaData(TetraServer.ProfileFlexData["SocialMedia"], isSelfPremium);
 
         RefreshButtons(FriendState.NotRelate, true);
+        profilePanel.transform.SetAsLastSibling();
         profilePanel.SetActive(true);
     }
 
