@@ -1,4 +1,6 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
+using Hokm.Clans;
 using Tetra;
 using TMPro;
 using UnityEngine;
@@ -6,7 +8,16 @@ using UnityEngine.UI;
 
 public class MessageContextMenuUI : MonoBehaviour
 {
-    public static MessageContextMenuUI Instance { get; private set; }
+    private static MessageContextMenuUI instance;
+    public static MessageContextMenuUI Instance
+    {
+        get
+        {
+            if (instance == null)
+                instance = FindFirstObjectByType<MessageContextMenuUI>(FindObjectsInactive.Include);
+            return instance;
+        }
+    }
 
     [Header("UI References")]
     [SerializeField] private GameObject popupPanel; // کل پنل پاپ‌آپ (شامل بک‌گراند و منو)
@@ -22,14 +33,16 @@ public class MessageContextMenuUI : MonoBehaviour
 
     private TetraServer.ChatRoom.Message currentMessage;
 
+    public bool IsOpen => popupPanel != null && popupPanel.activeInHierarchy;
+
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        if (instance != null && instance != this)
         {
             Destroy(gameObject);
             return;
         }
-        Instance = this;
+        instance = this;
 
         popupPanel.SetActive(false);
 
@@ -44,21 +57,40 @@ public class MessageContextMenuUI : MonoBehaviour
         if (msg == null || msg.User == null) return;
 
         currentMessage = msg;
-
-        if (usernameTitleText != null)
-            usernameTitleText.text = msg.User.Nickname ?? "کاربر ناشناس";
-
-        // انتقال پنجره منو به موقعیت پیامی که روش کلیک شده
-        if (menuWindow != null && targetRect != null)
+        OpenActions(msg.User.Nickname ?? "کاربر ناشناس", new[]
         {
-            // منو رو می‌بریم دقیقاً روی موقعیت پیام
-            menuWindow.position = targetRect.position;
+            new ClanListItemView.ItemAction { Label = "نمایش پروفایل", Enabled = true,
+                Invoke = () => { if (ProfilePanelUI.Instance != null) ProfilePanelUI.Instance.OpenProfileFromNetwork(msg.User.AccountId); } },
+            new ClanListItemView.ItemAction { Label = "گزارش تخلف", Enabled = true,
+                Invoke = () => { if (ChatRoomManager.Instance != null) ChatRoomManager.Instance.ReportMessage(msg, () => Debug.Log("گزارش تخلف ثبت شد.")); } }
+        }, targetRect);
+    }
 
-            // (اختیاری) اگر خواستی منو یه مقدار بالاتر یا پایین‌تر باشه، می‌تونی مثل خط زیر آفست بدی:
-            // menuWindow.position += new Vector3(-50f, 0, 0);
+    public void OpenActions(string title, IEnumerable<ClanListItemView.ItemAction> actions, RectTransform targetRect)
+    {
+        var canvas = popupPanel.GetComponentInParent<Canvas>(true);
+        if (canvas != null) popupPanel.transform.SetParent(canvas.rootCanvas.transform, true);
+        usernameTitleText.text = title;
+        ClanListItemView.ItemAction profile = null, report = null;
+        foreach (var action in actions)
+        {
+            if (action.Label == "نمایش پروفایل") profile = action;
+            else if (action.Label == "گزارش" || action.Label == "گزارش تخلف") report = action;
         }
-
+        BindAction(viewProfileButton, profile);
+        BindAction(reportButton, report);
+        closeBackgroundButton.onClick.RemoveAllListeners();
+        closeBackgroundButton.onClick.AddListener(CloseMenu);
         popupPanel.SetActive(true);
+        popupPanel.transform.SetAsLastSibling();
+    }
+
+    private void BindAction(Button button, ClanListItemView.ItemAction action)
+    {
+        button.gameObject.SetActive(true);
+        button.interactable = action != null && action.Enabled;
+        button.onClick.RemoveAllListeners();
+        button.onClick.AddListener(() => { CloseMenu(); action?.Invoke?.Invoke(); });
     }
 
     public void CloseMenu()

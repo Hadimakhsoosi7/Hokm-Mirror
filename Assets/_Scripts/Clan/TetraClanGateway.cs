@@ -14,6 +14,43 @@ namespace Hokm.Clans
     public sealed class TetraClanGateway : IClanGateway
     {
         private const int RetainedMessages = 300;
+        private readonly Dictionary<string, string> memberAppearance = new Dictionary<string, string>();
+        private readonly Dictionary<string, (DateTime Time, double Trophy)> trophyCache = new Dictionary<string, (DateTime, double)>();
+        private async Task<double?> ReadTrophy(string accountId, CancellationToken cancellation)
+        {
+            if (string.IsNullOrEmpty(accountId)) return null;
+            if (trophyCache.TryGetValue(accountId, out var cached) && DateTime.UtcNow - cached.Time < TimeSpan.FromSeconds(30))
+                return cached.Trophy;
+            var completion = new TaskCompletionSource<double?>();
+            ProfileManager.FetchUserProfileNetwork(accountId, response =>
+            {
+                double? value = null;
+                if (response != null)
+                {
+                    var profile = response.ToJObject()["user"]?["profile"];
+                    if (profile?.Type == JTokenType.String) profile = JObject.Parse((string)profile);
+                    value = (double?)profile?["Progress"]?["Trophy"];
+                    if (profile is JObject data)
+                    {
+                        var appearance = new JObject
+                        {
+                            ["Appearance"] = data["Appearance"]?.DeepClone() ?? new JObject(),
+                            ["GoldenPath"] = data["GoldenPath"]?.DeepClone() ?? new JObject(),
+                            ["Stats"] = new JObject { ["XP"] = (int?)data["Progress"]?["XP"] ?? 0,
+                                ["Trophy"] = value ?? 0 }
+                        };
+                        memberAppearance[accountId] = appearance.ToString();
+                    }
+                }
+                completion.TrySetResult(value);
+            });
+            var finished = await Task.WhenAny(completion.Task, Task.Delay(10000, cancellation));
+            cancellation.ThrowIfCancellationRequested();
+            if (finished != completion.Task) return null;
+            var trophy = await completion.Task;
+            if (trophy.HasValue) trophyCache[accountId] = (DateTime.UtcNow, trophy.Value);
+            return trophy;
+        }
         private readonly HashSet<SdkClan.MessageInClan> observed = new HashSet<SdkClan.MessageInClan>();
         private bool disposed;
         public string AccountId => TetraServer.AccountId ?? "";
@@ -87,21 +124,25 @@ namespace Hokm.Clans
                 Description = SdkClan.ProfileFlexData?["Description"].asStringDef("") ?? "",
                 Visibility = (ClanVisibility)SdkClan.ClanType,
                 EmblemIndex = (int?)SdkClan.AvatarFlexData?.ToJObject()["HokmEmblemIndex"] ?? 0,
-                MinimumScore = SdkClan.MinClanResourceValue, TotalScore = SdkClan.TotalResourceValue,
+                MinimumScore = SdkClan.MinClanResourceValue, TotalScore = SdkClan.Members != null && SdkClan.Members.Where(x => (int)x.Access <= 2).All(x => x.Avatar?.ToJObject()["Stats"]?["Trophy"] != null)
+                    ? SdkClan.Members.Where(x => (int)x.Access <= 2).Sum(x => (double)x.Avatar.ToJObject()["Stats"]["Trophy"]) : SdkClan.TotalResourceValue,
                 MemberCount = SdkClan.Members?.Count(x => (int)x.Access <= 2) ?? 0
             };
             if (SdkClan.Members != null)
                 foreach (var member in SdkClan.Members)
                     snapshot.Members.Add(new ClanMember { Id = member.AccountId, Name = member.Nickname,
-                        Role = (ClanRole)member.Access, Online = member.IsOnline, InGame = member.InGame });
+                        Role = (ClanRole)member.Access, Online = member.IsOnline, InGame = member.InGame,
+                        Avatar = memberAppearance.TryGetValue(member.AccountId, out var appearance) ? appearance : member.Avatar?.ToJObject().ToString(),
+                        Trophy = trophyCache.TryGetValue(member.AccountId, out var trophy) ? trophy.Trophy : (double?)member.Avatar?.ToJObject()["Stats"]?["Trophy"] ?? 0 });
+            snapshot.Clan.TotalScore = snapshot.Members.Where(x => (int)x.Role <= 2).Sum(x => x.Trophy);
             if (SdkClan.Messages != null) snapshot.Messages.AddRange(SdkClan.Messages.Where(x => x != null).Select(MapMessage));
             return snapshot;
         }
 
         private static ClanMessage MapMessage(SdkClan.MessageInClan message) => new ClanMessage
         {
-            Id = message.Id, SenderId = message.FromAccountId, SenderName = message.Nickname,
-            Body = message.Message ?? "", Type = message.Type ?? "", SentAt = message.DateTime,
+            Id = message.Id, SenderId = message.FromAccountId, SenderName = message.Nickname, Avatar = message.Avatar?.ToJObject().ToString(),
+            Body = message.Message ?? "", Type = message.FlexData?["HokmMessageStyle"].asStringDef(message.Type ?? "") ?? message.Type ?? "", SentAt = message.DateTime,
             ClientId = message.FlexData?["HokmClientMessageId"].asStringDef("") ?? "",
             System = message.SysMessageType != SdkClan.SysMessageType.Chat
         };
@@ -110,24 +151,38 @@ namespace Hokm.Clans
         {
             var data = new FlexData();
             data["HokmClientMessageId"].asString = clientId;
+            data["HokmMessageStyle"].asString = TetraServer.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) == 1 ? "golden" : "normal";
             SdkClan.SendClanMessage("text", text, data);
         }
         public void SendTyping() => SdkClan.SendIsTyping();
 
-        public Task<ClanResult<List<ClanSummary>>> Search(string text, int page, CancellationToken cancellation)
+        public async Task<ClanResult<List<ClanSummary>>> Search(string text, int page, CancellationToken cancellation)
         {
             var input = new JObject { ["SearchText"] = text ?? "", ["ClanSearchType"] = 3,
                 ["MinResource"] = -1, ["MaxResource"] = -1, ["Country"] = "", ["City"] = "",
                 ["Page"] = page, ["PerPage"] = 20 };
-            return Request("Clan.Search", input, root =>
+            var result = await Request("Clan.Search", input, root =>
             {
                 var data = Data(root); Check(data);
                 return (data["Items"] as JArray ?? new JArray()).OfType<JObject>().Select(MapSummary).ToList();
             }, cancellation);
+            if (!result.Success) return result;
+            // Search summaries contain the server resource total, not public-profile trophies.
+            // Read member avatars from details in small batches to calculate the same total everywhere.
+            for (int offset = 0; offset < result.Value.Count; offset += 4)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                var batch = result.Value.Skip(offset).Take(4).ToArray();
+                var details = await Task.WhenAll(batch.Select(x => Details(x.Id, cancellation)));
+                for (int i = 0; i < batch.Length; i++)
+                    if (details[i].Success) batch[i].TotalScore = details[i].Value.Clan.TotalScore;
+            }
+            return result;
         }
 
-        public Task<ClanResult<ClanSnapshot>> Details(string clanId, CancellationToken cancellation) =>
-            Request("Clan.ClanDetails", new JObject { ["ClanId"] = clanId }, root =>
+        public async Task<ClanResult<ClanSnapshot>> Details(string clanId, CancellationToken cancellation)
+        {
+            var result = await Request("Clan.ClanDetails", new JObject { ["ClanId"] = clanId }, root =>
             {
                 var data = Data(root); Check(data);
                 var snapshot = new ClanSnapshot { Clan = MapSummary(data) };
@@ -135,8 +190,27 @@ namespace Hokm.Clans
                     snapshot.Members.Add(MapMember(user));
                 foreach (var user in (data["BlockUsers"] as JArray ?? new JArray()).OfType<JObject>())
                     snapshot.Blocked.Add(MapMember(user));
+                var activeUsers = (data["Users"] as JArray ?? new JArray()).OfType<JObject>()
+                    .Where(x => ((int?)x["Access"] ?? 2) <= 2).ToList();
+                if (activeUsers.Count > 0 && activeUsers.All(x => MemberTrophies(x).HasValue))
+                    snapshot.Clan.TotalScore = activeUsers.Sum(x => MemberTrophies(x).Value);
                 return snapshot;
             }, cancellation);
+            if (!result.Success) return result;
+            var members = result.Value.Members.Where(x => (int)x.Role <= 2).ToArray();
+            for (int offset = 0; offset < members.Length; offset += 4)
+            {
+                var batch = members.Skip(offset).Take(4).ToArray();
+                var trophies = await Task.WhenAll(batch.Select(x => ReadTrophy(x.Id, cancellation)));
+                for (int i = 0; i < batch.Length; i++)
+                    {
+                        if (trophies[i].HasValue) batch[i].Trophy = trophies[i].Value;
+                        if (memberAppearance.TryGetValue(batch[i].Id, out var appearance)) batch[i].Avatar = appearance;
+                    }
+            }
+            result.Value.Clan.TotalScore = members.Sum(x => x.Trophy);
+            return result;
+        }
 
         public Task<ClanResult<bool>> Execute(ClanCommand command, CancellationToken cancellation)
         {
@@ -231,9 +305,17 @@ namespace Hokm.Clans
             if (token?.Type == JTokenType.String && !string.IsNullOrEmpty((string)token)) return JObject.Parse((string)token);
             return new JObject();
         }
+        private static double? MemberTrophies(JObject user)
+        {
+            var resources = FlexObject(user["Resource"]);
+            var profile = FlexObject(user["ProfileFlexData"]);
+            var avatar = FlexObject(user["Avatar"]);
+            return (double?)(avatar["Stats"]?["Trophy"] ?? resources["Trophy"] ?? profile["Progress"]?["Trophy"] ?? profile["Stats"]?["Trophy"]);
+        }
+
         private static ClanMember MapMember(JObject user) => new ClanMember
         {
-            Id = (string)user["AccountId"], Name = (string)user["Nickname"],
+            Id = (string)user["AccountId"], Name = (string)user["Nickname"], Trophy = MemberTrophies(user) ?? 0, Avatar = FlexObject(user["Avatar"]).ToString(),
             Role = (ClanRole)((int?)user["Access"] ?? 2), Online = (bool?)user["IsOnline"] ?? false, InGame = (bool?)user["InGame"] ?? false
         };
         private static string StatusError(ClanOperation operation, int status)

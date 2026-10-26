@@ -10,23 +10,27 @@ namespace Hokm.Clans
         [SerializeField] private RectTransform contentRoot;
         [SerializeField] private FooterMenu footer;
         [SerializeField] private ClanMenuView view;
+        [SerializeField] private RectTransform overlayPanelsRoot;
         [SerializeField] private TMP_FontAsset placeholderFont;
         [SerializeField] private GameObject unreadBadge;
         [SerializeField, Min(10)] private float memberRefreshSeconds = 30;
         private ClanService service;
         private ClanKeyboardLayout keyboardLayout;
         private float nextRefresh;
+        private bool suggestionsLoaded;
         public ClanService Service => service;
         public ClanMenuView View => view;
 
         private void Awake()
         {
+            if (service != null) return;
             service = new ClanService(new TetraClanGateway(), new PlayerPrefsClanReadStore());
             service.Changed += RefreshBadge;
             service.OperationSucceeded += ScheduleRefresh;
         }
         private void Start()
         {
+            if (service == null) Awake();
             UMI.MobileInput.Init();
             if (contentRoot == null && footer != null) contentRoot = footer.clanPanel;
             if (contentRoot == null)
@@ -39,9 +43,9 @@ namespace Hokm.Clans
                     : ClanPlaceholderBuilder.Build(contentRoot, placeholderFont);
             }
             view.gameObject.SetActive(true);
+            view.AttachOverlayPanels(overlayPanelsRoot);
             view.Bind(service);
             view.GameInviteRequested += JoinGame;
-            view.ShareGameInviteRequested += ShareGame;
             view.ProfileRequested += OpenProfile;
             view.ClanInviteRequested += CopyClanInvite;
             keyboardLayout = new ClanKeyboardLayout((RectTransform)view.transform,
@@ -61,6 +65,9 @@ namespace Hokm.Clans
         {
             if (service == null || view == null) return;
             service.Tick(DateTime.UtcNow);
+            if (!service.Online) suggestionsLoaded = false;
+            if (service.Online && !service.Busy && !suggestionsLoaded)
+            { suggestionsLoaded = true; _ = service.Search("", 1); }
             bool tabVisible = footer != null && footer.CurrentTab == 4 && view.isActiveAndEnabled;
             view.SetForeground(tabVisible);
             keyboardLayout?.Update(tabVisible);
@@ -81,13 +88,6 @@ namespace Hokm.Clans
             if (FriendlyMatchUIManager.Instance != null) FriendlyMatchUIManager.Instance.JoinFromInvite(code);
             else view.ShowNotice("بخش بازی دوستانه هنوز آماده نیست.");
         }
-        private void ShareGame()
-        {
-            var friendly = FriendlyMatchUIManager.Instance;
-            string code = friendly != null && friendly.roomCodeDisplay != null ? friendly.roomCodeDisplay.text.Trim() : "";
-            if (string.IsNullOrEmpty(code)) { view.ShowNotice("برای دعوت، ابتدا یک میز دوستانه بسازید."); return; }
-            service.Send("[INVITE]:" + code);
-        }
         private void OpenProfile(string accountId)
         {
             if (ProfilePanelUI.Instance != null) ProfilePanelUI.Instance.OpenProfileFromNetwork(accountId);
@@ -102,8 +102,10 @@ namespace Hokm.Clans
         private void OnDestroy()
         {
             if (view != null)
-            { view.GameInviteRequested -= JoinGame; view.ShareGameInviteRequested -= ShareGame;
-                view.ProfileRequested -= OpenProfile; view.ClanInviteRequested -= CopyClanInvite; view.Unbind(); }
+            {
+                view.GameInviteRequested -= JoinGame; view.ProfileRequested -= OpenProfile;
+                view.ClanInviteRequested -= CopyClanInvite; view.Unbind();
+            }
             keyboardLayout?.Dispose();
             if (service != null) { service.Changed -= RefreshBadge; service.OperationSucceeded -= ScheduleRefresh; service.Dispose(); service = null; }
         }
