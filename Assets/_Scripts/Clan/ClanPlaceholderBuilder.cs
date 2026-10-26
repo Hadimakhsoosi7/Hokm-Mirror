@@ -111,15 +111,8 @@ namespace Hokm.Clans
             view.SearchButton.GetComponent<LayoutElement>().preferredWidth = 200; view.SearchButton.GetComponent<LayoutElement>().flexibleWidth = 0;
             TextAt(discovery, "کلن‌های پیشنهادی برای شما", view.Font, 36, 60, 190, 960, 65);
             var resultScroll = Scroll(discovery, "SearchResults", Vector2.zero, Vector2.one, out view.SearchRows);
-            ((RectTransform)resultScroll.transform).offsetMin = new Vector2(24, 88);
+            ((RectTransform)resultScroll.transform).offsetMin = new Vector2(24, 24);
             ((RectTransform)resultScroll.transform).offsetMax = new Vector2(-24, -390);
-            var paging = Bottom("Paging", discovery, 32, 8, 1016, 68);
-            var pagingLayout = paging.gameObject.AddComponent<HorizontalLayoutGroup>(); pagingLayout.spacing = 20;
-            pagingLayout.childControlWidth = pagingLayout.childControlHeight = true;
-            view.PreviousPage = RowButton(paging, "قبلی", view.Font, null);
-            view.PageLabel = Label(paging, "صفحهٔ ۱", view.Font, 28, 1);
-            view.NextPage = RowButton(paging, "بعدی", view.Font, null);
-
             var chat = (RectTransform)view.ChatPanel.transform;
             view.MessageScroll = Scroll(chat, "Messages", Vector2.zero, Vector2.one, out view.MessageRows);
             ((RectTransform)view.MessageScroll.transform).offsetMin = new Vector2(0, 180);
@@ -130,8 +123,6 @@ namespace Hokm.Clans
             view.TypingLabel = Label(typing, "", view.Font, 26, 0); Stretch((RectTransform)view.TypingLabel.transform);
             var composeRow = compose.gameObject.AddComponent<HorizontalLayoutGroup>(); composeRow.spacing = 16;
             composeRow.childControlWidth = composeRow.childControlHeight = true; composeRow.childForceExpandWidth = false;
-            view.ShareInviteButton = RowButton(compose, "+", view.Font, null);
-            view.ShareInviteButton.GetComponent<LayoutElement>().preferredWidth = 90; view.ShareInviteButton.GetComponent<LayoutElement>().flexibleWidth = 0;
             view.MessageInput = Input(compose, "پیام…", view.Font, 200);
             view.MessageInput.GetComponent<LayoutElement>().flexibleWidth = 5;
             view.MobileMessageInput = view.MessageInput.GetComponent<MobileInputField>();
@@ -337,7 +328,7 @@ namespace Hokm.Clans
         {
             var rect = Rect("Label", parent);
             var label = rect.gameObject.AddComponent<RTLTextMeshPro>();
-            label.font = font; label.fontSize = size; label.color = new Color(.91f, .94f, .98f, 1);
+            label.fontSize = size; label.color = new Color(.91f, .94f, .98f, 1);
             label.alignment = TextAlignmentOptions.Right; label.richText = false;
             label.raycastTarget = false; label.Farsi = true; label.PreserveNumbers = true; label.text = text;
             var layout = rect.gameObject.AddComponent<LayoutElement>();
@@ -371,7 +362,7 @@ namespace Hokm.Clans
             var text = Rect("Text", viewport); Stretch(text);
             var label = text.gameObject.AddComponent<RTLTextMeshPro>();
             label.Farsi = true; label.PreserveNumbers = true;
-            label.font = font; label.fontSize = 36; label.alignment = TextAlignmentOptions.MidlineRight;
+            label.fontSize = 36; label.alignment = TextAlignmentOptions.MidlineRight;
             label.richText = false; label.raycastTarget = false; label.color = Color.white;
             var placeholder = Label(viewport, hint, font, 34, 0);
             Stretch((RectTransform)placeholder.transform); placeholder.color = new Color(.65f, .72f, .8f, 1);

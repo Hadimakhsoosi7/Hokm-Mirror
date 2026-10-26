@@ -11,6 +11,9 @@ namespace Hokm.Clans
     {
         public TMP_Text Heading, Body, Timestamp;
         public TMP_Text Tag, Score, MemberCount;
+        public ChatMessageUI ChatStyle;
+        public Image Avatar;
+        public AvatarDatabase AvatarDatabase;
         [NonSerialized] public ClanListItemView TemplateSource;
         public RectTransform Actions;
         public Button ActionTemplate;
@@ -29,19 +32,29 @@ namespace Hokm.Clans
 
         private void Awake()
         {
-            var click = GetComponent<Button>() ?? gameObject.AddComponent<Button>();
+            if (Avatar != null && AvatarDatabase != null) Avatar.sprite = AvatarDatabase.GetSprite("Avatar01");
+            var click = GetComponent<Button>();
+            if (click == null) click = gameObject.AddComponent<Button>();
             click.targetGraphic = Background;
+            click.interactable = true;
+            if (Background != null) Background.raycastTarget = true;
             click.onClick.AddListener(() => Clicked?.Invoke(this));
+            foreach (var child in GetComponentsInChildren<Button>(true))
+                if (child != click) child.onClick.AddListener(() => Clicked?.Invoke(this));
         }
 
-        public void Set(string heading, string body, bool mine = false)
+        public void Set(string heading, string body, bool mine = false, bool golden = false)
         {
+            if (Avatar != null && Avatar.sprite == null && AvatarDatabase != null)
+                Avatar.sprite = AvatarDatabase.GetSprite("Avatar01");
+            if (Background != null) Background.raycastTarget = true;
             HeadingText = heading ?? "";
             Heading.text = HeadingText; Body.text = body ?? "";
             if (Score != null) Score.text = "";
             if (MemberCount != null) MemberCount.text = "";
             Body.gameObject.SetActive(!string.IsNullOrEmpty(body));
-            if (Background != null) Background.color = mine ? MineColor : NormalColor;
+            if (ChatStyle != null) ChatStyle.SetupClan(HeadingText, body ?? "", mine, golden, () => Clicked?.Invoke(this));
+            else if (Background != null) Background.color = mine ? MineColor : NormalColor;
             actionCount = 0;
             Clicked = null;
             MenuActions.Clear();
@@ -55,7 +68,8 @@ namespace Hokm.Clans
             if (layout == null || Body.rectTransform.rect.width <= 0) return;
             float bodyFraction = Body.rectTransform.anchorMax.y - Body.rectTransform.anchorMin.y;
             float preferred = Body.GetPreferredValues(Body.text, Body.rectTransform.rect.width, Mathf.Infinity).y;
-            float height = Mathf.Max(180, (preferred + 24) / Mathf.Max(.1f, bodyFraction));
+            float height = ChatStyle != null ? Mathf.Max(120, preferred + 80) :
+                Mathf.Max(180, (preferred + 24) / Mathf.Max(.1f, bodyFraction));
             if (!Mathf.Approximately(layout.preferredHeight, height))
             {
                 layout.preferredHeight = height;
