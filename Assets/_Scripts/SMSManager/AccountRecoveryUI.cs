@@ -84,11 +84,14 @@ public class AccountRecoveryUI : MonoBehaviour
     void OnActionButtonClicked()
     {
         // نمایش پنل پاپ‌آپ و شروع پروسه
-        ShowTimerPanel();
+        OpenRegistration();
     }
 
-    private void ShowTimerPanel()
+    // Shared entry point for the account screen and the chat registration popup.
+    public void OpenRegistration()
     {
+        if (!isActiveAndEnabled || timerPanel == null || recoveryBridge == null) return;
+        if (timerPanel.activeSelf) return; // Do not start a second SMS request/timer.
         if (timerPanel != null) timerPanel.SetActive(true);
         if (panelStatusText != null) panelStatusText.text = "در انتظار ارسال پیامک توسط کاربر ...";
 

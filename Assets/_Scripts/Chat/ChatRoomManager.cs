@@ -233,6 +233,12 @@ public class ChatRoomManager : MonoBehaviour
 
     public void SendMessage(string message, Action<bool> onComplete = null)
     {
+        if (!ChatPhoneAccess.RequestSendPermission())
+        {
+            onComplete?.Invoke(false);
+            return;
+        }
+
         if (!IsConnected || Time.time - lastSendTime < sendCooldown)
         {
             onComplete?.Invoke(false);
