@@ -335,6 +335,12 @@ namespace Hokm.Clans
         private void Send()
         {
             if (service == null) return;
+            if (!ChatPhoneAccess.RequestSendPermission())
+            {
+                if (MessageInput != null) MessageInput.DeactivateInputField();
+                if (MobileMessageInput != null) MobileMessageInput.SetFocus(false);
+                return;
+            }
             if (service.Send(ReadDraft())) SetDraft("");
             else Debug.LogWarning("Clan send rejected: " + service.Notice, this);
         }

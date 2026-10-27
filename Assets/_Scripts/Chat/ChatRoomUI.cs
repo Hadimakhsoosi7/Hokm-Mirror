@@ -261,6 +261,11 @@ public class ChatRoomUI : MonoBehaviour
     private void OnSendClicked(MobileInputField activeInput, Button activeSendBtn)
     {
         if (activeInput == null || activeSendBtn == null) return;
+        if (!ChatPhoneAccess.RequestSendPermission())
+        {
+            activeInput.SetFocus(false);
+            return;
+        }
 
         string text = activeInput.Text.Trim();
         if (string.IsNullOrEmpty(text)) return;
