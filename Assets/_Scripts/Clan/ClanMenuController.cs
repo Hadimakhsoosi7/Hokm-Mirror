@@ -48,8 +48,7 @@ namespace Hokm.Clans
             view.GameInviteRequested += JoinGame;
             view.ProfileRequested += OpenProfile;
             view.ClanInviteRequested += CopyClanInvite;
-            keyboardLayout = new ClanKeyboardLayout((RectTransform)view.transform,
-                FindFirstObjectByType<AZKit.MobileKeyboardRaiser.KeyboardHeightDetector>());
+            keyboardLayout = new ClanKeyboardLayout(view, footer != null ? footer.footerContainer : null);
             if (unreadBadge == null && footer != null && footer.clanBackground.image != null)
             {
                 var badge = ClanPlaceholderBuilder.Rect("ClanUnreadBadge", footer.clanBackground.image.transform);
@@ -70,7 +69,7 @@ namespace Hokm.Clans
             { suggestionsLoaded = true; _ = service.Search("", 1); }
             bool tabVisible = footer != null && footer.CurrentTab == 4 && view.isActiveAndEnabled;
             view.SetForeground(tabVisible);
-            keyboardLayout?.Update(tabVisible);
+            keyboardLayout?.Update(tabVisible && view.ChatVisible);
             service.SetVisible(tabVisible && view.ChatVisible);
             if (tabVisible && service.Online && service.Snapshot.Exists && !service.Busy && Time.unscaledTime >= nextRefresh)
             {

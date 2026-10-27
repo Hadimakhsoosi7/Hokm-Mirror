@@ -189,6 +189,8 @@ namespace UMI {
         /// Hide and deselect input manually
         /// </summary>
         public bool IsManualHideControl = false;
+        // A chat composer includes the send button as well as the native text field.
+        public RectTransform TouchFocusScope { get; set; }
 
         /// <summary>
         /// "Done" button visible (for iOS)
@@ -418,9 +420,11 @@ namespace UMI {
 #if !UNITY_EDITOR
                 var touchCount = Input.touchCount;
                 if (touchCount > 0) {
-                    var inputRect = this._inputObjectText.rectTransform.rect;
+                    var inputRect = TouchFocusScope != null ? TouchFocusScope : this._inputObjectText.rectTransform;
+                    var canvas = inputRect.GetComponentInParent<Canvas>();
+                    var camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
                     for (var i = 0; i < touchCount; i++) {
-                        if (!inputRect.Contains(Input.touches[i].position)) {
+                        if (Input.touches[i].phase == TouchPhase.Began && !RectTransformUtility.RectangleContainsScreenPoint(inputRect, Input.touches[i].position, camera)) {
 #if UMI_DEBUG
                             Debug.Log($"[UMI] manual hide control: {IsManualHideControl}");
 #endif                             
