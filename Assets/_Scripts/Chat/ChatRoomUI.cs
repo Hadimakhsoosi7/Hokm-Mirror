@@ -78,6 +78,14 @@ public class ChatRoomUI : MonoBehaviour
 
     void Start()
     {
+        if (globalMessageInput != null && globalSendButton != null)
+        {
+            var composer = globalSendButton.transform.parent as RectTransform;
+            globalMessageInput.TouchFocusScope = composer;
+            var adjuster = GetComponent<MopsicusKeyboardAdjuster>();
+            if (adjuster != null && FooterMenu.Instance != null)
+                adjuster.AlignWithNavigationFooter(FooterMenu.Instance.footerContainer);
+        }
         if (openGlobalBtn != null)
             openGlobalBtn.onClick.AddListener(() => {
                 OpenChat();

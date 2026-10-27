@@ -1,34 +1,33 @@
 using System;
-using AZKit.MobileKeyboardRaiser;
 using UnityEngine;
+using UMI;
 
 namespace Hokm.Clans
 {
     public sealed class ClanKeyboardLayout : IDisposable
     {
-        private readonly RectTransform root;
-        private readonly KeyboardHeightDetector detector;
+        private readonly RectTransform composer, scroll, navigation;
         private readonly Canvas canvas;
-        private readonly Vector2 originalMinimum;
-        private float heightRatio;
-        public ClanKeyboardLayout(RectTransform root, KeyboardHeightDetector detector)
+        private readonly float restBottom;
+        private int keyboardPixels;
+
+        public ClanKeyboardLayout(ClanMenuView view, RectTransform navigation)
         {
-            this.root = root; this.detector = detector;
-            canvas = root.GetComponentInParent<Canvas>(); originalMinimum = root.offsetMin;
-            if (detector != null) detector.OnKeyboardHeightChanged += Changed;
+            composer = view.SendButton.transform.parent as RectTransform;
+            scroll = view.MessageScroll.transform as RectTransform;
+            this.navigation = navigation;
+            canvas = composer.GetComponentInParent<Canvas>();
+            restBottom = ChatComposerLayout.Bounds((RectTransform)canvas.transform, composer).min.y;
+            if (view.MobileMessageInput != null) view.MobileMessageInput.TouchFocusScope = composer;
+            MobileInput.OnKeyboardAction += Changed;
         }
-        private void Changed(float value) => heightRatio = Mathf.Clamp01(value);
+        private void Changed(bool visible, int pixels) => keyboardPixels = visible ? Mathf.Max(0, pixels) : 0;
         public void Update(bool foreground)
         {
-            if (root == null || canvas == null) return;
-            float keyboard = foreground ? heightRatio * ((RectTransform)canvas.transform).rect.height : 0;
-            float bottom = Mathf.Max(originalMinimum.y, keyboard + (keyboard > 0 ? 16 : 0));
-            if (!Mathf.Approximately(root.offsetMin.y, bottom)) root.offsetMin = new Vector2(originalMinimum.x, bottom);
+            if (composer == null || canvas == null) return;
+            ChatComposerLayout.Place(composer, scroll, navigation, canvas,
+                foreground ? ChatComposerLayout.KeyboardHeight(canvas, keyboardPixels) : 0, restBottom);
         }
-        public void Dispose()
-        {
-            if (detector != null) detector.OnKeyboardHeightChanged -= Changed;
-            if (root != null) root.offsetMin = originalMinimum;
-        }
+        public void Dispose() => MobileInput.OnKeyboardAction -= Changed;
     }
 }

@@ -35,6 +35,26 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
 
     // رفرنس داخلی برای گرفتن ابعاد واقعی کانواس
     private RectTransform canvasRect;
+    private RectTransform navigationFooter;
+    private Canvas layoutCanvas;
+    private float restBottom;
+    private int visibleKeyboardPixels;
+
+    public void AlignWithNavigationFooter(RectTransform navigation)
+    {
+        navigationFooter = navigation;
+        layoutCanvas = footerPanel != null ? footerPanel.GetComponentInParent<Canvas>() : null;
+        if (layoutCanvas == null) return;
+        restBottom = ChatComposerLayout.Bounds((RectTransform)layoutCanvas.transform, footerPanel).min.y;
+        if (chatMobileInput != null) chatMobileInput.TouchFocusScope = footerPanel;
+    }
+
+    private void LateUpdate()
+    {
+        if (navigationFooter != null && layoutCanvas != null)
+            ChatComposerLayout.Place(footerPanel, scrollView, navigationFooter, layoutCanvas,
+                ChatComposerLayout.KeyboardHeight(layoutCanvas, visibleKeyboardPixels), restBottom);
+    }
 
     private void Awake()
     {
@@ -75,6 +95,14 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
 
     private void OnKeyboardStateChanged(bool isVisible, int keyboardHeightPixels)
     {
+        visibleKeyboardPixels = isVisible ? Mathf.Max(0, keyboardHeightPixels) : 0;
+        if (navigationFooter != null && layoutCanvas != null)
+        {
+            LateUpdate();
+            if (isVisible) OnKeyboardOpened?.Invoke(); else OnKeyboardClosed?.Invoke();
+            HandleChatAnimations(isVisible);
+            return;
+        }
         if (canvasRect == null) return;
 
         float finalHeight = 0f;
