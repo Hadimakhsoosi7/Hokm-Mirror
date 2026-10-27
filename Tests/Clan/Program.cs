@@ -14,7 +14,7 @@ internal static class Program
     private static async Task Main()
     {
         TestCache(); TestPermissions(); TestMessaging();
-        await TestRequests(); await TestTransitions(); await TestClanReport();
+        await TestRequests(); await TestTransitions(); await TestClanReport(); await TestSearchTrophies();
         Console.WriteLine("All " + passed + " clan checks passed.");
     }
     private static ClanMessage Message(string id, int seconds = 0, string sender = "other") =>
@@ -39,7 +39,8 @@ internal static class Program
         Assert(ClanPermissions.CanModerate(ClanRole.Owner, ClanRole.Admin), "owner can moderate admin");
         Assert(!ClanPermissions.CanAssign(ClanRole.Admin, ClanRole.Member, ClanRole.Admin), "admin cannot promote another admin");
         Assert(ClanPermissions.CanAssign(ClanRole.Admin, ClanRole.Pending, ClanRole.Member), "admin may approve pending member");
-        Assert(!ClanPermissions.CanAssign(ClanRole.Owner, ClanRole.Member, ClanRole.Owner), "ownership transfer is not fabricated");
+        Assert(ClanPermissions.CanAssign(ClanRole.Owner, ClanRole.Member, ClanRole.Owner), "owner can transfer ownership to an active member");
+        Assert(!ClanPermissions.CanAssign(ClanRole.Owner, ClanRole.Pending, ClanRole.Owner), "ownership cannot transfer to a pending member");
     }
     private static void TestMessaging()
     {
@@ -174,6 +175,32 @@ internal static class Program
             Assert(gateway.Executions == 0, "clan report requires a target");
             await service.Execute(new ClanCommand { Operation = ClanOperation.ReportClan, TargetId = "other", Reason = "spam" });
             Assert(gateway.Executions == 1 && !service.Snapshot.Exists, "nonmember can report previewed clan");
+        }
+    }
+
+    private static async Task TestSearchTrophies()
+    {
+        var gateway = new FakeGateway { DelayDetails = true };
+        using (var service = new ClanService(gateway, new FakeReadStore()))
+        {
+            var ready = new TaskCompletionSource<bool>();
+            service.Changed += () => { if (service.SearchResults.Count > 0 && !service.SearchResults[0].ScorePending) ready.TrySetResult(true); };
+            await service.Search("clan", 1);
+            Assert(service.SearchResults.Count == 1 && !service.Busy && service.SearchResults[0].ScorePending, "discovery appears before slow trophy details and releases busy");
+            var details = FakeGateway.Snapshot("result"); details.Clan.TotalScore = 9324;
+            gateway.DetailsCompletion.SetResult(ClanResult<ClanSnapshot>.Ok(details));
+            Assert(await Task.WhenAny(ready.Task, Task.Delay(2000)) == ready.Task, "trophy completion notifies the view");
+            Assert(service.SearchResults[0].TotalScore == 9324 && !service.SearchResults[0].ScoreUnavailable, "search receives actual detailed trophy total");
+        }
+        var failed = new FakeGateway { DelayDetails = true };
+        using (var service = new ClanService(failed, new FakeReadStore()))
+        {
+            var ready = new TaskCompletionSource<bool>();
+            service.Changed += () => { if (service.SearchResults.Count > 0 && service.SearchResults[0].ScoreUnavailable) ready.TrySetResult(true); };
+            await service.Search("clan", 1);
+            failed.DetailsCompletion.SetResult(ClanResult<ClanSnapshot>.Fail("timeout"));
+            Assert(await Task.WhenAny(ready.Task, Task.Delay(2000)) == ready.Task && service.SearchResults.Count == 1,
+                "failed trophy lookup preserves discovery and marks score unavailable");
         }
     }
 
