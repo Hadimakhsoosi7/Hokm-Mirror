@@ -35,6 +35,7 @@ namespace Hokm.Clans
         public ClanVisibility Visibility;
         public int MemberCount, Capacity, EmblemIndex;
         public double MinimumScore, TotalScore;
+        public bool ScorePending, ScoreUnavailable;
     }
 
     public sealed class ClanSnapshot
@@ -87,6 +88,11 @@ namespace Hokm.Clans
     {
         long Load(string accountId, string clanId);
         void Save(string accountId, string clanId, long ticks);
+    }
+
+    public interface IClanLocalMessageAppearance
+    {
+        void ApplyLocalAppearance(ClanMessage message);
     }
 
     public static class ClanPermissions

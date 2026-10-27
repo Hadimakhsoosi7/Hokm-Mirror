@@ -11,7 +11,7 @@ using SdkClan = Tetra.TetraServer.Clan;
 
 namespace Hokm.Clans
 {
-    public sealed class TetraClanGateway : IClanGateway
+    public sealed class TetraClanGateway : IClanGateway, IClanLocalMessageAppearance
     {
         private const int RetainedMessages = 300;
         private readonly Dictionary<string, string> memberAppearance = new Dictionary<string, string>();
@@ -147,13 +147,20 @@ namespace Hokm.Clans
             System = message.SysMessageType != SdkClan.SysMessageType.Chat
         };
 
+        private static string LocalMessageStyle => TetraServer.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) == 1 ? "golden" : "normal";
+
+        public void ApplyLocalAppearance(ClanMessage message)
+        {
+            message.Type = LocalMessageStyle;
+        }
+
         public void Send(string text, string clientId)
         {
             if (!ChatPhoneAccess.RequestSendPermission())
                 throw new InvalidOperationException(ChatPhoneAccess.BlockReason);
             var data = new FlexData();
             data["HokmClientMessageId"].asString = clientId;
-            data["HokmMessageStyle"].asString = TetraServer.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) == 1 ? "golden" : "normal";
+            data["HokmMessageStyle"].asString = LocalMessageStyle;
             SdkClan.SendClanMessage("text", text, data);
         }
         public void SendTyping() { if (ChatPhoneAccess.CanSend) SdkClan.SendIsTyping(); }
@@ -168,17 +175,9 @@ namespace Hokm.Clans
                 var data = Data(root); Check(data);
                 return (data["Items"] as JArray ?? new JArray()).OfType<JObject>().Select(MapSummary).ToList();
             }, cancellation);
-            if (!result.Success) return result;
-            // Search summaries contain the server resource total, not public-profile trophies.
-            // Read member avatars from details in small batches to calculate the same total everywhere.
-            for (int offset = 0; offset < result.Value.Count; offset += 4)
-            {
-                cancellation.ThrowIfCancellationRequested();
-                var batch = result.Value.Skip(offset).Take(4).ToArray();
-                var details = await Task.WhenAll(batch.Select(x => Details(x.Id, cancellation)));
-                for (int i = 0; i < batch.Length; i++)
-                    if (details[i].Success) batch[i].TotalScore = details[i].Value.Clan.TotalScore;
-            }
+            // Publish discovery immediately. Fetching every clan's members and profiles here
+            // can exhaust the service timeout and discard an otherwise successful search.
+            // The selected clan's detailed trophy total is loaded by ShowDetails instead.
             return result;
         }
 

@@ -41,6 +41,8 @@ def go_transform(identity):
 
 
 assert value(view, "DesignedLayout") == "1"
+assert value(docs['7000000000000000310'][1], 'm_RaycastTarget') == '0', \
+    'Decorative search text must not intercept clicks on the second result'
 for identity, (kind, body) in docs.items():
     for local in re.findall(r"\{fileID: (\d+)\}", body):
         assert local == "0" or local in docs, (identity, "Dangling reference", local)
@@ -57,13 +59,15 @@ for identity, (kind, body) in docs.items():
             parent = reference(docs[parent][1], "m_Father")
 
 # Every serialized view binding must point to a real object/component in the prefab.
+optional = set('RefreshMembers MinimumInput VisibilityInput CancelForm FormTitle MessageTemplate ContextPanel FormFields OnlineRows ContextBox FormBanner ContextTitle EmblemRow EmblemLabel ChooseEmblem OwnMessageTemplate BannerEmblem DetailEmblem StatMembers StatType StatMinimum InformationTab BlacklistTab ShareClanButton CloseContext ContextActionTemplate'.split())
+optional.update(['Status', 'Unread'])
+assert not any(value(body, 'm_Name') == 'Feedback' for _, body in docs.values()), 'Feedback must be removed'
 for key, identity in re.findall(r"^  (\w+): \{fileID: (\d+)\}$", view, re.M):
     if key.startswith("m_"):
         continue
-    assert identity != "0" and identity in docs, (key, identity)
+    assert (identity == "0" and key in optional) or identity in docs, (key, identity)
 
-for key, count in [("CreateMinimumToggles", 4), ("SettingsMinimumToggles", 4),
-                   ("CreateVisibilityToggles", 3)]:
+for key, count in [("SettingsMinimumToggles", 4)]:
     array = re.search(r"  " + key + r":\n((?:  - .*\n)*)", view)
     refs = re.findall(r"fileID: (\d+)", array[1])
     assert len(refs) == count and len(set(refs)) == count, key
@@ -81,15 +85,21 @@ for input_key, panel_key in [("NameInput", "CreatePanel"), ("DescriptionInput", 
         current = reference(docs[current][1], "m_Father")
     assert current == target, (input_key, panel_key)
 
-for key in ["MessageTemplate", "OwnMessageTemplate", "MemberTemplate", "SearchTemplate"]:
+for key in ["MemberTemplate", "SearchTemplate"]:
     row = docs[reference(view, key)][1]
     assert value(row, "UseContextMenu") == "1", key
-    for field in ["Heading", "Body", "Actions", "ActionTemplate", "Background"]:
+    for field in ["Heading", "Body", "Background"]:
         assert reference(row, field) in docs, (key, field)
     for field in (["Timestamp"] if "Message" in key else []):
         assert reference(row, field) in docs, (key, field)
 
-assert reference(view, "MessageTemplate") != reference(view, "OwnMessageTemplate")
+assert 'GlobalMessagePrefab: {fileID: 0}' not in view
+assert value(view, 'CreateMinimumToggles') == '[]'
+assert value(view, 'CreateVisibilityToggles') == '[]'
+for key in ['VisibilityPrevious', 'VisibilityNext', 'MinimumPrevious', 'MinimumNext']:
+    assert 'UnityEngine.UI.Button' in docs[reference(view, key)][1], key
+for key in ['CreateVisibilityLabel', 'CreateMinimumLabel']:
+    assert 'RTLTextMeshPro' in docs[reference(view, key)][1], key
 assert value(docs[reference(view, "DetailsMemberScroll")][1], "m_EditorClassIdentifier").endswith("UnityEngine.UI.ScrollRect")
 blacklist = go_transform(reference(view, "BlacklistBody"))
 assert any("UnityEngine.UI.ContentSizeFitter" in body and reference(body, "m_GameObject") == reference(docs[blacklist][1], "m_GameObject")
@@ -98,6 +108,31 @@ assert any("UnityEngine.UI.ContentSizeFitter" in body and reference(body, "m_Gam
 scene = documents(ROOT / "Assets/_Scenes/Menu.unity")
 guid = re.search(r"guid: (\w+)", Path(str(PREFAB) + ".meta").read_text())[1]
 instance = scene["4100500010"][1]
+view_id = next(identity for identity, (_, body) in docs.items()
+               if "Assembly-CSharp::Hokm.Clans.ClanMenuView\n" in body)
+overrides = dict((key, (raw, identity)) for key, raw, identity in re.findall(
+    r'target: \{fileID: ' + view_id + r',[^\n]*\n      propertyPath: (\S+)\n      value:([^\n]*)\n      objectReference: \{fileID: (\d+)\}', instance))
+assert overrides['ScenePanels'][0].strip() == '1'
+assert overrides['SettingsMinimumToggles.Array.size'][0].strip() == '0'
+panel_assets = {}
+for name in ['ClanPanel', 'ClanBlackListPanel', 'EditClanPanel', 'ClanConfirmationPanel']:
+    path = ROOT / ('Assets/_Assets/Prefabs/' + name + '.prefab')
+    panel_guid = re.search(r'guid: (\w+)', Path(str(path) + '.meta').read_text())[1]
+    panel_assets[panel_guid] = documents(path)
+for key, (_, identity) in overrides.items():
+    if identity == '0':
+        continue
+    assert identity in scene, (key, 'Missing scene reference')
+    body = scene[identity][1]
+    source, source_guid = re.search(r'm_CorrespondingSourceObject: \{fileID: (\d+), guid: (\w+)', body).groups()
+    assert source_guid in panel_assets and source in panel_assets[source_guid], (key, source)
+for key in ['MembersPanel', 'FormPanel', 'ConfirmationPanel', 'BlacklistPanel',
+            'CloseDetails', 'CloseBlacklist', 'SettingsSaveButton', 'SettingsCloseButton',
+            'SettingsVisibilityPrevious', 'SettingsVisibilityNext', 'SettingsMinimumPrevious',
+            'SettingsMinimumNext', 'StatMembers', 'StatType', 'StatMinimum',
+            'ConfirmButton', 'CancelConfirmation', 'DetailName', 'DetailText', 'MemberRows', 'BlacklistRows']:
+    assert key in overrides and overrides[key][1] != '0', key
+assert overrides['SettingsName'][1] == '0', 'The authored edit panel displays a fixed clan name'
 assert "guid: " + guid in instance
 assert "value: HokmClanDesigned" in instance
 assert "propertyPath: m_IsActive\n      value: 1" in instance
