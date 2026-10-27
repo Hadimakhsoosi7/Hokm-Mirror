@@ -14,6 +14,7 @@ namespace Hokm.Clans
         private readonly List<ClanMessage> outgoing = new List<ClanMessage>();
         private readonly Dictionary<string, DateTime> typing = new Dictionary<string, DateTime>();
         private CancellationTokenSource session = new CancellationTokenSource();
+        private CancellationTokenSource searchScores;
         private string accountId, clanId;
         private bool online, disposed, visible;
         private int sessionVersion, clanVersion;
@@ -149,6 +150,10 @@ namespace Hokm.Clans
             string id = Guid.NewGuid().ToString("N");
             var draft = new ClanMessage { Id = "local:" + id, ClientId = id, Body = text,
                 SenderId = accountId, SentAt = DateTime.UtcNow, Delivery = ClanDelivery.Pending };
+            var sender = Snapshot.Members.FirstOrDefault(member => member.Id == accountId);
+            draft.SenderName = sender?.Name;
+            draft.Avatar = sender?.Avatar;
+            if (gateway is IClanLocalMessageAppearance appearance) appearance.ApplyLocalAppearance(draft);
             outgoing.Add(draft);
             if (outgoing.Count > 20) outgoing.RemoveAt(0);
             nextSend = DateTime.UtcNow.AddSeconds(1);
@@ -171,8 +176,50 @@ namespace Hokm.Clans
                 cancellation.ThrowIfCancellationRequested();
                 if (!result.Success) return result.Error;
                 SearchResults = result.Value; SearchPage = Math.Max(1, page); Preview = null;
+                searchScores?.Cancel();
+                foreach (var clan in result.Value) clan.ScorePending = true;
+                var scores = searchScores = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
+                _ = RefreshSearchScores(result.Value, sessionVersion, scores);
                 return result.Value.Count == 0 ? "کلنی پیدا نشد." : "";
             });
+        }
+        private async Task RefreshSearchScores(IReadOnlyList<ClanSummary> results, int version, CancellationTokenSource scores)
+        {
+            try
+            {
+                for (int offset = 0; offset < results.Count; offset += 4)
+                {
+                    scores.Token.ThrowIfCancellationRequested();
+                    await Task.WhenAll(results.Skip(offset).Take(4).Select(async clan =>
+                    {
+                        double? trophy = null;
+                        try
+                        {
+                            if (Snapshot.Clan?.Id == clan.Id && Snapshot.Clan.TotalScore > 0) trophy = Snapshot.Clan.TotalScore;
+                            else
+                            {
+                                using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(scores.Token))
+                                {
+                                    timeout.CancelAfter(TimeSpan.FromSeconds(15));
+                                    var details = await gateway.Details(clan.Id, timeout.Token);
+                                    if (details.Success && details.Value.Clan?.Id == clan.Id) trophy = details.Value.Clan.TotalScore;
+                                }
+                            }
+                        }
+                        catch (Exception) { /* An unavailable score must not discard the discovery list. */ }
+                        if (disposed || version != sessionVersion || scores.IsCancellationRequested) return;
+                        clan.ScorePending = false; clan.ScoreUnavailable = !trophy.HasValue;
+                        if (trophy.HasValue) clan.TotalScore = trophy.Value;
+                        Emit();
+                    }));
+                }
+            }
+            catch (OperationCanceledException) { }
+            finally
+            {
+                if (searchScores == scores) searchScores = null;
+                scores.Dispose();
+            }
         }
         public async Task ShowDetails(string id)
         {
