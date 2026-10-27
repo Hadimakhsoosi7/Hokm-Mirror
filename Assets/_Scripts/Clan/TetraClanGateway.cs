@@ -149,12 +149,14 @@ namespace Hokm.Clans
 
         public void Send(string text, string clientId)
         {
+            if (!ChatPhoneAccess.RequestSendPermission())
+                throw new InvalidOperationException(ChatPhoneAccess.BlockReason);
             var data = new FlexData();
             data["HokmClientMessageId"].asString = clientId;
             data["HokmMessageStyle"].asString = TetraServer.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) == 1 ? "golden" : "normal";
             SdkClan.SendClanMessage("text", text, data);
         }
-        public void SendTyping() => SdkClan.SendIsTyping();
+        public void SendTyping() { if (ChatPhoneAccess.CanSend) SdkClan.SendIsTyping(); }
 
         public async Task<ClanResult<List<ClanSummary>>> Search(string text, int page, CancellationToken cancellation)
         {

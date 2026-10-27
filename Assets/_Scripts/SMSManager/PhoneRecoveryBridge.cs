@@ -241,7 +241,6 @@ public class PhoneRecoveryBridge : MonoBehaviour
             if (result == null)
             {
                 AppLog("Bind Failed: Network or Server error.", "red");
-                OnBindAccount("Unknown");
                 return;
             }
 
@@ -250,16 +249,17 @@ public class PhoneRecoveryBridge : MonoBehaviour
                 AppLog("On Bind Request Success!");
                 _onEndTask?.Invoke();
 
-                string phone = "Unknown";
+                string phone = "";
                 if (result["bindPhoneNumber"] != null) phone = result["bindPhoneNumber"].ToString();
                 else if (result["phone"] != null) phone = result["phone"].ToString();
 
-                OnBindAccount(phone);
+                ChatPhoneAccess.Refresh();
+                if (!string.IsNullOrWhiteSpace(phone)) OnBindAccount(phone);
             }
             catch (Exception e)
             {
                 AppLog($"BindAccount Parse Error: {e.Message}", "red");
-                OnBindAccount("Unknown");
+                ChatPhoneAccess.Refresh();
             }
         }));
     }
