@@ -352,6 +352,8 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
         }
     }
 
+    private readonly Dictionary<RectTransform, Vector2> backgroundOrigins = new Dictionary<RectTransform, Vector2>();
+
     private void UpdateBackground(int index, bool selected, bool animate)
     {
         FooterBackground background = GetBackground(index);
@@ -363,6 +365,16 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
             background.animator.SetTrigger(selected ? "Forward" : "Reverse");
         }
 
+        if (background.animator == null && background.image != null)
+        {
+            var rect = background.image.rectTransform;
+            if (!backgroundOrigins.TryGetValue(rect, out var origin))
+                backgroundOrigins[rect] = origin = rect.anchoredPosition;
+            LeanTween.cancel(rect);
+            float targetY = origin.y + (selected ? 20f : 0f);
+            if (animate) LeanTween.moveY(rect, targetY, slideDuration).setEase(LeanTweenType.easeOutQuad);
+            else rect.anchoredPosition = new Vector2(origin.x, targetY);
+        }
         Sprite sprite = selected ? selectedBackgroundSprite : defaultBackgroundSprite;
         if (background.image && sprite)
             background.image.sprite = sprite;

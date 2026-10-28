@@ -27,7 +27,14 @@ public class ChatRoomUI : MonoBehaviour
     [SerializeField] private MobileInputField globalMessageInput;
     [SerializeField] private Button globalSendButton;
     [SerializeField] private SocialFooterUI socialFooter;
+    [Header("Friendly game global chat overlay")]
+    [SerializeField] private GameObject globalChatMenuUI;
+    [SerializeField] private ChatScrollerController globalOverlayAdapter;
+    [SerializeField] private MobileInputField globalOverlayInput;
+    [SerializeField] private Button globalOverlaySendButton;
+    private bool globalOverlayOpen;
     private bool embeddedGlobalVisible;
+    private Hokm.Clans.ClanKeyboardLayout globalKeyboardLayout;
 
     public void SetEmbeddedGlobalVisible(bool visible)
     {
@@ -78,8 +85,16 @@ public class ChatRoomUI : MonoBehaviour
 
     void Start()
     {
-        foreach (var input in new[] { globalMessageInput, privateMessageInput, matchMessageInput })
+        foreach (var input in new[] { globalMessageInput, privateMessageInput, matchMessageInput, globalOverlayInput })
             if (input != null) input.IsManualHideControl = true;
+        if (globalOverlayInput != null && globalOverlaySendButton != null)
+        {
+            globalOverlayInput.TouchFocusScope = globalOverlaySendButton.transform.parent as RectTransform;
+            var navigation = globalOverlaySendButton.navigation;
+            navigation.mode = UnityEngine.UI.Navigation.Mode.None;
+            globalOverlaySendButton.navigation = navigation;
+            globalOverlaySendButton.onClick.AddListener(() => OnSendClicked(globalOverlayInput, globalOverlaySendButton));
+        }
         BindComposer(globalSendButton, globalAdapter);
         BindComposer(privateSendButton, privateAdapter);
         BindComposer(matchSendButton, matchAdapter);
@@ -87,9 +102,11 @@ public class ChatRoomUI : MonoBehaviour
         {
             var composer = globalSendButton.transform.parent as RectTransform;
             globalMessageInput.TouchFocusScope = composer;
-            var adjuster = GetComponent<MopsicusKeyboardAdjuster>();
-            if (adjuster != null && FooterMenu.Instance != null)
-                adjuster.AlignWithNavigationFooter(FooterMenu.Instance.footerContainer);
+            var legacyAdjuster = GetComponent<MopsicusKeyboardAdjuster>();
+            if (legacyAdjuster != null) legacyAdjuster.enabled = false;
+            if (FooterMenu.Instance != null && globalAdapter != null)
+                globalKeyboardLayout = new Hokm.Clans.ClanKeyboardLayout(composer, globalAdapter.ScrollBox,
+                    null, FooterMenu.Instance.footerContainer);
         }
         if (openGlobalBtn != null)
             openGlobalBtn.onClick.AddListener(() => {
@@ -133,6 +150,7 @@ public class ChatRoomUI : MonoBehaviour
 
     void OnDestroy()
     {
+        globalKeyboardLayout?.Dispose();
         if (ChatRoomManager.Instance != null)
         {
             ChatRoomManager.Instance.OnMessageReceived -= OnNewMessage;
@@ -154,6 +172,10 @@ public class ChatRoomUI : MonoBehaviour
 
     public void CloseChatUI()
     {
+        globalOverlayOpen = false;
+        pendingInviteText = "";
+        if (globalOverlayInput != null) globalOverlayInput.SetFocus(false);
+        ClosePanelWithAnimation(globalChatMenuUI);
         matchChatOpenRequested = false;
         if (globalMessageInput != null) globalMessageInput.SetFocus(false);
         if (privateMessageInput != null) privateMessageInput.SetFocus(false);
@@ -193,6 +215,7 @@ public class ChatRoomUI : MonoBehaviour
 
     private void OnRoomLeft()
     {
+        if (globalOverlayAdapter != null) globalOverlayAdapter.SetMessages(new System.Collections.Generic.List<TetraServer.ChatRoom.Message>());
         if (globalAdapter != null) globalAdapter.SetMessages(new System.Collections.Generic.List<TetraServer.ChatRoom.Message>());
         if (privateAdapter != null) privateAdapter.SetMessages(new System.Collections.Generic.List<TetraServer.ChatRoom.Message>());
         if (matchAdapter != null) matchAdapter.SetMessages(new System.Collections.Generic.List<TetraServer.ChatRoom.Message>()); // NEW: ریست کردن اسکرولر مچ
@@ -232,7 +255,8 @@ public class ChatRoomUI : MonoBehaviour
         }
         else
         {
-            if (globalChatPanel != null) globalChatPanel.SetActive(socialFooter == null || embeddedGlobalVisible);
+            if (globalChatPanel != null) globalChatPanel.SetActive(!globalOverlayOpen && (socialFooter == null || embeddedGlobalVisible));
+            if (globalChatMenuUI != null && globalOverlayOpen) globalChatMenuUI.SetActive(true);
         }
 
         UpdateCurrentList(ChatRoomManager.Instance.Messages);
@@ -267,6 +291,7 @@ public class ChatRoomUI : MonoBehaviour
         else
         {
             if (globalAdapter != null) globalAdapter.SetMessages(messagesCopy);
+            if (globalOverlayOpen && globalOverlayAdapter != null) globalOverlayAdapter.SetMessages(messagesCopy);
         }
     }
 
@@ -275,7 +300,44 @@ public class ChatRoomUI : MonoBehaviour
     {
         if (send == null || adapter == null) return;
         var composer = send.GetComponentInParent<ChatComposerView>(true);
-        if (composer != null) composer.BindScroll(() => adapter.IsAwayFromLatest, adapter.ScrollToBottom);
+        if (composer == null) return;
+        composer.BindScroll(() => adapter.IsAwayFromLatest, adapter.ScrollToBottom);
+        composer.BindSticker((message, completed) => {
+            var manager = ChatRoomManager.Instance;
+            if (manager == null || !manager.IsConnected || !ChatPhoneAccess.RequestSendPermission())
+            { completed?.Invoke(false); return; }
+            adapter.FollowNextSentMessage();
+            manager.SendMessage(message, success => {
+                if (!success && adapter != null) adapter.CancelFollowSentMessage();
+                completed?.Invoke(success);
+            });
+        });
+        composer.BindFriendlyMatch(() => {
+            var manager = ChatRoomManager.Instance;
+            var room = manager != null ? manager.CurrentRoom : null;
+            if (room == null || !ChatPhoneAccess.RequestSendPermission()) return null;
+            return code => {
+                if (manager == null || manager.CurrentRoom != room)
+                { FriendlyMatchUIManager.Instance?.ShowChatActionNotice("میز ساخته شد، اما چت تغییر کرده است؛ دعوت ارسال نشد."); return; }
+                adapter.FollowNextSentMessage();
+                manager.SendMessage("[INVITE]:" + code, success => {
+                    if (!success)
+                    {
+                        if (adapter != null) adapter.CancelFollowSentMessage();
+                        FriendlyMatchUIManager.Instance?.ShowChatActionNotice("میز ساخته شد، اما ارسال دعوت انجام نشد. کد میز: " + code);
+                    }
+                });
+            };
+        });
+    }
+
+    public void HideForFriendlyRoom()
+    {
+        globalOverlayOpen = false;
+        foreach (var input in new[] { globalMessageInput, globalOverlayInput, privateMessageInput, matchMessageInput })
+            if (input != null) input.SetFocus(false);
+        foreach (var panel in new[] { globalChatPanel, globalChatMenuUI, privateChatPanel, matchChatPanel, matchFooterPanel })
+            if (panel != null) panel.SetActive(false);
     }
 
     private void OnSendClicked(MobileInputField activeInput, Button activeSendBtn)
@@ -287,16 +349,15 @@ public class ChatRoomUI : MonoBehaviour
             return;
         }
 
-        string text = activeInput.Text.Trim();
+        string draft = activeInput.Text;
+        string text = draft.Trim();
         if (string.IsNullOrEmpty(text)) return;
 
-        var adapter = activeSendBtn == globalSendButton ? globalAdapter :
+        var adapter = activeSendBtn == globalOverlaySendButton ? globalOverlayAdapter : activeSendBtn == globalSendButton ? globalAdapter :
             activeSendBtn == privateSendButton ? privateAdapter : matchAdapter;
         if (adapter != null) adapter.FollowNextSentMessage();
 
         activeInput.Text = "";
-        activeInput.SetFocus(true);
-
         activeSendBtn.interactable = false;
 
         if (sendTimeoutCoroutine != null) StopCoroutine(sendTimeoutCoroutine);
@@ -311,14 +372,16 @@ public class ChatRoomUI : MonoBehaviour
 
             if (activeSendBtn != null) activeSendBtn.interactable = true;
 
-            if (!success && activeInput != null)
+            if (!success)
             {
                 if (adapter != null) adapter.CancelFollowSentMessage();
-                activeInput.Text = text;
-                activeInput.SetFocus(true);
+                if (activeInput != null && string.IsNullOrEmpty(activeInput.Text)) activeInput.Text = draft;
             }
         });
     }
+
+    private void LateUpdate()
+    { globalKeyboardLayout?.Update(globalChatPanel != null && globalChatPanel.activeInHierarchy && embeddedGlobalVisible); }
 
     private IEnumerator ResetSendButtonTimeout(Button sendBtn)
     {
@@ -401,12 +464,14 @@ public class ChatRoomUI : MonoBehaviour
     // 🟢 متد جدید برای ثبت دعوت‌نامه و باز کردن چت
     public void OpenChatWithInvite(string roomCode)
     {
+        if (globalChatMenuUI == null) { Debug.LogError("Assign GlobalChatMenuUI for friendly game invitations.", this); return; }
+        globalOverlayOpen = true;
+        globalChatMenuUI.SetActive(true);
+        globalChatMenuUI.transform.SetAsLastSibling();
         pendingInviteText = $"[INVITE]:{roomCode}";
 
-        OpenChat();
-
         // بررسی اتصال به چت
-        if (ChatRoomManager.Instance != null && !ChatRoomManager.Instance.IsConnected)
+        if (ChatRoomManager.Instance != null && (!ChatRoomManager.Instance.IsConnected || ChatRoomManager.Instance.IsPrivateChat || ChatRoomManager.Instance.IsMatchChat))
         {
             // اگر وصل نیستیم، دستور اتصال را می‌دهیم. 
             // بعد از اتصال موفق، خود سیستم تابع OnRoomJoined را صدا می‌زند.
@@ -416,6 +481,7 @@ public class ChatRoomUI : MonoBehaviour
         {
             // اگر از قبل وصل بودیم، خودمان دستی پنل‌ها را روشن می‌کنیم و متن را می‌نویسیم
             ShowActiveChatPanel();
+            if (ChatRoomManager.Instance != null) UpdateCurrentList(ChatRoomManager.Instance.Messages);
             StartCoroutine(ApplyPendingTextRoutine());
         }
     }
@@ -436,6 +502,7 @@ public class ChatRoomUI : MonoBehaviour
                 if (matchFooterPanel != null) matchFooterPanel.SetActive(true);
             }
         }
+        else if (globalOverlayOpen && globalChatMenuUI != null) globalChatMenuUI.SetActive(true);
         else if (globalChatPanel != null) globalChatPanel.SetActive(true);
     }
 
@@ -448,7 +515,12 @@ public class ChatRoomUI : MonoBehaviour
         yield return null; 
 
         // پیدا کردن پنل روشن و تزریق متن (هم به UMI و هم به TMP_InputField پایه برای اطمینان ۱۰۰٪)
-        if (globalMessageInput != null && globalChatPanel != null && globalChatPanel.activeInHierarchy)
+        if (globalOverlayOpen && globalOverlayInput != null && globalChatMenuUI != null && globalChatMenuUI.activeInHierarchy)
+        {
+            globalOverlayInput.Text = pendingInviteText;
+            ForceTMPTextUpdate(globalOverlayInput, pendingInviteText);
+        }
+        else if (globalMessageInput != null && globalChatPanel != null && globalChatPanel.activeInHierarchy)
         {
             globalMessageInput.Text = pendingInviteText;
             ForceTMPTextUpdate(globalMessageInput, pendingInviteText);

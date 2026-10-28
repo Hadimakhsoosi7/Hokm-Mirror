@@ -189,6 +189,7 @@ namespace UMI {
         /// Hide and deselect input manually
         /// </summary>
         public bool IsManualHideControl = false;
+        public static bool NativeViewsSuspended { get; set; }
         // A chat composer includes the send button as well as the native text field.
         public RectTransform TouchFocusScope { get; set; }
 
@@ -373,11 +374,18 @@ namespace UMI {
                 return (_inputObject == null) ? string.Empty : _inputObject.text;
             }
             set {
+                // The TMP field is the editor/desktop input as well as the
+                // mobile text mirror. Native Ready never runs on Windows.
+                if (_inputObject == null) {
+                    _inputObject = GetComponent<TMP_InputField>();
+                }
+                if (_inputObject != null) {
+                    _inputObject.text = value;
+                }
                 if (!_isMobileInputCreated) {
                     _textOnCreate = value;
                     return;
                 }
-                _inputObject.text = value;
                 SetTextNative(value);
             }
         }
@@ -720,6 +728,10 @@ namespace UMI {
         /// </summary>
         /// <param name="value">Position in string</param>
         public void SetCaret(int value) {
+            if (_inputObject != null) {
+                _inputObject.stringPosition = Mathf.Clamp(value, 0, _inputObject.text.Length);
+            }
+            if (!_isMobileInputCreated) return;
             var data = new JsonObject();
             data["msg"] = SET_CARET;
             data["value"] = value;
@@ -772,6 +784,7 @@ namespace UMI {
         /// </summary>
         /// <param name="isFocus">true | false</param>
         public void SetFocus(bool isFocus) {
+            if (NativeViewsSuspended) isFocus = false;
 #if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
             if (!_isMobileInputCreated) {
                 _isFocusOnCreate = isFocus;
@@ -800,6 +813,7 @@ namespace UMI {
         /// </summary>
         /// <param name="isVisible">true | false</param>
         public void SetVisible(bool isVisible) {
+            if (NativeViewsSuspended) isVisible = false;
             if (!_isMobileInputCreated) {
                 _isVisibleOnCreate = isVisible;
                 return;

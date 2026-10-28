@@ -44,6 +44,47 @@ public class ChatMessageUI : EnhancedScrollerCellView
     private RectTransform rectTransform;
     private CanvasGroup canvasGroup;
     private int currentDataIndex = -1;
+    private GameObject stickerImage;
+    private RawImage stickerRawImage;
+
+    private void SetSticker(string body)
+    {
+        bool placeholder = body == ChatStickerMessage.LegacyPlaceholder;
+        bool known = ChatStickerMessage.TryParse(body, out int stickerId) &&
+            ChatStickerCatalog.TryGet(stickerId, out _, out _, out _);
+        bool visible = placeholder || known;
+        if (visible && stickerImage == null)
+        {
+            var prefab = Resources.Load<GameObject>("ChatStickerPlaceholder");
+            if (prefab != null)
+            {
+                stickerImage = Instantiate(prefab, messageText.transform.parent, false);
+                var stickerRect = (RectTransform)stickerImage.transform;
+                stickerRect.anchorMin = stickerRect.anchorMax = new Vector2(.5f, .45f);
+                var image = stickerImage.GetComponent<Image>();
+                if (image != null) image.enabled = false;
+                var graphic = new GameObject("Sticker", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
+                graphic.transform.SetParent(stickerImage.transform, false);
+                var rawRect = (RectTransform)graphic.transform;
+                rawRect.anchorMin = Vector2.zero; rawRect.anchorMax = Vector2.one;
+                rawRect.offsetMin = rawRect.offsetMax = Vector2.zero;
+                stickerRawImage = graphic.GetComponent<RawImage>();
+                stickerRawImage.raycastTarget = false;
+            }
+        }
+        if (stickerImage != null)
+        {
+            stickerImage.SetActive(visible);
+            if (visible)
+            {
+                var raw = stickerRawImage;
+                raw.texture = null; raw.uvRect = new Rect(0, 0, 1, 1);
+                if (known && ChatStickerCatalog.TryGet(stickerId, out _, out var texture, out var uv))
+                { raw.texture = texture; raw.uvRect = uv; }
+            }
+        }
+        messageText.gameObject.SetActive(!visible);
+    }
 
     public TextMeshProUGUI GetMessageTextComponent() => messageText;
 
@@ -58,6 +99,7 @@ public class ChatMessageUI : EnhancedScrollerCellView
     public void Setup(TetraServer.ChatRoom.Message msg, bool isMyMessage, bool playAnimation = false, int dataIndex = -1)
     {
         if (msg == null || msg.User == null) return;
+        SetSticker(msg.Body);
 
         message = msg;
         bool isSameIndex = (currentDataIndex == dataIndex && dataIndex != -1);
@@ -110,7 +152,8 @@ public class ChatMessageUI : EnhancedScrollerCellView
 
         if (messageText != null)
         {
-            messageText.text = isInvite ? $"" : (msg.Body ?? "");
+            ChatEmojiCatalog.Prepare(messageText);
+            messageText.text = isInvite ? "" : ChatEmojiCatalog.Format(msg.Body);
             messageText.alignment = isMyMessage ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
         }
 
@@ -211,6 +254,20 @@ public class ChatMessageUI : EnhancedScrollerCellView
 
     public void SetClanAvatar(string avatar) => SetAvatarFromString(avatar);
 
+    public bool SetClanInvite(bool canJoin, Action join)
+    {
+        if (joinInviteButton == null) return false;
+        messageText.text = "";
+        joinInviteButton.gameObject.SetActive(true);
+        joinInviteButton.onClick.RemoveAllListeners();
+        joinInviteButton.interactable = canJoin;
+        joinInviteButton.onClick.AddListener(() => join?.Invoke());
+        if (inviteIcon != null) inviteIcon.SetActive(true);
+        if (bubbleRect != null && bubbleRect.TryGetComponent<Image>(out var bubble))
+            bubble.color = inviteColor;
+        return true;
+    }
+
     private void EnableMessageClick()
     {
         if (messageClickButton == null) return;
@@ -223,6 +280,7 @@ public class ChatMessageUI : EnhancedScrollerCellView
 
     public void SetupClan(string author, string body, bool mine, bool golden, Action clicked)
     {
+        SetSticker(body);
         message = null;
         usernameText.text = author;
         usernameText_Outline.text = usernameText_Gold.text = author;
@@ -233,7 +291,8 @@ public class ChatMessageUI : EnhancedScrollerCellView
             text.alignment = mine ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
         BackgroundImage.sprite = golden ? GoldenBackgroundImage : NormalBackgroundImage;
         BackgroundImage.color = Color.white;
-        messageText.text = body;
+        ChatEmojiCatalog.Prepare(messageText);
+        messageText.text = ChatEmojiCatalog.Format(body);
         messageText.color = timeText.color = golden ? Color.white : Color.black;
         if (bubbleRect != null && bubbleRect.TryGetComponent<Image>(out var clanBubble))
             clanBubble.color = mine ? myMessageColor : normalColor;

@@ -95,6 +95,7 @@ public class MopsicusKeyboardAdjuster : MonoBehaviour
 
     private void OnKeyboardStateChanged(bool isVisible, int keyboardHeightPixels)
     {
+        if (!isActiveAndEnabled) return;
         visibleKeyboardPixels = isVisible ? Mathf.Max(0, keyboardHeightPixels) : 0;
         if (navigationFooter != null && layoutCanvas != null)
         {

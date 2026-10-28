@@ -16,6 +16,8 @@ public sealed class SocialFooterUI : MonoBehaviour
     [SerializeField] private TMP_Text requestsCount;
     [SerializeField] private UMI.MobileInputField friendSearchInput, globalMessageInput;
     private bool globalJoinRequested;
+    private bool wasForeground;
+    private bool globalSelected = true;
 
     private void Awake()
     {
@@ -35,6 +37,8 @@ public sealed class SocialFooterUI : MonoBehaviour
 
     private void OnDisable()
     {
+        wasForeground = false;
+        globalJoinRequested = false;
         TetraServer.Friends.OnFriendRequest -= RequestReceived;
         FriendsButtonUI.OnForceUpdateBadges -= RefreshBadge;
         if (chat != null) chat.SetEmbeddedGlobalVisible(false);
@@ -62,6 +66,16 @@ public sealed class SocialFooterUI : MonoBehaviour
     private void LateUpdate()
     {
         bool foreground = footer == null || footer.CurrentTab == 3;
+        // Opening a friendly table temporarily hides the chat, even though its
+        // social tab remains selected. Restore it when returning to that tab.
+        if (foreground && !wasForeground && globalSelected)
+        {
+            chat.SetEmbeddedGlobalVisible(true);
+            globalPage.SetActive(true);
+            RequestGlobalJoin();
+        }
+        if (!foreground && wasForeground) globalJoinRequested = false;
+        wasForeground = foreground;
         SetInputVisible(friendSearchInput, foreground && friendsPage.activeInHierarchy && !requestsPanel.activeSelf);
         SetInputVisible(globalMessageInput, foreground && globalPage.activeInHierarchy);
         if (!globalJoinRequested && footer != null && footer.CurrentTab == 3 && globalPage.activeInHierarchy)
@@ -98,6 +112,7 @@ public sealed class SocialFooterUI : MonoBehaviour
 
     private void SelectPage(bool friends, bool voice)
     {
+        globalSelected = !friends && !voice;
         if (friends || voice) globalJoinRequested = false;
         if (!voice && voicePage.activeSelf) voiceLobby.CloseMenu();
         chat.SetEmbeddedGlobalVisible(!friends && !voice);
