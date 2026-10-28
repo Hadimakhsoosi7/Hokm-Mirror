@@ -9,13 +9,36 @@ ROOT = Path(__file__).resolve().parents[2]
 PREFAB = ROOT / "Assets/_Assets/Resources/HokmClanDesigned.prefab"
 
 
-def documents(path):
+def documents(path, expand_composer=True):
     matches = re.findall(
         r"--- !u!(\d+) &(\d+)[^\n]*\n(.*?)(?=\n--- !u!|\Z)",
         path.read_text(encoding="utf-8-sig"), re.S,
     )
     assert len({item[1] for item in matches}) == len(matches), "Duplicate file IDs"
-    return {identity: (kind, body) for kind, identity, body in matches}
+    result = {identity: (kind, body) for kind, identity, body in matches}
+    composer_path = ROOT / 'Assets/_Assets/Prefabs/ChatComposer.prefab'
+    if not expand_composer or not composer_path.exists() or path == composer_path:
+        return result
+    guid = re.search(r'guid: (\w+)', Path(str(composer_path) + '.meta').read_text())[1]
+    source = documents(composer_path, False)
+    for instance, (kind, body) in list(result.items()):
+        if kind != '1001' or 'm_SourcePrefab: {fileID: 100100000, guid: ' + guid not in body:
+            continue
+        mapping = {}
+        for host, (_, record) in result.items():
+            if 'm_PrefabInstance: {fileID: ' + instance + '}' not in record:
+                continue
+            match = re.search(r'm_CorrespondingSourceObject: \{fileID: (\d+), guid: ' + guid, record)
+            if match:
+                mapping[match[1]] = host
+        for original, host in mapping.items():
+            source_kind, source_body = source[original]
+            expanded = re.sub(r'\{fileID: (\d+)\}', lambda m: '{fileID: ' + mapping.get(m[1], m[1]) + '}', source_body)
+            if source_kind == '224' and '  m_Father: {fileID: 0}' in expanded:
+                parent = re.search(r'm_TransformParent: \{fileID: (\d+)\}', body)[1]
+                expanded = expanded.replace('  m_Father: {fileID: 0}', '  m_Father: {fileID: ' + parent + '}')
+            result[host] = (source_kind, expanded)
+    return result
 
 
 docs = documents(PREFAB)
@@ -142,6 +165,17 @@ for source in re.findall(r"target: \{fileID: (\d+),", instance):
 for kind, body in scene.values():
     if kind == "1" and value(body, "m_Name") == "ClanMenu_Parent":
         assert value(body, "m_IsActive") == "0", "Duplicate unbound artwork is active"
+
+composer_path = ROOT / 'Assets/_Assets/Prefabs/ChatComposer.prefab'
+composer_guid = re.search(r'guid: (\w+)', Path(str(composer_path) + '.meta').read_text())[1]
+for path in [PREFAB, ROOT / 'Assets/_Scenes/Menu.unity']:
+    raw = path.read_text(encoding='utf-8-sig')
+    assert raw.count('m_SourcePrefab: {fileID: 100100000, guid: ' + composer_guid) == 1, path
+composer = documents(composer_path)
+shared_view = next(body for _, body in composer.values() if 'Assembly-CSharp::ChatComposerView' in body)
+assert reference(shared_view, 'Input') in composer and reference(shared_view, 'Send') in composer
+assert value(composer[reference(shared_view, 'Input')][1], 'IsManualHideControl') == '1'
+assert 'm_MethodName: CloseKeyboard' not in (ROOT / 'Assets/_Scenes/Menu.unity').read_text(encoding='utf-8-sig')
 
 print(f"PASS: {len(docs)} objects, transform hierarchy, view references, toggle groups, "
       "window inputs, row templates, blacklist scrolling, and scene prefab overrides")
