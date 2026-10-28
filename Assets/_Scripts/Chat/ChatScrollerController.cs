@@ -16,6 +16,12 @@ public class ChatScrollerController : MonoBehaviour, IEnhancedScrollerDelegate
     private List<TetraServer.ChatRoom.Message> messages = new List<TetraServer.ChatRoom.Message>();
     private Dictionary<int, float> heightCache = new Dictionary<int, float>();
     private HashSet<int> animatedIndexes = new HashSet<int>();
+    private bool followSentMessage;
+    public bool IsAwayFromLatest => messages.Count > 0 && scroller != null &&
+        scroller.ScrollSize - scroller.ScrollPosition > Mathf.Max(24f, scroller.ScrollRectSize * .03f);
+
+    public void FollowNextSentMessage() { followSentMessage = true; ScrollToBottom(); }
+    public void CancelFollowSentMessage() => followSentMessage = false;
 
     void Awake()
     {
@@ -26,6 +32,9 @@ public class ChatScrollerController : MonoBehaviour, IEnhancedScrollerDelegate
     {
         // ۱. ذخیره تعداد پیام‌های قبلی برای اینکه بفهمیم چندتا پیام جدید اومده
         int oldMessageCount = messages.Count;
+        bool firstLoad = oldMessageCount == 0;
+        float previousPosition = scroller.ScrollPosition;
+        string previousLastId = oldMessageCount > 0 ? messages[oldMessageCount - 1].Id : null;
 
         if (newMessages == null || newMessages.Count < oldMessageCount)
         {
@@ -35,9 +44,10 @@ public class ChatScrollerController : MonoBehaviour, IEnhancedScrollerDelegate
 
         messages = newMessages ?? new List<TetraServer.ChatRoom.Message>();
         heightCache.Clear();
-
-        // ۲. آپدیت کردن اسکرولر (اینجا پیام جدید موقتاً انیمیشن می‌خوره)
-        scroller.ReloadData();
+        bool sentMessageArrived = followSentMessage && messages.Count > 0 &&
+            messages[messages.Count - 1].Id != previousLastId &&
+            messages[messages.Count - 1].User?.AccountId == TetraServer.AccountId;
+        if (sentMessageArrived || messages.Count == 0) followSentMessage = false;
 
         // ۳. جادوی اصلی: اگر پیام جدیدی اضافه شده بود، اون رو از حافظه انیمیشن‌ها پاک می‌کنیم
         if (messages.Count > oldMessageCount)
@@ -48,11 +58,11 @@ public class ChatScrollerController : MonoBehaviour, IEnhancedScrollerDelegate
             }
         }
 
-        // ۴. پرش به پیام آخر (حالا چون پیام جدید از حافظه پاک شده، اینجا با قدرت و ۱۰۰٪ انیمیشن می‌خوره!)
-        if (messages.Count > 0)
-        {
-            scroller.JumpToDataIndex(messages.Count - 1, scrollerOffset: 1f, cellOffset: 1f);
-        }
+        // Open history at the end once; subsequent updates preserve the reader's position.
+        // Rebuild at the destination itself. Moving ScrollPosition after ReloadData()
+        // leaves the virtualized cells built for the old viewport until another scroll event.
+        if (firstLoad || sentMessageArrived) scroller.ReloadData(messages.Count > 0 ? 1f : 0f);
+        else scroller.ReloadDataAtPosition(previousPosition);
     }
 
     public int GetNumberOfCells(EnhancedScroller scroller)

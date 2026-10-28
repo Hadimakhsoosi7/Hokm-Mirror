@@ -110,6 +110,7 @@ namespace Hokm.Clans
         private string boundClan;
         private bool foreground = true;
         private bool adjustChatScroll, scrollToBottom = true;
+        private bool scrollAfterOwnSend;
         private float savedScrollPosition;
         public event Action<string> GameInviteRequested;
         public bool ChatVisible => page == 1 && !detailsOpen && !FormPanel.activeSelf && !ConfirmationPanel.activeSelf && ChatPanel != null && ChatPanel.activeInHierarchy;
@@ -173,7 +174,12 @@ namespace Hokm.Clans
                     pair.Key.Timestamp.text = ChatMessageUI.GetRelativeTime(DateTime.UtcNow - pair.Value.SentAt.ToUniversalTime());
         }
         private void OnRectTransformDimensionsChange()
-        { if (MessageScroll != null) adjustChatScroll = true; }
+        {
+            if (MessageScroll == null) return;
+            if (!adjustChatScroll && messageSignature != null && MessageRows != null)
+            { savedScrollPosition = MessageRows.anchoredPosition.y; scrollToBottom = false; }
+            adjustChatScroll = true;
+        }
         public void RefreshChatLayout(bool force = false)
         {
             if ((!adjustChatScroll && !force) || !ChatVisible) return;
@@ -181,11 +187,19 @@ namespace Hokm.Clans
             LayoutRebuilder.ForceRebuildLayoutImmediate(MessageRows);
             if (MessageRows.rect.height <= MessageScroll.viewport.rect.height)
                 MessageRows.anchoredPosition = new Vector2(MessageRows.anchoredPosition.x, 0);
-            else MessageScroll.verticalNormalizedPosition = scrollToBottom ? 0 : savedScrollPosition;
+            else if (scrollToBottom) MessageScroll.verticalNormalizedPosition = 0;
+            else MessageRows.anchoredPosition = new Vector2(MessageRows.anchoredPosition.x,
+                Mathf.Clamp(savedScrollPosition, 0, MessageRows.rect.height - MessageScroll.viewport.rect.height));
             adjustChatScroll = false;
         }
         private void Wire()
         {
+            var composer = SendButton.GetComponentInParent<ChatComposerView>(true);
+            if (composer != null) composer.BindScroll(
+                () => ChatVisible && MessageScroll.verticalNormalizedPosition *
+                    Mathf.Max(0, MessageRows.rect.height - MessageScroll.viewport.rect.height) >
+                    Mathf.Max(24f, MessageScroll.viewport.rect.height * .03f),
+                () => { scrollToBottom = true; adjustChatScroll = true; RefreshChatLayout(true); });
             if (MemberRowPrefab != null)
             {
                 var previous = MemberTemplate;
@@ -373,8 +387,9 @@ namespace Hokm.Clans
                 if (MobileMessageInput != null) MobileMessageInput.SetFocus(false);
                 return;
             }
+            scrollAfterOwnSend = true;
             if (service.Send(ReadDraft())) SetDraft("");
-            else Debug.LogWarning("Clan send rejected: " + service.Notice, this);
+            else { scrollAfterOwnSend = false; Debug.LogWarning("Clan send rejected: " + service.Notice, this); }
         }
         private void Execute(ClanCommand command) { if (service != null) _ = service.Execute(command); }
         private void Confirm(string text, Action action, bool report = false)
@@ -621,8 +636,9 @@ namespace Hokm.Clans
             string signature = string.Join("|", service.Messages.Concat(service.Outgoing).Select(x => x.Id + ":" + x.Body + ":" + x.SenderName + ":" + x.Type + ":" + x.Avatar + ":" + x.Delivery));
             signature += ":" + service.Role + ":" + service.Online;
             if (signature == messageSignature) return;
-            scrollToBottom = messageSignature == null || MessageScroll.verticalNormalizedPosition <= .08f;
-            savedScrollPosition = MessageScroll.verticalNormalizedPosition;
+            scrollToBottom = messageSignature == null || scrollAfterOwnSend;
+            scrollAfterOwnSend = false;
+            savedScrollPosition = MessageRows.anchoredPosition.y;
             messageSignature = signature;
             BeginList(messageItems); messageTimes.Clear(); int index = 0;
             foreach (var message in service.Messages.Concat(service.Outgoing))
