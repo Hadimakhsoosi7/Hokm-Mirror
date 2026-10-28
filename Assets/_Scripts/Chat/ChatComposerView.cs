@@ -36,8 +36,17 @@ public sealed class ChatComposerView : MonoBehaviour
         if (ActionsPanel != null) ActionsPanel.SetActive(false);
     }
 
+    private void OnEnable() => Canvas.willRenderCanvases += SyncNativeRect;
+
+    private void SyncNativeRect()
+    {
+        if (Input != null && Input.isActiveAndEnabled && Input.InputField != null && Input.InputField.textComponent != null)
+            Input.SetRectNative(Input.InputField.textComponent.rectTransform);
+    }
+
     private void OnDisable()
     {
+        Canvas.willRenderCanvases -= SyncNativeRect;
         if (keyboard != null) keyboard.Close();
         if (ActionsPanel != null) ActionsPanel.SetActive(false);
     }
@@ -57,18 +66,23 @@ public sealed class ChatComposerView : MonoBehaviour
     private void Update()
     {
         if (ActionsPanel == null || !ActionsPanel.activeSelf) return;
-        if (!UnityEngine.Input.GetMouseButtonDown(0)) return;
         var canvas = GetComponentInParent<Canvas>().rootCanvas;
         var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-        var point = UnityEngine.Input.mousePosition;
-        // Leave the two menu buttons to their own click handlers. All other
-        // presses close the popup without blocking the underlying UI.
-        if (FriendlyMatch != null && RectTransformUtility.RectangleContainsScreenPoint(
-            (RectTransform)FriendlyMatch.transform, point, camera)) return;
-        if (Plus != null && RectTransformUtility.RectangleContainsScreenPoint(
-            (RectTransform)Plus.transform, point, camera)) return;
+        bool outside = false;
+        if (UnityEngine.Input.touchCount > 0)
+        {
+            foreach (var touch in UnityEngine.Input.touches)
+                if (touch.phase == TouchPhase.Began && !InsideActions(touch.position, camera)) outside = true;
+        }
+        else if (UnityEngine.Input.GetMouseButtonDown(0))
+            outside = !InsideActions(UnityEngine.Input.mousePosition, camera);
+        if (!outside) return;
         ActionsPanel.SetActive(false);
     }
+
+    private bool InsideActions(Vector2 point, Camera camera) =>
+        RectTransformUtility.RectangleContainsScreenPoint((RectTransform)ActionsPanel.transform, point, camera) ||
+        (Plus != null && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)Plus.transform, point, camera));
 
     public void BindScroll(Func<bool> isAway, Action scroll)
     {
@@ -85,6 +99,12 @@ public sealed class ChatComposerView : MonoBehaviour
     private void Awake()
     {
         transform.SetAsLastSibling();
+        if (Input != null)
+        {
+            Input.IsManualHideControl = true;
+            Input.TouchFocusScope = (RectTransform)transform;
+        }
+
         if (Input != null && EmojiButton != null)
         {
             var prefab = Resources.Load<ChatEmojiKeyboard>("ChatEmojiKeyboard");
@@ -113,13 +133,13 @@ public sealed class ChatComposerView : MonoBehaviour
             ScrollToLatest.gameObject.SetActive(false);
             ScrollToLatest.onClick.AddListener(() => scrollToLatest?.Invoke());
         }
-        if (Input != null)
-        {
-            Input.IsManualHideControl = true;
-            Input.TouchFocusScope = (RectTransform)transform;
-        }
         if (Send != null)
         {
+            Send.enabled = true;
+            if (Send.targetGraphic != null) Send.targetGraphic.raycastTarget = true;
+            if (!Send.TryGetComponent<CanvasGroup>(out var group)) group = Send.gameObject.AddComponent<CanvasGroup>();
+            group.ignoreParentGroups = true;
+            group.interactable = group.blocksRaycasts = true;
             // Sending must not select another UI control and deselect the editor.
             var navigation = Send.navigation;
             navigation.mode = Navigation.Mode.None;

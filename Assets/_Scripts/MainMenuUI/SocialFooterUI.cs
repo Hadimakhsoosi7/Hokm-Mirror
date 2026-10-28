@@ -18,6 +18,17 @@ public sealed class SocialFooterUI : MonoBehaviour
     private bool globalJoinRequested;
     private bool wasForeground;
     private bool globalSelected = true;
+    private readonly System.Collections.Generic.Dictionary<UMI.MobileInputField, bool> nativeVisibility =
+        new System.Collections.Generic.Dictionary<UMI.MobileInputField, bool>();
+    public GameObject GlobalPage => globalPage;
+    public void BindGlobalInput(UMI.MobileInputField input) => globalMessageInput = input;
+    public void ReplaceGlobalPage(GameObject replacement)
+    {
+        // Keep the existing voice entry when replacing an older, loaded scene page.
+        if (openVoice != null && globalPage != null && openVoice.transform.IsChildOf(globalPage.transform))
+            openVoice.transform.SetParent(replacement.transform, false);
+        globalPage = replacement;
+    }
 
     private void Awake()
     {
@@ -77,24 +88,28 @@ public sealed class SocialFooterUI : MonoBehaviour
         if (!foreground && wasForeground) globalJoinRequested = false;
         wasForeground = foreground;
         SetInputVisible(friendSearchInput, foreground && friendsPage.activeInHierarchy && !requestsPanel.activeSelf);
-        SetInputVisible(globalMessageInput, foreground && globalPage.activeInHierarchy);
+        SetInputVisible(globalMessageInput, foreground && globalPage.activeInHierarchy && !requestsPanel.activeSelf);
         if (!globalJoinRequested && footer != null && footer.CurrentTab == 3 && globalPage.activeInHierarchy)
             RequestGlobalJoin();
     }
 
-    private static void SetInputVisible(UMI.MobileInputField input, bool visible)
+    private void SetInputVisible(UMI.MobileInputField input, bool visible)
     {
-        if (input == null || input.Visible == visible) return;
+        if (input == null) return;
+        // Match ClanMenuView.SyncNativeInputs: write the first requested state
+        // even before UMI creates its native view. Visible starts false while
+        // UMI's deferred creation defaults to showing the edit view.
+        if (nativeVisibility.TryGetValue(input, out bool previous) && previous == visible && input.Visible == visible) return;
+        nativeVisibility[input] = visible;
         if (!visible) input.SetFocus(false);
         input.SetVisible(visible);
     }
 
     private void RequestGlobalJoin()
     {
-        if (string.IsNullOrEmpty(TetraServer.AccountId)) return;
+        if (string.IsNullOrEmpty(TetraServer.AccountId) || ChatRoomManager.Instance == null) return;
         globalJoinRequested = true;
-        if (ChatRoomManager.Instance != null &&
-            (!ChatRoomManager.Instance.IsConnected || ChatRoomManager.Instance.IsPrivateChat || ChatRoomManager.Instance.IsMatchChat))
+        if (!ChatRoomManager.Instance.IsConnected || ChatRoomManager.Instance.IsPrivateChat || ChatRoomManager.Instance.IsMatchChat)
             ChatRoomManager.Instance.JoinGlobalChat();
     }
 
