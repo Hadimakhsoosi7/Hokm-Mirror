@@ -97,6 +97,10 @@ namespace Hokm.Clans
 
     public static class ClanPermissions
     {
+        public static bool CanRequestJoin(ClanSummary clan, bool hasClan, bool blocked, double trophy) =>
+            clan != null && !hasClan && !blocked &&
+            (clan.Visibility == ClanVisibility.Public || clan.Visibility == ClanVisibility.Private) &&
+            (clan.Capacity <= 0 || clan.MemberCount < clan.Capacity) && trophy >= clan.MinimumScore;
         public static bool CanChat(ClanRole role) => role == ClanRole.Owner || role == ClanRole.Admin || role == ClanRole.Member;
         public static bool CanManage(ClanRole role) => role == ClanRole.Owner || role == ClanRole.Admin;
         public static bool CanModerate(ClanRole actor, ClanRole target) =>

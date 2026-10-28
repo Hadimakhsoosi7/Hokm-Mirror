@@ -14,7 +14,7 @@ internal static class Program
     private static async Task Main()
     {
         TestCache(); TestPermissions(); TestMessaging();
-        await TestRequests(); await TestTransitions(); await TestClanReport(); await TestSearchTrophies();
+        await TestPrivateRequests(); await TestRequests(); await TestTransitions(); await TestClanReport(); await TestSearchTrophies();
         Console.WriteLine("All " + passed + " clan checks passed.");
     }
     private static ClanMessage Message(string id, int seconds = 0, string sender = "other") =>
@@ -84,6 +84,38 @@ internal static class Program
         }
         Assert(gateway.Disposed, "gateway subscriptions disposed with service");
     }
+    private static async Task TestPrivateRequests()
+    {
+        var clan = new ClanSummary { Visibility = ClanVisibility.Private, Capacity = 50, MemberCount = 49, MinimumScore = 100 };
+        Assert(ClanPermissions.CanRequestJoin(clan, false, false, 100), "eligible player may request private clan membership");
+        Assert(!ClanPermissions.CanRequestJoin(clan, true, false, 100), "existing membership hides joining");
+        Assert(!ClanPermissions.CanRequestJoin(clan, false, true, 100), "blocked or pending player cannot join again");
+        Assert(!ClanPermissions.CanRequestJoin(clan, false, false, 99), "minimum trophies gate joining");
+        clan.MemberCount = 50;
+        Assert(!ClanPermissions.CanRequestJoin(clan, false, false, 100), "full private clan hides joining");
+        clan.MemberCount = 49; clan.Visibility = ClanVisibility.Closed;
+        Assert(!ClanPermissions.CanRequestJoin(clan, false, false, 100), "closed clan hides joining");
+        clan.Visibility = ClanVisibility.Public;
+        Assert(ClanPermissions.CanRequestJoin(clan, false, false, 100), "public clan still permits joining");
+        foreach (var role in new[] { ClanRole.Owner, ClanRole.Admin, ClanRole.Member })
+        {
+            var gateway = new FakeGateway(); gateway.Data.Members[0].Role = role;
+            gateway.Data.Members.Add(new ClanMember { Id = "pending", Role = ClanRole.Pending });
+            gateway.Data.Clan.Capacity = 2; gateway.Data.Clan.MemberCount = 2;
+            using (var service = new ClanService(gateway, new FakeReadStore()))
+            {
+                await service.Execute(new ClanCommand { Operation = ClanOperation.ChangeRole, TargetId = "pending", Role = ClanRole.Member });
+                Assert(gateway.Executions == 0, "pending approval rejected while clan full: " + role);
+                gateway.Data.Clan.MemberCount = 1;
+                await service.Execute(new ClanCommand { Operation = ClanOperation.ChangeRole, TargetId = "pending", Role = ClanRole.Member });
+                int allowed = role == ClanRole.Member ? 0 : 1;
+                Assert(gateway.Executions == allowed, "pending approval respects manager role: " + role);
+                await service.Execute(new ClanCommand { Operation = ClanOperation.Kick, TargetId = "pending" });
+                Assert(gateway.Executions == allowed * 2, "pending rejection respects manager role: " + role);
+            }
+        }
+    }
+
     private static async Task TestRequests()
     {
         var gateway = new FakeGateway();

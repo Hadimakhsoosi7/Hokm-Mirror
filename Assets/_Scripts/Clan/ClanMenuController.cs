@@ -13,6 +13,7 @@ namespace Hokm.Clans
         [SerializeField] private RectTransform overlayPanelsRoot;
         [SerializeField] private TMP_FontAsset placeholderFont;
         [SerializeField] private GameObject unreadBadge;
+        [SerializeField] private TMP_Text unreadCountText;
         [SerializeField, Min(10)] private float memberRefreshSeconds = 30;
         private ClanService service;
         private ClanKeyboardLayout keyboardLayout;
@@ -58,6 +59,8 @@ namespace Hokm.Clans
                 image.color = new Color(.95f, .25f, .23f); image.raycastTarget = false;
                 unreadBadge = badge.gameObject;
             }
+            if (unreadCountText == null && unreadBadge != null)
+                unreadCountText = unreadBadge.GetComponentInChildren<TMP_Text>(true);
             RefreshBadge();
         }
         private void Update()
@@ -78,7 +81,12 @@ namespace Hokm.Clans
             }
         }
         private void RefreshBadge()
-        { if (unreadBadge != null) unreadBadge.SetActive(service != null && service.UnreadCount > 0); }
+        {
+            int count = service != null ? service.UnreadCount : 0;
+            if (unreadCountText != null)
+                unreadCountText.text = count > 99 ? "99+" : count.ToString();
+            if (unreadBadge != null) unreadBadge.SetActive(count > 0);
+        }
         private void ScheduleRefresh(ClanOperation operation)
         { if (operation != ClanOperation.ReportClan && operation != ClanOperation.ReportMessage && operation != ClanOperation.DeleteMessage) nextRefresh = 0; }
         private void OnApplicationPause(bool paused) { if (paused) PlayerPrefs.Save(); }

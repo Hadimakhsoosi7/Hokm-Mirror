@@ -31,6 +31,11 @@ def documents(path, expand_composer=True):
             match = re.search(r'm_CorrespondingSourceObject: \{fileID: (\d+), guid: ' + guid, record)
             if match:
                 mapping[match[1]] = host
+        # Unreferenced prefab children have no stripped record in their hosts.
+        # Expand them too, using IDs unique to this instance for validation only.
+        for original in source:
+            if original not in mapping:
+                mapping[original] = instance + '000' + original
         for original, host in mapping.items():
             source_kind, source_body = source[original]
             expanded = re.sub(r'\{fileID: (\d+)\}', lambda m: '{fileID: ' + mapping.get(m[1], m[1]) + '}', source_body)
@@ -138,7 +143,7 @@ overrides = dict((key, (raw, identity)) for key, raw, identity in re.findall(
 assert overrides['ScenePanels'][0].strip() == '1'
 assert overrides['SettingsMinimumToggles.Array.size'][0].strip() == '0'
 panel_assets = {}
-for name in ['ClanPanel', 'ClanBlackListPanel', 'EditClanPanel', 'ClanConfirmationPanel']:
+for name in ['ClanPanel', 'ClanBlackListPanel', 'EditClanPanel', 'ClanConfirmationPanel', 'ClanRequestsListPanel']:
     path = ROOT / ('Assets/_Assets/Prefabs/' + name + '.prefab')
     panel_guid = re.search(r'guid: (\w+)', Path(str(path) + '.meta').read_text())[1]
     panel_assets[panel_guid] = documents(path)
@@ -153,8 +158,17 @@ for key in ['MembersPanel', 'FormPanel', 'ConfirmationPanel', 'BlacklistPanel',
             'CloseDetails', 'CloseBlacklist', 'SettingsSaveButton', 'SettingsCloseButton',
             'SettingsVisibilityPrevious', 'SettingsVisibilityNext', 'SettingsMinimumPrevious',
             'SettingsMinimumNext', 'StatMembers', 'StatType', 'StatMinimum',
+            'RequestsPanel', 'RequestsButton', 'RequestsBadge', 'RequestsCount', 'CloseRequests', 'RequestRows',
             'ConfirmButton', 'CancelConfirmation', 'DetailName', 'DetailText', 'MemberRows', 'BlacklistRows']:
     assert key in overrides and overrides[key][1] != '0', key
+
+request_prefab = ROOT / 'Assets/_Assets/Prefabs/ClanPlayerRequestItem.prefab'
+request_guid = re.search(r'guid: (\w+)', Path(str(request_prefab) + '.meta').read_text())[1]
+assert re.search(r'propertyPath: RequestItemPrefab\n      value:[^\n]*\n      objectReference: \{fileID: 6060574808003778769, guid: ' + request_guid, instance)
+request_docs = documents(request_prefab)
+for name in ['AcceptBTN', 'RejectBTN', 'PlayerName', 'AvatarImage', 'LevelNumberTXT']:
+    assert any('  m_Name: ' + name + '\n' in body for _, body in request_docs.values()), name
+
 assert overrides['SettingsName'][1] == '0', 'The authored edit panel displays a fixed clan name'
 assert "guid: " + guid in instance
 assert "value: HokmClanDesigned" in instance
@@ -170,10 +184,29 @@ composer_path = ROOT / 'Assets/_Assets/Prefabs/ChatComposer.prefab'
 composer_guid = re.search(r'guid: (\w+)', Path(str(composer_path) + '.meta').read_text())[1]
 for path in [PREFAB, ROOT / 'Assets/_Scenes/Menu.unity']:
     raw = path.read_text(encoding='utf-8-sig')
+    assert not re.search(
+        r'target: \{fileID: 4304276059821744810, guid: ' + composer_guid +
+        r', type: 3\}\n\s+propertyPath: (?:m_text|originalText)\n', raw), \
+        'Friendly-action label must inherit its unshaped text from the shared composer'
     assert raw.count('m_SourcePrefab: {fileID: 100100000, guid: ' + composer_guid) == 1, path
 composer = documents(composer_path)
 shared_view = next(body for _, body in composer.values() if 'Assembly-CSharp::ChatComposerView' in body)
 assert reference(shared_view, 'Input') in composer and reference(shared_view, 'Send') in composer
+for field in ['Plus', 'FriendlyMatch', 'EmojiButton']:
+    button = composer[reference(shared_view, field)][1]
+    assert value(button, 'm_EditorClassIdentifier').endswith('UnityEngine.UI.Button'), field
+actions_panel = reference(shared_view, 'ActionsPanel')
+assert actions_panel in composer  # Runtime Awake closes the designer-preview popup.
+friendly_transform = next(body for kind, body in composer.values()
+                          if kind == '224' and reference(body, 'm_GameObject') ==
+                          reference(composer[reference(shared_view, 'FriendlyMatch')][1], 'm_GameObject'))
+panel_transform = reference(friendly_transform, 'm_Father')
+assert reference(composer[panel_transform][1], 'm_GameObject') == actions_panel
+friendly_label = composer['4304276059821744810'][1]
+assert value(friendly_label, 'originalText'), 'Friendly-action label needs source text'
+typing_label = docs[reference(view, 'TypingLabel')][1]
+for setting, expected in [('farsi', '1'), ('forceFix', '1'), ('fixTags', '1'), ('preserveNumbers', '0')]:
+    assert value(typing_label, setting) == expected, ('Typing RTL setting', setting)
 assert value(composer[reference(shared_view, 'Input')][1], 'IsManualHideControl') == '1'
 assert 'm_MethodName: CloseKeyboard' not in (ROOT / 'Assets/_Scenes/Menu.unity').read_text(encoding='utf-8-sig')
 

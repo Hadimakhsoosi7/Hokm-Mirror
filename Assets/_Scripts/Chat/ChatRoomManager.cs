@@ -233,6 +233,8 @@ public class ChatRoomManager : MonoBehaviour
 
     public void SendMessage(string message, Action<bool> onComplete = null)
     {
+        if (message != null && message.StartsWith(ChatStickerMessage.Prefix, StringComparison.Ordinal) && !ChatStickerCatalog.CanSend(message))
+        { onComplete?.Invoke(false); return; }
         if (!ChatPhoneAccess.RequestSendPermission())
         {
             onComplete?.Invoke(false);
