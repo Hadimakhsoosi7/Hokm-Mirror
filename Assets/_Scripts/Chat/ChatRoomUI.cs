@@ -78,6 +78,11 @@ public class ChatRoomUI : MonoBehaviour
 
     void Start()
     {
+        foreach (var input in new[] { globalMessageInput, privateMessageInput, matchMessageInput })
+            if (input != null) input.IsManualHideControl = true;
+        BindComposer(globalSendButton, globalAdapter);
+        BindComposer(privateSendButton, privateAdapter);
+        BindComposer(matchSendButton, matchAdapter);
         if (globalMessageInput != null && globalSendButton != null)
         {
             var composer = globalSendButton.transform.parent as RectTransform;
@@ -266,6 +271,13 @@ public class ChatRoomUI : MonoBehaviour
     }
 
 
+    private static void BindComposer(Button send, ChatScrollerController adapter)
+    {
+        if (send == null || adapter == null) return;
+        var composer = send.GetComponentInParent<ChatComposerView>(true);
+        if (composer != null) composer.BindScroll(() => adapter.IsAwayFromLatest, adapter.ScrollToBottom);
+    }
+
     private void OnSendClicked(MobileInputField activeInput, Button activeSendBtn)
     {
         if (activeInput == null || activeSendBtn == null) return;
@@ -277,6 +289,10 @@ public class ChatRoomUI : MonoBehaviour
 
         string text = activeInput.Text.Trim();
         if (string.IsNullOrEmpty(text)) return;
+
+        var adapter = activeSendBtn == globalSendButton ? globalAdapter :
+            activeSendBtn == privateSendButton ? privateAdapter : matchAdapter;
+        if (adapter != null) adapter.FollowNextSentMessage();
 
         activeInput.Text = "";
         activeInput.SetFocus(true);
@@ -297,6 +313,7 @@ public class ChatRoomUI : MonoBehaviour
 
             if (!success && activeInput != null)
             {
+                if (adapter != null) adapter.CancelFollowSentMessage();
                 activeInput.Text = text;
                 activeInput.SetFocus(true);
             }

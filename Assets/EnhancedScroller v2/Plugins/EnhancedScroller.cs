@@ -727,6 +727,17 @@ namespace EnhancedUI.EnhancedScroller
         /// <param name="scrollPositionFactor">The percentage of the scroller to start at between 0 and 1, 0 being the start of the scroller</param>
         public void ReloadData(float scrollPositionFactor = 0)
         {
+            ReloadDataInternal(scrollPositionFactor, null);
+        }
+
+        /// <summary>Rebuild cells at an absolute reading position after recalculating content size.</summary>
+        public void ReloadDataAtPosition(float scrollPosition)
+        {
+            ReloadDataInternal(0, scrollPosition);
+        }
+
+        private void ReloadDataInternal(float scrollPositionFactor, float? absolutePosition)
+        {
             _reloadData = false;
 
             // recycle all the active cells so
@@ -744,6 +755,12 @@ namespace EnhancedUI.EnhancedScroller
                 return;
             }
 
+            if (absolutePosition.HasValue)
+            {
+                float position = absolutePosition.Value;
+                if (float.IsNaN(position) || float.IsInfinity(position)) position = 0;
+                scrollPositionFactor = ScrollSize > 0 ? Mathf.Clamp01(position / ScrollSize) : 0;
+            }
             _scrollPosition = Mathf.Clamp(scrollPositionFactor * ScrollSize, 0, ScrollSize);
             if (scrollDirection == ScrollDirectionEnum.Vertical)
             {
