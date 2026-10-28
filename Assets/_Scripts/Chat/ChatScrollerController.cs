@@ -170,7 +170,7 @@ public class ChatScrollerController : MonoBehaviour, IEnhancedScrollerDelegate
                 var cell = Instantiate(messagePrefab, standardContent, false);
                 var row = cell.gameObject.AddComponent<Hokm.Clans.ClanListItemView>();
                 cell.BindClanRow(row);
-                var layout = cell.GetComponent<LayoutElement>() ?? cell.gameObject.AddComponent<LayoutElement>();
+                if (!cell.TryGetComponent<LayoutElement>(out var layout)) layout = cell.gameObject.AddComponent<LayoutElement>();
                 layout.minHeight = layout.preferredHeight = 200;
                 row.LayoutChanged = MarkStandardDirty;
                 standardRows.Add(cell);

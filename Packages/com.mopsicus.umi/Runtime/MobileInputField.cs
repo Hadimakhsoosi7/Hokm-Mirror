@@ -427,7 +427,7 @@ namespace UMI {
             if (_inputObject != null && _isMobileInputCreated) {
 #if !UNITY_EDITOR
                 var touchCount = Input.touchCount;
-                if (touchCount > 0) {
+                if (!IsManualHideControl && touchCount > 0) {
                     var inputRect = TouchFocusScope != null ? TouchFocusScope : this._inputObjectText.rectTransform;
                     var canvas = inputRect.GetComponentInParent<Canvas>();
                     var camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
@@ -526,7 +526,9 @@ namespace UMI {
         void OnTextEditEnd(string text) {
             _inputObject.text = text;
             _inputObject.onEndEdit?.Invoke(text);
-            SetFocus(false);
+            // Native focus loss already happened. In manual chat mode a delayed
+            // end-edit event must not close a keyboard the user has reopened.
+            if (!IsManualHideControl) SetFocus(false);
         }
 
         /// <summary>

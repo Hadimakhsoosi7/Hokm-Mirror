@@ -34,7 +34,8 @@ public class ChatRoomUI : MonoBehaviour
     [SerializeField] private Button globalOverlaySendButton;
     private bool globalOverlayOpen;
     private bool embeddedGlobalVisible;
-    private Hokm.Clans.ClanKeyboardLayout globalKeyboardLayout;
+    private Hokm.Clans.ClanKeyboardLayout globalKeyboardLayout, overlayKeyboardLayout;
+    private TMP_Text embeddedTyping;
 
     public void SetEmbeddedGlobalVisible(bool visible)
     {
@@ -69,7 +70,9 @@ public class ChatRoomUI : MonoBehaviour
     public bool IsMatchChatOpen => matchChatOpenRequested &&
         matchChatPanel != null && matchChatPanel.activeInHierarchy;
 
-    private Coroutine sendTimeoutCoroutine;
+    private readonly System.Collections.Generic.Dictionary<MobileInputField, (int Ticket, float Until)> pendingSends =
+        new System.Collections.Generic.Dictionary<MobileInputField, (int Ticket, float Until)>();
+    private int nextSendTicket;
 
     void Awake()
     {
@@ -81,6 +84,39 @@ public class ChatRoomUI : MonoBehaviour
         Instance = this;
 
         MobileInput.Init();
+        // Resolve from the exact SocialPanel page, never from the legacy popup.
+        if (socialFooter != null && socialFooter.GlobalPage != null)
+        {
+            globalChatPanel = socialFooter.GlobalPage;
+            var panel = globalChatPanel.GetComponent<SocialGlobalChatPanelView>();
+            if (panel == null)
+            {
+                // A scene already open/dirty in Unity may still contain the old
+                // page even after its saved scene was replaced. Migrate only
+                // this SocialPanel child; never fall back to the legacy popup.
+                var prefab = Resources.Load<SocialGlobalChatPanelView>("SocialGlobalChatPanel");
+                if (prefab != null)
+                {
+                    var oldPage = globalChatPanel;
+                    int index = oldPage.transform.GetSiblingIndex();
+                    panel = Instantiate(prefab, oldPage.transform.parent, false);
+                    panel.name = "GlobalChatPanel";
+                    panel.transform.SetSiblingIndex(index);
+                    socialFooter.ReplaceGlobalPage(panel.gameObject);
+                    oldPage.SetActive(false);
+                    Destroy(oldPage);
+                    globalChatPanel = panel.gameObject;
+                }
+            }
+            if (panel != null && panel.Prepare())
+            {
+                globalAdapter = panel.Adapter;
+                globalMessageInput = panel.Composer.Input;
+                globalSendButton = panel.Composer.Send;
+                embeddedTyping = panel.Typing;
+                socialFooter.BindGlobalInput(globalMessageInput);
+            }
+        }
     }
 
     void Start()
@@ -96,18 +132,21 @@ public class ChatRoomUI : MonoBehaviour
             globalOverlaySendButton.onClick.AddListener(() => OnSendClicked(globalOverlayInput, globalOverlaySendButton));
         }
         BindComposer(globalSendButton, globalAdapter);
+        BindComposer(globalOverlaySendButton, globalOverlayAdapter);
         BindComposer(privateSendButton, privateAdapter);
         BindComposer(matchSendButton, matchAdapter);
         if (globalMessageInput != null && globalSendButton != null)
         {
             var composer = globalSendButton.transform.parent as RectTransform;
             globalMessageInput.TouchFocusScope = composer;
-            var legacyAdjuster = GetComponent<MopsicusKeyboardAdjuster>();
-            if (legacyAdjuster != null) legacyAdjuster.enabled = false;
             if (FooterMenu.Instance != null && globalAdapter != null)
                 globalKeyboardLayout = new Hokm.Clans.ClanKeyboardLayout(composer, globalAdapter.ScrollBox,
-                    null, FooterMenu.Instance.footerContainer);
+                    embeddedTyping != null ? embeddedTyping.rectTransform : null, FooterMenu.Instance.footerContainer);
         }
+        if (globalOverlaySendButton != null && globalOverlayAdapter != null)
+            overlayKeyboardLayout = new Hokm.Clans.ClanKeyboardLayout(
+                globalOverlaySendButton.transform.parent as RectTransform, globalOverlayAdapter.ScrollBox,
+                null, FooterMenu.Instance != null ? FooterMenu.Instance.footerContainer : null);
         if (openGlobalBtn != null)
             openGlobalBtn.onClick.AddListener(() => {
                 OpenChat();
@@ -151,6 +190,7 @@ public class ChatRoomUI : MonoBehaviour
     void OnDestroy()
     {
         globalKeyboardLayout?.Dispose();
+        overlayKeyboardLayout?.Dispose();
         if (ChatRoomManager.Instance != null)
         {
             ChatRoomManager.Instance.OnMessageReceived -= OnNewMessage;
@@ -343,6 +383,7 @@ public class ChatRoomUI : MonoBehaviour
     private void OnSendClicked(MobileInputField activeInput, Button activeSendBtn)
     {
         if (activeInput == null || activeSendBtn == null) return;
+        if (pendingSends.TryGetValue(activeInput, out var pending) && Time.unscaledTime < pending.Until) return;
         if (!ChatPhoneAccess.RequestSendPermission())
         {
             activeInput.SetFocus(false);
@@ -357,22 +398,21 @@ public class ChatRoomUI : MonoBehaviour
             activeSendBtn == privateSendButton ? privateAdapter : matchAdapter;
         if (adapter != null) adapter.FollowNextSentMessage();
 
+        int ticket = ++nextSendTicket;
+        pendingSends[activeInput] = (ticket, Time.unscaledTime + 3f);
         activeInput.Text = "";
-        activeSendBtn.interactable = false;
-
-        if (sendTimeoutCoroutine != null) StopCoroutine(sendTimeoutCoroutine);
-        sendTimeoutCoroutine = StartCoroutine(ResetSendButtonTimeout(activeSendBtn));
+        // Match clan chat: keep the button selectable by pointer and the native
+        // editor focused. The request guard handles duplicate taps separately.
 
         ChatRoomManager.Instance.SendMessage(text, (success) =>
         {
             // اگر آبجکت در این فاصله از بین رفته بود، کالبک را رها کن
             if (this == null) return;
 
-            if (sendTimeoutCoroutine != null) StopCoroutine(sendTimeoutCoroutine);
+            bool latest = pendingSends.TryGetValue(activeInput, out var current) && current.Ticket == ticket;
+            if (latest) pendingSends.Remove(activeInput);
 
-            if (activeSendBtn != null) activeSendBtn.interactable = true;
-
-            if (!success)
+            if (!success && latest)
             {
                 if (adapter != null) adapter.CancelFollowSentMessage();
                 if (activeInput != null && string.IsNullOrEmpty(activeInput.Text)) activeInput.Text = draft;
@@ -381,12 +421,9 @@ public class ChatRoomUI : MonoBehaviour
     }
 
     private void LateUpdate()
-    { globalKeyboardLayout?.Update(globalChatPanel != null && globalChatPanel.activeInHierarchy && embeddedGlobalVisible); }
-
-    private IEnumerator ResetSendButtonTimeout(Button sendBtn)
     {
-        yield return new WaitForSeconds(3f);
-        if (sendBtn != null) sendBtn.interactable = true;
+        globalKeyboardLayout?.Update(globalChatPanel != null && globalChatPanel.activeInHierarchy && embeddedGlobalVisible);
+        overlayKeyboardLayout?.Update(globalChatMenuUI != null && globalChatMenuUI.activeInHierarchy && globalOverlayOpen);
     }
 
     public void OpenPrivateChat(string targetAccountId, string targetUsername, Sprite targetAvatar = null)
