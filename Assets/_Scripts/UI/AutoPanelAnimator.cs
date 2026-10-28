@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
 
 [RequireComponent(typeof(CanvasGroup))]
@@ -26,6 +26,45 @@ public class AutoPanelAnimator : MonoBehaviour
     public bool playSounds = true;
     public string openSoundName = "PanelOpen";
     public string closeSoundName = "PanelClose";
+
+    [Header("Modal Input")]
+    public bool suspendMobileInputs;
+    private bool inputScope;
+    private static int inputScopes;
+    private static int inputTab;
+    private static readonly System.Collections.Generic.List<UMI.MobileInputField> hiddenInputs =
+        new System.Collections.Generic.List<UMI.MobileInputField>();
+
+    private void SuspendInputs()
+    {
+        if (!suspendMobileInputs || inputScope) return;
+        inputScope = true;
+        if (inputScopes++ != 0) return;
+        hiddenInputs.Clear();
+        inputTab = FooterMenu.Instance != null ? FooterMenu.Instance.CurrentTab : -1;
+        foreach (var composer in FindObjectsByType<ChatComposerView>(FindObjectsSortMode.None))
+            composer.CloseKeyboard();
+        foreach (var input in FindObjectsByType<UMI.MobileInputField>(FindObjectsSortMode.None))
+        {
+            if (input.Visible) hiddenInputs.Add(input);
+            input.SetFocus(false);
+            input.SetVisible(false);
+        }
+        UMI.MobileInputField.NativeViewsSuspended = true;
+    }
+
+    private void OnDisable()
+    {
+        if (!inputScope) return;
+        inputScope = false;
+        if (--inputScopes != 0) return;
+        UMI.MobileInputField.NativeViewsSuspended = false;
+        foreach (var input in hiddenInputs)
+            if (input != null && input.isActiveAndEnabled &&
+                (inputTab < 0 || FooterMenu.Instance == null || FooterMenu.Instance.CurrentTab == inputTab))
+                input.SetVisible(true);
+        hiddenInputs.Clear();
+    }
 
     private CanvasGroup cg;
     private RectTransform rect;
@@ -55,6 +94,7 @@ public class AutoPanelAnimator : MonoBehaviour
 
     private void OnEnable()
     {
+        SuspendInputs();
         Initialize();
         LeanTween.cancel(gameObject);
 

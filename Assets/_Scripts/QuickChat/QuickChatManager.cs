@@ -1,5 +1,6 @@
 ﻿using System;
 using UnityEngine;
+using System.Collections.Generic;
 using Tetra;
 using Tetra.Data;
 using Newtonsoft.Json.Linq;
@@ -10,6 +11,8 @@ public static class QuickChatManager
     private const string ENTITY_NAME = "QuickChat";
     private const string CATEGORY_INVENTORY = "Inventory";
     private const string SUB_CATEGORY_PACKS = "ChatPacks";
+    private static readonly HashSet<string> pendingPurchases = new HashSet<string>();
+    public static bool IsPurchasePending(string packId) => pendingPurchases.Contains(TetraServer.AccountId + ":" + packId);
 
     /// <summary>
     /// بررسی می‌کند که آیا کاربر در حال حاضر اشتراک طلایی دارد یا خیر
@@ -29,24 +32,9 @@ public static class QuickChatManager
     /// </summary>
     public static bool IsPackActive(string packId, bool isPremiumPack)
     {
-        if (!isPremiumPack) return true;
-
-        if (IsUserPremium()) return true;
-
-        string expiryString = TetraServer.ClientFlexData[CATEGORY_INVENTORY][SUB_CATEGORY_PACKS][packId].asStringDef("");
-
-        if (string.IsNullOrEmpty(expiryString)) return false;
-
-        try
-        {
-            DateTime expiryDate = DateTime.Parse(expiryString, null, System.Globalization.DateTimeStyles.RoundtripKind);
-            return expiryDate > TetraServer.ServerTime_utc;
-        }
-        catch (Exception e)
-        {
-            Debug.LogError($"[QuickChatManager] Error parsing expiry date for {packId}: {e.Message}");
-            return false;
-        }
+        string expiryString = TetraServer.ClientFlexData == null ? "" :
+            TetraServer.ClientFlexData[CATEGORY_INVENTORY][SUB_CATEGORY_PACKS][packId].asStringDef("");
+        return QuickChatAccessPolicy.IsActive(isPremiumPack, IsUserPremium(), expiryString, TetraServer.ServerTime_utc);
     }
 
     public static string GetRemainingTimeMinimal(string packId)
@@ -54,7 +42,7 @@ public static class QuickChatManager
         string expiryString = TetraServer.ClientFlexData[CATEGORY_INVENTORY][SUB_CATEGORY_PACKS][packId].asStringDef("");
         if (string.IsNullOrEmpty(expiryString)) return "";
 
-        if (DateTime.TryParse(expiryString, null, System.Globalization.DateTimeStyles.RoundtripKind, out DateTime expiryDate))
+        if (QuickChatAccessPolicy.TryExpiry(expiryString, out DateTime expiryDate))
         {
             TimeSpan diff = expiryDate - TetraServer.ServerTime_utc;
 
@@ -76,6 +64,10 @@ public static class QuickChatManager
 
     public static void BuyChatPack(string packId, Action onSuccess = null, Action<string> onError = null)
     {
+        string account = TetraServer.AccountId;
+        string purchaseKey = account + ":" + packId;
+        if (pendingPurchases.Contains(purchaseKey))
+        { onError?.Invoke("درخواست خرید این بسته در حال بررسی است."); return; }
         Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
 
         if (entity == null)
@@ -87,11 +79,18 @@ public static class QuickChatManager
 
         FlexData request = new FlexData();
         request["PackId"].asString = packId;
+        pendingPurchases.Add(purchaseKey);
 
         try
         {
             entity.RPC("BuyChatPack", (Action<RPCCallBack>)((cb) =>
             {
+                if (account != TetraServer.AccountId)
+                {
+                    pendingPurchases.Remove(purchaseKey);
+                    onError?.Invoke("حساب کاربری تغییر کرده است؛ نتیجهٔ خرید را در حساب قبلی بررسی کنید.");
+                    return;
+                }
                 if (cb.Success)
                 {
                     try
@@ -122,6 +121,9 @@ public static class QuickChatManager
 
                             TetraServer.CheckSyncClientFlexData(() =>
                             {
+                                pendingPurchases.Remove(purchaseKey);
+                                if (account != TetraServer.AccountId)
+                                { onError?.Invoke("حساب کاربری تغییر کرده است؛ خرید را در حساب قبلی بررسی کنید."); return; }
                                 Debug.Log("<color=lime>[SUCCESS]</color> Chat Pack bought successfully!");
                                 if (CurrencyManager.IsInitialized) CurrencyManager.Refresh();
                                 onSuccess?.Invoke();
@@ -129,6 +131,7 @@ public static class QuickChatManager
                         }
                         else
                         {
+                            pendingPurchases.Remove(purchaseKey);
                             string errorMsg = response["Message"]?.ToString() ?? "خطای نامشخص از سمت سرور.";
                             Debug.LogError($"<color=red>[SERVER ERROR]</color> {errorMsg}");
                             onError?.Invoke(errorMsg);
@@ -136,12 +139,14 @@ public static class QuickChatManager
                     }
                     catch (Exception ex)
                     {
+                        pendingPurchases.Remove(purchaseKey);
                         Debug.LogError($"<color=red>[CRASH]</color> Parse error: {ex.Message}");
                         onError?.Invoke("خطا در پردازش اطلاعات سرور.");
                     }
                 }
                 else
                 {
+                    pendingPurchases.Remove(purchaseKey);
                     Debug.LogError($"<color=red>[SERVER ERROR]</color> Connection failed.");
                     onError?.Invoke("قطعی ارتباط با سرور.");
                 }
@@ -149,6 +154,7 @@ public static class QuickChatManager
         }
         catch (Exception e)
         {
+            pendingPurchases.Remove(purchaseKey);
             Debug.LogError($"<color=red>[CRASH]</color> RPC failed: {e.Message}");
             onError?.Invoke("خطا در ارسال درخواست به سرور.");
         }

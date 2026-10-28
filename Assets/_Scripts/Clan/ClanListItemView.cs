@@ -10,7 +10,7 @@ namespace Hokm.Clans
     public sealed class ClanListItemView : MonoBehaviour
     {
         public TMP_Text Heading, Body, Timestamp;
-        public TMP_Text Tag, Score, MemberCount;
+        public TMP_Text Tag, Score, MemberCount, RoleLabel;
         public ChatMessageUI ChatStyle;
         public Image Avatar;
         public AvatarDatabase AvatarDatabase;
@@ -50,6 +50,7 @@ namespace Hokm.Clans
             if (Background != null) Background.raycastTarget = true;
             HeadingText = heading ?? "";
             Heading.text = HeadingText; Body.text = body ?? "";
+            if (RoleLabel != null) RoleLabel.text = "";
             if (Score != null) Score.text = "";
             if (MemberCount != null) MemberCount.text = "";
             Body.gameObject.SetActive(!string.IsNullOrEmpty(body));
@@ -68,8 +69,9 @@ namespace Hokm.Clans
             if (layout == null || Body.rectTransform.rect.width <= 0) return;
             float bodyFraction = Body.rectTransform.anchorMax.y - Body.rectTransform.anchorMin.y;
             float preferred = Body.GetPreferredValues(Body.text, Body.rectTransform.rect.width, Mathf.Infinity).y;
-            float height = ChatStyle != null ? Mathf.Max(120, preferred + 80) :
+            float height = ChatStyle != null ? Mathf.Max(200, preferred + 80) :
                 Mathf.Max(180, (preferred + 24) / Mathf.Max(.1f, bodyFraction));
+            if (ChatStyle != null && ChatStickerMessage.IsSticker(Body.text)) height = Mathf.Max(320, height);
             if (!Mathf.Approximately(layout.preferredHeight, height))
             {
                 layout.preferredHeight = height;

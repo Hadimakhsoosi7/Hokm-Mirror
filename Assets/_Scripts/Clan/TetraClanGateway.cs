@@ -142,10 +142,25 @@ namespace Hokm.Clans
         private static ClanMessage MapMessage(SdkClan.MessageInClan message) => new ClanMessage
         {
             Id = message.Id, SenderId = message.FromAccountId, SenderName = message.Nickname, Avatar = message.Avatar?.ToJObject().ToString(),
-            Body = message.Message ?? "", Type = message.FlexData?["HokmMessageStyle"].asStringDef(message.Type ?? "") ?? message.Type ?? "", SentAt = message.DateTime,
+            Body = message.SysMessageType == SdkClan.SysMessageType.Chat
+                ? message.FlexData?["HokmMessageBody"].asStringDef(message.Message ?? "") ?? message.Message ?? ""
+                : message.Message ?? "",
+            Type = message.FlexData?["HokmMessageStyle"].asStringDef(message.Type ?? "") ?? message.Type ?? "",
+            SentAt = LocalMessageTime(message.DateTime),
             ClientId = message.FlexData?["HokmClientMessageId"].asStringDef("") ?? "",
             System = message.SysMessageType != SdkClan.SysMessageType.Chat
         };
+
+        private static DateTime LocalMessageTime(DateTime timestamp)
+        {
+            // Clan timestamps use the server clock; pending messages use the
+            // device clock. Keep their ages consistent even if those differ.
+            var sentUtc = timestamp.Kind == DateTimeKind.Local ? timestamp.ToUniversalTime()
+                : DateTime.SpecifyKind(timestamp, DateTimeKind.Utc);
+            var age = TetraServer.ServerTime_utc - sentUtc;
+            if (age < TimeSpan.Zero) age = TimeSpan.Zero;
+            return DateTime.UtcNow - age;
+        }
 
         private static string LocalMessageStyle => TetraServer.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) == 1 ? "golden" : "normal";
 
@@ -156,11 +171,16 @@ namespace Hokm.Clans
 
         public void Send(string text, string clientId)
         {
+            if (text != null && text.StartsWith(ChatStickerMessage.Prefix, StringComparison.Ordinal) && !ChatStickerCatalog.CanSend(text))
+                throw new InvalidOperationException("بستهٔ استیکر خریداری نشده یا اعتبار آن تمام شده است.");
             if (!ChatPhoneAccess.RequestSendPermission())
                 throw new InvalidOperationException(ChatPhoneAccess.BlockReason);
             var data = new FlexData();
             data["HokmClientMessageId"].asString = clientId;
             data["HokmMessageStyle"].asString = LocalMessageStyle;
+            // Keep punctuation intact when the legacy clan Message field is
+            // normalized by the transport. Older messages retain their fallback.
+            data["HokmMessageBody"].asString = text;
             SdkClan.SendClanMessage("text", text, data);
         }
         public void SendTyping() { if (ChatPhoneAccess.CanSend) SdkClan.SendIsTyping(); }
@@ -191,6 +211,7 @@ namespace Hokm.Clans
                     snapshot.Members.Add(MapMember(user));
                 foreach (var user in (data["BlockUsers"] as JArray ?? new JArray()).OfType<JObject>())
                     snapshot.Blocked.Add(MapMember(user));
+                snapshot.Clan.MemberCount = snapshot.Members.Count(x => ClanPermissions.CanChat(x.Role));
                 var activeUsers = (data["Users"] as JArray ?? new JArray()).OfType<JObject>()
                     .Where(x => ((int?)x["Access"] ?? 2) <= 2).ToList();
                 if (activeUsers.Count > 0 && activeUsers.All(x => MemberTrophies(x).HasValue))

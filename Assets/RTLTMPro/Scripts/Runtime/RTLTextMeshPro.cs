@@ -105,10 +105,21 @@ namespace RTLTMPro
             {
                 // Handles SetText written while an object was initially inactive.
                 string visible = base.text;
-                if (!string.IsNullOrEmpty(visible) && visible != originalText && visible != GetFixedText(originalText ?? ""))
+                if (!string.IsNullOrEmpty(visible) && visible != originalText && visible != GetFixedText(originalText ?? "") &&
+                    (string.IsNullOrEmpty(originalText) || !HasPresentationForms(visible)))
                     originalText = visible;
                 lastProcessedText = visible;
             }
+            // TMP may consume its dirty flag while enabling/rebuilding the
+            // canvas. Shape serialized labels now, before the first render.
+            UpdateText();
+        }
+
+        private static bool HasPresentationForms(string text)
+        {
+            foreach (char c in text)
+                if ((c >= '\uFB50' && c <= '\uFDFF') || (c >= '\uFE70' && c <= '\uFEFF')) return true;
+            return false;
         }
 
         public void ResetTextWriteTracking() => lastProcessedText = base.text;

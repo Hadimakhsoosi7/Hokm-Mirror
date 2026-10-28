@@ -263,7 +263,7 @@ namespace Hokm.Clans
                 if (command.Operation == ClanOperation.DeleteMessage) messages.Remove(command.TargetId);
                 Synchronize();
                 OperationSucceeded?.Invoke(command.Operation);
-                return (command.Operation == ClanOperation.ReportMessage || command.Operation == ClanOperation.ReportClan) ? "گزارش ثبت شد." : "درخواست انجام شد.";
+                return (command.Operation == ClanOperation.ReportMessage || command.Operation == ClanOperation.ReportClan) ? "گزارش ثبت شد." : "";
             });
         }
 
@@ -296,6 +296,9 @@ namespace Hokm.Clans
             }
             var target = Snapshot.Members.FirstOrDefault(x => x.Id == command.TargetId);
             if (target == null || target.Id == accountId) return "عضو موردنظر قابل مدیریت نیست.";
+            if (command.Operation == ClanOperation.ChangeRole && target.Role == ClanRole.Pending &&
+                command.Role == ClanRole.Member && Snapshot.Clan.Capacity > 0 && Snapshot.Clan.MemberCount >= Snapshot.Clan.Capacity)
+                return "ظرفیت اتحاد تکمیل است.";
             if (command.Operation == ClanOperation.ChangeRole)
                 return ClanPermissions.CanAssign(Role, target.Role, command.Role) ? null : "اجازهٔ تغییر این نقش را ندارید.";
             return ClanPermissions.CanModerate(Role, target.Role) ? null : "اجازهٔ مدیریت این عضو را ندارید.";

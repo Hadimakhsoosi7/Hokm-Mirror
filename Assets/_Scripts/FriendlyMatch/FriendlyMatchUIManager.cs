@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using Tetra;
@@ -98,6 +98,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
         if (ChatRoomUI.Instance != null)
             ChatRoomUI.Instance.CloseChatUI();
 
+        FooterMenu.Instance?.OnHomeClicked();
         OpenFriendlyMenu();
 
         if (joinCodeInput != null) joinCodeInput.text = code;
@@ -204,7 +205,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
     public void OpenFriendlyMenu()
     {
-        if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
+        if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
 
         ShowPanel(createJoinPanel);
 
@@ -275,85 +276,124 @@ public class FriendlyMatchUIManager : MonoBehaviour
         if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
     }
 
+    private bool creatingRoom;
+
     private void OnCreateClicked()
     {
-        if (ProgressManager.CurrentLevel < requiredLevel)
-        {
-            if (lockedWarningPanel != null)
-            {
-                lockedWarningPanel.SetActive(true);
-
-                if (lockedTitleText != null)
-                    lockedTitleText.text = "نیازمند سطح بیشتر";
-
-                if (lockedStatusText != null)
-                    lockedStatusText.text = $"ساخت میز دوستانه در سطح {requiredLevel} باز می ‌شود.";
-
-                AutoPanelAnimator animator = lockedWarningPanel.GetComponent<AutoPanelAnimator>();
-                if (animator != null)
-                {
-                    animator.animType = AutoPanelAnimator.AnimType.PopBounce;
-                }
-            }
-            else
-            {
-                Debug.LogWarning("پنل اخطار سطح (LockedWarningPanel) به UIManager متصل نشده است!");
-            }
-
-            return;
-        }
-
         int handsCount = 5;
         if (toggle1Hands != null && toggle1Hands.isOn) handsCount = 1;
         else if (toggle3Hands != null && toggle3Hands.isOn) handsCount = 3;
         if (toggle7Hands != null && toggle7Hands.isOn) handsCount = 7;
+        CreateRoom(handsCount, null, null);
+    }
 
-        startGameButton.gameObject.SetActive(true);
-        SetTogglesInteractable(true);
+    public void CreateRoomFromChat(System.Action<string> publishInvite, System.Action completed)
+    {
+        CreateRoom(5, publishInvite, completed);
+    }
 
-        InitEntity();
-        if (friendlyMatchEntity != null)
+    public void ShowChatActionNotice(string message)
+    {
+        if (lockedWarningPanel == null) { Debug.LogWarning(message, this); return; }
+        if (lockedTitleText != null) lockedTitleText.text = "بازی دوستانه";
+        if (lockedStatusText != null) lockedStatusText.text = message;
+        lockedWarningPanel.SetActive(true);
+        lockedWarningPanel.transform.SetAsLastSibling();
+    }
+
+    private void CreateRoom(int handsCount, System.Action<string> publishInvite, System.Action completed)
+    {
+        if (creatingRoom)
+        { completed?.Invoke(); return; }
+        if (TetraServer.IsConnected &&
+            TetraServer.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) <= 0 &&
+            TetraServer.ClientFlexData["FriendlyRoom"]["FreeRoomsCreated"].asIntDef(0) >= 5)
         {
-            friendlyMatchEntity.RPC("GenerateRoomCode", (callback) =>
+            if (goldenPathPanel != null)
             {
-                if (callback.Success)
+                goldenPathPanel.SetActive(true);
+                goldenPathPanel.transform.SetAsLastSibling();
+            }
+            else ShowChatActionNotice("میز رایگان باقی نمانده است؛ اشتراک طلایی لازم است.");
+            completed?.Invoke();
+            return;
+        }
+        if (ProgressManager.CurrentLevel < requiredLevel)
+        {
+            ShowChatActionNotice($"ساخت میز دوستانه در سطح {requiredLevel} باز می‌شود.");
+            completed?.Invoke(); return;
+        }
+        if (!TetraServer.IsConnected || networkManager == null || networkManager.isMatching)
+        {
+            ShowChatActionNotice("برای ساخت میز به سرور متصل باشید و ابتدا از میز فعلی خارج شوید.");
+            completed?.Invoke(); return;
+        }
+        InitEntity();
+        if (friendlyMatchEntity == null)
+        { ShowChatActionNotice("ارتباط با بخش بازی دوستانه برقرار نشد."); completed?.Invoke(); return; }
+        creatingRoom = true;
+        if (createButton != null) createButton.interactable = false;
+        try
+        {
+            // The server enforces the free-room quota and premium entitlement.
+            friendlyMatchEntity.RPC("GenerateRoomCode", callback =>
+            {
+                try
                 {
-                    JObject json = JObject.Parse(callback.Value);
-
-                    if ((bool)json["success"])
+                    if (this == null) return;
+                    if (!callback.Success)
+                    { ShowChatActionNotice("ساخت میز انجام نشد؛ اتصال را بررسی کنید."); return; }
+                    var json = JObject.Parse(callback.Value);
+                    if (json["success"]?.Value<bool>() != true)
                     {
-                        string generatedCode = (string)json["roomCode"];
-                        roomCodeDisplay.text = generatedCode;
-
-                        lastActiveRoomCode = generatedCode;
-                        isHostActiveRoom = true;
-
-                        ShowPanel(lobbyPanel);
-                        networkManager.StartFriendlyMatchNetwork(generatedCode, handsCount, true, OnLobbyUpdated);
-
-                        UpdateFreeRoomsDisplay();
+                        if ((string)json["error"] == "PremiumRequired" && goldenPathPanel != null)
+                        { goldenPathPanel.SetActive(true); goldenPathPanel.transform.SetAsLastSibling(); }
+                        else ShowChatActionNotice((string)json["error"] == "PremiumRequired"
+                            ? "میز رایگان باقی نمانده است؛ اشتراک طلایی لازم است." : "ساخت میز انجام نشد.");
+                        return;
                     }
-                    else
+                    string code = (string)json["roomCode"];
+                    if (string.IsNullOrEmpty(code))
+                    { ShowChatActionNotice("کد میز از سرور دریافت نشد."); return; }
+                    roomCodeDisplay.text = code;
+                    lastActiveRoomCode = code;
+                    isHostActiveRoom = true;
+                    if (publishInvite != null)
                     {
-                        if (json["error"] != null && (string)json["error"] == "PremiumRequired")
-                        {
-                            Debug.Log("محدودیت میز رایگان تمام شده است. در حال باز کردن پنل اشتراک طلایی...");
-
-                            if (goldenPathPanel != null)
-                            {
-                                goldenPathPanel.SetActive(true);
-                            }
-                            else
-                            {
-                                Debug.LogWarning("پنل اشتراک طلایی (goldenPathPanel) در اینسپکتور اختصاص داده نشده است!");
-                            }
-
-                            startGameButton.gameObject.SetActive(false);
-                            SetTogglesInteractable(false);
-                        }
+                        // Dispatch to the captured chat before changing the visible screen.
+                        try { publishInvite(code); }
+                        catch (System.Exception error) { Debug.LogException(error); ShowChatActionNotice("دعوت ارسال نشد. کد میز: " + code); }
+                        ChatRoomUI.Instance?.HideForFriendlyRoom();
+                        FooterMenu.Instance?.OnHomeClicked();
+                        if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
                     }
+                    startGameButton.gameObject.SetActive(true);
+                    SetTogglesInteractable(true);
+                    if (toggle1Hands != null) toggle1Hands.isOn = handsCount == 1;
+                    if (toggle3Hands != null) toggle3Hands.isOn = handsCount == 3;
+                    if (toggle5Hands != null) toggle5Hands.isOn = handsCount == 5;
+                    if (toggle7Hands != null) toggle7Hands.isOn = handsCount == 7;
+                    ShowPanel(lobbyPanel);
+                    networkManager.StartFriendlyMatchNetwork(code, handsCount, true, OnLobbyUpdated);
+                    UpdateFreeRoomsDisplay();
+                }
+                catch (System.Exception error)
+                { Debug.LogException(error); ShowChatActionNotice("پاسخ ساخت میز قابل پردازش نبود؛ پیش از تکرار، میز فعال را بررسی کنید."); }
+                finally
+                {
+                    creatingRoom = false;
+                    if (this != null && createButton != null) createButton.interactable = true;
+                    completed?.Invoke();
                 }
             }, handsCount);
+        }
+        catch (System.Exception error)
+        {
+            creatingRoom = false;
+            if (createButton != null) createButton.interactable = true;
+            completed?.Invoke();
+            Debug.LogException(error);
+            ShowChatActionNotice("درخواست ساخت میز ارسال نشد.");
         }
     }
 

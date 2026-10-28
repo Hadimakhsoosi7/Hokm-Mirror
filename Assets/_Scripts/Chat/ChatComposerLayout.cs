@@ -7,6 +7,8 @@ public static class ChatComposerLayout
         Canvas canvas, float keyboardHeight, float restBottom)
     {
         if (composer == null || canvas == null) return;
+        var view = composer.GetComponent<ChatComposerView>();
+        if (view != null) keyboardHeight = Mathf.Max(keyboardHeight, view.CustomKeyboardHeight);
         var canvasRect = (RectTransform)canvas.transform;
         float gap = canvasRect.rect.width / 1080f * 20f;
         float target = keyboardHeight > 0 ? canvasRect.rect.yMin + keyboardHeight + gap
