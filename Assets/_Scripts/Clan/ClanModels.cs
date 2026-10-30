@@ -49,6 +49,9 @@ namespace Hokm.Clans
 
     public sealed class ClanCommand
     {
+        public string RequestId = Guid.NewGuid().ToString("N");
+        public string LocalAccountId;
+        public int QuotedCost;
         public ClanOperation Operation;
         public string TargetId, Name, Description, Reason;
         public ClanRole Role;

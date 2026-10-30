@@ -144,9 +144,11 @@ public class ChatRoomUI : MonoBehaviour
                     embeddedTyping != null ? embeddedTyping.rectTransform : null, FooterMenu.Instance.footerContainer);
         }
         if (globalOverlaySendButton != null && globalOverlayAdapter != null)
+            // The full-screen overlay has its own bottom inset. The menu footer
+            // can be hidden or animated off-screen while this panel is open.
             overlayKeyboardLayout = new Hokm.Clans.ClanKeyboardLayout(
                 globalOverlaySendButton.transform.parent as RectTransform, globalOverlayAdapter.ScrollBox,
-                null, FooterMenu.Instance != null ? FooterMenu.Instance.footerContainer : null);
+                null, null);
         if (openGlobalBtn != null)
             openGlobalBtn.onClick.AddListener(() => {
                 OpenChat();
@@ -296,7 +298,7 @@ public class ChatRoomUI : MonoBehaviour
         else
         {
             if (globalChatPanel != null) globalChatPanel.SetActive(!globalOverlayOpen && (socialFooter == null || embeddedGlobalVisible));
-            if (globalChatMenuUI != null && globalOverlayOpen) globalChatMenuUI.SetActive(true);
+            if (globalChatMenuUI != null && globalOverlayOpen) AutoPanelAnimator.OpenPopup(globalChatMenuUI);
         }
 
         UpdateCurrentList(ChatRoomManager.Instance.Messages);
@@ -503,7 +505,7 @@ public class ChatRoomUI : MonoBehaviour
     {
         if (globalChatMenuUI == null) { Debug.LogError("Assign GlobalChatMenuUI for friendly game invitations.", this); return; }
         globalOverlayOpen = true;
-        globalChatMenuUI.SetActive(true);
+        AutoPanelAnimator.OpenPopup(globalChatMenuUI);
         globalChatMenuUI.transform.SetAsLastSibling();
         pendingInviteText = $"[INVITE]:{roomCode}";
 
@@ -539,7 +541,7 @@ public class ChatRoomUI : MonoBehaviour
                 if (matchFooterPanel != null) matchFooterPanel.SetActive(true);
             }
         }
-        else if (globalOverlayOpen && globalChatMenuUI != null) globalChatMenuUI.SetActive(true);
+        else if (globalOverlayOpen && globalChatMenuUI != null) AutoPanelAnimator.OpenPopup(globalChatMenuUI);
         else if (globalChatPanel != null) globalChatPanel.SetActive(true);
     }
 

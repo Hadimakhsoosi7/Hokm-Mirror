@@ -26,7 +26,7 @@ namespace Hokm.Clans
         public Action<ClanListItemView> Clicked;
         public Action LayoutChanged;
         public readonly List<ItemAction> MenuActions = new List<ItemAction>();
-        public sealed class ItemAction { public string Label; public Action Invoke; public bool Enabled; }
+        public sealed class ItemAction { public string Label; public Action Invoke; public bool Enabled; public bool Negative; }
         private readonly List<Button> buttons = new List<Button>();
         private int actionCount;
 
@@ -78,10 +78,10 @@ namespace Hokm.Clans
                 LayoutChanged?.Invoke();
             }
         }
-        public void AddAction(string label, Action action, bool enabled = true)
+        public void AddAction(string label, Action action, bool enabled = true, bool negative = false)
         {
             if (UseContextMenu)
-            { MenuActions.Add(new ItemAction { Label = label, Invoke = action, Enabled = enabled }); return; }
+            { MenuActions.Add(new ItemAction { Label = label, Invoke = action, Enabled = enabled, Negative = negative }); return; }
             Actions.gameObject.SetActive(true);
             if (actionCount == buttons.Count) buttons.Add(Instantiate(ActionTemplate, Actions, false));
             var button = buttons[actionCount++];

@@ -34,7 +34,7 @@ public class AccountRecoveryUI : MonoBehaviour
         if (closeButton != null) closeButton.onClick.AddListener(OnCloseButtonClicked);
 
         // مخفی کردن پنل تایمر در شروع کار
-        if (timerPanel != null) timerPanel.SetActive(false);
+        if (timerPanel != null) AutoPanelAnimator.ClosePopup(timerPanel);
 
         // اینجا به بازی میگیم هر وقت وضعیت اتصال پیامک تغییر کرد، تابع ما رو خبر کن
         PhoneRecoveryBridge.OnChangeBindStatus += UpdateUIStatus;
@@ -92,7 +92,7 @@ public class AccountRecoveryUI : MonoBehaviour
     {
         if (!isActiveAndEnabled || timerPanel == null || recoveryBridge == null) return;
         if (timerPanel.activeSelf) return; // Do not start a second SMS request/timer.
-        if (timerPanel != null) timerPanel.SetActive(true);
+        if (timerPanel != null) AutoPanelAnimator.OpenPopup(timerPanel);
         if (panelStatusText != null) panelStatusText.text = "در انتظار ارسال پیامک توسط کاربر ...";
 
         // اجرای پروسه ریکاروی از داخل کد سنیور
@@ -141,7 +141,7 @@ public class AccountRecoveryUI : MonoBehaviour
         // لغو کردن پروسه در اسکریپت اصلی برای جلوگیری از ادامه چک کردن سرور
         recoveryBridge.CancelProcess();
 
-        if (timerPanel != null) timerPanel.SetActive(false);
+        if (timerPanel != null) AutoPanelAnimator.ClosePopup(timerPanel);
     }
 
     // این تابع وقتی اجرا میشه که پروسه پیامک و سرور تموم شده باشه
@@ -178,7 +178,7 @@ public class AccountRecoveryUI : MonoBehaviour
     private IEnumerator ClosePanelAfterDelay(float delay)
     {
         yield return new WaitForSeconds(delay);
-        if (timerPanel != null) timerPanel.SetActive(false);
+        if (timerPanel != null) AutoPanelAnimator.ClosePopup(timerPanel);
     }
 
     void OnDestroy()

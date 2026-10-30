@@ -112,7 +112,7 @@ public class NotEnoughCurrencyManager : MonoBehaviour
             });
         }
 
-        if (payWithCashPanel != null) payWithCashPanel.SetActive(true);
+        if (payWithCashPanel != null) AutoPanelAnimator.OpenPopup(payWithCashPanel);
     }
 
     private void ShowGoToStorePanel(Action onGoToStoreClicked)
@@ -152,7 +152,7 @@ public class NotEnoughCurrencyManager : MonoBehaviour
             });
         }
 
-        if (goToStorePanel != null) goToStorePanel.SetActive(true);
+        if (goToStorePanel != null) AutoPanelAnimator.OpenPopup(goToStorePanel);
     }
 
     public void ClosePayWithCashPanel()
@@ -166,7 +166,7 @@ public class NotEnoughCurrencyManager : MonoBehaviour
             }
             else
             {
-                payWithCashPanel.SetActive(false);
+                AutoPanelAnimator.ClosePopup(payWithCashPanel);
             }
         }
     }
@@ -182,7 +182,7 @@ public class NotEnoughCurrencyManager : MonoBehaviour
             }
             else
             {
-                goToStorePanel.SetActive(false);
+                AutoPanelAnimator.ClosePopup(goToStorePanel);
             }
         }
     }

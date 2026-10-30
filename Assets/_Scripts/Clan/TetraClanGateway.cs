@@ -219,7 +219,9 @@ namespace Hokm.Clans
                 return snapshot;
             }, cancellation);
             if (!result.Success) return result;
-            var members = result.Value.Members.Where(x => (int)x.Role <= 2).ToArray();
+            // Pending applicants also need their selected avatar and level in the review list.
+            var members = result.Value.Members.Where(x => (int)x.Role <= 2 || x.Role == ClanRole.Pending)
+                .Concat(result.Value.Blocked).ToArray();
             for (int offset = 0; offset < members.Length; offset += 4)
             {
                 var batch = members.Skip(offset).Take(4).ToArray();
@@ -230,18 +232,18 @@ namespace Hokm.Clans
                         if (memberAppearance.TryGetValue(batch[i].Id, out var appearance)) batch[i].Avatar = appearance;
                     }
             }
-            result.Value.Clan.TotalScore = members.Sum(x => x.Trophy);
+            result.Value.Clan.TotalScore = result.Value.Members.Where(x => ClanPermissions.CanChat(x.Role)).Sum(x => x.Trophy);
             return result;
         }
 
         public Task<ClanResult<bool>> Execute(ClanCommand command, CancellationToken cancellation)
         {
+            if (command.Operation == ClanOperation.Create) return ClanAccessClient.Create(command, cancellation);
             var input = new JObject(); string method;
             switch (command.Operation)
             {
-                case ClanOperation.Create:
                 case ClanOperation.Settings:
-                    method = command.Operation == ClanOperation.Create ? "Clan.CreateClan" : "Clan.ChangeSetting";
+                    method = "Clan.ChangeSetting";
                     input["Name"] = command.Name; input["ClanType"] = (int)command.Visibility;
                     var avatar = SdkClan.Exist ? SdkClan.AvatarFlexData?.ToJObject() ?? new JObject() : new JObject();
                     if (command.EmblemIndex.HasValue) avatar["HokmEmblemIndex"] = command.EmblemIndex.Value;
@@ -277,6 +279,11 @@ namespace Hokm.Clans
         private async Task<ClanResult<T>> Request<T>(string method, JObject input, Func<JObject, T> parse, CancellationToken cancellation)
         {
             if (disposed || !Online) return ClanResult<T>.Fail("اتصال به سرور برقرار نیست.");
+            if (method.StartsWith("Clan.", StringComparison.Ordinal))
+            {
+                var prepared = await PrepareClanScore(cancellation);
+                if (!prepared.Success) return ClanResult<T>.Fail(prepared.Error);
+            }
             var completion = new TaskCompletionSource<ClanResult<T>>();
             using (cancellation.Register(() => completion.TrySetCanceled()))
             {
@@ -292,6 +299,35 @@ namespace Hokm.Clans
                     });
                 }
                 catch (Exception) { completion.TrySetResult(ClanResult<T>.Fail("ارسال درخواست ممکن نشد.")); }
+                return await completion.Task;
+            }
+        }
+
+        private async Task<ClanResult<bool>> PrepareClanScore(CancellationToken cancellation)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            var entity = TetraServer.EntityManager.GetEntity("ClanAccess", "Manager");
+            if (entity == null)
+                return ClanResult<bool>.Fail("سرویس اتحاد آماده نیست؛ Manager > ClanAccess را در سرور نصب کنید.");
+            var completion = new TaskCompletionSource<ClanResult<bool>>();
+            using (cancellation.Register(() => completion.TrySetCanceled()))
+            {
+                try
+                {
+                    entity.RPC("Prepare", callback =>
+                    {
+                        if (disposed || completion.Task.IsCompleted) return;
+                        try
+                        {
+                            var data = callback.Success ? JObject.Parse(callback.Value) : null;
+                            completion.TrySetResult((string)data?["Status"] == "Success"
+                                ? ClanResult<bool>.Ok(true)
+                                : ClanResult<bool>.Fail(ClanAccessClient.ErrorText((string)data?["Code"])));
+                        }
+                        catch (Exception) { completion.TrySetResult(ClanResult<bool>.Fail("پاسخ سرویس اتحاد نامعتبر است.")); }
+                    });
+                }
+                catch (Exception) { completion.TrySetResult(ClanResult<bool>.Fail("سرویس اتحاد در دسترس نیست.")); }
                 return await completion.Task;
             }
         }
@@ -346,15 +382,15 @@ namespace Hokm.Clans
             {
                 switch (status)
                 {
-                    case 1: return "شرایط عضویت را ندارید.";
-                    case 3: return "قبلاً عضو یک کلن هستید.";
-                    case 4: return "ظرفیت کلن تکمیل است.";
-                    case 5: return "کلن بسته است.";
-                    case 6: return "کلن پیدا نشد.";
+                    case 1: return "اجازهٔ ورود یا درخواست عضویت در این اتحاد را ندارید.";
+                    case 3: return "قبلاً عضو یک اتحاد هستید.";
+                    case 4: return "ظرفیت اتحاد تکمیل است.";
+                    case 5: return "اتحاد بسته است.";
+                    case 6: return "اتحاد پیدا نشد.";
                 }
             }
-            if (operation == ClanOperation.Create && status == 1) return "قبلاً عضو یک کلن هستید.";
-            return "سرور درخواست را نپذیرفت؛ سطح دسترسی و شرایط کلن را بررسی کنید.";
+            if (operation == ClanOperation.Create && status == 1) return "قبلاً عضو یک اتحاد هستید.";
+            return "سرور درخواست را نپذیرفت؛ سطح دسترسی و شرایط اتحاد را بررسی کنید.";
         }
 
         public void Dispose()

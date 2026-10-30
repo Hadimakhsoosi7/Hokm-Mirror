@@ -32,7 +32,7 @@ namespace Hokm.Clans
         public string Notice { get; private set; } = "";
         public bool Visible => visible;
         public ClanRole Role => Snapshot.Members.FirstOrDefault(x => x.Id == accountId)?.Role ?? ClanRole.Exited;
-        public bool CanChat => online && Snapshot.Exists && ClanPermissions.CanChat(Role);
+        public bool CanChat => ClanAccessClient.Allowed && online && Snapshot.Exists && ClanPermissions.CanChat(Role);
         public int UnreadCount => messages.Items.Count(x => x.SenderId != accountId && !x.System && x.SentAt.Ticks > readTicks);
         public string TypingText => string.Join("، ", typing.Keys);
         public event Action Changed;
@@ -127,7 +127,7 @@ namespace Hokm.Clans
         private void IsTyping(string id, string name)
         {
             if (id == accountId || !CanChat) return;
-            typing[name ?? "عضو کلن"] = DateTime.UtcNow.AddSeconds(4); Emit();
+            typing[name ?? "عضو اتحاد"] = DateTime.UtcNow.AddSeconds(4); Emit();
         }
         public void Tick(DateTime now)
         {
@@ -143,7 +143,7 @@ namespace Hokm.Clans
         public bool Send(string text)
         {
             text = (text ?? "").Trim();
-            if (!CanChat) return Fail("برای ارسال پیام باید عضو فعال کلن و متصل به سرور باشید.");
+            if (!CanChat) return Fail("برای ارسال پیام باید عضو فعال اتحاد و متصل به سرور باشید.");
             if (text.Length == 0 || text.Length > 200) return Fail("پیام باید بین ۱ تا ۲۰۰ کاراکتر باشد.");
             if (DateTime.UtcNow < nextSend || outgoing.Any(x => x.Delivery == ClanDelivery.Pending))
                 return Fail("لطفاً کمی برای ارسال پیام قبلی صبر کنید.");
@@ -180,7 +180,7 @@ namespace Hokm.Clans
                 foreach (var clan in result.Value) clan.ScorePending = true;
                 var scores = searchScores = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
                 _ = RefreshSearchScores(result.Value, sessionVersion, scores);
-                return result.Value.Count == 0 ? "کلنی پیدا نشد." : "";
+                return result.Value.Count == 0 ? "اتحادی پیدا نشد." : "";
             });
         }
         private async Task RefreshSearchScores(IReadOnlyList<ClanSummary> results, int version, CancellationTokenSource scores)
@@ -242,6 +242,13 @@ namespace Hokm.Clans
                 cancellation.ThrowIfCancellationRequested();
                 if (capturedClan != clanVersion) return "";
                 if (!result.Success) return result.Error;
+                // ClanDetails may omit the pending applicant. Keep the SDK's
+                // current membership instead of treating that omission as leaving.
+                var membership = gateway.Capture();
+                var self = membership.Clan?.Id == id
+                    ? membership.Members.FirstOrDefault(x => x.Id == accountId) : null;
+                if (self != null && !result.Value.Members.Any(x => x.Id == accountId))
+                    result.Value.Members.Add(self);
                 Snapshot.Clan = result.Value.Clan;
                 Snapshot.Members.Clear(); Snapshot.Members.AddRange(result.Value.Members);
                 Snapshot.Blocked.Clear(); Snapshot.Blocked.AddRange(result.Value.Blocked);
@@ -255,11 +262,34 @@ namespace Hokm.Clans
             int capturedClan = clanVersion;
             await Run(async cancellation =>
             {
+                if (command.Operation == ClanOperation.Join)
+                {
+                    var destination = await gateway.Details(command.TargetId, cancellation);
+                    cancellation.ThrowIfCancellationRequested();
+                    if (!destination.Success) return destination.Error;
+                    if (destination.Value.Blocked.Any(x => x.Id == accountId))
+                        return "شما در لیست سیاه این اتحاد هستید و اجازهٔ ورود یا درخواست عضویت ندارید.";
+                    if (ProgressManager.Trophy < destination.Value.Clan.MinimumScore)
+                        return "کاپ کافی برای پیوستن به این اتحاد ندارید.";
+                }
                 var result = await gateway.Execute(command, cancellation);
                 cancellation.ThrowIfCancellationRequested();
                 if (!result.Success) return result.Error;
                 if (capturedClan != clanVersion && command.Operation != ClanOperation.Create && command.Operation != ClanOperation.Join)
-                    return "درخواست انجام شد؛ عضویت کلن تغییر کرده است.";
+                    return "درخواست انجام شد؛ عضویت اتحاد تغییر کرده است.";
+                if (command.Operation == ClanOperation.Block)
+                {
+                    var details = await gateway.Details(clanId, cancellation);
+                    cancellation.ThrowIfCancellationRequested();
+                    if (capturedClan != clanVersion) return "عضویت اتحاد تغییر کرده است.";
+                    if (!details.Success) return "کاربر مسدود شد؛ بررسی خروج او از اتحاد انجام نشد. " + details.Error;
+                    if (details.Value.Members.Any(x => x.Id == command.TargetId && x.Role != ClanRole.Exited))
+                    {
+                        var removal = await gateway.Execute(new ClanCommand { Operation = ClanOperation.Kick,
+                            TargetId = command.TargetId }, cancellation);
+                        if (!removal.Success) return "کاربر مسدود شد، اما اخراج انجام نشد: " + removal.Error;
+                    }
+                }
                 if (command.Operation == ClanOperation.DeleteMessage) messages.Remove(command.TargetId);
                 Synchronize();
                 OperationSucceeded?.Invoke(command.Operation);
@@ -272,18 +302,23 @@ namespace Hokm.Clans
             if (command == null) return "عملیات نامعتبر است.";
             if (command.Operation == ClanOperation.Create || command.Operation == ClanOperation.Settings)
             {
-                if (command.EmblemIndex.HasValue && (command.EmblemIndex < 0 || command.EmblemIndex > 5)) return "نماد کلن نامعتبر است.";
+                if (command.EmblemIndex.HasValue && (command.EmblemIndex < 0 || command.EmblemIndex > 5)) return "نماد اتحاد نامعتبر است.";
                 command.Name = (command.Name ?? "").Trim();
-                if (command.Name.Length < 2 || command.Name.Length > 32) return "نام کلن باید بین ۲ تا ۳۲ کاراکتر باشد.";
+                if (command.Name.Length < 2 || command.Name.Length > 32) return "نام اتحاد باید بین ۲ تا ۳۲ کاراکتر باشد.";
                 if ((command.Description ?? "").Length > 300) return "توضیحات حداکثر ۳۰۰ کاراکتر است.";
                 if (double.IsNaN(command.MinimumScore) || double.IsInfinity(command.MinimumScore) || command.MinimumScore < 0)
                     return "حداقل امتیاز نامعتبر است.";
             }
             if (command.Operation == ClanOperation.Create || command.Operation == ClanOperation.Join)
-                return Snapshot.Exists ? "ابتدا از کلن فعلی خارج شوید." : null;
+            {
+                if (command.Operation == ClanOperation.Join && Preview?.Clan?.Id == command.TargetId &&
+                    Preview.Blocked.Any(x => x.Id == accountId))
+                    return "شما در لیست سیاه این اتحاد هستید و اجازهٔ ورود یا درخواست عضویت ندارید.";
+                return Snapshot.Exists ? "ابتدا از اتحاد فعلی خارج شوید." : null;
+            }
             if (command.Operation == ClanOperation.ReportClan)
-                return string.IsNullOrWhiteSpace(command.TargetId) || string.IsNullOrWhiteSpace(command.Reason) ? "کلن و دلیل گزارش را مشخص کنید." : null;
-            if (!Snapshot.Exists) return "عضو کلن نیستید.";
+                return string.IsNullOrWhiteSpace(command.TargetId) || string.IsNullOrWhiteSpace(command.Reason) ? "اتحاد و دلیل گزارش را مشخص کنید." : null;
+            if (!Snapshot.Exists) return "عضو اتحاد نیستید.";
             if (command.Operation == ClanOperation.Leave) return null;
             if (command.Operation == ClanOperation.ReportMessage) return string.IsNullOrWhiteSpace(command.Reason) ? "دلیل گزارش را بنویسید." : null;
             if (command.Operation == ClanOperation.Settings || command.Operation == ClanOperation.Unblock)
@@ -296,9 +331,13 @@ namespace Hokm.Clans
             }
             var target = Snapshot.Members.FirstOrDefault(x => x.Id == command.TargetId);
             if (target == null || target.Id == accountId) return "عضو موردنظر قابل مدیریت نیست.";
+            if (command.Operation == ClanOperation.Kick || command.Operation == ClanOperation.Block)
+                return ClanPermissions.CanManage(Role) ? null : "اجازهٔ مدیریت این عضو را ندارید.";
             if (command.Operation == ClanOperation.ChangeRole && target.Role == ClanRole.Pending &&
                 command.Role == ClanRole.Member && Snapshot.Clan.Capacity > 0 && Snapshot.Clan.MemberCount >= Snapshot.Clan.Capacity)
                 return "ظرفیت اتحاد تکمیل است.";
+            if (command.Operation == ClanOperation.ChangeRole && command.Role == ClanRole.Owner && target.Role != ClanRole.Admin)
+                return "مالکیت فقط به مدیر اتحاد قابل واگذاری است.";
             if (command.Operation == ClanOperation.ChangeRole)
                 return ClanPermissions.CanAssign(Role, target.Role, command.Role) ? null : "اجازهٔ تغییر این نقش را ندارید.";
             return ClanPermissions.CanModerate(Role, target.Role) ? null : "اجازهٔ مدیریت این عضو را ندارید.";
@@ -321,7 +360,7 @@ namespace Hokm.Clans
                 }
                 catch (OperationCanceledException)
                 {
-                    if (!disposed && version == sessionVersion) Notice = "پاسخ به‌موقع دریافت نشد؛ پیش از تکرار، وضعیت کلن را بررسی کنید.";
+                    if (!disposed && version == sessionVersion) Notice = "پاسخ به‌موقع دریافت نشد؛ پیش از تکرار، وضعیت اتحاد را بررسی کنید.";
                 }
                 catch (Exception)
                 {

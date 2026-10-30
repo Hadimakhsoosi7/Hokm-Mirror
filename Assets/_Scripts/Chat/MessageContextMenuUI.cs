@@ -81,7 +81,7 @@ public class MessageContextMenuUI : MonoBehaviour
         BindAction(reportButton, report);
         closeBackgroundButton.onClick.RemoveAllListeners();
         closeBackgroundButton.onClick.AddListener(CloseMenu);
-        popupPanel.SetActive(true);
+        AutoPanelAnimator.OpenPopup(popupPanel);
         popupPanel.transform.SetAsLastSibling();
     }
 
@@ -95,7 +95,7 @@ public class MessageContextMenuUI : MonoBehaviour
 
     public void CloseMenu()
     {
-        popupPanel.SetActive(false);
+        AutoPanelAnimator.ClosePopup(popupPanel);
         currentMessage = null;
     }
 

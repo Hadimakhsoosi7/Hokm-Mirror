@@ -126,7 +126,7 @@ public class BoosterStatusUI : MonoBehaviour
         // وقتی پنل باز میشه یکبار همون لحظه دیتا رو بروز میکنیم تا کاربر 1 ثانیه منتظر نمونه
         CheckBoosterTimer();
         RefreshPopupUI();
-        popupPanel.SetActive(true);
+        AutoPanelAnimator.OpenPopup(popupPanel);
     }
 
     private void RefreshPopupUI()
@@ -159,7 +159,7 @@ public class BoosterStatusUI : MonoBehaviour
         }
         else
         {
-            popupPanel.SetActive(false);
+            AutoPanelAnimator.ClosePopup(popupPanel);
         }
     }
 

@@ -75,7 +75,7 @@ public sealed class MenuChestFlow : MonoBehaviour
         recovering = GachaService.HasPendingOperation;
         chestImage.sprite = icon;
         chestImage.preserveAspect = true;
-        panel.SetActive(true);
+        AutoPanelAnimator.OpenPopup(panel);
         panel.transform.SetAsLastSibling();
         Render();
         GachaService.Refresh(_ => Render(), Error);
@@ -380,7 +380,7 @@ public sealed class MenuChestFlow : MonoBehaviour
         Render();
     }
 
-    private void Close() { if (!busy) { if (confirming) { CancelPayment(); return; } panel.SetActive(false); } }
+    private void Close() { if (!busy) { if (confirming) { CancelPayment(); return; } AutoPanelAnimator.ClosePopup(panel); } }
     public static string Title(string type)
     {
         switch (type)

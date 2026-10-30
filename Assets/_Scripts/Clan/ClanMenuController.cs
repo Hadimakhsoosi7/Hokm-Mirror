@@ -1,6 +1,7 @@
 using System;
 using TMPro;
 using UnityEngine;
+using System.Threading;
 
 namespace Hokm.Clans
 {
@@ -19,6 +20,22 @@ namespace Hokm.Clans
         private ClanKeyboardLayout keyboardLayout;
         private float nextRefresh;
         private bool suggestionsLoaded;
+        private float nextAccessRefresh;
+        private bool accessRefreshing;
+        private string accessAccount;
+        private readonly CancellationTokenSource accessLifetime = new CancellationTokenSource();
+
+        private async void RefreshAccess()
+        {
+            if (accessRefreshing) return;
+            accessRefreshing = true;
+            try
+            {
+                await ClanAccessClient.Refresh(accessLifetime.Token);
+                if (this != null && view != null) view.SetAllianceAccess(ClanAccessClient.Allowed, ClanAccessClient.Message);
+            }
+            finally { accessRefreshing = false; }
+        }
         public ClanService Service => service;
         public ClanMenuView View => view;
 
@@ -46,6 +63,8 @@ namespace Hokm.Clans
             view.gameObject.SetActive(true);
             view.AttachOverlayPanels(overlayPanelsRoot);
             view.Bind(service);
+            ClanAccessClient.Reset();
+            view.SetAllianceAccess(false, ClanAccessClient.Message);
             view.GameInviteRequested += JoinGame;
             view.ProfileRequested += OpenProfile;
             view.ClanInviteRequested += CopyClanInvite;
@@ -66,15 +85,32 @@ namespace Hokm.Clans
         private void Update()
         {
             if (service == null || view == null) return;
+            if (accessAccount != service.AccountId)
+            {
+                accessAccount = service.AccountId;
+                ClanAccessClient.Reset();
+                view.SetAllianceAccess(false, ClanAccessClient.Message);
+                nextAccessRefresh = 0;
+            }
+            if (!service.Online)
+            {
+                view.SetAllianceAccess(false, "برای استفاده از بخش اتحاد به سرور متصل شوید.");
+                nextAccessRefresh = 0;
+            }
+            else if (Time.unscaledTime >= nextAccessRefresh && !accessRefreshing)
+            {
+                nextAccessRefresh = Time.unscaledTime + 15;
+                RefreshAccess();
+            }
             service.Tick(DateTime.UtcNow);
             if (!service.Online) suggestionsLoaded = false;
-            if (service.Online && !service.Busy && !suggestionsLoaded)
+            if (service.Online && ClanAccessClient.Allowed && !service.Busy && !suggestionsLoaded)
             { suggestionsLoaded = true; _ = service.Search("", 1); }
             bool tabVisible = footer != null && footer.CurrentTab == 4 && view.isActiveAndEnabled;
             view.SetForeground(tabVisible);
             keyboardLayout?.Update(tabVisible && view.ChatVisible);
             service.SetVisible(tabVisible && view.ChatVisible);
-            if (tabVisible && service.Online && service.Snapshot.Exists && !service.Busy && Time.unscaledTime >= nextRefresh)
+            if (tabVisible && ClanAccessClient.Allowed && service.Online && service.Snapshot.Exists && !service.Busy && Time.unscaledTime >= nextRefresh)
             {
                 nextRefresh = Time.unscaledTime + Mathf.Max(10, memberRefreshSeconds);
                 _ = service.RefreshDetails();
@@ -102,12 +138,14 @@ namespace Hokm.Clans
         }
         private void CopyClanInvite(string tag)
         {
-            GUIUtility.systemCopyBuffer = "به کلن ما در حکم بپیوند: #" + tag;
-            view.ShowNotice("متن دعوت و شناسهٔ کلن کپی شد.");
+            GUIUtility.systemCopyBuffer = "به اتحاد ما در حکم بپیوند: #" + tag;
+            view.ShowNotice("متن دعوت و شناسهٔ اتحاد کپی شد.");
         }
         private void OnDisable() { service?.SetVisible(false); }
         private void OnDestroy()
         {
+            accessLifetime.Cancel();
+            accessLifetime.Dispose();
             if (view != null)
             {
                 view.GameInviteRequested -= JoinGame; view.ProfileRequested -= OpenProfile;

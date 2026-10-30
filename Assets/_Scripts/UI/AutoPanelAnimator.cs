@@ -4,6 +4,25 @@ using UnityEngine.UI;
 [RequireComponent(typeof(CanvasGroup))]
 public class AutoPanelAnimator : MonoBehaviour
 {
+    // Explicit popup call sites only: footer pages and embedded tabs never opt in.
+    public static void OpenPopup(GameObject popup)
+    {
+        if (popup == null) return;
+        var animator = popup.GetComponent<AutoPanelAnimator>();
+        if (animator == null) animator = popup.AddComponent<AutoPanelAnimator>();
+        if (!animator.playSounds || UIAudioManager.IsComposerUI(popup.transform)) UIAudioManager.SuppressAutomaticFeedback();
+        if (!popup.activeSelf) popup.SetActive(true);
+        else if (animator.isClosing) animator.OnEnable();
+        popup.transform.SetAsLastSibling();
+    }
+
+    public static void ClosePopup(GameObject popup)
+    {
+        if (popup == null || !popup.activeSelf) return;
+        var animator = popup.GetComponent<AutoPanelAnimator>();
+        if (animator != null) animator.ClosePanel();
+        else popup.SetActive(false);
+    }
     public enum AnimType
     {
         None,
@@ -55,6 +74,8 @@ public class AutoPanelAnimator : MonoBehaviour
 
     private void OnDisable()
     {
+        LeanTween.cancel(gameObject);
+        isClosing = false;
         if (!inputScope) return;
         inputScope = false;
         if (--inputScopes != 0) return;
@@ -70,6 +91,7 @@ public class AutoPanelAnimator : MonoBehaviour
     private RectTransform rect;
     private Vector2 originalPos;
     private bool isInitialized = false;
+    private bool isClosing;
 
     private void Awake()
     {
@@ -94,6 +116,7 @@ public class AutoPanelAnimator : MonoBehaviour
 
     private void OnEnable()
     {
+        isClosing = false;
         SuspendInputs();
         Initialize();
         LeanTween.cancel(gameObject);
@@ -106,7 +129,8 @@ public class AutoPanelAnimator : MonoBehaviour
         transform.localRotation = Quaternion.identity;
         cg.alpha = 1f;
 
-        if (playSounds && UIAudioManager.Instance != null && !string.IsNullOrEmpty(openSoundName))
+        if (!playSounds || UIAudioManager.IsComposerUI(transform)) UIAudioManager.SuppressAutomaticFeedback();
+        if (playSounds && !UIAudioManager.IsComposerUI(transform) && UIAudioManager.Instance != null && !string.IsNullOrEmpty(openSoundName))
         {
             UIAudioManager.Instance.PlaySound(openSoundName);
         }
@@ -223,7 +247,16 @@ public class AutoPanelAnimator : MonoBehaviour
 
     public void ClosePanel()
     {
-        if (playSounds && UIAudioManager.Instance != null && !string.IsNullOrEmpty(closeSoundName))
+        if (!gameObject.activeInHierarchy)
+        {
+            if (gameObject.activeSelf) gameObject.SetActive(false);
+            return;
+        }
+        if (isClosing) return;
+        Initialize();
+        isClosing = true;
+        if (!playSounds || UIAudioManager.IsComposerUI(transform)) UIAudioManager.SuppressAutomaticFeedback();
+        if (playSounds && !UIAudioManager.IsComposerUI(transform) && UIAudioManager.Instance != null && !string.IsNullOrEmpty(closeSoundName))
         {
             UIAudioManager.Instance.PlaySound(closeSoundName);
         }

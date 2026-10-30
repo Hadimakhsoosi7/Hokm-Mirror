@@ -10,7 +10,7 @@ public class FirstTimeAvatarPopup : MonoBehaviour
         {
             if (avatarPanel != null)
             {
-                avatarPanel.SetActive(true);
+                AutoPanelAnimator.OpenPopup(avatarPanel);
             }
 
             PlayerPrefs.SetInt("HasShownFirstAvatar_Simple", 1);

@@ -116,7 +116,7 @@ public class AvatarSelectionPanel : MonoBehaviour
         }
         else
         {
-            targetPanel.SetActive(false);
+            AutoPanelAnimator.ClosePopup(targetPanel);
         }
     }
 }

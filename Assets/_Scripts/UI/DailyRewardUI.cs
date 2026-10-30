@@ -64,7 +64,7 @@ public class DailyRewardUI : MonoBehaviour
 
     public void Open()
     {
-        rewardPanel.SetActive(true);
+        AutoPanelAnimator.OpenPopup(rewardPanel);
         RefreshUI();
     }
 
@@ -81,7 +81,7 @@ public class DailyRewardUI : MonoBehaviour
             }
             else
             {
-                rewardPanel.SetActive(false);
+                AutoPanelAnimator.ClosePopup(rewardPanel);
             }
         }
     }

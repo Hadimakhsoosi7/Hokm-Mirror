@@ -45,7 +45,7 @@ public class RateManager : MonoBehaviour
 
         if (totalWins >= targetWins && hasNotRated)
         {
-            ratePanel.SetActive(true);
+            AutoPanelAnimator.OpenPopup(ratePanel);
         }
     }
 
@@ -78,12 +78,12 @@ public class RateManager : MonoBehaviour
         TetraServer.SetRateScore(currentSelectedStars);
 
         // 1. بستن پنل امتیازدهی
-        ratePanel.SetActive(false);
+        AutoPanelAnimator.ClosePopup(ratePanel);
 
         // 2. باز کردن پنل ادیت پروفایل با انیمیشن
         if (profileEditPanel != null)
         {
-            profileEditPanel.SetActive(true);
+            AutoPanelAnimator.OpenPopup(profileEditPanel);
         }
 
         // 3. ادامه منطق قبلی
@@ -95,14 +95,14 @@ public class RateManager : MonoBehaviour
         {
             if (thankYouPanel != null)
             {
-                thankYouPanel.SetActive(true);
+                AutoPanelAnimator.OpenPopup(thankYouPanel);
             }
         }
     }
 
     public void CloseRatePanel()
     {
-        ratePanel.SetActive(false);
+        AutoPanelAnimator.ClosePopup(ratePanel);
         int currentTarget = PlayerPrefs.GetInt(RATE_TARGET_WINS_KEY, 1);
         PlayerPrefs.SetInt(RATE_TARGET_WINS_KEY, currentTarget * 3);
         PlayerPrefs.Save();
