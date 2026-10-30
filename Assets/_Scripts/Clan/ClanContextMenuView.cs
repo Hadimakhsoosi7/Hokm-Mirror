@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -11,6 +12,7 @@ namespace Hokm.Clans
         public TMP_Text Title;
         public Button Close;
         public Button ActionTemplate;
+        public Sprite NegativeButtonSprite;
         private readonly List<Button> buttons = new List<Button>();
         private bool wired;
 
@@ -18,7 +20,7 @@ namespace Hokm.Clans
         {
             if (!wired)
             {
-                if (Close != null) Close.onClick.AddListener(() => gameObject.SetActive(false));
+                if (Close != null) Close.onClick.AddListener(() => AutoPanelAnimator.ClosePopup(gameObject));
                 wired = true;
             }
             foreach (var button in buttons) button.gameObject.SetActive(false);
@@ -33,10 +35,12 @@ namespace Hokm.Clans
             if (titleLayout == null) titleLayout = Title.gameObject.AddComponent<LayoutElement>();
             titleLayout.preferredHeight = 60;
             int index = 0;
-            foreach (var action in actions)
+            foreach (var action in actions.OrderBy(x => x.Negative))
             {
                 if (index == buttons.Count) buttons.Add(Instantiate(ActionTemplate, Box, false));
                 var button = buttons[index++];
+                if (button.targetGraphic is Image image && ActionTemplate.targetGraphic is Image templateImage)
+                    image.sprite = action.Negative && NegativeButtonSprite != null ? NegativeButtonSprite : templateImage.sprite;
                 button.gameObject.SetActive(true); button.interactable = action.Enabled;
                 var fit = button.GetComponent<AspectRatioFitter>(); if (fit != null) fit.enabled = false;
                 var size = button.GetComponent<LayoutElement>();
@@ -57,9 +61,9 @@ namespace Hokm.Clans
                 else label.text = action.Label;
                 button.onClick.RemoveAllListeners();
                 var invoke = action.Invoke;
-                button.onClick.AddListener(() => { gameObject.SetActive(false); invoke?.Invoke(); });
+                button.onClick.AddListener(() => { AutoPanelAnimator.ClosePopup(gameObject); invoke?.Invoke(); });
             }
-            gameObject.SetActive(true); transform.SetAsLastSibling();
+            AutoPanelAnimator.OpenPopup(gameObject); transform.SetAsLastSibling();
             Box.anchorMin = Box.anchorMax = Box.pivot = new Vector2(.5f, .5f);
             var host = (RectTransform)transform;
             float width = Mathf.Min(640, host.rect.width - 40);

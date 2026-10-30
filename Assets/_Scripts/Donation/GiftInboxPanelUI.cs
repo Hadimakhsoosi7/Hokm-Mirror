@@ -30,7 +30,7 @@ public class GiftInboxPanelUI : MonoBehaviour
 
     public void OpenPanel()
     {
-        panel.SetActive(true); // انیمیشن باز شدن به صورت خودکار توسط OnEnable در AutoPanelAnimator اجرا می‌شود
+        AutoPanelAnimator.OpenPopup(panel); // انیمیشن باز شدن به صورت خودکار توسط OnEnable در AutoPanelAnimator اجرا می‌شود
         RefreshList();
     }
 
@@ -108,7 +108,7 @@ public class GiftInboxPanelUI : MonoBehaviour
         }
         else
         {
-            panel.SetActive(false); // در صورتی که کامپوننت انیماتور وجود نداشت
+            AutoPanelAnimator.ClosePopup(panel); // در صورتی که کامپوننت انیماتور وجود نداشت
         }
     }
 }

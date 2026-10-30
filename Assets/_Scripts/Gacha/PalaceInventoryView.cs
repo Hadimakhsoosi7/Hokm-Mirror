@@ -55,7 +55,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         costLabel = buttonObject.transform.Find("Text - RTLTMP (1)").GetComponent<TMP_Text>();
         upgrade.onClick = new Button.ButtonClickedEvent(); upgrade.onClick.AddListener(Upgrade);
         close = Find("CloseBTN").GetComponent<Button>();
-        close.onClick = new Button.ButtonClickedEvent(); close.onClick.AddListener(() => { if (!busy) { panel.SetActive(false); quoteGeneration++; } });
+        close.onClick = new Button.ButtonClickedEvent(); close.onClick.AddListener(() => { if (!busy) { AutoPanelAnimator.ClosePopup(panel); quoteGeneration++; } });
         // Existing RTL text components keep their shaping; static localization bindings must not overwrite data.
         foreach (var label in new[] { nameLabel, rarityLabel, currentLevel, nextLevel, cardsLabel, costLabel, upgradeLabel })
             foreach (var component in label.GetComponents<MonoBehaviour>())
@@ -124,7 +124,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     private void Show(int id)
     {
         if (!panel || busy || !((bool?)Item(id)?["Owned"] ?? false)) return;
-        selected = id; panel.SetActive(true); panel.transform.SetAsLastSibling(); RefreshQuote();
+        selected = id; AutoPanelAnimator.OpenPopup(panel); panel.transform.SetAsLastSibling(); RefreshQuote();
     }
     private void RefreshQuote()
     {
@@ -183,7 +183,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
                     {
                         if (!this) return;
                         busy = false;
-                        panel.SetActive(true); panel.transform.SetAsLastSibling(); RefreshQuote();
+                        AutoPanelAnimator.OpenPopup(panel); panel.transform.SetAsLastSibling(); RefreshQuote();
                     }, Error);
                 }, () => { if (panel) panel.SetActive(false); });
             }

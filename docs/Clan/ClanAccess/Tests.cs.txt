@@ -1,0 +1,62 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
+namespace TetraEngine.Data {
+ public class FlexData {
+  JObject root; List<string> path;
+  public FlexData(){root=new JObject();path=new List<string>();}
+  FlexData(JObject r,List<string> p){root=r;path=p;}
+  public FlexData this[string key]{get{var p=new List<string>(path);p.Add(key);return new FlexData(root,p);}}
+  JToken Read(){JToken v=root;foreach(var k in path){if(!(v is JObject))return null;v=v[k];}return v;}
+  void Write(JToken v){JObject o=root;for(int i=0;i<path.Count-1;i++){if(!(o[path[i]] is JObject))o[path[i]]=new JObject();o=(JObject)o[path[i]];}o[path[path.Count-1]]=v;}
+  public int asInt{get{return asIntDef(0);}set{Write(value);}}
+  public string asString{get{return asStringDef("");}set{Write(value);}}
+  public int asIntDef(int d){return Read()==null?d:(int)Read();}
+  public float asFloatDef(float d){return Read()==null?d:(float)Read();}
+  public string asStringDef(string d){return Read()==null?d:(string)Read();}
+  public static FlexData Parse(JObject v){var f=new FlexData();f.root=(JObject)v.DeepClone();return f;}
+ }
+}
+namespace TetraEngine.Runtime {
+ [AttributeUsage(AttributeTargets.Method)]public class RPC:Attribute{}
+ public class RPCResponse {public JObject Result;public ManualResetEventSlim Done=new ManualResetEventSlim();public void Echo(object v){Result=(JObject)v;Done.Set();}}
+ public class Property {public object Value; public int AsIntDef(int d){return Value==null?d:Convert.ToInt32(Value);}public bool AsBoolDef(bool d){return Value==null?d:Convert.ToBoolean(Value);}public string AsStringDef(string d){return Value==null?d:Convert.ToString(Value);}}
+ public class Entity {public Dictionary<string,Property> Props=new Dictionary<string,Property>();public Property this[string n]{get{if(!Props.ContainsKey(n))Props[n]=new Property();return Props[n];}}}
+ public class Clan {public string Id;}
+ public class User {public string Id=Guid.NewGuid().ToString();public string LoginToken;public TetraEngine.PUser cUser;public Clan Clan;public Entity Config=new Entity();public float Resource;public TetraEngine.Data.FlexData ProfileFlexData=new TetraEngine.Data.FlexData(),ClientFlexData=new TetraEngine.Data.FlexData(),ServerFlexData=new TetraEngine.Data.FlexData();public Entity GetEntity(string n,string g){return Config;}public float GetResource(string n,float d=0){return Resource;}public void SetResource(string n,float v=0,string desc=""){Resource=v;}}
+}
+namespace TetraEngine {
+ public class User {public Runtime.User Owner;}
+ public class PUser {public string AccountId;public static Dictionary<string,User> Users=new Dictionary<string,User>();public static Task<User> GetUser_LoginToken(string id){return Task.FromResult(Users[id]);}}
+}
+namespace TetraEngine.Manager {
+ public class DBManager {public enum ClanType {Public,Private,Closed}}
+ public class ClanManager {public static ClanManager Instance=new ClanManager();public Func<TetraEngine.User,Task<CreateClanResult>> Handler;public int Calls;public class CreateClanResult {public int status;}
+ public Task<CreateClanResult> CreateNewClan(TetraEngine.User u,string n,DBManager.ClanType t,TetraEngine.Data.FlexData a,TetraEngine.Data.FlexData p,double min){Calls++;return Handler(u);}}
+}
+public class PolicyTests {
+ static int count;static void Check(bool value,string name){count++;if(!value)throw new Exception(name);}
+ static TetraEngine.Runtime.User User(){var u=new TetraEngine.Runtime.User();u.LoginToken=u.Id;u.cUser=new TetraEngine.PUser{AccountId=u.Id};TetraEngine.PUser.Users[u.Id]=new TetraEngine.User{Owner=u};u.ProfileFlexData["Progress"]["XP"].asInt=100;u.ProfileFlexData["Progress"]["Trophy"].asInt=360;u.ClientFlexData["Resource"]["Coin"].asInt=3000;return u;}
+ static TetraEngine.Data.FlexData Request(string id,int cost=2000){return TetraEngine.Data.FlexData.Parse(new JObject{{"RequestId",id},{"Name","Alliance"},{"Description",""},{"Visibility",1},{"MinimumScore",0},{"EmblemIndex",0},{"QuotedCost",cost}});}
+ static JObject Create(EntityCode c,TetraEngine.Runtime.User u,string id,int cost=2000){var r=new TetraEngine.Runtime.RPCResponse();c.Create(r,u,Request(id,cost));Check(r.Done.Wait(2000),"response timeout");return r.Result;}
+ static bool Code(JObject j,string code){return (string)j["Code"]==code;}
+ public static void Main(){var c=new EntityCode();var m=TetraEngine.Manager.ClanManager.Instance;
+ m.Handler=actor=>{Check(actor.Owner.ClientFlexData["Resource"]["Coin"].asInt==1000,"debit before create");actor.Owner.Clan=new TetraEngine.Runtime.Clan{Id="created"};return Task.FromResult(new TetraEngine.Manager.ClanManager.CreateClanResult{status=0});};
+ var u=User();var result=Create(c,u,"0000000000000001");Check((string)result["Status"]=="Success","create success");Check(u.ClientFlexData["Resource"]["Coin"].asInt==1000,"cost deducted");int calls=m.Calls;Create(c,u,"0000000000000001");Check(m.Calls==calls&&u.ClientFlexData["Resource"]["Coin"].asInt==1000,"idempotent success");Check(Code(Create(c,u,"0000000000000002"),"AlreadyInAlliance"),"existing membership");
+ u=User();u.ClientFlexData["Resource"]["Coin"].asInt=1999;Check(Code(Create(c,u,"0000000000000003"),"InsufficientCoin")&&u.ClientFlexData["Resource"]["Coin"].asInt==1999,"insufficient unchanged");
+ u=User();u.Config["Enabled"].Value=false;Check(Code(Create(c,u,"0000000000000004"),"AllianceDisabled"),"closed create");var r=new TetraEngine.Runtime.RPCResponse();c.Prepare(r,u);Check(Code(r.Result,"AllianceDisabled"),"closed prepare");
+ u=User();u.ProfileFlexData["Progress"]["XP"].asInt=99;Check(Code(Create(c,u,"0000000000000005"),"LevelRequired"),"xp below level2");r=new TetraEngine.Runtime.RPCResponse();c.GetStatus(r,u);Check(!(bool)r.Result["Allowed"]&&(int)r.Result["MinLevel"]==2,"status gate");u.ProfileFlexData["Progress"]["XP"].asInt=100;r=new TetraEngine.Runtime.RPCResponse();c.GetStatus(r,u);Check((bool)r.Result["Allowed"],"level2 boundary");
+ u=User();Check(Code(Create(c,u,"0000000000000006",1999),"PriceChanged")&&u.ClientFlexData["Resource"]["Coin"].asInt==3000,"price mismatch no debit");
+ m.Handler=x=>Task.FromResult(new TetraEngine.Manager.ClanManager.CreateClanResult{status=2});u=User();Check(Code(Create(c,u,"0000000000000007"),"CreateFailed")&&u.ClientFlexData["Resource"]["Coin"].asInt==3000,"failure refund");Create(c,u,"0000000000000007");Check(u.ClientFlexData["Resource"]["Coin"].asInt==3000,"refund not repeated");
+ var pending=new TaskCompletionSource<TetraEngine.Manager.ClanManager.CreateClanResult>();m.Handler=x=>pending.Task;u=User();r=new TetraEngine.Runtime.RPCResponse();c.Create(r,u,Request("0000000000000008"));calls=m.Calls;Check(Code(Create(c,u,"0000000000000009"),"CreatePending")&&m.Calls==calls&&u.ClientFlexData["Resource"]["Coin"].asInt==1000,"concurrent create blocked");pending.SetResult(new TetraEngine.Manager.ClanManager.CreateClanResult{status=2});Check(r.Done.Wait(2000)&&u.ClientFlexData["Resource"]["Coin"].asInt==3000,"pending failure refund");
+ m.Handler=x=>{throw new Exception("uncertain");};u=User();Check(Code(Create(c,u,"0000000000000010"),"CreatePending")&&u.ClientFlexData["Resource"]["Coin"].asInt==1000,"ambiguous result preserved");Check(Code(Create(c,u,"0000000000000011"),"CreatePending"),"ambiguous no second debit");
+ m.Handler=x=>Task.FromResult(new TetraEngine.Manager.ClanManager.CreateClanResult{status=0});
+ u=User();u.ClientFlexData["Resource"]["Coin"].asInt=2000;Check((string)Create(c,u,"0000000000000012")["Status"]=="Success"&&u.ClientFlexData["Resource"]["Coin"].asInt==0,"exact funds");
+ u=User();u.Config["CreateCostCoin"].Value=2500;Check((string)Create(c,u,"0000000000000013",2500)["Status"]=="Success"&&u.ClientFlexData["Resource"]["Coin"].asInt==500,"configurable server fee");
+ r=new TetraEngine.Runtime.RPCResponse();var changed=Request("0000000000000013",2500);changed["Name"].asString="Changed";c.Create(r,u,changed);Check(r.Done.Wait(2000)&&Code(r.Result,"RequestConflict")&&u.ClientFlexData["Resource"]["Coin"].asInt==500,"request ID payload binding");
+ u=User();u.Config["MinLevel"].Value=3;r=new TetraEngine.Runtime.RPCResponse();c.GetStatus(r,u);Check(!(bool)r.Result["Allowed"]&&(int)r.Result["MinLevel"]==3,"configurable level");
+ u.Config["ClosedMessage"].Value="Closed for updates";u.Config["Enabled"].Value=false;r=new TetraEngine.Runtime.RPCResponse();c.GetStatus(r,u);Check(!(bool)r.Result["Allowed"]&&(string)r.Result["ClosedMessage"]=="Closed for updates","configurable maintenance message");
+ Console.WriteLine("PASS "+count+" ClanAccess policy/create checks");}
+}

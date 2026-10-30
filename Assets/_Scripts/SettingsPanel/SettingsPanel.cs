@@ -50,10 +50,10 @@ public class SettingsPopup : MonoBehaviour
 
         LoadAudioSettings();
 
-        openButton.onClick.AddListener(() => panel.SetActive(true));
+        openButton.onClick.AddListener(() => AutoPanelAnimator.OpenPopup(panel));
         closeButton.onClick.AddListener(() => ClosePanelWithAnimation(panel));
 
-        openSupportButton.onClick.AddListener(() => supportPanel.SetActive(true));
+        openSupportButton.onClick.AddListener(() => AutoPanelAnimator.OpenPopup(supportPanel));
         closeSupportButton.onClick.AddListener(() => ClosePanelWithAnimation(supportPanel));
 
         if (musicButton != null) musicButton.onClick.AddListener(ToggleMusic);
@@ -158,7 +158,7 @@ public class SettingsPopup : MonoBehaviour
         }
         else
         {
-            targetPanel.SetActive(false);
+            AutoPanelAnimator.ClosePopup(targetPanel);
         }
     }
 }

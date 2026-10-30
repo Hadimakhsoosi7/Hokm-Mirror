@@ -32,20 +32,20 @@ public sealed class ChatPhoneRegistrationPopup : MonoBehaviour
         ChatPhoneAccess.Changed -= OnAccessChanged;
         if (registerPhoneButton != null) registerPhoneButton.onClick.RemoveListener(RegisterPhone);
         if (exitButton != null) exitButton.onClick.RemoveListener(Close);
-        Close();
+        if (popupRoot != null && popupRoot != gameObject) popupRoot.SetActive(false);
     }
 
     public void Show()
     {
         if (!ChatPhoneAccess.RequiresPhoneRegistration || popupRoot == null || popupRoot == gameObject) return;
         if (popupRoot.activeSelf) return;
-        popupRoot.SetActive(true);
+        AutoPanelAnimator.OpenPopup(popupRoot);
         popupRoot.transform.SetAsLastSibling();
     }
 
     public void Close()
     {
-        if (popupRoot != null && popupRoot != gameObject) popupRoot.SetActive(false);
+        if (popupRoot != null && popupRoot != gameObject) AutoPanelAnimator.ClosePopup(popupRoot);
     }
 
     public void RegisterPhone()

@@ -159,7 +159,7 @@ public class EditProfilePanelUI : MonoBehaviour
             }
             else
             {
-                editProfilePanel.SetActive(false);
+                AutoPanelAnimator.ClosePopup(editProfilePanel);
             }
         }
     }
@@ -167,7 +167,7 @@ public class EditProfilePanelUI : MonoBehaviour
     public void OpenAvatarSelection()
     {
         if (avatarSelectionPanel != null)
-            avatarSelectionPanel.SetActive(true);
+            AutoPanelAnimator.OpenPopup(avatarSelectionPanel);
     }
 
     // --- متدهای مربوط به تغییر نام کاربری ---
@@ -241,7 +241,7 @@ public class EditProfilePanelUI : MonoBehaviour
             // اگر کاربر پریمیوم نبود، پنل خرید اشتراک باز شده و پروسه متوقف می‌شود
             if (buyPremiumPanel != null)
             {
-                buyPremiumPanel.SetActive(true);
+                AutoPanelAnimator.OpenPopup(buyPremiumPanel);
             }
             else
             {
