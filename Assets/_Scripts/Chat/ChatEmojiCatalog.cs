@@ -45,43 +45,31 @@ public static class ChatEmojiCatalog
         if (preparedInputs.Contains(original)) return;
         if (!inputFonts.TryGetValue(original, out var copy) || copy == null)
         {
-            copy = UnityEngine.Object.Instantiate(original);
+            // A static snapshot omits contextual Persian glyphs that were not
+            // already baked, sending individual letters to a different font.
+            // Create an independent dynamic atlas from the same source font;
+            // never reuse the original dynamic font's packing state/textures.
+            if (original.sourceFontFile == null)
+            {
+                Debug.LogWarning("Chat input font has no source font; keeping the authored font.", input);
+                return;
+            }
+            copy = TMP_FontAsset.CreateFontAsset(original.sourceFontFile,
+                Mathf.Max(1, Mathf.RoundToInt(original.faceInfo.pointSize)), original.atlasPadding,
+                original.atlasRenderMode, original.atlasWidth, original.atlasHeight,
+                AtlasPopulationMode.Dynamic, true);
+            if (copy == null) return;
             copy.name = original.name + " (Chat Input)";
             copy.hideFlags = HideFlags.DontSave;
-            // A dynamic clone shares atlas textures but has its own packing
-            // state: adding a character would overwrite glyphs used game-wide.
-            copy.atlasPopulationMode = AtlasPopulationMode.Static;
             copy.hashCode = 0;
             copy.materialHashCode = 0;
-            var textures = new Texture2D[original.atlasTextures.Length];
-            for (int i = 0; i < textures.Length; i++)
-                if (original.atlasTextures[i] != null)
-                {
-                    textures[i] = UnityEngine.Object.Instantiate(original.atlasTextures[i]);
-                    textures[i].name = original.atlasTextures[i].name + " (Chat Input)";
-                    textures[i].hideFlags = HideFlags.DontSave;
-                }
-            // TMP destroys a font's atlases in OnDestroy. A cloned font must
-            // therefore own its textures, even when configured as read-only.
-            copy.atlasTextures = textures;
-            var glyphs = new Dictionary<uint, UnityEngine.TextCore.Glyph>();
-            var glyphTable = new List<UnityEngine.TextCore.Glyph>();
-            foreach (var glyph in original.glyphTable)
-            {
-                var cloned = new UnityEngine.TextCore.Glyph(glyph.index, glyph.metrics, glyph.glyphRect, glyph.scale, glyph.atlasIndex);
-                glyphs[cloned.index] = cloned; glyphTable.Add(cloned);
-            }
-            copy.glyphTable.Clear();
-            copy.glyphTable.AddRange(glyphTable);
-            var characters = new List<TMP_Character>();
-            foreach (var character in original.characterTable)
-                if (glyphs.TryGetValue(character.glyphIndex, out var glyph))
-                    characters.Add(new TMP_Character(character.unicode, copy, glyph) { scale = character.scale });
-            copy.characterTable.Clear();
-            copy.characterTable.AddRange(characters);
-            JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(original.fontFeatureTable), copy.fontFeatureTable);
-            copy.material = new Material(original.material) { name = original.material.name + " (Chat Input)", hideFlags = HideFlags.DontSave };
-            copy.material.mainTexture = textures[0];
+            var atlas = copy.atlasTexture;
+            var generatedMaterial = copy.material;
+            copy.material = new Material(original.material) {
+                name = original.material.name + " (Chat Input)", hideFlags = HideFlags.DontSave
+            };
+            copy.material.mainTexture = atlas;
+            if (generatedMaterial != null) UnityEngine.Object.Destroy(generatedMaterial);
             var fallbacks = new List<TMP_FontAsset>();
             if (original.fallbackFontAssetTable != null)
                 foreach (var font in original.fallbackFontAssetTable)

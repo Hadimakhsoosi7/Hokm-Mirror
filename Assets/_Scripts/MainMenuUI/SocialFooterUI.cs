@@ -21,7 +21,11 @@ public sealed class SocialFooterUI : MonoBehaviour
     private readonly System.Collections.Generic.Dictionary<UMI.MobileInputField, bool> nativeVisibility =
         new System.Collections.Generic.Dictionary<UMI.MobileInputField, bool>();
     public GameObject GlobalPage => globalPage;
-    public void BindGlobalInput(UMI.MobileInputField input) => globalMessageInput = input;
+    public void BindGlobalInput(UMI.MobileInputField input)
+    {
+        globalMessageInput = input;
+        if (input != null) input.IsManualHideControl = true;
+    }
     public void ReplaceGlobalPage(GameObject replacement)
     {
         // Keep the existing voice entry when replacing an older, loaded scene page.

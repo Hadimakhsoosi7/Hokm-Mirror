@@ -61,9 +61,9 @@ namespace Hokm.UI
                 }
             }
 
-            if (!friendsPanel.activeSelf)
+            if (isInviteMode || !friendsPanel.activeSelf)
             {
-                friendsPanel.SetActive(true);
+                AutoPanelAnimator.OpenPopup(friendsPanel);
             }
             else
             {

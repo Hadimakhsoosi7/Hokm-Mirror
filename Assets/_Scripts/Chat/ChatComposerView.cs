@@ -103,6 +103,25 @@ public sealed class ChatComposerView : MonoBehaviour
         {
             Input.IsManualHideControl = true;
             Input.TouchFocusScope = (RectTransform)transform;
+            var editor = Input.GetComponent<TMPro.TMP_InputField>();
+            if (editor != null)
+            {
+                editor.richText = false;
+                editor.isRichTextEditingAllowed = false;
+                if (editor.textComponent != null)
+                {
+                    var text = editor.textComponent;
+                    text.richText = false;
+                    text.parseCtrlCharacters = false;
+                    if (text is RTLTMPro.RTLTextMeshPro rtl)
+                    {
+                        rtl.ForceFix = false;
+                        rtl.FixTags = false;
+                        rtl.PreserveNumbers = true;
+                        rtl.UpdateText();
+                    }
+                }
+            }
         }
 
         if (Input != null && EmojiButton != null)
