@@ -272,7 +272,7 @@ public class GoldenPathUI : MonoBehaviour
     {
         if (buyPassPopupPanel != null)
         {
-            buyPassPopupPanel.SetActive(true);
+            AutoPanelAnimator.OpenPopup(buyPassPopupPanel);
 
             buyPassPopupPanel.transform.localScale = Vector3.one * 0.8f;
             LeanTween.scale(buyPassPopupPanel, Vector3.one, 0.3f).setEaseOutBack();
@@ -285,7 +285,7 @@ public class GoldenPathUI : MonoBehaviour
         {
             LeanTween.scale(buyPassPopupPanel, Vector3.zero, 0.2f).setEaseInBack().setOnComplete(() =>
             {
-                buyPassPopupPanel.SetActive(false);
+                AutoPanelAnimator.ClosePopup(buyPassPopupPanel);
             });
         }
     }

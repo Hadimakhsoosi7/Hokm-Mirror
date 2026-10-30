@@ -129,7 +129,7 @@ public class ProfilePanelUI : MonoBehaviour
         if (string.IsNullOrEmpty(accountId)) return;
 
         profilePanel.transform.SetAsLastSibling();
-        profilePanel.SetActive(true);
+        AutoPanelAnimator.OpenPopup(profilePanel);
 
         // 🟢 قبل از لود، مطمئن می‌شویم منوی گزینه‌ها بسته است
         if (optionsMenu != null) optionsMenu.SetActive(false);
@@ -212,7 +212,7 @@ public class ProfilePanelUI : MonoBehaviour
 
         RefreshButtons(FriendState.NotRelate, true);
         profilePanel.transform.SetAsLastSibling();
-        profilePanel.SetActive(true);
+        AutoPanelAnimator.OpenPopup(profilePanel);
     }
 
     private void OnClick_Telegram()
@@ -333,7 +333,7 @@ public class ProfilePanelUI : MonoBehaviour
 
         if (editProfilePanel != null)
         {
-            editProfilePanel.SetActive(true);
+            AutoPanelAnimator.OpenPopup(editProfilePanel);
 
             // اگر نیاز داری پنل اصلی پروفایل همزمان بسته بشه، خط زیر رو از کامنت خارج کن:
             Close(); 
@@ -402,6 +402,14 @@ public class ProfilePanelUI : MonoBehaviour
         OpenProfileFromNetwork(TetraServer.AccountId);
     }
 
+    public void CloseImmediately()
+    {
+        if (optionsMenu != null) optionsMenu.SetActive(false);
+        if (profilePanel == null) return;
+        LeanTween.cancel(profilePanel);
+        profilePanel.SetActive(false);
+    }
+
     public void Close()
     {
         if (profilePanel != null)
@@ -413,7 +421,7 @@ public class ProfilePanelUI : MonoBehaviour
             }
             else
             {
-                profilePanel.SetActive(false);
+                AutoPanelAnimator.ClosePopup(profilePanel);
             }
         }
     }

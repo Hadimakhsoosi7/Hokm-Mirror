@@ -28,7 +28,7 @@ namespace Hokm.Clans
             var navigation = At("Navigation", design, 360, 110, 360, 96);
             var tabs = navigation.gameObject.AddComponent<HorizontalLayoutGroup>(); tabs.spacing = 12;
             tabs.childControlHeight = tabs.childControlWidth = true; tabs.childForceExpandWidth = false;
-            view.CreateButton = RowButton(navigation, "ایجاد کلن", view.Font, null);
+            view.CreateButton = RowButton(navigation, "ایجاد اتحاد", view.Font, null);
             view.ChatTab = RowButton(navigation, "گفت‌وگو", view.Font, null);
             view.ExploreTab = RowButton(navigation, "جستجو", view.Font, null);
             foreach (var tab in new[] { view.CreateButton, view.ChatTab })
@@ -40,7 +40,7 @@ namespace Hokm.Clans
             var badge = At("EmblemPlaceholder", banner, 20, 16, 110, 110);
             badge.gameObject.AddComponent<Image>().color = Surface;
             view.BannerEmblem = TextAt(badge, "نماد ۱", view.Font, 28, 8, 30, 94, 50);
-            view.Title = TextAt(banner, "کلن", view.Font, 42, 150, 12, 650, 65);
+            view.Title = TextAt(banner, "اتحاد", view.Font, 42, 150, 12, 650, 65);
             view.Connection = TextAt(banner, "", view.Font, 27, 150, 80, 600, 45);
             view.BannerScore = TextAt(banner, "", view.Font, 35, 800, 40, 220, 60);
             view.ClanBanner = banner.gameObject;
@@ -53,7 +53,7 @@ namespace Hokm.Clans
             view.MembersPanel = Modal("ClanInformation", design, 52, 136, 80, out var info);
             view.DetailsPanel = view.MembersPanel;
             view.CloseDetails = ButtonAt(info, "×", view.Font, 814, 8, 96, 96);
-            TextAt(info, "کلن", view.Font, 42, 280, 14, 360, 70);
+            TextAt(info, "اتحاد", view.Font, 42, 280, 14, 360, 70);
             view.MoreButton = ButtonAt(info, "...", view.Font, 10, 8, 80, 90);
             var infoTabs = At("InfoTabs", info, 252, 156, 470, 96);
             var infoTabsLayout = infoTabs.gameObject.AddComponent<HorizontalLayoutGroup>(); infoTabsLayout.spacing = 12;
@@ -74,14 +74,14 @@ namespace Hokm.Clans
             var infoActions = Row(infoBody, "MembershipActions");
             view.JoinButton = RowButton(infoActions, "پیوستن", view.Font, null);
             view.SettingsTab = RowButton(infoActions, "تنظیمات", view.Font, null);
-            view.LeaveButton = RowButton(infoActions, "خروج از کلن", view.Font, null);
+            view.LeaveButton = RowButton(infoActions, "خروج از اتحاد", view.Font, null);
             infoActions.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
             infoActions.GetComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleRight;
             view.SettingsTab.GetComponent<LayoutElement>().flexibleWidth = 0; view.SettingsTab.GetComponent<LayoutElement>().preferredWidth = 120;
             view.LeaveButton.GetComponent<LayoutElement>().flexibleWidth = 0; view.LeaveButton.GetComponent<LayoutElement>().preferredWidth = 260;
             view.JoinButton.GetComponent<LayoutElement>().flexibleWidth = 0; view.JoinButton.GetComponent<LayoutElement>().preferredWidth = 250;
             view.DetailText = Label(infoBody, "", view.Font, 30, 0);
-            view.ShareClanButton = RowButton(infoBody, "دعوت دوستان به کلن", view.Font, null);
+            view.ShareClanButton = RowButton(infoBody, "دعوت دوستان به اتحاد", view.Font, null);
             var stats = Rect("ClanStatistics", infoBody); stats.gameObject.AddComponent<Image>().color = Surface;
             stats.gameObject.AddComponent<LayoutElement>().minHeight = 348;
             view.StatsText = TextAt(stats, "عملکرد", view.Font, 36, 270, 12, 360, 60);
@@ -91,25 +91,25 @@ namespace Hokm.Clans
             view.StatMinimum = TextAt(stats, "", view.Font, 30, 32, 218, 400, 90);
             Label(infoBody, "آنلاین‌ها", view.Font, 34, 0);
             view.OnlineRows = ListRoot(infoBody, "OnlineMembers");
-            Label(infoBody, "اعضای کلن", view.Font, 34, 0);
+            Label(infoBody, "اعضای اتحاد", view.Font, 34, 0);
             view.MemberRows = ListRoot(infoBody, "Members");
             view.RefreshMembers = RowButton(infoBody, "تازه‌سازی", view.Font, null);
             var blackScroll = Scroll(info, "BlacklistScroll", Vector2.zero, Vector2.one, out var blackBody);
             ((RectTransform)blackScroll.transform).offsetMin = new Vector2(24, 24);
             ((RectTransform)blackScroll.transform).offsetMax = new Vector2(-24, -258);
             view.BlacklistBody = blackScroll.gameObject;
-            Label(blackBody, "افراد غیرمجاز برای ورود به کلن", view.Font, 36, 0);
+            Label(blackBody, "افراد غیرمجاز برای ورود به اتحاد", view.Font, 36, 0);
             view.BlacklistRows = ListRoot(blackBody, "BlockedMembers");
 
             var discovery = (RectTransform)view.ExplorePanel.transform;
             var search = At("Search", discovery, 32, 18, 1016, 116);
             var searchLayout = search.gameObject.AddComponent<HorizontalLayoutGroup>(); searchLayout.spacing = 24;
             searchLayout.childControlWidth = searchLayout.childControlHeight = true; searchLayout.childForceExpandWidth = false;
-            view.SearchInput = Input(search, "نام یا شناسهٔ کلن", view.Font, 64);
+            view.SearchInput = Input(search, "نام یا شناسهٔ اتحاد", view.Font, 64);
             view.SearchInput.GetComponent<LayoutElement>().flexibleWidth = 4;
             view.SearchButton = RowButton(search, "جستجو", view.Font, null);
             view.SearchButton.GetComponent<LayoutElement>().preferredWidth = 200; view.SearchButton.GetComponent<LayoutElement>().flexibleWidth = 0;
-            TextAt(discovery, "کلن‌های پیشنهادی برای شما", view.Font, 36, 60, 190, 960, 65);
+            TextAt(discovery, "اتحاد‌های پیشنهادی برای شما", view.Font, 36, 60, 190, 960, 65);
             var resultScroll = Scroll(discovery, "SearchResults", Vector2.zero, Vector2.one, out view.SearchRows);
             ((RectTransform)resultScroll.transform).offsetMin = new Vector2(24, 24);
             ((RectTransform)resultScroll.transform).offsetMax = new Vector2(-24, -390);
@@ -132,7 +132,7 @@ namespace Hokm.Clans
 
             view.CreatePanel = FullPage("CreateClan", design, 222, 190);
             view.FormPanel = Modal("ClanSettings", design, 52, 132, 150, out var settings);
-            view.FormTitle = TextAt(settings, "تنظیمات کلن", view.Font, 42, 170, 14, 560, 80);
+            view.FormTitle = TextAt(settings, "تنظیمات اتحاد", view.Font, 42, 170, 14, 560, 80);
             view.FormTitle.alignment = TextAlignmentOptions.Center;
             view.CancelForm = ButtonAt(settings, "×", view.Font, 814, 8, 96, 96);
             var formScroll = Scroll(settings, "FormFields", Vector2.zero, Vector2.one, out var formBody);
@@ -142,17 +142,17 @@ namespace Hokm.Clans
             view.FormFields.SetParent(view.CreatePanel.transform, false); Stretch(view.FormFields);
             view.FormFields.offsetMin = new Vector2(70, 32); view.FormFields.offsetMax = new Vector2(-70, -36);
             formBody.GetComponent<VerticalLayoutGroup>().spacing = 46;
-            view.FormBanner = Label(formBody, "کلن خودت را بساز\nتیمت را کنار هم جمع کن", view.Font, 42, 0);
+            view.FormBanner = Label(formBody, "اتحاد خودت را بساز\nتیمت را کنار هم جمع کن", view.Font, 42, 0);
             view.FormBanner.GetComponent<LayoutElement>().minHeight = 210;
-            var emblemRow = FormRow(formBody, "نماد کلن", view.Font, 150);
+            var emblemRow = FormRow(formBody, "نماد اتحاد", view.Font, 150);
             view.EmblemRow = emblemRow.gameObject;
             view.EmblemLabel = Label(emblemRow, "نماد ۱", view.Font, 36, 0);
             view.EmblemLabel.GetComponent<LayoutElement>().flexibleWidth = 2;
             view.ChooseEmblem = RowButton(emblemRow, "انتخاب", view.Font, null);
-            view.NameInput = FormInput(formBody, "نام کلن", "نام کلن", view.Font, 32, 96);
+            view.NameInput = FormInput(formBody, "نام اتحاد", "نام اتحاد", view.Font, 32, 96);
             view.DescriptionInput = FormInput(formBody, "توضیحات", "توضیحات", view.Font, 300, 348);
             view.DescriptionInput.lineType = TMP_InputField.LineType.MultiLineNewline;
-            var visibility = FormRow(formBody, "نوع کلن", view.Font, 96);
+            var visibility = FormRow(formBody, "نوع اتحاد", view.Font, 96);
             view.VisibilityPrevious = RowButton(visibility, "‹", view.Font, null);
             view.VisibilityInput = Dropdown(visibility, view.Font);
             view.VisibilityInput.GetComponent<LayoutElement>().flexibleWidth = 4;
@@ -165,7 +165,7 @@ namespace Hokm.Clans
             view.MinimumNext = RowButton(score, "+", view.Font, null);
             var save = Row(formBody, "SaveRow"); save.GetComponent<LayoutElement>().minHeight = 240;
             save.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
-            view.SaveButton = RowButton(save, "ایجاد کلن", view.Font, null);
+            view.SaveButton = RowButton(save, "ایجاد اتحاد", view.Font, null);
             view.SaveButton.GetComponent<LayoutElement>().preferredWidth = 350; view.SaveButton.GetComponent<LayoutElement>().minHeight = 156;
             view.SaveButton.GetComponent<LayoutElement>().flexibleWidth = 0;
 
@@ -175,7 +175,7 @@ namespace Hokm.Clans
             dialog.anchorMin = dialog.anchorMax = new Vector2(.5f, .5f);
             dialog.sizeDelta = new Vector2(824, 548);
             dialog.gameObject.AddComponent<Image>().color = Surface;
-            TextAt(dialog, "کلن", view.Font, 40, 180, 8, 464, 90).alignment = TextAlignmentOptions.Center;
+            TextAt(dialog, "اتحاد", view.Font, 40, 180, 8, 464, 90).alignment = TextAlignmentOptions.Center;
             view.CloseConfirmation = ButtonAt(dialog, "×", view.Font, 688, 8, 96, 90);
             view.ConfirmationPanel = confirmation.gameObject;
             view.ConfirmationText = TextAt(dialog, "", view.Font, 43, 48, 150, 728, 200);
@@ -407,7 +407,7 @@ namespace Hokm.Clans
             var item = Rect("Item", content); Stretch(item);
             var image = item.gameObject.AddComponent<Image>(); image.color = Accent;
             var toggle = item.gameObject.AddComponent<Toggle>(); toggle.targetGraphic = image;
-            var itemLabel = Label(item, "نوع کلن", font, 28, 0); Stretch((RectTransform)itemLabel.transform);
+            var itemLabel = Label(item, "نوع اتحاد", font, 28, 0); Stretch((RectTransform)itemLabel.transform);
             var scroll = template.gameObject.AddComponent<ScrollRect>(); scroll.horizontal = false; scroll.viewport = viewport; scroll.content = content;
             var dropdown = root.gameObject.AddComponent<TMP_Dropdown>();
             dropdown.targetGraphic = root.GetComponent<Image>(); dropdown.captionText = caption; dropdown.template = template; dropdown.itemText = itemLabel;

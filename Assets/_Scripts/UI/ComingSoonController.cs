@@ -65,7 +65,7 @@ public class ComingSoonController : MonoBehaviour
             );
         }
 
-        comingSoonPanel.SetActive(true);
+        AutoPanelAnimator.OpenPopup(comingSoonPanel);
     }
 
     /// <summary>
@@ -79,7 +79,7 @@ public class ComingSoonController : MonoBehaviour
 
             UpdateUI("به‌زودی ...", "این بخش به زودی اضافه خواهد شد!");
 
-            comingSoonPanel.SetActive(true);
+            AutoPanelAnimator.OpenPopup(comingSoonPanel);
         }
     }
 
@@ -114,7 +114,7 @@ public class ComingSoonController : MonoBehaviour
                 $"برای اهدای سکه باید به سطح {requiredLevel} برسید."
             );
 
-            comingSoonPanel.SetActive(true);
+            AutoPanelAnimator.OpenPopup(comingSoonPanel);
             return false; // اجازه دسترسی نده
         }
 

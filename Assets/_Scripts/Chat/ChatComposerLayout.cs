@@ -13,6 +13,14 @@ public static class ChatComposerLayout
         float gap = canvasRect.rect.width / 1080f * 20f;
         float target = keyboardHeight > 0 ? canvasRect.rect.yMin + keyboardHeight + gap
             : navigation != null ? Bounds(canvasRect, navigation).max.y + gap : restBottom;
+        if (navigation == null)
+        {
+            var rootCanvas = canvas.rootCanvas;
+            var camera = rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : rootCanvas.worldCamera;
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect,
+                new Vector2(Screen.safeArea.center.x, Screen.safeArea.yMin), camera, out var safeBottom))
+                target = Mathf.Max(target, safeBottom.y + gap);
+        }
         float delta = target - Bounds(canvasRect, composer).min.y;
         if (Mathf.Abs(delta) < .1f) return;
         Vector3 movement = canvasRect.TransformVector(new Vector3(0, delta, 0));

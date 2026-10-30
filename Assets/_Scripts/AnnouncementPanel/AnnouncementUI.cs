@@ -118,12 +118,12 @@ public class AnnouncementUI : MonoBehaviour
 
     private void ShowPanel()
     {
-        newsPanel.SetActive(true);
+        AutoPanelAnimator.OpenPopup(newsPanel);
         Debug.Log("[AnnouncementUI] Showing panel; activeInHierarchy=" + newsPanel.activeInHierarchy);
     }
 
     public void ClosePanel()
     {
-        newsPanel.SetActive(false);
+        AutoPanelAnimator.ClosePopup(newsPanel);
     }
 }

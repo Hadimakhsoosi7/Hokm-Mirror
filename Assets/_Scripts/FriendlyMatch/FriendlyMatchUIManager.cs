@@ -242,7 +242,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
                                 JObject valJson = JObject.Parse(valCallback.Value);
                                 if ((bool)valJson["success"])
                                 {
-                                    if (resumeRoomPanel != null) resumeRoomPanel.SetActive(true);
+                                    if (resumeRoomPanel != null) AutoPanelAnimator.OpenPopup(resumeRoomPanel);
                                     if (resumeRoomCodeText != null) resumeRoomCodeText.text = "کد میز: " + lastActiveRoomCode;
                                 }
                                 else
@@ -270,8 +270,8 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
     public void CloseFriendlyMenu()
     {
-        createJoinPanel.SetActive(false);
-        lobbyPanel.SetActive(false);
+        AutoPanelAnimator.ClosePopup(createJoinPanel);
+        AutoPanelAnimator.ClosePopup(lobbyPanel);
 
         if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
     }
@@ -297,7 +297,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
         if (lockedWarningPanel == null) { Debug.LogWarning(message, this); return; }
         if (lockedTitleText != null) lockedTitleText.text = "بازی دوستانه";
         if (lockedStatusText != null) lockedStatusText.text = message;
-        lockedWarningPanel.SetActive(true);
+        AutoPanelAnimator.OpenPopup(lockedWarningPanel);
         lockedWarningPanel.transform.SetAsLastSibling();
     }
 
@@ -691,8 +691,10 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
     private void ShowPanel(GameObject panelToShow)
     {
-        createJoinPanel.SetActive(false);
-        lobbyPanel.SetActive(false);
-        panelToShow.SetActive(true);
+        if (createJoinPanel != panelToShow) AutoPanelAnimator.ClosePopup(createJoinPanel);
+        if (lobbyPanel != panelToShow) AutoPanelAnimator.ClosePopup(lobbyPanel);
+        var animator = panelToShow.GetComponent<AutoPanelAnimator>();
+        if (animator != null) animator.playSounds = true;
+        AutoPanelAnimator.OpenPopup(panelToShow);
     }
 }

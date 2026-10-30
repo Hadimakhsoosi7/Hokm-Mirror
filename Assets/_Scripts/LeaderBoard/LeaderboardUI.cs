@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -72,7 +72,7 @@ public class LeaderboardUI : MonoBehaviour
 
     public void OpenPanel()
     {
-        if (panel != null) panel.SetActive(true);
+        if (panel != null) AutoPanelAnimator.OpenPopup(panel);
         SwitchTab("monthly", 0);
     }
 
@@ -82,7 +82,7 @@ public class LeaderboardUI : MonoBehaviour
         {
             AutoPanelAnimator animator = panel.GetComponent<AutoPanelAnimator>();
             if (animator != null) animator.ClosePanel();
-            else panel.SetActive(false);
+            else AutoPanelAnimator.ClosePopup(panel);
         }
     }
 

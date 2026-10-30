@@ -28,7 +28,7 @@ public class NewsPanelUI : MonoBehaviour
     {
         if (newsPanel != null)
         {
-            newsPanel.SetActive(true);
+            AutoPanelAnimator.OpenPopup(newsPanel);
         }
     }
 
@@ -44,7 +44,7 @@ public class NewsPanelUI : MonoBehaviour
             }
             else
             {
-                newsPanel.SetActive(false);
+                AutoPanelAnimator.ClosePopup(newsPanel);
             }
         }
     }

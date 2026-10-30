@@ -121,7 +121,78 @@ namespace Hokm.Clans
         private bool scrollAfterOwnSend;
         private float savedScrollPosition;
         public event Action<string> GameInviteRequested;
-        public bool ChatVisible => page == 1 && !detailsOpen && !FormPanel.activeSelf && !ConfirmationPanel.activeSelf && (RequestsPanel == null || !RequestsPanel.activeSelf) && ChatPanel != null && ChatPanel.activeInHierarchy;
+        public bool ChatVisible => allianceAccessAllowed && page == 1 && !detailsOpen && !FormPanel.activeSelf && !ConfirmationPanel.activeSelf && (RequestsPanel == null || !RequestsPanel.activeSelf) && ChatPanel != null && ChatPanel.activeInHierarchy;
+
+        [Header("Server alliance access")]
+        public GameObject AllianceAccessPanel;
+        public TMP_Text AllianceAccessText;
+        private bool allianceAccessAllowed = true;
+        private readonly Dictionary<GameObject, bool> accessHiddenObjects = new Dictionary<GameObject, bool>();
+
+        private void HideAllianceContent()
+        {
+            foreach (Transform child in transform)
+            {
+                if (child == AllianceAccessPanel.transform || AllianceAccessPanel.transform.IsChildOf(child)) continue;
+                HideForAccess(child.gameObject);
+            }
+            if (overlayHost != null) HideForAccess(overlayHost);
+        }
+
+        private void HideForAccess(GameObject target)
+        {
+            if (!accessHiddenObjects.ContainsKey(target)) accessHiddenObjects.Add(target, target.activeSelf);
+            if (target.activeSelf) target.SetActive(false);
+        }
+
+        private void RestoreAllianceContent()
+        {
+            foreach (var item in accessHiddenObjects)
+                if (item.Key != null) item.Key.SetActive(item.Value);
+            accessHiddenObjects.Clear();
+        }
+
+        public void SetAllianceAccess(bool allowed, string message)
+        {
+            if (AllianceAccessPanel == null)
+            {
+                var rect = new GameObject("AllianceAccessPanel", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
+                rect.SetParent(transform, false);
+                rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+                rect.GetComponent<Image>().color = new Color(.12f, .025f, .015f, .98f);
+                AllianceAccessPanel = rect.gameObject;
+                AllianceAccessText = ClanPlaceholderBuilder.Label(rect, "", Font != null ? Font : Title.font, 46, 0);
+                AllianceAccessText.font = Font != null ? Font : Title.font;
+                AllianceAccessText.alignment = TextAlignmentOptions.Center;
+                AllianceAccessText.rectTransform.anchorMin = new Vector2(.1f, .35f);
+                AllianceAccessText.rectTransform.anchorMax = new Vector2(.9f, .65f);
+                AllianceAccessText.rectTransform.offsetMin = AllianceAccessText.rectTransform.offsetMax = Vector2.zero;
+            }
+            if (!allowed && allianceAccessAllowed)
+            {
+                detailsOpen = false;
+                MembersPanel.SetActive(false); FormPanel.SetActive(false);
+                ContextPanel.SetActive(false); ConfirmationPanel.SetActive(false); confirmed = null;
+                if (BlacklistPanel != null) BlacklistPanel.SetActive(false);
+                if (RequestsPanel != null) RequestsPanel.SetActive(false);
+                SendButton.GetComponentInParent<ChatComposerView>(true)?.CloseKeyboard();
+            }
+            allianceAccessAllowed = allowed;
+            if (AllianceAccessText != null) AllianceAccessText.text = message;
+            AllianceAccessPanel.SetActive(!allowed);
+            if (!allowed)
+            {
+                HideAllianceContent();
+                AllianceAccessPanel.transform.SetAsLastSibling();
+            }
+            else
+            {
+                RestoreAllianceContent();
+                Render();
+            }
+            SyncNativeInputs();
+        }
 
         public void AttachOverlayPanels(RectTransform panels)
         {
@@ -168,6 +239,11 @@ namespace Hokm.Clans
         }
         private void LateUpdate()
         {
+            if (AllianceAccessPanel != null && AllianceAccessPanel.activeSelf)
+            {
+                HideAllianceContent();
+                AllianceAccessPanel.transform.SetAsLastSibling();
+            }
             if (service != null && detailsOpen && previewDetails && pendingPreviewId != null && service.Online && !service.Busy)
             {
                 string id = pendingPreviewId;
@@ -226,7 +302,7 @@ namespace Hokm.Clans
                 string clanId = target.Snapshot.Clan.Id, account = target.AccountId;
                 return code => {
                     if (target.AccountId != account || target.Snapshot.Clan?.Id != clanId || !target.CanChat)
-                    { FriendlyMatchUIManager.Instance?.ShowChatActionNotice("میز ساخته شد، اما عضویت کلن تغییر کرده است؛ دعوت ارسال نشد."); return; }
+                    { FriendlyMatchUIManager.Instance?.ShowChatActionNotice("میز ساخته شد، اما عضویت اتحاد تغییر کرده است؛ دعوت ارسال نشد."); return; }
                     scrollAfterOwnSend = true;
                     if (!target.Send("[INVITE]:" + code))
                     {
@@ -294,7 +370,7 @@ namespace Hokm.Clans
                 if (SettingsVisibilityNext != null) SettingsVisibilityNext.onClick.AddListener(() => StepSettingsVisibility(1));
                 if (SettingsMinimumPrevious != null) SettingsMinimumPrevious.onClick.AddListener(() => StepSettingsMinimum(-100));
                 if (SettingsMinimumNext != null) SettingsMinimumNext.onClick.AddListener(() => StepSettingsMinimum(100));
-                if (CloseBlacklist != null) CloseBlacklist.onClick.AddListener(() => { BlacklistPanel.SetActive(false); blacklist = false; });
+                if (CloseBlacklist != null) CloseBlacklist.onClick.AddListener(() => { AutoPanelAnimator.ClosePopup(BlacklistPanel); blacklist = false; });
                 WireMinimum(CreateMinimumToggles, value => createMinimum = value);
                 WireMinimum(SettingsMinimumToggles, value => settingsMinimum = value);
                 for (int i = 0; i < CreateVisibilityToggles.Length; i++)
@@ -316,13 +392,13 @@ namespace Hokm.Clans
             if (InformationTab != null) InformationTab.onClick.AddListener(() => { blacklist = false; RenderDetails(); });
             if (BlacklistTab != null) BlacklistTab.onClick.AddListener(() => {
                 blacklist = true;
-                if (BlacklistPanel != null) { BlacklistPanel.SetActive(true); BlacklistPanel.transform.SetAsLastSibling(); }
+                if (BlacklistPanel != null) { AutoPanelAnimator.OpenPopup(BlacklistPanel); BlacklistPanel.transform.SetAsLastSibling(); }
                 RenderDetails();
             });
             MoreButton.onClick.AddListener(OpenClanMenu);
             if (ShareClanButton != null) ShareClanButton.onClick.AddListener(() => ClanInviteRequested?.Invoke(CurrentDetails?.Clan?.Tag));
-            CloseContext.onClick.AddListener(() => ContextPanel.SetActive(false));
-            CloseConfirmation.onClick.AddListener(() => { confirmed = null; ConfirmationPanel.SetActive(false); });
+            CloseContext.onClick.AddListener(() => AutoPanelAnimator.ClosePopup(ContextPanel));
+            CloseConfirmation.onClick.AddListener(() => { confirmed = null; AutoPanelAnimator.ClosePopup(ConfirmationPanel); });
             if (VisibilityPrevious != null) VisibilityPrevious.onClick.AddListener(() => StepVisibility(-1));
             if (VisibilityNext != null) VisibilityNext.onClick.AddListener(() => StepVisibility(1));
             if (MinimumPrevious != null) MinimumPrevious.onClick.AddListener(() => StepMinimum(-100));
@@ -337,6 +413,32 @@ namespace Hokm.Clans
             SearchInput.onSubmit.AddListener(value => { if (service != null) _ = service.Search(SearchInput.text, 1); });
             CreateButton.onClick.AddListener(() => OpenForm(false));
             JoinButton.onClick.AddListener(JoinPreview);
+            var requestsNotification = GetComponentsInChildren<Transform>(true)
+                .FirstOrDefault(x => x.name == "ClanRequestsnotif");
+            if (requestsNotification != null)
+            {
+                if (RequestsBadge != null && RequestsBadge != requestsNotification.gameObject) RequestsBadge.SetActive(false);
+                RequestsBadge = requestsNotification.gameObject;
+                RequestsCount = RequestsBadge.GetComponentInChildren<TMP_Text>(true);
+                foreach (var graphic in RequestsBadge.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
+                RequestsBadge.SetActive(false);
+            }
+            // The designed notification belongs to a different button than the
+            // scene's RequestsClanBTN. Its inactive ancestors used to hide it.
+            if (RequestsBadge != null && RequestsButton != null &&
+                !RequestsBadge.transform.IsChildOf(RequestsButton.transform))
+            {
+                var template = RequestsBadge;
+                RequestsBadge = Instantiate(template, RequestsButton.transform, false);
+                RequestsBadge.name = "ClanRequestsnotif";
+                var badgeRect = (RectTransform)RequestsBadge.transform;
+                badgeRect.anchorMin = new Vector2(.80f, .65f);
+                badgeRect.anchorMax = new Vector2(1.05f, 1.15f);
+                badgeRect.offsetMin = badgeRect.offsetMax = Vector2.zero;
+                badgeRect.localScale = Vector3.one;
+                RequestsCount = RequestsBadge.GetComponentInChildren<TMP_Text>(true);
+                template.SetActive(false);
+            }
             if (RequestsPanel != null) RequestsPanel.SetActive(false);
             if (RequestRows != null && RequestRows.TryGetComponent<VerticalLayoutGroup>(out var requestLayout))
             {
@@ -345,10 +447,17 @@ namespace Hokm.Clans
                 requestLayout.childForceExpandHeight = false;
                 requestLayout.childScaleWidth = false;
             }
-            if (CloseRequests != null) CloseRequests.onClick.AddListener(() => RequestsPanel.SetActive(false));
+            if (PendingMembershipText != null) PendingMembershipText.gameObject.SetActive(false);
+            if (CancelMembershipRequest != null)
+            {
+                CancelMembershipRequest.gameObject.SetActive(false);
+                CancelMembershipRequest.onClick.RemoveListener(ConfirmCancelMembershipRequest);
+                CancelMembershipRequest.onClick.AddListener(ConfirmCancelMembershipRequest);
+            }
+            if (CloseRequests != null) CloseRequests.onClick.AddListener(() => AutoPanelAnimator.ClosePopup(RequestsPanel));
             if (RequestsButton != null) RequestsButton.onClick.AddListener(() => {
                 if (previewDetails || !service.Snapshot.Exists || !ClanPermissions.CanManage(service.Role)) return;
-                RequestsPanel.SetActive(true); RequestsPanel.transform.SetAsLastSibling();
+                AutoPanelAnimator.OpenPopup(RequestsPanel); RequestsPanel.transform.SetAsLastSibling();
                 RenderRequests();
                 _ = service.RefreshDetails();
             });
@@ -367,10 +476,10 @@ namespace Hokm.Clans
             if (RefreshMembers != null) RefreshMembers.onClick.AddListener(() => { if (service != null) _ = service.RefreshDetails(); });
             SaveButton.onClick.AddListener(SaveForm);
             if (CancelForm != null) CancelForm.onClick.AddListener(() => { FormPanel.SetActive(false); if (detailsOpen) RenderDetails(); else ShowPage(service.Snapshot.Exists ? 1 : 0); });
-            LeaveButton.onClick.AddListener(() => Confirm("آیا مطمئنی می‌خواهی از این\nکلن خارج شوی؟",
+            LeaveButton.onClick.AddListener(() => Confirm("از اتحاد خارج شود؟",
                 () => Execute(new ClanCommand { Operation = ClanOperation.Leave })));
-            ConfirmButton.onClick.AddListener(() => { var action = confirmed; confirmed = null; ConfirmationPanel.SetActive(false); action?.Invoke(); });
-            CancelConfirmation.onClick.AddListener(() => { confirmed = null; ConfirmationPanel.SetActive(false); });
+            ConfirmButton.onClick.AddListener(() => { var action = confirmed; confirmed = null; AutoPanelAnimator.ClosePopup(ConfirmationPanel); action?.Invoke(); });
+            CancelConfirmation.onClick.AddListener(() => { confirmed = null; AutoPanelAnimator.ClosePopup(ConfirmationPanel); });
         }
         private static string ReadInput(TMP_InputField input)
         {
@@ -418,7 +527,7 @@ namespace Hokm.Clans
             foreach (var input in nativeInputs)
             {
                 if (input == null) continue;
-                bool visible = foreground && input.gameObject.activeInHierarchy;
+                bool visible = allianceAccessAllowed && foreground && input.gameObject.activeInHierarchy;
                 if (RequestsPanel != null && RequestsPanel.activeSelf) visible = false;
                 else if (ContextPanel.activeSelf || (MessageContextMenuUI.Instance != null && MessageContextMenuUI.Instance.IsOpen)) visible = false;
                 else if (ConfirmationPanel.activeSelf) visible &= input.transform.IsChildOf(ConfirmationPanel.transform);
@@ -443,20 +552,57 @@ namespace Hokm.Clans
             if (service.Send(ReadDraft())) SetDraft("");
             else { scrollAfterOwnSend = false; Debug.LogWarning("Clan send rejected: " + service.Notice, this); }
         }
-        private void Execute(ClanCommand command) { if (service != null) _ = service.Execute(command); }
+        private async void Execute(ClanCommand command)
+        {
+            if (service == null || service.Busy || !allianceAccessAllowed) return;
+            if (command.Operation == ClanOperation.Create && command.LocalAccountId != service.AccountId) return;
+            await service.Execute(command);
+            if (this == null || service == null || command.Operation != ClanOperation.Create) return;
+            if (command.LocalAccountId != service.AccountId) return;
+            if (ClanAccessClient.LastCreateCode == "InsufficientCoin")
+            {
+                CurrencyManager.Refresh(() => {
+                    if (this == null || !allianceAccessAllowed || service == null || command.LocalAccountId != service.AccountId) return;
+                    if (CurrencyManager.Coin >= command.QuotedCost)
+                    { ShowNotice("موجودی به‌روز شد؛ ساخت اتحاد دوباره تأیید شود."); return; }
+                    NotEnoughCurrencyManager.Instance?.HandleCoinShortage(command.QuotedCost,
+                        cash => CurrencyManager.ExchangeCashForCoin(cash,
+                            () => { if (this != null) Execute(command); },
+                            error => { if (this != null) ShowNotice(error); }),
+                        () => { if (FooterMenu.Instance != null) FooterMenu.Instance.OnShopClicked(); });
+                });
+            }
+            else if (ClanAccessClient.LastCreateCode == "PriceChanged")
+                await ClanAccessClient.Refresh(System.Threading.CancellationToken.None);
+            else CurrencyManager.Refresh();
+        }
         private void Confirm(string text, Action action, bool report = false)
         {
             ContextPanel.SetActive(false);
             confirmed = action; ConfirmationText.text = text;
+            // Informational notices have only the existing close control.
+            ConfirmButton.gameObject.SetActive(action != null);
+            CancelConfirmation.gameObject.SetActive(action != null);
             if (ReportReason != null) { ReportReason.gameObject.SetActive(report); ReportReason.text = report ? "محتوای نامناسب" : ""; }
-            ConfirmationPanel.SetActive(true); ConfirmationPanel.transform.SetAsLastSibling();
+            AutoPanelAnimator.OpenPopup(ConfirmationPanel); ConfirmationPanel.transform.SetAsLastSibling();
         }
         private void JoinPreview()
         {
+            if (PreviewBlocksMe())
+            {
+                Confirm("شما در لیست سیاه این اتحاد هستید و اجازهٔ ورود یا درخواست عضویت ندارید.", null);
+                return;
+            }
+            if (PreviewNeedsMoreTrophies())
+            {
+                Confirm("کاپ کافی برای پیوستن ندارید. حداقل کاپ موردنیاز: " +
+                    service.Preview.Clan.MinimumScore.ToString("N0", CultureInfo.InvariantCulture), null);
+                return;
+            }
             if (!CanJoinPreview()) return;
             string id = service.Preview.Clan.Id;
             bool request = service.Preview.Clan.Visibility == ClanVisibility.Private;
-            Confirm(request ? "می‌خواهی درخواست عضویت در این اتحاد را بفرستی؟" : "آیا مطمئنی می‌خواهی به این\nکلن بپیوندی؟",
+            Confirm(request ? "درخواست عضویت در اتحاد ارسال شود؟" : "به اتحاد پیوسته شود؟",
                 () => { if (CanJoinPreview() && service.Preview.Clan.Id == id)
                     Execute(new ClanCommand { Operation = ClanOperation.Join, TargetId = id }); });
         }
@@ -475,7 +621,7 @@ namespace Hokm.Clans
                 settingsMinimum = current.MinimumScore; settingsVisibility = current.Visibility; selectedEmblem = current.EmblemIndex;
                 SelectMinimum(SettingsMinimumToggles, settingsMinimum);
                 RefreshSettingsSelections();
-                FormPanel.SetActive(true); FormPanel.transform.SetAsLastSibling();
+                AutoPanelAnimator.OpenPopup(FormPanel); FormPanel.transform.SetAsLastSibling();
                 return;
             }
             var clan = settings ? service.Snapshot.Clan : null;
@@ -484,8 +630,8 @@ namespace Hokm.Clans
             createVisibility = clan?.Visibility ?? ClanVisibility.Public;
             if (MinimumInput != null) MinimumInput.text = createMinimum.ToString(CultureInfo.InvariantCulture);
             if (VisibilityInput != null) VisibilityInput.value = (int)createVisibility;
-            if (FormTitle != null) FormTitle.text = settings ? "تنظیمات کلن" : "ساخت کلن";
-            if (!DesignedLayout) SaveButton.GetComponentInChildren<TMP_Text>().text = settings ? "ذخیره" : "ایجاد کلن";
+            if (FormTitle != null) FormTitle.text = settings ? "تنظیمات اتحاد" : "ساخت اتحاد";
+            if (!DesignedLayout) SaveButton.GetComponentInChildren<TMP_Text>().text = settings ? "ذخیره" : "ایجاد اتحاد";
             if (FormBanner != null) FormBanner.gameObject.SetActive(!settings);
             if (EmblemRow != null) EmblemRow.SetActive(settings);
             selectedEmblem = clan?.EmblemIndex ?? 0;
@@ -503,7 +649,7 @@ namespace Hokm.Clans
                 FormFields.SetParent(FormPanel.transform.GetChild(0), false);
                 FormFields.anchorMin = Vector2.zero; FormFields.anchorMax = Vector2.one;
                 FormFields.offsetMin = new Vector2(48, 24); FormFields.offsetMax = new Vector2(-48, -150);
-                FormPanel.SetActive(true); FormPanel.transform.SetAsLastSibling();
+                AutoPanelAnimator.OpenPopup(FormPanel); FormPanel.transform.SetAsLastSibling();
             }
             else
             {
@@ -561,17 +707,27 @@ namespace Hokm.Clans
                 MinimumScore = nameOnly ? clan.MinimumScore : settingsMinimum,
                 Visibility = nameOnly ? clan.Visibility : settingsVisibility,
                 EmblemIndex = nameOnly ? clan.EmblemIndex : selectedEmblem };
-            Confirm(nameOnly ? "نام اتحاد تغییر کند؟" : "تنظیمات جدید ذخیره شود؟", () => Execute(command));
+            Confirm(nameOnly ? "نام اتحاد تغییر داده شود؟" : "تنظیمات جدید ذخیره شود؟", () => Execute(command));
         }
-        private void SaveForm()
+        private async void SaveForm()
         {
+            if (service == null || service.Busy || !allianceAccessAllowed) return;
+            if (!editing)
+            {
+                await ClanAccessClient.Refresh(System.Threading.CancellationToken.None);
+                if (this == null) return;
+                SetAllianceAccess(ClanAccessClient.Allowed, ClanAccessClient.Message);
+                if (!allianceAccessAllowed) return;
+            }
             double minimum = createMinimum;
             if (!DesignedLayout && !double.TryParse(MinimumInput.text, NumberStyles.Float, CultureInfo.InvariantCulture, out minimum))
             { ShowNotice("حداقل امتیاز را با عدد وارد کنید."); return; }
             var command = new ClanCommand { Operation = editing ? ClanOperation.Settings : ClanOperation.Create,
+                LocalAccountId = service.AccountId,
+                QuotedCost = ClanAccessClient.CreateCostCoin,
                 Name = ReadInput(NameInput).Trim(), Description = ReadInput(DescriptionInput).Trim(), MinimumScore = minimum,
                 Visibility = DesignedLayout ? createVisibility : (ClanVisibility)VisibilityInput.value, EmblemIndex = selectedEmblem };
-            Confirm(editing ? "تنظیمات جدید ذخیره شود؟" : "آیا مطمئنی می‌خواهی\nکلن بسازی؟", () => Execute(command));
+            Confirm(editing ? "تنظیمات جدید ذخیره شود؟" : "مطمئنی می‌خواهی اتحاد ایجاد کنی؟", () => Execute(command));
         }
         public void ShowPage(int value)
         {
@@ -599,6 +755,30 @@ namespace Hokm.Clans
             if (CreateDarkOverlay != null) CreateDarkOverlay.SetActive(page != 3);
         }
 
+        [SerializeField] private TMP_Text PendingMembershipText;
+        [SerializeField] private Button CancelMembershipRequest;
+
+        private void RenderPendingMembership(bool pending)
+        {
+            if (PendingMembershipText == null || CancelMembershipRequest == null) return;
+            bool show = pending && page == 1;
+            PendingMembershipText.gameObject.SetActive(show);
+            CancelMembershipRequest.gameObject.SetActive(show);
+            if (ConfirmationPanel.activeSelf) ConfirmationPanel.transform.SetAsLastSibling();
+            CancelMembershipRequest.interactable = service.Online && !service.Busy;
+        }
+
+        private void ConfirmCancelMembershipRequest()
+        {
+            if (service == null || service.Role != ClanRole.Pending) return;
+            string requestedClan = service.Snapshot.Clan?.Id;
+            Confirm("درخواست عضویت لغو شود؟", () =>
+            {
+                if (service.Role == ClanRole.Pending && service.Snapshot.Clan?.Id == requestedClan)
+                    Execute(new ClanCommand { Operation = ClanOperation.Leave });
+            });
+        }
+
         private void Render()
         {
             if (service == null) return;
@@ -614,7 +794,16 @@ namespace Hokm.Clans
                 detailsOpen = false; MembersPanel.SetActive(false); FormPanel.SetActive(false); CreatePanel.SetActive(false); ContextPanel.SetActive(false);
                 searchSignature = messageSignature = memberSignature = null;
             }
-            Title.text = clan?.Name ?? "کلن";
+            Title.text = clan?.Name ?? "اتحاد";
+            bool pendingMembership = clan != null && service.Role == ClanRole.Pending;
+            bool activeMembership = clan != null && ClanPermissions.CanChat(service.Role);
+            ChatPanel.SetActive(page == 1);
+            // Keep the authored panel and its other controls visible for applicants.
+            if (MessageScroll != null) MessageScroll.gameObject.SetActive(activeMembership);
+            var composer = SendButton.GetComponentInParent<ChatComposerView>(true);
+            var composerObject = composer != null ? composer.gameObject : SendButton.transform.parent.gameObject;
+            composerObject.SetActive(activeMembership);
+            if (TypingLabel != null) TypingLabel.gameObject.SetActive(activeMembership);
             ClanBanner.SetActive(clan != null && page == 1);
             if (BannerEmblem != null) BannerEmblem.text = "نماد " + ((clan?.EmblemIndex ?? 0) + 1);
             BannerScore.text = clan?.TotalScore.ToString("N0", CultureInfo.InvariantCulture) ?? "";
@@ -656,9 +845,10 @@ namespace Hokm.Clans
                 SendButton.transform.SetAsLastSibling();
             }
             if (page == 0) RenderSearch();
-            if (page == 1) RenderMessages();
+            if (page == 1 && activeMembership) RenderMessages();
             if (detailsOpen) RenderDetails();
             RenderRequests();
+            RenderPendingMembership(pendingMembership);
         }
         private void RenderSearch()
         {
@@ -666,10 +856,10 @@ namespace Hokm.Clans
             // Request state changes even when the result IDs stay the same (including an empty list).
             if (SearchEmptyLabel != null)
             {
-                SearchEmptyLabel.text = !service.Online ? "برای دیدن کلن‌ها به سرور متصل شوید."
-                    : service.Busy ? "در حال دریافت کلن‌ها…"
+                SearchEmptyLabel.text = !service.Online ? "برای دیدن اتحاد‌ها به سرور متصل شوید."
+                    : service.Busy ? "در حال دریافت اتحاد‌ها…"
                     : !string.IsNullOrWhiteSpace(service.Notice) ? service.Notice
-                    : "نام کلن را جستجو کنید یا از دکمهٔ ساخت کلن، کلن خودتان را بسازید.";
+                    : "نام اتحاد را جستجو کنید یا از دکمهٔ ساخت اتحاد، اتحاد خودتان را بسازید.";
                 SearchEmptyLabel.gameObject.SetActive(service.SearchResults.Count == 0);
             }
             string signature = string.Join("|", service.SearchResults.Select(x => x.Id + ":" + x.Name + ":" + x.MemberCount + ":" + x.TotalScore + ":" + x.ScorePending + ":" + x.ScoreUnavailable));
@@ -703,8 +893,8 @@ namespace Hokm.Clans
                 var template = OwnMessageTemplate != null && message.SenderId == service.AccountId ? OwnMessageTemplate : MessageTemplate;
                 var row = Item(messageItems, index++, template, MessageRows);
                 row.LayoutChanged = () => adjustChatScroll = true;
-                string author = message.System ? "رویداد کلن" : message.SenderName ??
-                    (message.SenderId == service.AccountId ? "شما" : "عضو کلن");
+                string author = message.System ? "رویداد اتحاد" : message.SenderName ??
+                    (message.SenderId == service.AccountId ? "شما" : "عضو اتحاد");
                 string delivery = message.Delivery == ClanDelivery.Pending ? "در انتظار تأیید" :
                     message.Delivery == ClanDelivery.Unknown ? "وضعیت ارسال نامشخص" : ChatMessageUI.GetRelativeTime(DateTime.UtcNow - message.SentAt.ToUniversalTime());
                 row.Set(author, message.Body ?? "", message.SenderId == service.AccountId, message.Type == "golden");
@@ -752,7 +942,7 @@ namespace Hokm.Clans
             previewDetails = false; detailsOpen = true; blacklist = false;
             pendingPreviewId = null;
             memberSignature = null;
-            MembersPanel.SetActive(true); MembersPanel.transform.SetAsLastSibling(); RenderDetails();
+            AutoPanelAnimator.OpenPopup(MembersPanel); MembersPanel.transform.SetAsLastSibling(); RenderDetails();
             if (service.Online && !service.Busy) _ = service.RefreshDetails();
         }
         public void OpenPreview(string id)
@@ -761,7 +951,7 @@ namespace Hokm.Clans
             if (service.Snapshot.Clan?.Id == id) { OpenOwnDetails(); return; }
             previewDetails = true; previewId = id; detailsOpen = true; blacklist = false;
             pendingPreviewId = id;
-            MembersPanel.SetActive(true); MembersPanel.transform.SetAsLastSibling();
+            AutoPanelAnimator.OpenPopup(MembersPanel); MembersPanel.transform.SetAsLastSibling();
             DetailText.text = "در حال دریافت اطلاعات…";
             BeginList(memberItems); BeginList(onlineItems); BeginList(blockedItems);
             memberSignature = null;
@@ -769,8 +959,8 @@ namespace Hokm.Clans
             RenderDetails();
         }
         private void CloseDetailsWindow()
-        { pendingPreviewId = null; detailsOpen = false; MembersPanel.SetActive(false); ContextPanel.SetActive(false); if (BlacklistPanel != null) BlacklistPanel.SetActive(false);
-            if (RequestsPanel != null) RequestsPanel.SetActive(false); }
+        { pendingPreviewId = null; detailsOpen = false; AutoPanelAnimator.ClosePopup(MembersPanel); AutoPanelAnimator.ClosePopup(ContextPanel); if (BlacklistPanel != null) AutoPanelAnimator.ClosePopup(BlacklistPanel);
+            if (RequestsPanel != null) AutoPanelAnimator.ClosePopup(RequestsPanel); }
         private void StepMinimum(int delta)
         {
             if (DesignedLayout)
@@ -817,7 +1007,7 @@ namespace Hokm.Clans
                 DetailsMemberScroll.content = (RectTransform)(blacklist ? BlacklistBody : InformationBody).transform;
             if (BlacklistTab != null) BlacklistTab.gameObject.SetActive(own && ClanPermissions.CanManage(service.Role));
             SettingsTab.gameObject.SetActive(own && ClanPermissions.CanManage(service.Role));
-            LeaveButton.gameObject.SetActive(own); JoinButton.gameObject.SetActive(!own && CanJoinPreview());
+            LeaveButton.gameObject.SetActive(own); JoinButton.gameObject.SetActive(!own && (CanJoinPreview() || PreviewBlocksMe() || PreviewNeedsMoreTrophies()));
             if (ShareClanButton != null) ShareClanButton.gameObject.SetActive(own);
             if (RefreshMembers != null) RefreshMembers.gameObject.SetActive(own);
             bool pending = service.Snapshot.Exists && service.Role == ClanRole.Pending && service.Snapshot.Clan.Id == snapshot?.Clan?.Id;
@@ -842,9 +1032,9 @@ namespace Hokm.Clans
             DetailText.text = clan.Description;
             if (StatsText != null) StatsText.text = DesignedLayout ? "اعضا: " + clan.MemberCount + " • " + VisibilityName(clan.Visibility) + " • حداقل کاپ: " + clan.MinimumScore : "عملکرد";
             if (StatMembers != null) StatMembers.text = (ScenePanels ? "" : "اعضا\n") + clan.MemberCount + "/" + (clan.Capacity > 0 ? clan.Capacity.ToString() : "-");
-            if (StatType != null) StatType.text = (ScenePanels ? "" : "نوع کلن\n") + VisibilityName(clan.Visibility);
+            if (StatType != null) StatType.text = (ScenePanels ? "" : "نوع اتحاد\n") + VisibilityName(clan.Visibility);
             if (StatMinimum != null) StatMinimum.text = (ScenePanels ? "" : "حداقل امتیاز\n") + clan.MinimumScore;
-            JoinButton.interactable = service.Online && !service.Busy && CanJoinPreview();
+            JoinButton.interactable = service.Online && !service.Busy && (CanJoinPreview() || PreviewBlocksMe() || PreviewNeedsMoreTrophies());
             RenderMemberLists(snapshot, own);
             if (DetailsEmptyLabel != null) DetailsEmptyLabel.gameObject.SetActive(!snapshot.Members.Any(x => ClanPermissions.CanChat(x.Role)));
         }
@@ -858,14 +1048,21 @@ namespace Hokm.Clans
                 ProgressManager.Trophy);
         }
 
+        private bool PreviewBlocksMe() => previewDetails && service?.Preview?.Clan != null && service.Preview.Clan.Id == previewId &&
+            service.Preview.Blocked.Any(x => x.Id == service.AccountId);
+
+        private bool PreviewNeedsMoreTrophies() => previewDetails && service?.Preview?.Clan != null &&
+            service.Preview.Clan.Id == previewId && !service.Snapshot.Exists &&
+            ProgressManager.Trophy < service.Preview.Clan.MinimumScore;
+
         private void RenderRequests()
         {
-            if (RequestsPanel == null || RequestsButton == null) return;
             bool allowed = service.Snapshot.Exists && ClanPermissions.CanManage(service.Role);
-            RequestsButton.gameObject.SetActive(allowed && !previewDetails);
+            if (RequestsButton != null) RequestsButton.gameObject.SetActive(allowed && !previewDetails);
             var pending = allowed ? service.Snapshot.Members.Where(x => x.Role == ClanRole.Pending).ToArray() : Array.Empty<ClanMember>();
             if (RequestsCount != null) RequestsCount.text = pending.Length.ToString(CultureInfo.InvariantCulture);
             if (RequestsBadge != null) RequestsBadge.SetActive(allowed && pending.Length > 0);
+            if (RequestsPanel == null || RequestsButton == null) return;
             if (!allowed) { RequestsPanel.SetActive(false); return; }
             if (!RequestsPanel.activeSelf || RequestRows == null || RequestItemPrefab == null) return;
             foreach (var row in requestItems.Values) row.SetActive(false);
@@ -900,8 +1097,11 @@ namespace Hokm.Clans
                         level = ProgressManager.GetLevelFromTotalXP(data["Stats"]["XP"].asIntDef(0));
                     } catch (Exception) { /* Missing appearance does not block reviewing a request. */ }
                 }
-                var database = MemberRowPrefab != null ? MemberRowPrefab.AvatarDatabase : MemberTemplate.AvatarDatabase;
-                if (database != null) row.transform.Find("ProfileIMG/ProfileIMG2ndBG/AvatarImage").GetComponent<Image>().sprite = database.GetSprite(avatar);
+                var database = MemberRowPrefab != null ? MemberRowPrefab.AvatarDatabase : null;
+                if (database == null && MemberTemplate != null) database = MemberTemplate.AvatarDatabase;
+                if (database != null)
+                    row.transform.Find("ProfileIMG/ProfileIMG2ndBG/AvatarImage").GetComponent<Image>().sprite =
+                        database.GetSprite(avatar) ?? database.GetSprite("Avatar01");
                 row.transform.Find("ProfileIMG/Level/LevelNumberTXT").GetComponent<TMP_Text>().text = level.ToString();
                 if (row.TryGetComponent<ProfileButton>(out var profile))
                     profile.SetLeaderboardRow(new Tetra.LeaderboardRow { AccountId = member.Id, Nickname = member.Name, AvatarFlexData = member.Avatar });
@@ -953,7 +1153,12 @@ namespace Hokm.Clans
             {
                 var row = Item(blockedItems, blockedIndex++, MemberTemplate, BlacklistRows);
                 row.Set(member.Name, "مسدود"); row.Clicked = ShowItemMenu;
-                if (own && service.Online && ClanPermissions.CanManage(service.Role)) MemberAction(row, "رفع مسدودی", member, ClanOperation.Unblock);
+                row.UseContextMenu = true;
+                row.AddAction("نمایش پروفایل", () => ProfileRequested?.Invoke(member.Id));
+                if (row.TryGetComponent<LeaderboardRowUI>(out var blockedProfile))
+                    blockedProfile.Setup(new Tetra.LeaderboardRow { AccountId = member.Id, Rank = blockedIndex,
+                        Score = (int)member.Trophy, Nickname = member.Name, AvatarFlexData = member.Avatar });
+                if (own && service.Online && ClanPermissions.CanManage(service.Role)) MemberAction(row, "حذف از لیست سیاه", member, ClanOperation.Unblock);
             }
             if (blockedIndex == 0 && blacklistEmptyText == null)
             {
@@ -978,11 +1183,15 @@ namespace Hokm.Clans
             row.UseContextMenu = true;
             row.Clicked = ShowItemMenu;
             row.AddAction("نمایش پروفایل", () => ProfileRequested?.Invoke(member.Id));
-            if (!own || !service.Online || member.Id == service.AccountId || !ClanPermissions.CanModerate(service.Role, member.Role)) return;
+            if (!own || !service.Online || member.Id == service.AccountId || !ClanPermissions.CanManage(service.Role)) return;
+            MemberAction(row, "اخراج", member, ClanOperation.Kick);
+            MemberAction(row, "افزودن به لیست سیاه", member, ClanOperation.Block);
+            if (!ClanPermissions.CanModerate(service.Role, member.Role)) return;
             if (member.Role == ClanRole.Pending) MemberAction(row, "تأیید عضویت", member, ClanOperation.ChangeRole, ClanRole.Member);
             else if (service.Role == ClanRole.Owner)
             {
-                MemberAction(row, "اعطای مالکیت", member, ClanOperation.ChangeRole, ClanRole.Owner);
+                if (member.Role == ClanRole.Admin)
+                    MemberAction(row, "اعطای مالکیت", member, ClanOperation.ChangeRole, ClanRole.Owner);
                 MemberAction(row, member.Role == ClanRole.Admin ? "عزل از مدیریت" : "ارتقا به مدیریت", member,
                     ClanOperation.ChangeRole, member.Role == ClanRole.Admin ? ClanRole.Member : ClanRole.Admin);
             }
@@ -1010,7 +1219,11 @@ namespace Hokm.Clans
             }), (RectTransform)MoreButton.transform);
         }
         private void ShowItemMenu(ClanListItemView row)
-        { if (row.MenuActions.Count > 0) ShowContext(row.HeadingText, row.MenuActions, (RectTransform)row.transform); }
+        {
+            if (row.MenuActions.Count == 1 && row.MenuActions[0].Label == "نمایش پروفایل")
+            { if (row.MenuActions[0].Enabled) row.MenuActions[0].Invoke?.Invoke(); return; }
+            if (row.MenuActions.Count > 0) ShowContext(row.HeadingText, row.MenuActions, (RectTransform)row.transform);
+        }
         private void ShowContext(string title, IEnumerable<ClanListItemView.ItemAction> actions, RectTransform source)
         {
             var popup = title == "امکانات" || title == "نوع و نماد اتحاد" ? optionsPopup : memberPopup;
@@ -1028,15 +1241,32 @@ namespace Hokm.Clans
                 if (index == contextButtons.Count) contextButtons.Add(Instantiate(ContextActionTemplate, ContextBox, false));
                 var button = contextButtons[index++]; button.gameObject.SetActive(true); button.interactable = action.Enabled;
                 button.GetComponentInChildren<TMP_Text>().text = action.Label; button.onClick.RemoveAllListeners();
-                var invoke = action.Invoke; button.onClick.AddListener(() => { ContextPanel.SetActive(false); invoke?.Invoke(); });
+                var invoke = action.Invoke; button.onClick.AddListener(() => { AutoPanelAnimator.ClosePopup(ContextPanel); invoke?.Invoke(); });
             }
             ContextBox.sizeDelta = new Vector2(640, 132 + index * 104);
-            ContextPanel.SetActive(true); ContextPanel.transform.SetAsLastSibling();
+            AutoPanelAnimator.OpenPopup(ContextPanel); ContextPanel.transform.SetAsLastSibling();
             ContextBox.anchoredPosition = Vector2.zero;
         }
         private void MemberAction(ClanListItemView row, string label, ClanMember member, ClanOperation operation, ClanRole role = ClanRole.Member) =>
-            row.AddAction(label, () => Confirm(label + " برای «" + member.Name + "» انجام شود؟",
-                () => Execute(new ClanCommand { Operation = operation, TargetId = member.Id, Role = role })));
+            row.AddAction(label, () => Confirm(MemberConfirmation(operation, role, member.Role),
+                () => Execute(new ClanCommand { Operation = operation, TargetId = member.Id, Role = role })),
+                negative: operation == ClanOperation.Kick || operation == ClanOperation.Block ||
+                    (operation == ClanOperation.ChangeRole && role == ClanRole.Member));
+        private static string MemberConfirmation(ClanOperation operation, ClanRole role, ClanRole currentRole)
+        {
+            switch (operation)
+            {
+                case ClanOperation.Kick: return "از اتحاد اخراج شود؟";
+                case ClanOperation.Block: return "به لیست سیاه اضافه شود؟";
+                case ClanOperation.Unblock: return "از لیست سیاه حذف شود؟";
+                case ClanOperation.ChangeRole:
+                    if (currentRole == ClanRole.Pending) return "درخواست عضویت پذیرفته شود؟";
+                    if (role == ClanRole.Owner) return "سمت به مالک ارتقا پیدا کند؟";
+                    if (role == ClanRole.Admin) return "سمت به مدیریت ارتقا پیدا کند؟";
+                    return "سمت به عضو تغییر پیدا کند؟";
+                default: return "عملیات انجام شود؟";
+            }
+        }
         private static void BeginList(List<ClanListItemView> items)
         { foreach (var item in items) item.gameObject.SetActive(false); }
         private static ClanListItemView Item(List<ClanListItemView> items, int index, ClanListItemView template, RectTransform parent)

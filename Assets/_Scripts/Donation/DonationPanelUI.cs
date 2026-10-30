@@ -101,11 +101,16 @@ public class DonationPanelUI : MonoBehaviour
 
         currentTargetId = targetAccountId;
 
+        // Close only after access is granted, so a level-locked donation keeps
+        // the profile visible. Do not leave its closing animation above this modal.
+        if (ProfilePanelUI.Instance != null) ProfilePanelUI.Instance.CloseImmediately();
+
         if (successPanel.activeSelf) successPanel.SetActive(false);
 
         SetResultState(true);
 
-        mainPanel.SetActive(true);
+        AutoPanelAnimator.OpenPopup(mainPanel);
+        mainPanel.transform.SetAsLastSibling();
 
         btnDonate.interactable = false;
         balanceText.text = "...";
@@ -257,7 +262,7 @@ public class DonationPanelUI : MonoBehaviour
         if (isSuccessful && successQuotaText != null)
             successQuotaText.text = remainingQuota.ToString("N0");
 
-        successPanel.SetActive(true);
+        AutoPanelAnimator.OpenPopup(successPanel);
     }
 
     private void SetResultState(bool isSuccessful)
@@ -286,13 +291,13 @@ public class DonationPanelUI : MonoBehaviour
         if (mainPanel.activeSelf)
         {
             if (mainPanelAnimator != null) mainPanelAnimator.ClosePanel();
-            else mainPanel.SetActive(false);
+            else AutoPanelAnimator.ClosePopup(mainPanel);
         }
 
         if (successPanel.activeSelf)
         {
             if (successPanelAnimator != null) successPanelAnimator.ClosePanel();
-            else successPanel.SetActive(false);
+            else AutoPanelAnimator.ClosePopup(successPanel);
         }
     }
 }

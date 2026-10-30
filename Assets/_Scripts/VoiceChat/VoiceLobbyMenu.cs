@@ -488,7 +488,7 @@ namespace Tetra.Voice.UI
         {
             if (premiumPurchasePanel != null)
             {
-                premiumPurchasePanel.SetActive(true);
+                AutoPanelAnimator.OpenPopup(premiumPurchasePanel);
             }
             else
             {

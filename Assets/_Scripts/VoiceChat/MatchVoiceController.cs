@@ -271,7 +271,7 @@ public class MatchVoiceController : MonoBehaviour
 
     private void ShowPaywall()
     {
-        paywallPanel?.SetActive(true);
+        AutoPanelAnimator.OpenPopup(paywallPanel);
     }
 
     private void OnPayCoinClicked()
@@ -333,7 +333,7 @@ public class MatchVoiceController : MonoBehaviour
     private void HandlePaymentFailure(string errorMsg)
     {
         Debug.LogWarning("Payment Failed: " + errorMsg);
-        paywallPanel.SetActive(false);
+        AutoPanelAnimator.ClosePopup(paywallPanel);
 
         NotEnoughCurrencyManager.Instance.HandleCoinShortage(
             coinCost,
@@ -371,7 +371,7 @@ public class MatchVoiceController : MonoBehaviour
         hasPaid = true;
         isWarningPhase = false;
 
-        if (paywallPanel != null) paywallPanel.SetActive(false);
+        if (paywallPanel != null) AutoPanelAnimator.ClosePopup(paywallPanel);
 
         StopTimer();
         if (isVoiceConnected)
