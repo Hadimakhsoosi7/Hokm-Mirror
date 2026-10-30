@@ -73,7 +73,13 @@
                 int cost = Cost(user);
                 if (quotedCost != cost) { Error(response, "PriceChanged"); return; }
                 int coins = user.ClientFlexData["Resource"]["Coin"].asIntDef(0);
-                if (coins < cost) { Error(response, "InsufficientCoin"); return; }
+                if (coins < cost) {
+                    response.Echo(new Newtonsoft.Json.Linq.JObject {
+                        { "Status", "Error" }, { "Code", "InsufficientCoin" },
+                        { "CurrentCoin", coins }, { "CurrentCash", user.ClientFlexData["Resource"]["Cash"].asIntDef(0) }
+                    });
+                    return;
+                }
                 ProjectScore(user);
                 var receipt = new Newtonsoft.Json.Linq.JObject { { "Id", id }, { "Fingerprint", fingerprint },
                     { "Cost", cost }, { "Before", coins }, { "State", "Reserving" }, { "CreatedUtc", DateTime.UtcNow.ToString("o") } };

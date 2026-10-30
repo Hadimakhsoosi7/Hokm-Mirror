@@ -39,17 +39,20 @@ public class NotEnoughCurrencyManager : MonoBehaviour
         if (goToStorePanel != null) goToStorePanel.SetActive(false);
     }
 
-    public void HandleCoinShortage(int requiredCoins, Action<int> onPayWithCashConfirmed, Action onGoToStoreClicked)
+    public void HandleCoinShortage(int requiredCoins, Action<int> onPayWithCashConfirmed, Action onGoToStoreClicked,
+        int? confirmedCoinBalance = null, int? confirmedCashBalance = null)
     {
-        int currentCoins = CurrencyManager.Coin;
+        int currentCoins = confirmedCoinBalance ?? CurrencyManager.Coin;
         int shortage = requiredCoins - currentCoins;
+        Debug.Log("[CurrencyPopup] requested=" + requiredCoins + " coin=" + currentCoins +
+            " cash=" + (confirmedCashBalance ?? CurrencyManager.Cash) + " shortage=" + shortage);
 
         if (shortage <= 0) return;
 
         CloseRegisteredPanels(); // <--- پنل‌های ثبت شده (مثل آواتار) رو می‌بندیم
 
         int requiredCash = Mathf.CeilToInt((float)shortage / COIN_PER_CASH);
-        int currentCash = CurrencyManager.Cash;
+        int currentCash = confirmedCashBalance ?? CurrencyManager.Cash;
 
         if (currentCash >= requiredCash)
         {
@@ -113,6 +116,7 @@ public class NotEnoughCurrencyManager : MonoBehaviour
         }
 
         if (payWithCashPanel != null) AutoPanelAnimator.OpenPopup(payWithCashPanel);
+        else Debug.LogError("[CurrencyPopup] PayWithCashPanel reference is missing.", this);
     }
 
     private void ShowGoToStorePanel(Action onGoToStoreClicked)
@@ -153,6 +157,7 @@ public class NotEnoughCurrencyManager : MonoBehaviour
         }
 
         if (goToStorePanel != null) AutoPanelAnimator.OpenPopup(goToStorePanel);
+        else Debug.LogError("[CurrencyPopup] GoToStorePanel reference is missing.", this);
     }
 
     public void ClosePayWithCashPanel()

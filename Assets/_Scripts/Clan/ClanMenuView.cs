@@ -215,6 +215,7 @@ namespace Hokm.Clans
         {
             Unbind(); service = value;
             if (!initialized) { Wire(); initialized = true; }
+            if (MobileMessageInput != null) MobileMessageInput.IsManualHideControl = true;
             nativeInputs = GetComponentsInChildren<MobileInputField>(true)
                 .Concat(FormPanel.GetComponentsInChildren<MobileInputField>(true))
                 .Concat(ConfirmationPanel.GetComponentsInChildren<MobileInputField>(true)).Distinct().ToArray();
@@ -476,7 +477,7 @@ namespace Hokm.Clans
             if (RefreshMembers != null) RefreshMembers.onClick.AddListener(() => { if (service != null) _ = service.RefreshDetails(); });
             SaveButton.onClick.AddListener(SaveForm);
             if (CancelForm != null) CancelForm.onClick.AddListener(() => { FormPanel.SetActive(false); if (detailsOpen) RenderDetails(); else ShowPage(service.Snapshot.Exists ? 1 : 0); });
-            LeaveButton.onClick.AddListener(() => Confirm("از اتحاد خارج شود؟",
+            LeaveButton.onClick.AddListener(() => Confirm("مطمئنی می‌خواهی از اتحاد خارج بشی؟",
                 () => Execute(new ClanCommand { Operation = ClanOperation.Leave })));
             ConfirmButton.onClick.AddListener(() => { var action = confirmed; confirmed = null; AutoPanelAnimator.ClosePopup(ConfirmationPanel); action?.Invoke(); });
             CancelConfirmation.onClick.AddListener(() => { confirmed = null; AutoPanelAnimator.ClosePopup(ConfirmationPanel); });
@@ -554,27 +555,75 @@ namespace Hokm.Clans
         }
         private async void Execute(ClanCommand command)
         {
-            if (service == null || service.Busy || !allianceAccessAllowed) return;
-            if (command.Operation == ClanOperation.Create && command.LocalAccountId != service.AccountId) return;
+            bool creating = command.Operation == ClanOperation.Create;
+            if (creating) Debug.Log("[AllianceCreate] Confirmed. fee=" + command.QuotedCost +
+                " coin=" + CurrencyManager.Coin + " cash=" + CurrencyManager.Cash +
+                " busy=" + (service != null && service.Busy), this);
+            if (service == null || !allianceAccessAllowed) return;
+            if (service.Busy)
+            {
+                if (creating) Confirm("درخواست قبلی در حال انجام است؛ پس از پایان، ساخت اتحاد دوباره تأیید شود.", null);
+                return;
+            }
+            if (creating && command.LocalAccountId != service.AccountId)
+            { Confirm("حساب کاربری تغییر کرده است؛ ساخت اتحاد دوباره تأیید شود.", null); return; }
+            if (command.Operation == ClanOperation.Create && CurrencyManager.Coin < command.QuotedCost &&
+                !string.IsNullOrWhiteSpace(command.Name) && command.Name.Trim().Length >= 2)
+            {
+                ShowCreateCoinShortage(command);
+                return;
+            }
             await service.Execute(command);
             if (this == null || service == null || command.Operation != ClanOperation.Create) return;
             if (command.LocalAccountId != service.AccountId) return;
+            Debug.Log("[AllianceCreate] Completed. code=" + (ClanAccessClient.LastCreateCode ?? "none") +
+                " notice=" + service.Notice, this);
             if (ClanAccessClient.LastCreateCode == "InsufficientCoin")
             {
+                if (ClanAccessClient.LastCreateCoinBalance.HasValue || CurrencyManager.Coin < command.QuotedCost)
+                {
+                    ShowCreateCoinShortage(command, ClanAccessClient.LastCreateCoinBalance, ClanAccessClient.LastCreateCashBalance);
+                    return;
+                }
                 CurrencyManager.Refresh(() => {
                     if (this == null || !allianceAccessAllowed || service == null || command.LocalAccountId != service.AccountId) return;
                     if (CurrencyManager.Coin >= command.QuotedCost)
                     { ShowNotice("موجودی به‌روز شد؛ ساخت اتحاد دوباره تأیید شود."); return; }
-                    NotEnoughCurrencyManager.Instance?.HandleCoinShortage(command.QuotedCost,
-                        cash => CurrencyManager.ExchangeCashForCoin(cash,
-                            () => { if (this != null) Execute(command); },
-                            error => { if (this != null) ShowNotice(error); }),
-                        () => { if (FooterMenu.Instance != null) FooterMenu.Instance.OnShopClicked(); });
+                    ShowCreateCoinShortage(command);
                 });
             }
             else if (ClanAccessClient.LastCreateCode == "PriceChanged")
+            {
                 await ClanAccessClient.Refresh(System.Threading.CancellationToken.None);
-            else CurrencyManager.Refresh();
+                if (this != null) Confirm("هزینهٔ ساخت تغییر کرده است؛ ساخت اتحاد دوباره تأیید شود.", null);
+            }
+            else
+            {
+                CurrencyManager.Refresh();
+                if (!service.Snapshot.Exists && !string.IsNullOrWhiteSpace(service.Notice))
+                    Confirm(service.Notice, null);
+            }
+        }
+        private void ShowCreateCoinShortage(ClanCommand command, int? coins = null, int? cashBalance = null)
+        {
+            Debug.Log("[AllianceCreate] Opening currency popup. fee=" + command.QuotedCost +
+                " manager=" + (NotEnoughCurrencyManager.Instance != null), this);
+            if (NotEnoughCurrencyManager.Instance == null)
+            {
+                Confirm("پنل کمبود موجودی در صحنه تنظیم نشده است.", null);
+                return;
+            }
+            // The currency modal must not be covered by the alliance windows.
+            ConfirmationPanel.SetActive(false);
+            ContextPanel.SetActive(false);
+            NotEnoughCurrencyManager.Instance.HandleCoinShortage(command.QuotedCost,
+                cash => CurrencyManager.ExchangeCashForCoin(cash,
+                    () => {
+                        if (this == null || service == null || command.LocalAccountId != service.AccountId) return;
+                        Execute(command);
+                    },
+                    error => { if (this != null) ShowNotice(error); }),
+                () => { if (FooterMenu.Instance != null) FooterMenu.Instance.OnShopClicked(); }, coins, cashBalance);
         }
         private void Confirm(string text, Action action, bool report = false)
         {
@@ -602,7 +651,7 @@ namespace Hokm.Clans
             if (!CanJoinPreview()) return;
             string id = service.Preview.Clan.Id;
             bool request = service.Preview.Clan.Visibility == ClanVisibility.Private;
-            Confirm(request ? "درخواست عضویت در اتحاد ارسال شود؟" : "به اتحاد پیوسته شود؟",
+            Confirm(request ? "درخواست عضویت در این اتحاد ارسال شود؟" : "مطمئنی می‌خواهی به این اتحاد بپیوندی؟",
                 () => { if (CanJoinPreview() && service.Preview.Clan.Id == id)
                     Execute(new ClanCommand { Operation = ClanOperation.Join, TargetId = id }); });
         }

@@ -247,6 +247,8 @@ namespace UMI {
         /// Set focus on create flag
         /// </summary>
         bool _isFocusOnCreate = false;
+        // Only the focused field may dismiss itself on an outside touch.
+        bool _hasFocus;
 
         /// <summary>
         /// Set visible on create flag
@@ -402,13 +404,9 @@ namespace UMI {
             PrepareNativeEdit();
 #if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
             CreateNativeEdit();
-            var data = this._inputObjectText.text.Trim();
-            if (data.Length == 1) {
-                var category = Char.GetUnicodeCategory(data[0]);
-                if (category != UnicodeCategory.Format) {
-                    this.SetTextNative(this._inputObjectText.text);
-                }
-            }
+            // The visual TMP component can contain RTL presentation forms or
+            // reordered glyphs. Native editors must receive only the raw value.
+            if (!string.IsNullOrEmpty(_inputObject.text)) SetTextNative(_inputObject.text);
             _inputObject.placeholder.gameObject.SetActive(false);
             _inputObject.enabled = false;
             _inputObjectText.enabled = false;
@@ -427,7 +425,7 @@ namespace UMI {
             if (_inputObject != null && _isMobileInputCreated) {
 #if !UNITY_EDITOR
                 var touchCount = Input.touchCount;
-                if (!IsManualHideControl && touchCount > 0) {
+                if (!IsManualHideControl && _hasFocus && touchCount > 0) {
                     var inputRect = TouchFocusScope != null ? TouchFocusScope : this._inputObjectText.rectTransform;
                     var canvas = inputRect.GetComponentInParent<Canvas>();
                     var camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
@@ -561,8 +559,10 @@ namespace UMI {
             } else if (msg.Equals(READY)) {
                 Ready();
             } else if (msg.Equals(ON_FOCUS)) {
+                _hasFocus = true;
                 OnFocusChanged(true);
             } else if (msg.Equals(ON_UNFOCUS)) {
+                _hasFocus = false;
                 OnFocusChanged(false);
             } else if (msg.Equals(TEXT_END_EDIT)) {
                 string text = data["text"];
@@ -787,6 +787,7 @@ namespace UMI {
         /// <param name="isFocus">true | false</param>
         public void SetFocus(bool isFocus) {
             if (NativeViewsSuspended) isFocus = false;
+            _hasFocus = isFocus;
 #if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
             if (!_isMobileInputCreated) {
                 _isFocusOnCreate = isFocus;
