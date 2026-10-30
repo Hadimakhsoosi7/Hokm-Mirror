@@ -13,6 +13,8 @@ namespace Hokm.Clans
         public static int CreateCostCoin { get; private set; } = 2000;
         public static string Message { get; private set; } = "در حال دریافت وضعیت اتحاد…";
         public static string LastCreateCode { get; private set; }
+        public static int? LastCreateCoinBalance { get; private set; }
+        public static int? LastCreateCashBalance { get; private set; }
 
         public static void Reset()
         {
@@ -20,6 +22,7 @@ namespace Hokm.Clans
             Allowed = false;
             Message = "در حال دریافت وضعیت اتحاد…";
             LastCreateCode = null;
+            LastCreateCoinBalance = LastCreateCashBalance = null;
         }
 
         public static async Task Refresh(CancellationToken cancellation)
@@ -42,6 +45,7 @@ namespace Hokm.Clans
         public static async Task<ClanResult<bool>> Create(ClanCommand command, CancellationToken cancellation)
         {
             LastCreateCode = null;
+            LastCreateCoinBalance = LastCreateCashBalance = null;
             var input = new JObject {
                 ["RequestId"] = command.RequestId, ["Name"] = command.Name,
                 ["Description"] = command.Description ?? "", ["Visibility"] = (int)command.Visibility,
@@ -52,6 +56,8 @@ namespace Hokm.Clans
             if (!result.Success) return ClanResult<bool>.Fail(result.Error);
             string code = (string)result.Value["Code"];
             LastCreateCode = code;
+            LastCreateCoinBalance = (int?)result.Value["CurrentCoin"];
+            LastCreateCashBalance = (int?)result.Value["CurrentCash"];
             return (string)result.Value["Status"] == "Success" ? ClanResult<bool>.Ok(true)
                 : ClanResult<bool>.Fail(ErrorText(code));
         }

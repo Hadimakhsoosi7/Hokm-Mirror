@@ -13,7 +13,18 @@ public class AutoPanelAnimator : MonoBehaviour
         if (!animator.playSounds || UIAudioManager.IsComposerUI(popup.transform)) UIAudioManager.SuppressAutomaticFeedback();
         if (!popup.activeSelf) popup.SetActive(true);
         else if (animator.isClosing) animator.OnEnable();
-        popup.transform.SetAsLastSibling();
+        BringPopupToFront(popup.transform);
+    }
+
+    private static void BringPopupToFront(Transform popup)
+    {
+        var canvas = popup.GetComponentInParent<Canvas>(true);
+        if (canvas == null) { popup.SetAsLastSibling(); return; }
+        // A popup under Panels must also raise that container above a sibling
+        // modal attached directly to Canvas (e.g. DorehamiMenuUI).
+        var root = canvas.rootCanvas.transform;
+        for (var current = popup; current != null && current != root; current = current.parent)
+            current.SetAsLastSibling();
     }
 
     public static void ClosePopup(GameObject popup)

@@ -282,7 +282,11 @@ public class ChatRoomUI : MonoBehaviour
 
         if (isPV)
         {
-            if (privateChatPanel != null) privateChatPanel.SetActive(true);
+            if (privateChatPanel != null)
+            {
+                privateChatPanel.SetActive(true);
+                privateChatPanel.transform.SetAsLastSibling();
+            }
         }
         else if (isMatch)
         {
@@ -532,7 +536,11 @@ public class ChatRoomUI : MonoBehaviour
         bool isPV = ChatRoomManager.Instance.IsPrivateChat;
         bool isMatch = ChatRoomManager.Instance.IsMatchChat;
 
-        if (isPV && privateChatPanel != null) privateChatPanel.SetActive(true);
+        if (isPV && privateChatPanel != null)
+        {
+            privateChatPanel.SetActive(true);
+            privateChatPanel.transform.SetAsLastSibling();
+        }
         else if (isMatch)
         {
             if (matchChatOpenRequested)
