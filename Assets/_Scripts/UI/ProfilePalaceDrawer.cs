@@ -1,0 +1,194 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+/// <summary>Presentation-only bottom drawer for the ProfilePanel prefab.</summary>
+[DisallowMultipleComponent]
+[RequireComponent(typeof(RectTransform))]
+public sealed class ProfilePalaceDrawer : MonoBehaviour,
+    IInitializePotentialDragHandler, IBeginDragHandler, IDragHandler, IEndDragHandler, IScrollHandler
+{
+    [SerializeField] private Button arrowButton;
+    [SerializeField] private RectTransform arrowIcon;
+    [SerializeField] private ScrollRect profileScroll;
+    [SerializeField] private CanvasGroup profileInput;
+    [Tooltip("Part of the full-size palace sheet visible below the profile when closed.")]
+    [SerializeField, Range(0.1f, 0.6f)] private float peekFraction = 0.3f;
+    [SerializeField, Min(0.05f)] private float animationDuration = 0.3f;
+    [SerializeField, Range(0.05f, 0.5f)] private float dragCommitFraction = 0.12f;
+
+    private RectTransform drawer;
+    private RectTransform area;
+    private float progress;
+    private float target;
+    private float animationStart;
+    private float animationTime;
+    private bool animating;
+    private bool dragging;
+    private int pointerId;
+    private float dragStartY;
+    private float dragStartProgress;
+    private float lastDragY;
+    private float lastDragTime;
+    private float dragVelocity;
+    private bool originalInteractable;
+    private bool originalBlocksRaycasts;
+
+    public bool IsOpen => target > 0.5f;
+    public float OpenFraction => progress;
+
+    private void Awake()
+    {
+        drawer = (RectTransform)transform;
+        area = drawer.parent as RectTransform;
+    }
+
+    private void OnEnable()
+    {
+        if (profileInput != null)
+        {
+            originalInteractable = profileInput.interactable;
+            originalBlocksRaycasts = profileInput.blocksRaycasts;
+        }
+        if (arrowButton != null)
+            arrowButton.onClick.AddListener(Toggle);
+        dragging = animating = false;
+        target = 0f;
+        Apply(0f);
+    }
+
+    private void OnDisable()
+    {
+        if (arrowButton != null)
+            arrowButton.onClick.RemoveListener(Toggle);
+        dragging = animating = false;
+        target = 0f;
+        Apply(0f);
+    }
+
+    public void Toggle() => SetOpen(!IsOpen);
+    public void Open() => SetOpen(true);
+    public void Close() => SetOpen(false);
+
+    public void SetOpen(bool open)
+    {
+        if (!isActiveAndEnabled || drawer == null || area == null)
+            return;
+        dragging = false;
+        target = open ? 1f : 0f;
+        animationStart = progress;
+        animationTime = 0f;
+        animating = true;
+        if (profileScroll != null)
+            profileScroll.StopMovement();
+    }
+
+    private void Update()
+    {
+        if (!animating)
+            return;
+        animationTime += Time.unscaledDeltaTime;
+        float t = Mathf.Clamp01(animationTime / Mathf.Max(0.05f, animationDuration));
+        Apply(Mathf.Lerp(animationStart, target, 1f - Mathf.Pow(1f - t, 3f)));
+        if (t >= 1f)
+            animating = false;
+    }
+
+    private void LateUpdate()
+    {
+        // Only a viewport resize changes the sheet's height, never its opening progress.
+        if (area != null && drawer != null
+            && !Mathf.Approximately(drawer.rect.height, area.rect.height))
+            Apply(progress);
+    }
+
+    private void Apply(float value)
+    {
+        if (drawer == null || area == null)
+            return;
+        progress = Mathf.Clamp01(value);
+        // A full-height sheet slides under the clip. Its bounds do not expand as it opens.
+        Vector2 topLeft = new Vector2(0f, 1f);
+        Vector2 topRight = Vector2.one;
+        Vector2 topPivot = new Vector2(0.5f, 1f);
+        if (drawer.anchorMin != topLeft) drawer.anchorMin = topLeft;
+        if (drawer.anchorMax != topRight) drawer.anchorMax = topRight;
+        if (drawer.pivot != topPivot) drawer.pivot = topPivot;
+        Vector2 size = new Vector2(0f, area.rect.height);
+        if (drawer.sizeDelta != size) drawer.sizeDelta = size;
+        float travel = area.rect.height * (1f - peekFraction);
+        drawer.anchoredPosition = new Vector2(0f, -travel * (1f - progress));
+        if (arrowIcon != null)
+            arrowIcon.localRotation = Quaternion.Euler(0f, 0f, 180f * progress);
+        if (profileInput != null)
+        {
+            bool available = progress <= 0.001f;
+            profileInput.interactable = available && originalInteractable;
+            profileInput.blocksRaycasts = available && originalBlocksRaycasts;
+        }
+    }
+
+    private bool LocalPoint(PointerEventData data, Vector2 screen, out Vector2 point)
+    {
+        point = Vector2.zero;
+        return area != null && RectTransformUtility.ScreenPointToLocalPointInRectangle(
+            area, screen, data.pressEventCamera, out point);
+    }
+
+    public void OnInitializePotentialDrag(PointerEventData data) => data.useDragThreshold = true;
+
+    public void OnBeginDrag(PointerEventData data)
+    {
+        if (data.button != PointerEventData.InputButton.Left || dragging
+            || !LocalPoint(data, data.pressPosition, out Vector2 point))
+            return;
+        pointerId = data.pointerId;
+        dragging = true;
+        animating = false;
+        dragStartY = lastDragY = point.y;
+        dragStartProgress = progress;
+        lastDragTime = Time.unscaledTime;
+        dragVelocity = 0f;
+        // A drag that started on the Button must not become a click on release.
+        data.eligibleForClick = false;
+        if (profileScroll != null)
+            profileScroll.StopMovement();
+    }
+
+    public void OnDrag(PointerEventData data)
+    {
+        if (!dragging || data.pointerId != pointerId
+            || !LocalPoint(data, data.position, out Vector2 point))
+            return;
+        float travel = Mathf.Max(1f, area.rect.height * (1f - peekFraction));
+        float elapsed = Time.unscaledTime - lastDragTime;
+        if (elapsed > 0.001f)
+            dragVelocity = (point.y - lastDragY) / travel / elapsed;
+        lastDragY = point.y;
+        lastDragTime = Time.unscaledTime;
+        Apply(dragStartProgress + (point.y - dragStartY) / travel);
+        data.eligibleForClick = false;
+    }
+
+    public void OnEndDrag(PointerEventData data)
+    {
+        if (!dragging || data.pointerId != pointerId)
+            return;
+        data.eligibleForClick = false;
+        float displacement = progress - dragStartProgress;
+        bool open = progress >= 0.5f;
+        if (Time.unscaledTime - lastDragTime < 0.12f && Mathf.Abs(dragVelocity) > 1f)
+            open = dragVelocity > 0f;
+        else if (Mathf.Abs(displacement) >= dragCommitFraction)
+            open = displacement > 0f;
+        SetOpen(open);
+    }
+
+    public void OnScroll(PointerEventData data)
+    {
+        if (dragging || Mathf.Abs(data.scrollDelta.y) < 0.01f)
+            return;
+        SetOpen(data.scrollDelta.y > 0f);
+        data.Use();
+    }
+}
