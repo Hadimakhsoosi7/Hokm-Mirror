@@ -232,6 +232,7 @@ namespace UMI {
         /// Mobile input init start flag
         /// </summary>
         bool _initStarted = false;
+        Coroutine _initRoutine;
 
         /// <summary>
         /// InputField object
@@ -295,7 +296,7 @@ namespace UMI {
         protected override void Start() {
             base.Start();
             if (!_initStarted) {
-                StartCoroutine(InitProcess());
+                _initRoutine = StartCoroutine(InitProcess());
             }
         }
 
@@ -307,7 +308,7 @@ namespace UMI {
                 SetRectNative(this._inputObjectText.rectTransform);
                 SetVisible(true);
             } else if (!_initStarted) {
-                StartCoroutine(InitProcess());
+                _initRoutine = StartCoroutine(InitProcess());
             }
         }
 
@@ -315,6 +316,14 @@ namespace UMI {
         /// Hide native on disable
         /// </summary>
         void OnDisable() {
+            // A footer tab can be hidden before the first initialization frame.
+            // Unity stops coroutines on inactive objects; allow the next enable
+            // to retry instead of leaving the TMP fallback active permanently.
+            if (_initRoutine != null) {
+                StopCoroutine(_initRoutine);
+                _initRoutine = null;
+                _initStarted = false;
+            }
             if (_isMobileInputCreated) {
                 SetFocus(false);
                 SetVisible(false);
@@ -401,6 +410,8 @@ namespace UMI {
             }
             _initStarted = true;
             yield return WaitForEndOfFrame;
+            // Once CREATE is sent, keep the guard while native Ready is pending.
+            _initRoutine = null;
             PrepareNativeEdit();
 #if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
             CreateNativeEdit();

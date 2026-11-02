@@ -311,8 +311,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
         {
             if (goldenPathPanel != null)
             {
-                goldenPathPanel.SetActive(true);
-                goldenPathPanel.transform.SetAsLastSibling();
+                AutoPanelAnimator.OpenPopup(goldenPathPanel);
             }
             else ShowChatActionNotice("میز رایگان باقی نمانده است؛ اشتراک طلایی لازم است.");
             completed?.Invoke();
@@ -347,7 +346,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
                     if (json["success"]?.Value<bool>() != true)
                     {
                         if ((string)json["error"] == "PremiumRequired" && goldenPathPanel != null)
-                        { goldenPathPanel.SetActive(true); goldenPathPanel.transform.SetAsLastSibling(); }
+                        { AutoPanelAnimator.OpenPopup(goldenPathPanel); }
                         else ShowChatActionNotice((string)json["error"] == "PremiumRequired"
                             ? "میز رایگان باقی نمانده است؛ اشتراک طلایی لازم است." : "ساخت میز انجام نشد.");
                         return;
