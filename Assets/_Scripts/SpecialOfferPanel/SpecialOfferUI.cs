@@ -29,12 +29,23 @@ public sealed class SpecialOfferUI : MonoBehaviour
     private Coroutine countdownCoroutine;
     private string defaultBuyButtonText;
     private bool isPurchaseInProgress;
+    private static bool hasShownThisSession;
     public bool IsPanelVisible => offerPanel != null && offerPanel.activeInHierarchy;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetSession()
+    {
+        hasShownThisSession = false;
+    }
 
     private IEnumerator Start()
     {
         if (offerPanel != null)
             offerPanel.SetActive(false);
+
+        // Scene changes must not restart the startup offer sequence.
+        if (hasShownThisSession)
+            yield break;
 
         // Let every scene component finish Start first, especially AnnouncementUI.
         yield return null;
@@ -86,17 +97,20 @@ public sealed class SpecialOfferUI : MonoBehaviour
 
             var data = SpecialOfferManager.CachedData;
             string window = data.offerId + ":" + data.startTimeUtc.Ticks;
-            if (window != shownWindow)
+            if (!hasShownThisSession && window != shownWindow)
             {
-                while (announcementUI != null && announcementUI.IsPanelVisible && SpecialOfferManager.CanPurchase)
+                while (announcementUI != null &&
+                       (announcementUI.IsLoadingPanel || announcementUI.IsPanelVisible) &&
+                       SpecialOfferManager.CanPurchase)
                     yield return null;
-                if (SpecialOfferManager.CanPurchase && ValidateReferences())
+                if (!hasShownThisSession && SpecialOfferManager.CanPurchase && ValidateReferences())
                 {
                     if (countdownCoroutine != null) StopCoroutine(countdownCoroutine);
                     ApplyContent(data);
                     SetupButtons();
                     buyButton.interactable = true;
                     offerPanel.SetActive(true);
+                    hasShownThisSession = true;
                     Debug.Log("[SpecialOffersV2] Showing " + data.offerId + "; activeInHierarchy=" + offerPanel.activeInHierarchy);
                     countdownCoroutine = StartCoroutine(UpdateCountdown());
                     shownWindow = window;
@@ -105,7 +119,7 @@ public sealed class SpecialOfferUI : MonoBehaviour
             else if (offerPanel != null && offerPanel.activeInHierarchy)
             {
                 // Remote text/image edits update the open panel without reopening
-                // a panel the player dismissed during this menu visit.
+                // a panel the player dismissed during this game session.
                 ApplyContent(data);
                 if (buyButton != null) buyButton.interactable = true;
             }
