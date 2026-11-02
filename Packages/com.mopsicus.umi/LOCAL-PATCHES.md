@@ -1,5 +1,22 @@
 # Local UMI lifecycle crash fix
 
+## Interrupted initialization in footer chat tabs
+
+`MobileInputField` now keeps the coroutine handle while waiting for its first
+initialization frame. If a tab hides the input during that wait, `OnDisable`
+stops the coroutine and clears the started guard so `OnEnable` can retry.
+The handle is cleared before native creation, preserving the guard while the
+native Ready callback is pending and avoiding duplicate native editors.
+
+Without this retry, the TMP fallback can remain enabled permanently. Device
+logs from the affected APK showed GameActivity's game-text input connection
+opening and closing the keyboard instead of the UMI native editor.
+
+Validation: the complete UMI runtime compiles with Android defines against
+Unity 6000.3.2f1, TMP and UI references. A rebuilt APK still needs device checks
+for public/clan chat, switching tabs during initialization, sending repeatedly
+with the keyboard open, and explicit keyboard dismissal.
+
 This embedded package takes precedence over the Git dependency in manifest.json.
 Keep it in version control; do not move the fix into Library/PackageCache.
 Original package asset GUIDs and license are preserved.
