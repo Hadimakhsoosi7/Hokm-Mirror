@@ -102,7 +102,8 @@ public class ProfilePanelUI : MonoBehaviour
         }
 
         if (playerClanBGPanel == null) return;
-        Transform nameLabel = playerClanBGPanel.transform.Find("Text - RTLTMP");
+        Transform nameLabel = playerClanBGPanel.transform.Find("ClanNameTXT")
+            ?? playerClanBGPanel.transform.Find("Text - RTLTMP");
         Transform trophyLabel = playerClanBGPanel.transform.Find("ClanCupbar/Text - RTLTMP");
         if (clanNameText == null && nameLabel != null)
             clanNameText = nameLabel.GetComponent<RTLTextMeshPro>();
@@ -119,11 +120,11 @@ public class ProfilePanelUI : MonoBehaviour
 
     private void LoadClanData(string accountId, int loadVersion)
     {
+        ResolveOptionalPanels();
         SetClan("", 0, false);
         if (accountId == TetraServer.AccountId)
         {
             SetClan(TetraServer.Clan.Name, TetraServer.Clan.TotalResourceValue, TetraServer.Clan.Exist);
-            return;
         }
 
         TetraServer.AccountProfile.Get(accountId, profile =>
