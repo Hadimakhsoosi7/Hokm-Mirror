@@ -16,6 +16,7 @@ public class BoosterStatusUI : MonoBehaviour
     [SerializeField] private GameObject popupPanel;
     [SerializeField] private Button closePopupButton;
     [SerializeField] private TextMeshProUGUI detailsText;
+    [SerializeField] private TextMeshProUGUI detailsOutlineText;
     [SerializeField] private TextMeshProUGUI FactorText;
 
     [Header("Inactive State UI")]
@@ -25,6 +26,50 @@ public class BoosterStatusUI : MonoBehaviour
     [Header("Active State UI")]
     [SerializeField] private GameObject[] activeStateObjects;
     [SerializeField] private TextMeshProUGUI timerText;
+
+    [SerializeField] private GameObject boosterActiveTab;
+    [SerializeField] private GameObject noBoosterTab;
+    [SerializeField] private GameObject bronzeBooster;
+    [SerializeField] private GameObject silverBooster;
+    [SerializeField] private GameObject goldBooster;
+
+    private void Awake()
+    {
+        if (popupPanel == null) return;
+        foreach (Transform child in popupPanel.GetComponentsInChildren<Transform>(true))
+        {
+            if (child.name == "BoosterActiveTab") boosterActiveTab = child.gameObject;
+            if (child.name == "NoBoosterTab") noBoosterTab = child.gameObject;
+        }
+        if (boosterActiveTab == null) return;
+        foreach (Transform child in boosterActiveTab.GetComponentsInChildren<Transform>(true))
+        {
+            switch (child.name)
+            {
+                case "Booster Pack Bronze": bronzeBooster = child.gameObject; break;
+                case "Booster Pack Silver": silverBooster = child.gameObject; break;
+                case "Booster Pack Gold": goldBooster = child.gameObject; break;
+                case "TimerTXT": timerText = child.GetComponent<TextMeshProUGUI>(); break;
+                case "BoosterStatusTextOutline": detailsOutlineText = child.GetComponent<TextMeshProUGUI>(); break;
+            }
+        }
+    }
+
+    private void RefreshBoosterTabs()
+    {
+        if (boosterActiveTab != null) boosterActiveTab.SetActive(isBoosterActive);
+        if (noBoosterTab != null) noBoosterTab.SetActive(!isBoosterActive);
+
+        // Bronze and silver share a multiplier; use purchase history to distinguish them.
+        var history = TetraServer.ClientFlexData["BoosterHistory"];
+        bool isGold = isBoosterActive && lastMultiplier > 1.5f;
+        bool isSilver = isBoosterActive && !isGold &&
+            history["Last_Silver"].asDatetimeDef(DateTime.MinValue) >
+            history["Last_Bronze"].asDatetimeDef(DateTime.MinValue);
+        if (goldBooster != null) goldBooster.SetActive(isGold);
+        if (silverBooster != null) silverBooster.SetActive(isSilver);
+        if (bronzeBooster != null) bronzeBooster.SetActive(isBoosterActive && !isGold && !isSilver);
+    }
 
     private bool isBoosterActive = false;
     private bool isInitialized = false;
@@ -60,7 +105,7 @@ public class BoosterStatusUI : MonoBehaviour
         DateTime expiryTime = TetraServer.ClientFlexData["Booster"]["ExpiryTime"].asDatetimeDef(DateTime.MinValue);
         DateTime now = DateTime.UtcNow;
 
-        if (expiryTime > now)
+        if (expiryTime > now && TetraServer.ClientFlexData["Booster"]["Multiplier"].asFloatDef(1f) > 1f)
         {
             if (!isBoosterActive || !isInitialized) SetBoosterState(true);
 
@@ -76,10 +121,7 @@ public class BoosterStatusUI : MonoBehaviour
             // فقط زمانی متن‌ها رو آپدیت کن که ضریب تغییر کرده باشه یا تازه وارد این حالت شده باشیم
             if (currentMultiplier != lastMultiplier || !isInitialized)
             {
-                if (detailsText != null)
-                {
-                    detailsText.text = "شتاب‌دهنده شما فعاله! الان داری جوایز بیشتری میگیری! ";
-                }
+                SetStatusText("شتاب دهنده شما فعال است");
 
                 if (FactorText != null)
                 {
@@ -94,14 +136,18 @@ public class BoosterStatusUI : MonoBehaviour
             {
                 SetBoosterState(false);
 
-                if (detailsText != null)
-                {
-                    detailsText.text = "شتاب‌دهنده فعالی نداری! برای دریافت جوایز بیشتر، یه سر به فروشگاه بزن.";
-                }
+                SetStatusText("شتاب‌دهنده فعالی نداری! برای دریافت جوایز بیشتر، یه سر به فروشگاه بزن.");
             }
         }
 
         isInitialized = true;
+        RefreshBoosterTabs();
+    }
+
+    private void SetStatusText(string text)
+    {
+        if (detailsText != null) detailsText.text = text;
+        if (detailsOutlineText != null) detailsOutlineText.text = text;
     }
 
     public void SetBoosterState(bool isActive)
@@ -146,6 +192,7 @@ public class BoosterStatusUI : MonoBehaviour
                 if (obj != null) obj.SetActive(isBoosterActive);
             }
         }
+        RefreshBoosterTabs();
     }
 
     private void ClosePopup()

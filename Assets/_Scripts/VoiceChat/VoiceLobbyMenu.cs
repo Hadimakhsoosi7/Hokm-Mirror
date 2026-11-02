@@ -14,6 +14,9 @@ namespace Tetra.Voice.UI
         [Header("Main References")]
         [SerializeField] private GameObject voicePanel;
         [SerializeField] private Button btnOpen;
+        [SerializeField] private SocialFooterUI socialFooter;
+        [SerializeField] private GameObject activeVoiceChatCountBadge;
+        [SerializeField] private TMP_Text activeVoiceChatCountText;
 
         [Header("Panel UI References")]
         [SerializeField] private Transform contentContainer;
@@ -74,7 +77,7 @@ namespace Tetra.Voice.UI
 
         private void Awake()
         {
-            if (btnOpen != null) btnOpen.onClick.AddListener(OpenMenu);
+            if (btnOpen != null) btnOpen.onClick.AddListener(OpenFromMainMenu);
             if (btnClose != null) btnClose.onClick.AddListener(CloseMenu);
             if (btnCreateVoiceChat != null) btnCreateVoiceChat.onClick.AddListener(OnCreateRoomClicked);
             if (btnNukeRooms != null) btnNukeRooms.onClick.AddListener(OnNukeRoomsClicked);
@@ -92,6 +95,8 @@ namespace Tetra.Voice.UI
 
         private void Start()
         {
+            SetActiveVoiceRoomCount(0);
+            InvokeRepeating(nameof(RefreshVoiceRoomCount), 1f, 5f);
             if (VoiceChatManager.Instance != null)
             {
                 if (!string.IsNullOrEmpty(VoiceChatManager.Instance.LastRoomName) &&
@@ -105,7 +110,8 @@ namespace Tetra.Voice.UI
 
         private void OnDestroy()
         {
-            if (btnOpen != null) btnOpen.onClick.RemoveListener(OpenMenu);
+            CancelInvoke(nameof(RefreshVoiceRoomCount));
+            if (btnOpen != null) btnOpen.onClick.RemoveListener(OpenFromMainMenu);
             if (btnClose != null) btnClose.onClick.RemoveListener(CloseMenu);
             if (btnCreateVoiceChat != null) btnCreateVoiceChat.onClick.RemoveListener(OnCreateRoomClicked);
             if (btnNukeRooms != null) btnNukeRooms.onClick.RemoveListener(OnNukeRoomsClicked);
@@ -162,6 +168,12 @@ namespace Tetra.Voice.UI
                     PrintLogToUI($"Nuke Failed: {cb.Error}");
                 }
             });
+        }
+
+        private void OpenFromMainMenu()
+        {
+            if (socialFooter != null) socialFooter.OpenVoice();
+            else OpenMenu();
         }
 
         public void OpenMenu()
@@ -289,6 +301,26 @@ namespace Tetra.Voice.UI
 #endif
         }
 
+        private void SetActiveVoiceRoomCount(int count)
+        {
+            if (activeVoiceChatCountText != null) activeVoiceChatCountText.text = count.ToString();
+            if (activeVoiceChatCountBadge != null) activeVoiceChatCountBadge.SetActive(count > 0);
+        }
+
+        private void RefreshVoiceRoomCount()
+        {
+            if (!TetraServer.IsOnline || FooterMenu.Instance == null || FooterMenu.Instance.CurrentTab != 3) return;
+            if (voicePanel != null && voicePanel.activeInHierarchy) return;
+            Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
+            if (entity == null) return;
+            entity.RPC("GetActiveRooms", (RPCCallBack cb) =>
+            {
+                if (this == null || !cb.Success) return;
+                try { SetActiveVoiceRoomCount(JArray.Parse(cb.Value).Count); }
+                catch (System.Exception ex) { PrintLogToUI("Room count parse error: " + ex.Message); }
+            });
+        }
+
         private void FetchActiveVoiceRooms()
         {
             Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
@@ -313,6 +345,7 @@ namespace Tetra.Voice.UI
             try
             {
                 JArray roomsArray = JArray.Parse(jsonResponse);
+                SetActiveVoiceRoomCount(roomsArray.Count);
                 bool isConnectedToAnyRoom = VoiceChatManager.Instance.CurrentState == VoiceConnectionState.Connected;
                 string currentRoomId = VoiceChatManager.Instance.CurrentRoomName;
 

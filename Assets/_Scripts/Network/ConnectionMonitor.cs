@@ -16,10 +16,11 @@ public class ConnectionMonitor : MonoBehaviour
 
     private void HandleDisconnection(Tetra.Core.DisconnectReason reason)
     {
+        if (AccountLoginRecoveryUI.IsSwitchingAccount) return;
         string currentScene = SceneManager.GetActiveScene().name;
 
         // 🟢 بررسی جدید: آیا کاربر رفته پیامک بفرسته؟
-        if (PhoneRecoveryBridge.IsRecoveryActive)
+        if (PhoneRecoveryBridge.IsRecoveryActive || AccountLoginRecoveryUI.IsOpen)
         {
             Debug.Log("<color=cyan>[ConnectionMonitor] Ignoring disconnect because SMS Recovery is active. Reconnecting silently...</color>");
             // چون سوکت قطع شده، سعی می‌کنیم تو بک‌گراند دوباره وصلش کنیم
