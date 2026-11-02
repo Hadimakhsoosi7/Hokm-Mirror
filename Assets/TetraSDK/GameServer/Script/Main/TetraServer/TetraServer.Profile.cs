@@ -33,7 +33,22 @@ namespace Tetra
                     {
                         if (OnResult != null)
                         {
-                            AccountProfile p = Pars((JObject)Response.result["ProfileData"]);
+                            AccountProfile p;
+                            try
+                            {
+                                var data = Response.result?["ProfileData"] as JObject;
+                                if (data == null)
+                                {
+                                    OnError?.Invoke("Profile.Get returned no ProfileData.");
+                                    return;
+                                }
+                                p = Pars(data);
+                            }
+                            catch (Exception error)
+                            {
+                                OnError?.Invoke("Invalid Profile.Get response: " + error.Message);
+                                return;
+                            }
                             p.Owner = (bool)Response.result["Owner"];
 
                             if (p.Owner)
@@ -58,8 +73,8 @@ namespace Tetra
                     Resource = (JObject)jO["Resource"]
                 };
 
-                if (jO["ClanInfo"] != null )
-                    profile.ClanInfo = ClanInfo.Parse((JObject)jO["ClanInfo"]);
+                if (jO["ClanInfo"] is JObject clanData)
+                    profile.ClanInfo = ClanInfo.Parse(clanData);
 
                 if (jO["FriendState"] != null)
                     profile.FriendState = (FriendState)(int)jO["FriendState"];
