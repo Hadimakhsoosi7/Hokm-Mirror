@@ -6,6 +6,12 @@ public class GoldenPathSlotUI : MonoBehaviour
 {
     private int _level;
     private GoldenPathRewardData _rewardData; // برای ذخیره دیتای جایزه در این اسلات
+    private System.Action openPassPurchase;
+
+    public void SetPassPurchaseAction(System.Action action)
+    {
+        openPassPurchase = action;
+    }
 
     [Header("UI Elements")]
     [SerializeField] private TextMeshProUGUI levelNumberText;
@@ -76,7 +82,7 @@ public class GoldenPathSlotUI : MonoBehaviour
         if (premiumLockIcon != null) premiumLockIcon.SetActive(!hasGoldenPass);
 
         if (premiumRewardButton != null)
-            premiumRewardButton.interactable = (isUnlocked && hasGoldenPass && !premiumClaimed);
+            premiumRewardButton.interactable = !hasGoldenPass || (isUnlocked && !premiumClaimed);
     }
 
     public void OnClickFreeReward()
@@ -111,6 +117,12 @@ public class GoldenPathSlotUI : MonoBehaviour
 
     public void OnClickPremiumReward()
     {
+        if (GoldenPathManager.Instance == null) return;
+        if (!GoldenPathManager.Instance.IsPremium)
+        {
+            openPassPurchase?.Invoke();
+            return;
+        }
         premiumRewardButton.interactable = false;
 
         GoldenPathManager.Instance.ClaimReward(_level, true,

@@ -22,6 +22,8 @@ public class MatchResultUILogic
     public void Initialize()
     {
         session.OnMatchOver += HandleMatchOver;
+        UpdateResultPanel(ui.winPanel, 0, 0);
+        UpdateResultPanel(ui.losePanel, 0, 0);
 
         if (ui.backToMenuButtons != null)
         {
@@ -41,10 +43,41 @@ public class MatchResultUILogic
         }
     }
 
+    private static void UpdateResultPanel(GameObject panel, int ourScore, int opponentsScore)
+    {
+        if (panel == null) return;
+        foreach (Transform child in panel.GetComponentsInChildren<Transform>(true))
+        {
+            // Rematch is reserved for a future release.
+            if (child.name == "ReMatchBtn") child.gameObject.SetActive(false);
+
+            if (child.name != "GameResultsPanel" && child.name != "GameResultPanelBG") continue;
+            foreach (TMPro.TMP_Text label in child.GetComponentsInChildren<TMPro.TMP_Text>(true))
+            {
+                switch (label.name.TrimStart('.'))
+                {
+                    case "OurHandsWon":
+                    case "OurHandsWonTXT":
+                        label.text = ourScore.ToString();
+                        break;
+                    case "OpponentsHandsWon":
+                    case "OpponentsHandsWonTXT":
+                        label.text = opponentsScore.ToString();
+                        break;
+                }
+            }
+        }
+    }
+
     private void HandleMatchOver(int winningTeam)
     {
         int myTeam = session.MyPlayerIndex % 2;
         bool didIWin = (myTeam == winningTeam);
+
+        int ourScore = myTeam == 0 ? session.Team0MatchScore : session.Team1MatchScore;
+        int opponentsScore = myTeam == 0 ? session.Team1MatchScore : session.Team0MatchScore;
+        UpdateResultPanel(ui.winPanel, ourScore, opponentsScore);
+        UpdateResultPanel(ui.losePanel, ourScore, opponentsScore);
 
         if (ui.winPanel != null) ui.winPanel.SetActive(didIWin);
         if (ui.losePanel != null) ui.losePanel.SetActive(!didIWin);

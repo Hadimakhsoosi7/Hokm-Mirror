@@ -266,9 +266,24 @@ public class PhoneRecoveryBridge : MonoBehaviour
 
     public void UnBindAccount()
     {
+        UnBindAccount(null);
+    }
+
+    public void UnBindAccount(Action<bool> completed)
+    {
+        if (!TetraServer.IsOnline || pageEntity == null)
+        {
+            completed?.Invoke(false);
+            return;
+        }
         pageEntity.RPC("UnBindPhoneNumber", (result) =>
         {
-            if (result.Success) OnUnBindAccount();
+            if (result.Success)
+            {
+                ChatPhoneAccess.Refresh();
+                OnUnBindAccount();
+            }
+            completed?.Invoke(result.Success);
         });
     }
 

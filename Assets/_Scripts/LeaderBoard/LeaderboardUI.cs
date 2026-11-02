@@ -19,6 +19,17 @@ public class LeaderboardUI : MonoBehaviour
     [SerializeField] private Button weeklyTabBtn;
     [SerializeField] private Button dailyTabBtn;
 
+    [Header("Tab Banners")]
+    [SerializeField] private Image tabBannerImage;
+    [SerializeField] private Sprite dailyBannerSprite;
+    [SerializeField] private Sprite weeklyBannerSprite;
+    [SerializeField] private Sprite monthlyBannerSprite;
+    [SerializeField] private GameObject dailyBanner;
+    [SerializeField] private GameObject weeklyBanner;
+    [SerializeField] private GameObject monthlyBanner;
+    [SerializeField] private ScrollRect leaderboardScrollRect;
+    private Coroutine resetScrollCoroutine;
+
     [Header("Timer")]
     [SerializeField] private TextMeshProUGUI timerText;
 
@@ -36,6 +47,7 @@ public class LeaderboardUI : MonoBehaviour
 
     private void Awake()
     {
+        ResolveTabReferences();
         if (openButton != null) openButton.onClick.AddListener(OpenPanel);
         if (closeButton != null) closeButton.onClick.AddListener(ClosePanel);
 
@@ -44,6 +56,39 @@ public class LeaderboardUI : MonoBehaviour
         if (dailyTabBtn != null) dailyTabBtn.onClick.AddListener(() => SwitchTab("daily", 2));
 
         if (panel != null) panel.SetActive(false);
+    }
+
+    private void ResolveTabReferences()
+    {
+        if (leaderboardScrollRect == null && content != null)
+            leaderboardScrollRect = content.GetComponentInParent<ScrollRect>(true);
+        if (panel == null) return;
+        foreach (Transform child in panel.GetComponentsInChildren<Transform>(true))
+        {
+            if (dailyBanner == null && child.name == "LeaderboardBanner_01") dailyBanner = child.gameObject;
+            if (weeklyBanner == null && child.name == "LeaderboardBanner_02") weeklyBanner = child.gameObject;
+            if (monthlyBanner == null && child.name == "LeaderboardBanner_03") monthlyBanner = child.gameObject;
+        }
+    }
+
+    private void ResetScrollToTop()
+    {
+        if (leaderboardScrollRect == null) return;
+        leaderboardScrollRect.StopMovement();
+        leaderboardScrollRect.verticalNormalizedPosition = 1f;
+        if (resetScrollCoroutine != null) StopCoroutine(resetScrollCoroutine);
+        if (isActiveAndEnabled)
+            resetScrollCoroutine = StartCoroutine(ResetScrollAfterLayout());
+    }
+
+    private System.Collections.IEnumerator ResetScrollAfterLayout()
+    {
+        // Wait for deferred row destruction and the new list's layout to finish.
+        yield return null;
+        Canvas.ForceUpdateCanvases();
+        leaderboardScrollRect.StopMovement();
+        leaderboardScrollRect.verticalNormalizedPosition = 1f;
+        resetScrollCoroutine = null;
     }
 
     private void OnDestroy()
@@ -63,6 +108,8 @@ public class LeaderboardUI : MonoBehaviour
 
     private void OnDisable()
     {
+        if (resetScrollCoroutine != null) StopCoroutine(resetScrollCoroutine);
+        resetScrollCoroutine = null;
         if (LeaderboardManager.Instance != null)
         {
             LeaderboardManager.Instance.OnLeaderboardUpdated -= MarkForRefresh;
@@ -89,6 +136,17 @@ public class LeaderboardUI : MonoBehaviour
     private void SwitchTab(string boardType, int index)
     {
         _currentTab = boardType;
+        if (tabBannerImage != null)
+        {
+            Sprite banner = boardType == "daily" ? dailyBannerSprite :
+                boardType == "weekly" ? weeklyBannerSprite : monthlyBannerSprite;
+            if (banner != null) tabBannerImage.sprite = banner;
+        }
+        ResolveTabReferences();
+        if (dailyBanner != null) dailyBanner.SetActive(boardType == "daily");
+        if (weeklyBanner != null) weeklyBanner.SetActive(boardType == "weekly");
+        if (monthlyBanner != null) monthlyBanner.SetActive(boardType == "monthly");
+        ResetScrollToTop();
 
         if (monthlyTabBtn != null) monthlyTabBtn.gameObject.SetActive(index != 0);
         if (weeklyTabBtn != null) weeklyTabBtn.gameObject.SetActive(index != 1);
@@ -143,6 +201,7 @@ public class LeaderboardUI : MonoBehaviour
             var obj = Instantiate(rowPrefab, content);
             obj.GetComponent<LeaderboardRowUI>().Setup(row);
         }
+        ResetScrollToTop();
     }
 
     // آپدیت سکوی افتخار: نمایش 3 نفر برتر دوره گذشته

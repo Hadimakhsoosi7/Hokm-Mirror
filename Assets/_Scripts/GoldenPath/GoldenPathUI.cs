@@ -4,6 +4,7 @@ using UnityEngine.UI;
 using TMPro;
 using System.Collections;
 using System;
+using System.Globalization;
 
 [System.Serializable]
 public struct GoldenPathRewardData
@@ -56,6 +57,7 @@ public class GoldenPathUI : MonoBehaviour
     [SerializeField] private TextMeshProUGUI rewardNumberText;
     [SerializeField] private TextMeshProUGUI progressText;
     [SerializeField] private Slider progressBar;
+    [SerializeField] private Slider roadProgressBar;
     [SerializeField] private TextMeshProUGUI totalPointsText;
     [SerializeField] private GameObject buyPassButton; // دکمه اصلی در صفحه
     [SerializeField] private TMP_Text timerText;
@@ -78,11 +80,13 @@ public class GoldenPathUI : MonoBehaviour
     [Header("Buy Pass Popup")]
     [SerializeField] private GameObject buyPassPopupPanel;
     [SerializeField] private Button confirmPurchaseButton;
+    [SerializeField] private Button secondConfirmPurchaseButton;
     [SerializeField] private Button closePopupButton;
 
     private List<GoldenPathSlotUI> spawnedSlots = new List<GoldenPathSlotUI>();
     private bool isInitialized = false;
     private Coroutine timerCoroutine;
+    private bool purchaseInProgress;
 
     private void Start()
     {
@@ -92,6 +96,7 @@ public class GoldenPathUI : MonoBehaviour
         if (buyPassPopupPanel != null) buyPassPopupPanel.SetActive(false);
 
         if (confirmPurchaseButton != null) confirmPurchaseButton.onClick.AddListener(OnConfirmPurchasePass);
+        if (secondConfirmPurchaseButton != null) secondConfirmPurchaseButton.onClick.AddListener(OnConfirmPurchasePass);
         if (closePopupButton != null) closePopupButton.onClick.AddListener(CloseBuyPassPopup);
 
         if (buyPassButton != null)
@@ -180,6 +185,7 @@ public class GoldenPathUI : MonoBehaviour
         for (int i = 1; i <= 30; i++)
         {
             GoldenPathSlotUI newSlot = Instantiate(slotPrefab, contentParent);
+            newSlot.SetPassPurchaseAction(OpenBuyPassPopup);
             spawnedSlots.Add(newSlot);
         }
 
@@ -197,7 +203,7 @@ public class GoldenPathUI : MonoBehaviour
 
         if (rewardNumberText != null)
         {
-            rewardNumberText.text = currentLevel.ToString();
+            rewardNumberText.text = $"{GoldenPathManager.Instance.ProgressToNextLevel}/2";
         }
 
         if (mainMenuGlowEffect != null)
@@ -216,12 +222,19 @@ public class GoldenPathUI : MonoBehaviour
         }
 
         if (progressText != null)
-            progressText.text = $"{GoldenPathManager.Instance.ProgressToNextLevel} / 2";
+            progressText.text = $"{GoldenPathManager.Instance.ProgressToNextLevel}/2";
 
         if (progressBar != null)
         {
+            progressBar.minValue = 0;
             progressBar.maxValue = 2;
             progressBar.value = GoldenPathManager.Instance.ProgressToNextLevel;
+        }
+        if (roadProgressBar != null)
+        {
+            roadProgressBar.minValue = 0;
+            roadProgressBar.maxValue = 2;
+            roadProgressBar.value = GoldenPathManager.Instance.ProgressToNextLevel;
         }
 
         if (totalPointsText != null)
@@ -270,6 +283,7 @@ public class GoldenPathUI : MonoBehaviour
 
     public void OpenBuyPassPopup()
     {
+        if (GoldenPathManager.Instance != null && GoldenPathManager.Instance.IsPremium) return;
         if (buyPassPopupPanel != null)
         {
             AutoPanelAnimator.OpenPopup(buyPassPopupPanel);
@@ -292,8 +306,16 @@ public class GoldenPathUI : MonoBehaviour
 
     private void OnConfirmPurchasePass()
     {
+        if (purchaseInProgress || (GoldenPathManager.Instance != null && GoldenPathManager.Instance.IsPremium)) return;
+        purchaseInProgress = true;
+        if (confirmPurchaseButton != null) confirmPurchaseButton.interactable = false;
+        if (secondConfirmPurchaseButton != null) secondConfirmPurchaseButton.interactable = false;
         ShopManager.PurchaseProduct("goldenpath2", "", (result) =>
         {
+            purchaseInProgress = false;
+            if (this == null) return;
+            if (confirmPurchaseButton != null) confirmPurchaseButton.interactable = true;
+            if (secondConfirmPurchaseButton != null) secondConfirmPurchaseButton.interactable = true;
             if (result.success)
             {
                 // ۱. بستن پاپ‌آپ پس از خرید موفق
@@ -305,13 +327,23 @@ public class GoldenPathUI : MonoBehaviour
         });
     }
 
+    private static TimeSpan GetSeasonTimeRemaining(DateTime nowUtc)
+    {
+        // Match GetGoldenPathSeasonId on the server, including its fixed offset.
+        DateTime seasonTime = nowUtc.AddMinutes(270);
+        var calendar = new PersianCalendar();
+        DateTime monthStart = calendar.ToDateTime(calendar.GetYear(seasonTime),
+            calendar.GetMonth(seasonTime), 1, 0, 0, 0, 0);
+        DateTime nextMonth = calendar.AddMonths(monthStart, 1);
+        return nextMonth - seasonTime;
+    }
+
     private IEnumerator UpdateSeasonTimer()
     {
         while (true)
         {
             DateTime now = DateTime.UtcNow;
-            DateTime nextMonth = new DateTime(now.Year, now.Month, 1).AddMonths(1);
-            TimeSpan timeRemaining = nextMonth - now;
+            TimeSpan timeRemaining = GetSeasonTimeRemaining(now);
 
             if (timerText != null)
             {
@@ -325,7 +357,7 @@ public class GoldenPathUI : MonoBehaviour
                 }
             }
 
-            yield return new WaitForSeconds(1f);
+            yield return new WaitForSecondsRealtime(1f);
         }
     }
 

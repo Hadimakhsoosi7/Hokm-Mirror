@@ -205,7 +205,11 @@ public class ChatRoomUI : MonoBehaviour
 
     public void OpenChat()
     {
-        if (socialFooter != null) socialFooter.RevealGlobalChat();
+        if (socialFooter != null)
+        {
+            socialFooter.OpenGlobalChat();
+            return;
+        }
         if (openGlobalBtn != null)
         {
             openGlobalBtn.interactable = false;
