@@ -102,20 +102,52 @@ public class BoosterSlotUI : MonoBehaviour
 
     private void OnBuyButtonClicked()
     {
+        if (!isServerDataLoaded) return;
+        int requiredCash = Mathf.CeilToInt(dynamicCashPrice);
+        if (CurrencyManager.Cash < dynamicCashPrice && NotEnoughCurrencyManager.Instance != null)
+        {
+            NotEnoughCurrencyManager.Instance.HandleCashShortage(requiredCash, CloseBoosterPopup);
+            return;
+        }
+
         buyButton.interactable = false;
         if (buyButtonText != null) buyButtonText.text = "کمی صبر کنید...";
 
         BoosterEconomyManager.BuyBoosterWithCash(targetProductId,
             onSuccess: () =>
             {
+                if (this == null) return;
                 Debug.Log($"[Booster] {targetProductId} Purchased Successfully!");
                 RefreshUI();
             },
             onError: (errorMessage) =>
             {
-                Debug.LogError($"[Booster] Purchase Failed: {errorMessage}");
+                if (this == null) return;
                 RefreshUI();
+                bool cashShortage = !string.IsNullOrEmpty(errorMessage) &&
+                    ((errorMessage.Contains("اسکناس") && errorMessage.Contains("کافی")) ||
+                     errorMessage.IndexOf("InsufficientCash", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     errorMessage.IndexOf("Insufficient cash", StringComparison.OrdinalIgnoreCase) >= 0);
+                if (cashShortage && NotEnoughCurrencyManager.Instance != null)
+                {
+                    NotEnoughCurrencyManager.Instance.HandleCashShortage(requiredCash, CloseBoosterPopup, true);
+                }
+                else
+                {
+                    Debug.LogError($"[Booster] Purchase Failed: {errorMessage}");
+                }
             });
+    }
+
+    private void CloseBoosterPopup()
+    {
+        if (this == null) return;
+        for (Transform parent = transform.parent; parent != null; parent = parent.parent)
+        {
+            if (parent.name != "BoosterStatusPanel") continue;
+            AutoPanelAnimator.ClosePopup(parent.gameObject);
+            break;
+        }
     }
 
     private void SetRewardText()

@@ -56,9 +56,16 @@ public class ProfilePanelUI : MonoBehaviour
     [SerializeField] private ProfileBadgeSlot[] allBadgeSlots;
 
     [Header("Social Media")]
+    [SerializeField] private GameObject socialLinksBGPanel;
     [SerializeField] private Button btnTelegramProfile;
     [SerializeField] private Button btnInstagramProfile;
     [SerializeField] private Button btnRubikaProfile;
+
+    [Header("Clan")]
+    [SerializeField] private GameObject playerClanBGPanel;
+    [SerializeField] private RTLTextMeshPro clanNameText;
+    [SerializeField] private RTLTextMeshPro clanTrophyText;
+    private int profileLoadVersion;
 
     // 🟢 متغیرهای جدید برای سیستم گزارش تخلف
     [Header("Report System")]
@@ -80,6 +87,52 @@ public class ProfilePanelUI : MonoBehaviour
     private void Awake()
     {
         Instance = this;
+        ResolveOptionalPanels();
+    }
+
+    private void ResolveOptionalPanels()
+    {
+        if (profilePanel == null) return;
+        foreach (Transform child in profilePanel.GetComponentsInChildren<Transform>(true))
+        {
+            if (playerClanBGPanel == null && child.name == "PlayerClanBGPanel")
+                playerClanBGPanel = child.gameObject;
+            if (socialLinksBGPanel == null && child.name == "SocilaLinksBGPanel")
+                socialLinksBGPanel = child.gameObject;
+        }
+
+        if (playerClanBGPanel == null) return;
+        Transform nameLabel = playerClanBGPanel.transform.Find("Text - RTLTMP");
+        Transform trophyLabel = playerClanBGPanel.transform.Find("ClanCupbar/Text - RTLTMP");
+        if (clanNameText == null && nameLabel != null)
+            clanNameText = nameLabel.GetComponent<RTLTextMeshPro>();
+        if (clanTrophyText == null && trophyLabel != null)
+            clanTrophyText = trophyLabel.GetComponent<RTLTextMeshPro>();
+    }
+
+    private void SetClan(string clanName, double trophies, bool hasClan)
+    {
+        if (clanNameText != null) clanNameText.text = hasClan ? clanName : "";
+        if (clanTrophyText != null) clanTrophyText.text = hasClan ? trophies.ToString("N0") : "";
+        if (playerClanBGPanel != null) playerClanBGPanel.SetActive(hasClan);
+    }
+
+    private void LoadClanData(string accountId, int loadVersion)
+    {
+        SetClan("", 0, false);
+        if (accountId == TetraServer.AccountId)
+        {
+            SetClan(TetraServer.Clan.Name, TetraServer.Clan.TotalResourceValue, TetraServer.Clan.Exist);
+            return;
+        }
+
+        TetraServer.AccountProfile.Get(accountId, profile =>
+        {
+            if (this == null || loadVersion != profileLoadVersion) return;
+            var clan = profile.ClanInfo;
+            SetClan(clan?.Name, clan?.TotalResourceValue ?? 0,
+                clan != null && !string.IsNullOrEmpty(clan.ClanId));
+        }, error => Debug.LogWarning("[ProfilePanelUI] Failed to load clan: " + error), gameObject);
     }
 
     private void Start()
@@ -122,11 +175,19 @@ public class ProfilePanelUI : MonoBehaviour
         if (btnTelegramProfile != null) btnTelegramProfile.gameObject.SetActive(!string.IsNullOrEmpty(currentTelegramId));
         if (btnInstagramProfile != null) btnInstagramProfile.gameObject.SetActive(!string.IsNullOrEmpty(currentInstagramId));
         if (btnRubikaProfile != null) btnRubikaProfile.gameObject.SetActive(!string.IsNullOrEmpty(currentRubikaId));
+        bool hasVisibleSocialLink =
+            (btnTelegramProfile != null && btnTelegramProfile.gameObject.activeSelf) ||
+            (btnInstagramProfile != null && btnInstagramProfile.gameObject.activeSelf) ||
+            (btnRubikaProfile != null && btnRubikaProfile.gameObject.activeSelf);
+        if (socialLinksBGPanel != null) socialLinksBGPanel.SetActive(hasVisibleSocialLink);
     }
 
     public void OpenProfileFromNetwork(string accountId)
     {
         if (string.IsNullOrEmpty(accountId)) return;
+
+        int loadVersion = ++profileLoadVersion;
+        LoadClanData(accountId, loadVersion);
 
         profilePanel.transform.SetAsLastSibling();
         AutoPanelAnimator.OpenPopup(profilePanel);
@@ -139,6 +200,7 @@ public class ProfilePanelUI : MonoBehaviour
 
         ProfileManager.FetchUserProfileNetwork(accountId, (networkData) =>
         {
+            if (this == null || loadVersion != profileLoadVersion) return;
             if (loadingObj != null) loadingObj.SetActive(false);
 
             if (networkData != null)
@@ -184,6 +246,7 @@ public class ProfilePanelUI : MonoBehaviour
 
     public void ShowSelfProfile()
     {
+        LoadClanData(TetraServer.AccountId, ++profileLoadVersion);
         isSelfProfile = true;
         targetAccountId = TetraServer.AccountId;
 
@@ -404,6 +467,7 @@ public class ProfilePanelUI : MonoBehaviour
 
     public void CloseImmediately()
     {
+        ++profileLoadVersion;
         if (optionsMenu != null) optionsMenu.SetActive(false);
         if (profilePanel == null) return;
         LeanTween.cancel(profilePanel);
@@ -412,6 +476,7 @@ public class ProfilePanelUI : MonoBehaviour
 
     public void Close()
     {
+        ++profileLoadVersion;
         if (profilePanel != null)
         {
             AutoPanelAnimator animator = profilePanel.GetComponent<AutoPanelAnimator>();

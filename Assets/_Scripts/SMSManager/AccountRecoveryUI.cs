@@ -22,10 +22,20 @@ public class AccountRecoveryUI : MonoBehaviour
     public Button closeButton; // دکمه ضربدر (بستن)
     public int countdownSeconds = 60; // زمان تایمر به ثانیه
 
+    private string unlinkedButtonCaption = "ثبت شماره";
+    private string registrationWaitingMessage;
     private Coroutine timerCoroutine;
+    private Coroutine successCloseCoroutine;
+    public bool IsPhoneBound { get; private set; }
+    public string BoundPhoneNumber { get; private set; } = "";
 
     void Start()
     {
+        unlinkedButtonCaption = PhoneAccountPanelView.AuthoredText(buttonText);
+        AccountLoginRecoveryUI.ApplyFont(buttonText, false);
+        AccountLoginRecoveryUI.ApplyFont(phoneNumberText, false);
+        AccountLoginRecoveryUI.ApplyFont(panelStatusText, false);
+        AccountLoginRecoveryUI.ApplyFont(timerText, true);
         // تنظیم دکمه اصلی
         actionButton.onClick.AddListener(OnActionButtonClicked);
 
@@ -60,31 +70,38 @@ public class AccountRecoveryUI : MonoBehaviour
 
                 if (isVerified && !string.IsNullOrEmpty(phone))
                 {
+                    IsPhoneBound = true;
+                    BoundPhoneNumber = phone;
                     // کاربر قبلاً احراز هویت کرده است
-                    buttonText.text = "متصل شد";
-                    phoneNumberText.text = "شماره شما: " + phone;
-                    actionButton.interactable = false;
+                    RefreshSettingsButton();
                 }
                 else
                 {
+                    IsPhoneBound = false;
+                    BoundPhoneNumber = "";
                     // کاربر احراز هویت نکرده است
-                    actionButton.interactable = true;
-                    buttonText.text = "ثبت شماره";
+                    RefreshSettingsButton();
                 }
             }
             else
             {
                 // در صورت خطا در شبکه، دکمه رو باز می‌ذاریم تا کاربر بتونه دستی تلاش کنه
-                actionButton.interactable = true;
-                buttonText.text = "ثبت شماره";
+                RefreshSettingsButton();
             }
         });
     }
 
     void OnActionButtonClicked()
     {
-        // نمایش پنل پاپ‌آپ و شروع پروسه
-        OpenRegistration();
+        AccountLoginRecoveryUI.OpenSettings(this);
+    }
+
+    private void RefreshSettingsButton()
+    {
+        buttonText.text = IsPhoneBound ? BoundPhoneNumber : unlinkedButtonCaption;
+        AccountLoginRecoveryUI.ApplyFont(buttonText, IsPhoneBound);
+        AccountLoginRecoveryUI.ApplyFont(phoneNumberText, false);
+        actionButton.interactable = true;
     }
 
     // Shared entry point for the account screen and the chat registration popup.
@@ -92,14 +109,30 @@ public class AccountRecoveryUI : MonoBehaviour
     {
         if (!isActiveAndEnabled || timerPanel == null || recoveryBridge == null) return;
         if (timerPanel.activeSelf) return; // Do not start a second SMS request/timer.
+        if (successCloseCoroutine != null) StopCoroutine(successCloseCoroutine);
         if (timerPanel != null) AutoPanelAnimator.OpenPopup(timerPanel);
-        if (panelStatusText != null) panelStatusText.text = "در انتظار ارسال پیامک توسط کاربر ...";
+        if (panelStatusText != null) panelStatusText.text = registrationWaitingMessage ?? AccountLoginRecoveryUI.ResolveText("پیامک آماده را ارسال کن و به بازی برگرد.\nدر انتظار تایید شماره…");
 
         // اجرای پروسه ریکاروی از داخل کد سنیور
         recoveryBridge.RecoveryAccount();
 
         // شروع تایمر
         StartCountdown();
+    }
+
+    public void SetRegistrationView(PhoneAccountPanelView view)
+    {
+        if (view == null) return;
+        if (resendButton != null) resendButton.onClick.RemoveListener(OnResendButtonClicked);
+        if (closeButton != null) closeButton.onClick.RemoveListener(OnCloseButtonClicked);
+        timerPanel = view.gameObject;
+        panelStatusText = view.Message as TextMeshProUGUI;
+        timerText = view.Value as TextMeshProUGUI;
+        resendButton = view.Primary;
+        closeButton = view.Close;
+        registrationWaitingMessage = PhoneAccountPanelView.AuthoredText(view.Message);
+        if (resendButton != null) resendButton.onClick.AddListener(OnResendButtonClicked);
+        if (closeButton != null) closeButton.onClick.AddListener(OnCloseButtonClicked);
     }
 
     private void StartCountdown()
@@ -118,24 +151,26 @@ public class AccountRecoveryUI : MonoBehaviour
 
         while (timeRemaining > 0)
         {
-            if (timerText != null) timerText.text = timeRemaining.ToString() + "\"";
-            yield return new WaitForSeconds(1f);
+            if (timerText != null) timerText.text = System.TimeSpan.FromSeconds(timeRemaining).ToString(@"mm\:ss");
+            yield return new WaitForSecondsRealtime(1f);
             timeRemaining--;
         }
 
-        if (timerText != null) timerText.text = "0\"";
+        if (timerText != null) timerText.text = "00:00";
         if (resendButton != null) resendButton.interactable = true; // فعال کردن دکمه ارسال مجدد
     }
 
     private void OnResendButtonClicked()
     {
         // ارسال دوباره ریکوئست و ریست تایمر
+        if (panelStatusText != null) panelStatusText.text = registrationWaitingMessage;
         recoveryBridge.RecoveryAccount();
         StartCountdown();
     }
 
     private void OnCloseButtonClicked()
     {
+        if (successCloseCoroutine != null) StopCoroutine(successCloseCoroutine);
         if (timerCoroutine != null) StopCoroutine(timerCoroutine);
 
         // لغو کردن پروسه در اسکریپت اصلی برای جلوگیری از ادامه چک کردن سرور
@@ -144,32 +179,36 @@ public class AccountRecoveryUI : MonoBehaviour
         if (timerPanel != null) AutoPanelAnimator.ClosePopup(timerPanel);
     }
 
+    public void CancelRegistration()
+    {
+        OnCloseButtonClicked();
+    }
+
     // این تابع وقتی اجرا میشه که پروسه پیامک و سرور تموم شده باشه
     void UpdateUIStatus(bool isBind, string phone)
     {
+        IsPhoneBound = isBind;
+        BoundPhoneNumber = isBind ? phone : "";
+        RefreshSettingsButton();
         if (isBind)
         {
             // بروزرسانی UI اصلی
-            buttonText.text = "متصل شد";
-            phoneNumberText.text = "شماره شما: " + phone;
-            actionButton.interactable = false;
 
             // بروزرسانی پنل پاپ‌آپ
-            if (panelStatusText != null) panelStatusText.text = "اتصال موفقیت‌آمیز بود!";
+            if (panelStatusText != null) panelStatusText.text = AccountLoginRecoveryUI.ResolveText("حسابت ذخیره شد.\nاز این شماره برای بازیابی استفاده کن.");
+            if (timerText != null) timerText.text = phone;
             if (timerCoroutine != null) StopCoroutine(timerCoroutine);
 
             // بستن خودکار پنل با کمی تاخیر
-            StartCoroutine(ClosePanelAfterDelay(1.5f));
+            if (successCloseCoroutine != null) StopCoroutine(successCloseCoroutine);
+            successCloseCoroutine = StartCoroutine(ClosePanelAfterDelay(1.5f));
         }
         else
         {
             // بروزرسانی UI اصلی
-            buttonText.text = "خطا در اتصال";
-            phoneNumberText.text = "";
-            actionButton.interactable = true;
 
             // بروزرسانی پنل پاپ‌آپ
-            if (panelStatusText != null) panelStatusText.text = "خطا در برقراری ارتباط!";
+            if (panelStatusText != null) panelStatusText.text = AccountLoginRecoveryUI.ResolveText("اتصال شماره قطع شد.");
             if (resendButton != null) resendButton.interactable = true;
             if (timerCoroutine != null) StopCoroutine(timerCoroutine);
         }

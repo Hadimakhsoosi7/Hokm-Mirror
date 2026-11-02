@@ -15,6 +15,11 @@ public sealed class SocialFooterUI : MonoBehaviour
     [SerializeField] private GameObject globalTabShade, friendsTabShade;
     [SerializeField] private TMP_Text requestsCount;
     [SerializeField] private UMI.MobileInputField friendSearchInput, globalMessageInput;
+    [SerializeField] private GameObject phoneValidationPanel;
+    [SerializeField] private Button registerPhoneButton;
+    [SerializeField] private AccountRecoveryUI accountRecovery;
+    private readonly System.Collections.Generic.Dictionary<GameObject, bool> gatedChildren =
+        new System.Collections.Generic.Dictionary<GameObject, bool>();
     private bool globalJoinRequested;
     private bool wasForeground;
     private bool globalSelected = true;
@@ -28,6 +33,9 @@ public sealed class SocialFooterUI : MonoBehaviour
     }
     public void ReplaceGlobalPage(GameObject replacement)
     {
+        ResolvePhonePanel();
+        if (phoneValidationPanel != null && phoneValidationPanel.transform.IsChildOf(globalPage.transform))
+            phoneValidationPanel.transform.SetParent(replacement.transform, false);
         // Keep the existing voice entry when replacing an older, loaded scene page.
         if (openVoice != null && globalPage != null && openVoice.transform.IsChildOf(globalPage.transform))
             openVoice.transform.SetParent(replacement.transform, false);
@@ -36,11 +44,57 @@ public sealed class SocialFooterUI : MonoBehaviour
 
     private void Awake()
     {
+        ResolvePhonePanel();
+        if (registerPhoneButton != null) registerPhoneButton.onClick.AddListener(RegisterPhone);
         globalTab.onClick.AddListener(OpenGlobalChat);
         friendsTab.onClick.AddListener(OpenFriends);
         openVoice.onClick.AddListener(OpenVoice);
         backToChat.onClick.AddListener(OpenGlobalChat);
         requestsButton.onClick.AddListener(OpenRequests);
+    }
+
+    private void ResolvePhonePanel()
+    {
+        if (phoneValidationPanel == null && globalPage != null)
+        {
+            Transform gate = globalPage.transform.Find("MobileNumberValidationNeededPanel");
+            if (gate != null) phoneValidationPanel = gate.gameObject;
+        }
+        if (registerPhoneButton == null && phoneValidationPanel != null)
+            registerPhoneButton = phoneValidationPanel.GetComponentInChildren<Button>(true);
+    }
+
+    private void RegisterPhone()
+    {
+        if (accountRecovery != null) accountRecovery.OpenRegistration();
+    }
+
+    private void SyncPhoneGate()
+    {
+        if (phoneValidationPanel == null || globalPage == null) return;
+        bool blocked = ChatPhoneAccess.RequiresPhoneRegistration;
+        phoneValidationPanel.SetActive(blocked);
+        if (blocked)
+        {
+            foreach (Transform child in globalPage.transform)
+            {
+                if (child.gameObject == phoneValidationPanel) continue;
+                if (!gatedChildren.ContainsKey(child.gameObject)) gatedChildren[child.gameObject] = child.gameObject.activeSelf;
+                child.gameObject.SetActive(false);
+            }
+            phoneValidationPanel.transform.SetAsLastSibling();
+        }
+        else if (gatedChildren.Count > 0)
+        {
+            foreach (var entry in gatedChildren)
+                if (entry.Key != null) entry.Key.SetActive(entry.Value);
+            gatedChildren.Clear();
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (registerPhoneButton != null) registerPhoneButton.onClick.RemoveListener(RegisterPhone);
     }
 
     private void OnEnable()
@@ -92,7 +146,8 @@ public sealed class SocialFooterUI : MonoBehaviour
         if (!foreground && wasForeground) globalJoinRequested = false;
         wasForeground = foreground;
         SetInputVisible(friendSearchInput, foreground && friendsPage.activeInHierarchy && !requestsPanel.activeSelf);
-        SetInputVisible(globalMessageInput, foreground && globalPage.activeInHierarchy && !requestsPanel.activeSelf);
+        SyncPhoneGate();
+        SetInputVisible(globalMessageInput, foreground && globalPage.activeInHierarchy && !requestsPanel.activeSelf && !ChatPhoneAccess.RequiresPhoneRegistration);
         if (!globalJoinRequested && footer != null && footer.CurrentTab == 3 && globalPage.activeInHierarchy)
             RequestGlobalJoin();
     }
@@ -117,14 +172,16 @@ public sealed class SocialFooterUI : MonoBehaviour
             ChatRoomManager.Instance.JoinGlobalChat();
     }
 
-    private void OpenFriends()
+    public void OpenFriends()
     {
+        if (footer != null && footer.CurrentTab != 3) footer.OnSocialClicked();
         FriendsButtonUI.IsInviteModeActive = false;
         SelectPage(true, false);
     }
 
-    private void OpenVoice()
+    public void OpenVoice()
     {
+        if (footer != null && footer.CurrentTab != 3) footer.OnSocialClicked();
         SelectPage(false, true);
         voiceLobby.OpenMenu();
     }

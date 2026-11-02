@@ -17,6 +17,7 @@ namespace Hokm.UI
         [SerializeField] private Button secondFriendsButton; // دکمه داخل میز (با دعوت)
         [SerializeField] private Button closeButton;
         [SerializeField] private GameObject friendsPanel;
+        [SerializeField] private SocialFooterUI socialFooter;
 
         [Header("Badge")]
         [SerializeField] private GameObject badgeObject;
@@ -51,6 +52,12 @@ namespace Hokm.UI
 
         private void OnFriendsButtonClicked(bool isInviteMode)
         {
+            if (!isInviteMode && socialFooter != null)
+            {
+                if (ChatRoomUI.Instance != null) ChatRoomUI.Instance.ClearInviteText();
+                socialFooter.OpenFriends();
+                return;
+            }
             IsInviteModeActive = isInviteMode;
 
             if (!isInviteMode)
