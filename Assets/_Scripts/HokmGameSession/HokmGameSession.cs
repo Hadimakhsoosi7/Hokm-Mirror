@@ -36,8 +36,9 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     private int redealCountInCurrentHand = 0;
 
     // ══ Game Mode ══
-    private readonly IGameRules gameRules = new HokmRules();
-    private readonly IBotPolicy botPolicy = new HokmBotPolicy();
+    // Chosen from the session's ModeName in RestoreMatchRulesFromSession.
+    private IGameRules gameRules = new HokmRules();
+    private IBotPolicy botPolicy = new HokmBotPolicy();
 
     // ══ Events ══
     public event System.Action<GamePhase> OnPhaseChanged;

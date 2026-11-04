@@ -221,6 +221,12 @@ public class TrumpUILogic
     {
         if (ui.btnReDeal == null) return;
 
+        if (!session.SupportsReDeal)
+        {
+            ui.btnReDeal.gameObject.SetActive(false);
+            return;
+        }
+
         ui.btnReDeal.interactable = false;
 
         MatchEconomyManager.FetchReDealPrices((prices) =>

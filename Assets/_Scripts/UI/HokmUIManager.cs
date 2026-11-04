@@ -143,6 +143,7 @@ public class HokmUIManager : MonoBehaviour
     private PlayerProfileUILogic profileLogic;
     private DealAndTurnUILogic dealTurnLogic;
     private SystemAndChatUILogic systemChatLogic;
+    private BiddingUILogic biddingLogic;
 
     [Header("Friend Request Confirm Panel")]
     public GameObject friendRequestConfirmPanel;
@@ -181,7 +182,9 @@ public class HokmUIManager : MonoBehaviour
         profileLogic = new PlayerProfileUILogic(this, session);
         dealTurnLogic = new DealAndTurnUILogic(this, session);
         systemChatLogic = new SystemAndChatUILogic(this, session);
+        biddingLogic = new BiddingUILogic(this, session);
 
+        biddingLogic.Initialize();
         trumpLogic.Initialize();
         matchResultLogic.Initialize();
         profileLogic.Initialize();
@@ -278,6 +281,7 @@ public class HokmUIManager : MonoBehaviour
         profileLogic?.Dispose();
         dealTurnLogic?.Dispose();
         systemChatLogic?.Dispose();
+        biddingLogic?.Dispose();
     }
 
     public int ToSeatIndex(int playerIndex) => (playerIndex - session.MyPlayerIndex + 4) % 4;

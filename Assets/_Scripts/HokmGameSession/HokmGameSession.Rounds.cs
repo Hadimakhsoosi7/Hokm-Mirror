@@ -26,7 +26,8 @@ public partial class HokmGameSession
         TurnTimerManager.I.Initialize(this, () => Time);
 
         OnTurnChanged += (nextPlayerIndex) => {
-            bool isMyTurn = (MyPlayerIndex == nextPlayerIndex);
+            // Cards stay inspectable while the local player is bidding.
+            bool isMyTurn = MyPlayerIndex == nextPlayerIndex && currentPhase != GamePhase.Bidding;
             var playableCards = GetPlayableCardsForPlayer(MyPlayerIndex);
 
             InvokeGameEventSafely(
@@ -277,6 +278,10 @@ public partial class HokmGameSession
 
             HokmMatchConfig.I.ApplyRules(modeName, winsNeeded, true);
 
+            // Every client and every reconnect reads the same session ModeName.
+            gameRules = GameModes.CreateRules(modeName);
+            botPolicy = GameModes.CreateBotPolicy(modeName);
+
             if (rulesMismatch)
             {
                 Debug.LogError(
@@ -317,6 +322,15 @@ public partial class HokmGameSession
         CardInteraction.CanAllCardsInteract = false;
         yield return IEWait(0.3f);
 
+        roundDealerIndex = hakemIndex;
+        winningBid = 0;
+        currentAuction = gameRules.CreateAuction(hakemIndex, PLAYER_COUNT);
+        if (currentAuction != null)
+        {
+            IECall(IE_DealAndStartBidding());
+            yield break;
+        }
+
         SetPhase(GamePhase.DealingFirstFive);
 
         var firstFive = deck.Deal(gameRules.InitialDealCount);
@@ -333,13 +347,18 @@ public partial class HokmGameSession
 
         yield return IEWait(firstFive.Count * 0.15f + 0.5f);
 
+        BeginTrumpSelection(firstFive);
+    }
+
+    private void BeginTrumpSelection(List<Card> hakemCards)
+    {
         ClearReDealPending();
         SetPhase(GamePhase.ChoosingTrump);
         InvokeGameEventSafely(
             OnHakemMustChooseTrump,
             nameof(OnHakemMustChooseTrump),
             hakemIndex,
-            new List<Card>(firstFive));
+            new List<Card>(hakemCards));
         StartGameplayTimer(
             TimerType.ChoosingTrump,
             TurnTimerConfig.I.chooseTrumpDuration,
@@ -352,28 +371,33 @@ public partial class HokmGameSession
     {
         SetPhase(GamePhase.DealingRemaining);
 
-        foreach (DealStep step in gameRules.RemainingDealSteps)
+        // A bidding mode has already dealt every card before the auction.
+        if (currentAuction == null)
         {
-            int pIdx = (hakemIndex + step.SeatOffsetFromHakem) % PLAYER_COUNT;
-            var cards = deck.Deal(step.CardCount);
-            players[pIdx].AddCards(cards);
+            foreach (DealStep step in gameRules.RemainingDealSteps)
+            {
+                int pIdx = (hakemIndex + step.SeatOffsetFromHakem) % PLAYER_COUNT;
+                var cards = deck.Deal(step.CardCount);
+                players[pIdx].AddCards(cards);
 
-            bool isLocal = (pIdx == MyPlayerIndex);
-            InvokeGameEventSafely(
-                OnDealBatch,
-                nameof(OnDealBatch),
-                pIdx,
-                new List<Card>(cards),
-                isLocal);
+                bool isLocal = (pIdx == MyPlayerIndex);
+                InvokeGameEventSafely(
+                    OnDealBatch,
+                    nameof(OnDealBatch),
+                    pIdx,
+                    new List<Card>(cards),
+                    isLocal);
 
-            yield return IEWait(cards.Count * 0.15f + 0.2f);
+                yield return IEWait(cards.Count * 0.15f + 0.2f);
+            }
+
+            for (int i = 0; i < PLAYER_COUNT; i++)
+                players[i].SortHand();
+
+            InvokeGameEventSafely(OnDealAllDone, nameof(OnDealAllDone));
+            InvokeGameEventSafely(OnCardsDealt, nameof(OnCardsDealt));
         }
 
-        for (int i = 0; i < PLAYER_COUNT; i++)
-            players[i].SortHand();
-
-        InvokeGameEventSafely(OnDealAllDone, nameof(OnDealAllDone));
-        InvokeGameEventSafely(OnCardsDealt, nameof(OnCardsDealt));
         CardInteraction.CanAllCardsInteract = true;
         SetPhase(GamePhase.Playing);
         RunPresentationSafely(() =>
@@ -392,12 +416,16 @@ public partial class HokmGameSession
 
         int currentHakemTeam = players[hakemIndex].TeamIndex;
 
-        int points = gameRules.GetRoundPoints(winningTeam, team0Tricks, team1Tricks, currentHakemTeam);
+        RoundScore roundScore = gameRules.ScoreRound(
+            new RoundContext(winningTeam, team0Tricks, team1Tricks, currentHakemTeam, winningBid));
 
-        if (winningTeam == 0) team0MatchScore += points;
-        else team1MatchScore += points;
+        winningTeam = roundScore.WinningTeam;
+        int points = winningTeam == 0 ? roundScore.Team0Delta : roundScore.Team1Delta;
 
-        hakemIndex = gameRules.GetNextHakem(hakemIndex, currentHakemTeam, winningTeam, PLAYER_COUNT);
+        team0MatchScore += roundScore.Team0Delta;
+        team1MatchScore += roundScore.Team1Delta;
+
+        hakemIndex = gameRules.GetNextHakem(roundDealerIndex, currentHakemTeam, winningTeam, PLAYER_COUNT);
 
         lastRoundWinnerTeam = winningTeam;
 
@@ -421,10 +449,13 @@ public partial class HokmGameSession
 
         yield return IEWait(HokmMatchConfig.I.RoundEndDelay);
 
-        if (team0MatchScore >= HokmMatchConfig.I.WinsNeeded || team1MatchScore >= HokmMatchConfig.I.WinsNeeded)
+        if (gameRules.TryGetMatchWinner(
+                team0MatchScore,
+                team1MatchScore,
+                HokmMatchConfig.I.WinsNeeded,
+                out int matchWinner))
         {
-            int winner = team0MatchScore >= HokmMatchConfig.I.WinsNeeded ? 0 : 1;
-            EndMatch(winner);
+            EndMatch(matchWinner);
             yield break;
         }
 
@@ -511,7 +542,7 @@ public partial class HokmGameSession
         int myTeam = players[MyPlayerIndex].TeamIndex;
         bool isWinner = (myTeam == winnerTeam);
 
-        int myPoints = (myTeam == 0) ? team0MatchScore : team1MatchScore;
+        int myPoints = gameRules.GetRewardPoints((myTeam == 0) ? team0MatchScore : team1MatchScore);
 
         RunPresentationSafely(() =>
         {
@@ -578,7 +609,8 @@ public partial class HokmGameSession
             int seat = Members.FindIndex(member => member.TeamId == team.TeamId);
             if (seat < 0)
                 throw new System.InvalidOperationException("Missing member for finished team " + team.TeamId);
-            finishInfo.SetTeamScore(team.TeamId, seat % 2 == 0 ? team0MatchScore : team1MatchScore);
+            // Tarneeb scores can be negative; finish scores stay non-negative.
+            finishInfo.SetTeamScore(team.TeamId, Mathf.Max(0, seat % 2 == 0 ? team0MatchScore : team1MatchScore));
         }
 
         if (PlayerPrefs.GetInt("IsFirstMatchEverPlayed", 0) == 0)

@@ -56,6 +56,8 @@ namespace Hokm
             }
         }
 
+        public int ChooseBid(BotContext context, IAuction auction) => 0;
+
         private Card GetHardBotCard(BotContext context)
         {
             List<Card> playable = context.Playable;

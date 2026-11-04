@@ -34,5 +34,6 @@ namespace Hokm
     {
         int ChooseTrump(BotContext context);
         Card ChooseCard(BotContext context);
+        int ChooseBid(BotContext context, IAuction auction);
     }
 }

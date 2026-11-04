@@ -132,13 +132,7 @@ public partial class HokmGameSession
             timerType == activeGameplayTimerType &&
             expectedPlayerIndex == activeGameplayTimerPlayerIndex;
 
-        bool stateMatches = timerType == TimerType.PlayingCard
-            ? currentPhase == GamePhase.Playing &&
-              currentTurnIndex == expectedPlayerIndex &&
-              currentTurnToken == expectedTurnToken
-            : timerType == TimerType.ChoosingTrump &&
-              currentPhase == GamePhase.ChoosingTrump &&
-              hakemIndex == expectedPlayerIndex;
+        bool stateMatches = IsTimedOutStateCurrent(timerType, expectedPlayerIndex, expectedTurnToken);
 
         if (!contextMatches || !stateMatches)
         {
@@ -167,6 +161,29 @@ public partial class HokmGameSession
                     contextId,
                     expectedTurnToken);
                 break;
+            case TimerType.Bidding:
+                HandleBidTimeout(expectedPlayerIndex, contextId, expectedTurnToken);
+                break;
+        }
+    }
+
+    private bool IsTimedOutStateCurrent(TimerType timerType, int playerIndex, int turnToken)
+    {
+        switch (timerType)
+        {
+            case TimerType.PlayingCard:
+                return currentPhase == GamePhase.Playing &&
+                       currentTurnIndex == playerIndex &&
+                       currentTurnToken == turnToken;
+            case TimerType.ChoosingTrump:
+                return currentPhase == GamePhase.ChoosingTrump &&
+                       hakemIndex == playerIndex;
+            case TimerType.Bidding:
+                return currentPhase == GamePhase.Bidding &&
+                       currentTurnIndex == playerIndex &&
+                       currentTurnToken == turnToken;
+            default:
+                return false;
         }
     }
 
@@ -331,13 +348,7 @@ public partial class HokmGameSession
         if (hasGivenUp != null && hasGivenUp[afkPlayerIndex]) yield break;
         if (!IsSameMissedTurnCount(afkPlayerIndex, missedTurnCount)) yield break;
 
-        bool sameTimedOutState = timerType == TimerType.PlayingCard
-            ? currentPhase == GamePhase.Playing &&
-              currentTurnIndex == afkPlayerIndex &&
-              currentTurnToken == timeoutTurnToken
-            : timerType == TimerType.ChoosingTrump &&
-              currentPhase == GamePhase.ChoosingTrump &&
-              hakemIndex == afkPlayerIndex;
+        bool sameTimedOutState = IsTimedOutStateCurrent(timerType, afkPlayerIndex, timeoutTurnToken);
 
         if (!sameTimedOutState || !AmIProxyForPlayer(afkPlayerIndex)) yield break;
 
@@ -465,6 +476,16 @@ public partial class HokmGameSession
                     $"without suspend. Missed={missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}, " +
                     $"Suit={fallbackSuit}.");
                 NetCall("Net_ChooseTrump", fallbackSuit);
+                return;
+            }
+
+            if (timerType == TimerType.Bidding)
+            {
+                int fallbackBid = GetFallbackBid();
+                Debug.LogWarning(
+                    $"[Bidding] Proxy bidding for P{playerIndex} without suspend. " +
+                    $"Missed={missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}, Bid={fallbackBid}.");
+                NetCall("Net_PlaceBid", playerIndex, fallbackBid);
             }
         }
         catch (System.Exception exception)

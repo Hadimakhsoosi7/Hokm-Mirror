@@ -123,7 +123,7 @@ public partial class HokmGameSession
         int botIndex;
         if (currentPhase == GamePhase.ChoosingTrump)
             botIndex = hakemIndex;
-        else if (currentPhase == GamePhase.Playing)
+        else if (currentPhase == GamePhase.Playing || currentPhase == GamePhase.Bidding)
             botIndex = currentTurnIndex;
         else
             return;
@@ -137,6 +137,10 @@ public partial class HokmGameSession
         else if (currentPhase == GamePhase.Playing)
         {
             IECall(IE_BotPlayCard(myToken, botIndex));
+        }
+        else if (currentPhase == GamePhase.Bidding)
+        {
+            IECall(IE_BotPlaceBid(myToken, botIndex));
         }
     }
 
