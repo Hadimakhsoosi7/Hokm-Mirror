@@ -62,6 +62,7 @@ public partial class HokmGameSession
         hash = HashValue(hash, team1Tricks);
         hash = HashValue(hash, team0MatchScore);
         hash = HashValue(hash, team1MatchScore);
+        if (currentAuction != null) hash = HashValue(hash, winningBid);
 
         foreach (Card card in playedCardsThisRound)
         {

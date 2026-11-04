@@ -547,6 +547,7 @@ public partial class HokmGameSession
     public void RequestReDeal()
     {
         if (IsReDealPending) return;
+        if (!gameRules.SupportsReDeal) return;
 
         if (IsCatchingUp)
         {
@@ -612,6 +613,7 @@ public partial class HokmGameSession
     // ══ Net Receivers ══
     public void Net_ReDeal()
     {
+        if (!gameRules.SupportsReDeal) return;
         if (currentPhase != GamePhase.ChoosingTrump) return;
         if (redealCountInCurrentHand >= 3) return;
 
