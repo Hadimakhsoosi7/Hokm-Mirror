@@ -216,7 +216,7 @@ public static class ShopManager
                 {
                     success = false,
                     productId = productId,
-                    errorMessage = validationError
+                    errorMessage = validationError == "MarketPurchaseToken" ? WebStoreBridge.NotConfirmedMessage : validationError
                 });
             });
     }

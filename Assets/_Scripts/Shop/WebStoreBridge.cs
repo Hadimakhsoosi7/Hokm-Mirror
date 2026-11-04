@@ -14,11 +14,12 @@ public class WebStoreBridge : MonoBehaviour, IStoreBridge
 {
     private const string PendingOrdersKey = "WebStore_PendingOrders";
     private const string ReturnScheme = "hokmbaz://";
+    private const string ReturnUrl = "hokmbaz://gamelink";
     private const double PendingOrderLifetimeHours = 24;
     private const float DeepLinkWaitSeconds = 3f;
     private const double RetryCooldownSeconds = 15;
 
-    private const string NotConfirmedMessage =
+    public const string NotConfirmedMessage =
         "پرداخت هنوز تأیید نشده است. اگر پرداخت را انجام داده‌اید کمی صبر کنید و فروشگاه را دوباره باز کنید.";
 
     public class WebOrder
@@ -120,7 +121,9 @@ public class WebStoreBridge : MonoBehaviour, IStoreBridge
 
     public void BeginPayment(WebOrder order, PurchaseCallback callback)
     {
-        string paymentLink = NormalizeLink(!string.IsNullOrEmpty(order.Payment_link) ? order.Payment_link : order.Zarinpal_link);
+        string paymentLink = !string.IsNullOrEmpty(order.Payment_link)
+            ? NormalizeLink(order.Payment_link) + "&callbackUrl=" + Uri.EscapeDataString(ReturnUrl)
+            : NormalizeLink(order.Zarinpal_link);
         if (string.IsNullOrEmpty(paymentLink))
         {
             callback?.Invoke(new PurchaseTransaction
@@ -257,8 +260,8 @@ public class WebStoreBridge : MonoBehaviour, IStoreBridge
             returnRoutine = StartCoroutine(FinishWithoutDeepLink());
     }
 
-    // ValidPurchase is not called here: the player may have returned without finishing the
-    // payment. The order stays pending and is checked again when the shop opens or on login.
+    // The player may have paid even without the deep link, so the server decides. An unpaid order
+    // only gets "not confirmed" and stays pending for the next check on shop open or login.
     private IEnumerator FinishWithoutDeepLink()
     {
         yield return new WaitForSecondsRealtime(DeepLinkWaitSeconds);
@@ -267,7 +270,8 @@ public class WebStoreBridge : MonoBehaviour, IStoreBridge
         if (activeOrder == null)
             yield break;
 
-        CompleteActivePayment(PurchaseStatus.Pending, NotConfirmedMessage);
+        lastValidationAttempts[activeOrder.orderId] = DateTime.UtcNow;
+        CompleteActivePayment(PurchaseStatus.Purchased, null);
     }
 
     private void OnDeepLinkActivated(string url)
