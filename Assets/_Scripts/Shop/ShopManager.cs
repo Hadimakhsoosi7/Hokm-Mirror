@@ -49,11 +49,9 @@ public static class ShopManager
     {
         if (_cachedBridge != null) return _cachedBridge;
 
-        var bridgeComponent = GameObject.FindObjectOfType<MonoBehaviour>();
-        if (bridgeComponent != null)
-        {
-            _cachedBridge = bridgeComponent.GetComponent<IStoreBridge>();
-        }
+        GameObject bridgeObj = new GameObject("WebStoreBridge");
+        GameObject.DontDestroyOnLoad(bridgeObj);
+        _cachedBridge = bridgeObj.AddComponent<WebStoreBridge>();
 
         return _cachedBridge;
     }
@@ -117,7 +115,7 @@ public static class ShopManager
             return;
         }
 
-        IStoreBridge bridge = GetStoreBridge();
+        WebStoreBridge bridge = GetStoreBridge() as WebStoreBridge;
         if (bridge == null)
         {
             LogToFile("ERROR: Store bridge not found");
@@ -131,12 +129,12 @@ public static class ShopManager
         if (!string.IsNullOrWhiteSpace(specialOfferId))
             orderFlexData["SpecialOfferId"].asString = specialOfferId;
 
-        TetraServer.Market.PreOrder(tetraProduct, orderFlexData,
-            (TetraServer.Market.Purchase preOrderPurchase) =>
+        WebStoreBridge.RequestPreOrder(tetraProduct.ProductId, orderFlexData,
+            (WebStoreBridge.WebOrder preOrderPurchase) =>
             {
-                LogToFile($"PreOrder Success. OrderId: {preOrderPurchase.OrderId}. Opening store...");
+                LogToFile($"PreOrder Success. OrderId: {preOrderPurchase.OrderId}. Opening payment page...");
 
-                bridge.PurchaseProduct(productId, preOrderPurchase.OrderId, (transaction) =>
+                bridge.BeginPayment(preOrderPurchase, (transaction) =>
                 {
                     LogToFile($"Store callback - Status: {transaction.status}");
 
@@ -169,8 +167,8 @@ public static class ShopManager
     {
         LogToFile($"=== ValidateOnServer: OrderId {orderId} ===");
 
-        TetraServer.Market.ValidPurchase(orderId, receiptToken,
-            (TetraServer.Market.Purchase validPurchase) =>
+        WebStoreBridge.RequestValidPurchase(orderId, receiptToken,
+            (WebStoreBridge.WebOrder validPurchase) =>
             {
                 LogToFile("SUCCESS: Purchase Validated on Server. Executing Consume...");
 

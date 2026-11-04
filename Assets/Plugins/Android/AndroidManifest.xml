@@ -24,10 +24,17 @@
 
 		<activity android:name="com.unity3d.player.UnityPlayerGameActivity"
                   android:theme="@style/BaseUnityGameActivityTheme"
+                  android:launchMode="singleTask"
                   android:windowSoftInputMode="adjustNothing">
 			<intent-filter>
 				<action android:name="android.intent.action.MAIN" />
 				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<category android:name="android.intent.category.BROWSABLE" />
+				<data android:scheme="hokmbaz" android:host="gamelink" />
 			</intent-filter>
 			<meta-data android:name="unityplayer.UnityActivity" android:value="true" />
 			<meta-data android:name="android.app.lib_name" android:value="game" />

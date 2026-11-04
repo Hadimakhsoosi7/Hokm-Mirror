@@ -251,16 +251,16 @@ public class ShopUIManager : MonoBehaviour
 
     private int GetCashRewardAmount(string productId)
     {
-        if (productId == "gem1") return 60;
-        if (productId == "gem2") return 150;
-        if (productId == "gem3") return 1200;
-        if (productId == "gem4") return 60;
-        if (productId == "gem5") return 150;
-        if (productId == "gem6") return 1200;
+        if (productId == "gem1") return 15;
+        if (productId == "gem2") return 35;
+        if (productId == "gem3") return 80;
+        if (productId == "gem4") return 180;
+        if (productId == "gem5") return 400;
+        if (productId == "gem6") return 900;
 
         if (productId == "bundle1") return 10;
-        if (productId == "bundle2") return 16;
-        if (productId == "bundle3") return 5;
+        if (productId == "bundle2") return 20;
+        if (productId == "bundle3") return 25;
 
         if (productId == "booster_silver") return 3;
         if (productId == "booster_gold") return 10;
@@ -271,8 +271,8 @@ public class ShopUIManager : MonoBehaviour
     private int GetCoinRewardAmount(string productId)
     {
         if (productId == "bundle1") return 2000;
-        if (productId == "bundle2") return 8000;
-        if (productId == "bundle3") return 1500;
+        if (productId == "bundle2") return 10000;
+        if (productId == "bundle3") return 5000;
 
         return 0;
     }
