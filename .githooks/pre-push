@@ -1,0 +1,4 @@
+#!/bin/sh
+# Never blocks the push; see cherry-pick-prompt.ps1.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File "$(dirname "$0")/cherry-pick-prompt.ps1" || true
+exit 0
