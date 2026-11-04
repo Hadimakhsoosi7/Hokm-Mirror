@@ -15,6 +15,9 @@ public class CurrencyUI : MonoBehaviour
     private bool isMatchCoinRewardAnimating;
     private int matchCoinAnimationStart;
     private int matchCoinAnimationTarget;
+    private bool isCashRewardAnimating;
+    private int cashAnimationStart;
+    private int cashAnimationTarget;
 
     private void OnEnable()
     {
@@ -138,9 +141,45 @@ public class CurrencyUI : MonoBehaviour
         }
     }
 
+    public void PrepareCashReward(int finalAmount, int rewardAmount)
+    {
+        if (cashText == null || rewardAmount <= 0) return;
+
+        LeanTween.cancel(cashText.gameObject);
+        cashAnimationTarget = Mathf.Max(0, finalAmount);
+        cashAnimationStart = Mathf.Max(0, cashAnimationTarget - rewardAmount);
+        currentDisplayedCash = cashAnimationStart;
+        cashText.text = FormatNumber(currentDisplayedCash);
+        isCashRewardAnimating = true;
+    }
+
+    public void SetCashRewardProgress(float progress)
+    {
+        if (!isCashRewardAnimating || cashText == null) return;
+
+        progress = Mathf.Clamp01(progress);
+        currentDisplayedCash = Mathf.RoundToInt(Mathf.Lerp(cashAnimationStart, cashAnimationTarget, progress));
+        cashText.text = FormatNumber(currentDisplayedCash);
+
+        if (progress >= 1f)
+        {
+            currentDisplayedCash = cashAnimationTarget;
+            cashText.text = FormatNumber(currentDisplayedCash);
+            isCashRewardAnimating = false;
+        }
+    }
+
     private void UpdateCashUI(int amount)
     {
         if (cashText == null) return;
+
+        // Server refreshes must not reveal the reward before the tokens reach the counter.
+        if (isCashRewardAnimating)
+        {
+            if (amount > cashAnimationTarget)
+                cashAnimationTarget = amount;
+            return;
+        }
 
         // اگر اسکناس خرج شده یا تازه بازی لود شده
         if (currentDisplayedCash == -1 || amount < currentDisplayedCash)

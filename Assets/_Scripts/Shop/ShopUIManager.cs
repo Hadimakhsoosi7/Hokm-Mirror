@@ -126,18 +126,21 @@ public class ShopUIManager : MonoBehaviour
             int cashReward = GetCashRewardAmount(result.productId);
             int coinReward = GetCoinRewardAmount(result.productId);
             bool hasVfxPlayed = false;
+            CurrencyUI currencyUI = FindObjectOfType<CurrencyUI>();
 
             if (cashReward > 0)
             {
                 hasVfxPlayed = true;
-                if (CurrencyVFXManager.Instance != null) 
+                if (CurrencyVFXManager.Instance != null)
                 {
+                    currencyUI?.PrepareCashReward(CurrencyManager.Cash, cashReward);
                     CurrencyVFXManager.Instance.PlayCurrencyVFX(
                         startScreenPos: spawnPosition,
                         actualAmount: cashReward,
                         type: CurrencyVFXManager.CurrencyType.Cash,
                         style: CurrencyVFXManager.AnimStyle.Burst,
-                        onAllTokensReached: () => RefreshShop()
+                        onAllTokensReached: () => RefreshShop(),
+                        onProgress: progress => currencyUI?.SetCashRewardProgress(progress)
                     );
                 }
                 else
@@ -149,14 +152,16 @@ public class ShopUIManager : MonoBehaviour
             if (coinReward > 0)
             {
                 hasVfxPlayed = true;
-                if (CurrencyVFXManager.Instance != null) 
+                if (CurrencyVFXManager.Instance != null)
                 {
+                    currencyUI?.PrepareMatchCoinReward(CurrencyManager.Coin, coinReward);
                     CurrencyVFXManager.Instance.PlayCurrencyVFX(
                         startScreenPos: spawnPosition,
                         actualAmount: coinReward,
                         type: CurrencyVFXManager.CurrencyType.Coin,
                         style: CurrencyVFXManager.AnimStyle.Burst,
-                        onAllTokensReached: () => RefreshShop()
+                        onAllTokensReached: () => RefreshShop(),
+                        onProgress: progress => currencyUI?.SetMatchCoinRewardProgress(progress)
                     );
                 }
                 else
