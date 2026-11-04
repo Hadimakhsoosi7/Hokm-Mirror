@@ -1,4 +1,0 @@
-{
-  "capture": "\n        // Gacha addition: capture identity; the original reward code below is unchanged.\n        string gachaRewardSessionId = \"\";\n        try { var activeGachaSession = user.CurrentGameSession(); if(activeGachaSession != null) gachaRewardSessionId = activeGachaSession.Id; } catch(Exception e) { Debug.Log(\"Gacha identity: \"+e.Message); }\n",
-  "grant": "        // Gacha addition: original money, trophies and GoldenPath were already handled above.\n        try { var gacha = user.GetEntity(\"GachaInventory\", \"Manager\"); if(gacha != null && !string.IsNullOrEmpty(gachaRewardSessionId)) gacha.Invoke(\"RecordRewardedMatch\", new object[]{user, gachaRewardSessionId, modeName, isWinner}); else if(gacha != null) Debug.Log(\"Gacha chest skipped: missing active match identity\"); } catch(Exception e) { Debug.Log(\"Gacha chest grant failed; original match reward preserved: \"+e.Message); }\n\n"
-}

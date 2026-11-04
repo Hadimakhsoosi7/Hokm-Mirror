@@ -292,6 +292,9 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     {
         yield return new WaitForSeconds(afkKickTimeout);
 
+        // A finished match already granted its result; never add a second one.
+        if (currentPhase == GamePhase.MatchOver) yield break;
+
         if (MyPlayerIndex == afkPlayerIndex)
         {
             Debug.Log($"[Timer] My own AFK time ({afkKickTimeout}s) ran out! Kicking myself.");
@@ -307,6 +310,17 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         }
     }
 
+    private void StopAllSuspendTimers()
+    {
+        for (int i = 0; i < suspendTimers.Length; i++)
+        {
+            if (suspendTimers[i] == null) continue;
+
+            StopCoroutine(suspendTimers[i]);
+            suspendTimers[i] = null;
+        }
+    }
+
     public void Net_ForceGiveUp(int playerIndex)
     {
         if (playerIndex < 0 || playerIndex >= PLAYER_COUNT) return;
@@ -314,11 +328,16 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         if (hasGivenUp != null) hasGivenUp[playerIndex] = true;
         EnableHardBotTakeover(playerIndex);
 
-        if (playerIndex == MyPlayerIndex)
+        // Shared state above stays identical on every client. Only the local
+        // exit below is skipped when a late packet arrives after the match ended.
+        if (playerIndex == MyPlayerIndex && currentPhase != GamePhase.MatchOver)
         {
-            if (MatchmakingManager.CurrentMode != null)
+            bool isFriendlyMatch = MatchmakingManager.IsFriendlyMatch ||
+                PlayerPrefs.GetString(HokmMatchConfig.ActiveModePrefKey, string.Empty) == "Friendly";
+
+            if (!isFriendlyMatch && MatchmakingManager.CurrentMode != null)
             {
-                int myPoints = 0; 
+                int myPoints = 0;
 
                 RequestMatchReward(MatchmakingManager.CurrentMode, false, myPoints);
 

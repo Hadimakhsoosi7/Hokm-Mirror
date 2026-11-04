@@ -1,5 +1,0 @@
-const assert=require('assert');
-function endBrace(s,at){let depth=0,mode='code';for(let i=at;i<s.length;i++){const c=s[i],n=s[i+1];if(mode==='line'){if(c==='\n')mode='code';continue;}if(mode==='block'){if(c==='*'&&n==='/'){i++;mode='code';}continue;}if(mode==='string'||mode==='char'){if(c==='\\'){i++;continue;}if(c===(mode==='char'?"'":'"'))mode='code';continue;}if(mode==='verbatim'){if(c==='"'){if(n==='"')i++;else mode='code';}continue;}if(c==='/'&&n==='/'){i++;mode='line';continue;}if(c==='/'&&n==='*'){i++;mode='block';continue;}if(c==='@'&&n==='"'){i++;mode='verbatim';continue;}if(c==='"'){mode='string';continue;}if(c==="'"){mode='char';continue;}if(c==='{')depth++;if(c==='}'&&--depth===0)return i;}throw Error('Unbalanced C#');}
-function replaceMethod(code,name,body){const re=new RegExp('(?:public|private|protected)\\s+(?:static\\s+)?[\\w.<>]+\\s+'+name+'\\s*\\([^)]*\\)\\s*\\{');const m=re.exec(code);assert(m,name);const start=m.index+m[0].length-1,end=endBrace(code,start);return code.slice(0,start+1)+'\n'+body+'\n'+code.slice(end);}
-
-module.exports={endBrace,replaceMethod};
