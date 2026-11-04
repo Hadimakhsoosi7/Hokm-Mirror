@@ -23,6 +23,10 @@ $references = Get-ChildItem (Join-Path $pack.FullName 'ref\net9.0\*.dll') |
     ForEach-Object { '-r:' + $_.FullName }
 $sources = @(
     (Join-Path $root 'Program.cs'),
+    (Join-Path $root 'TarneebTests.cs'),
+    (Join-Path $core 'StandardTrickRules.cs'),
+    (Join-Path $core 'TarneebRules.cs'),
+    (Join-Path $core 'TarneebBotPolicy.cs'),
     (Join-Path $core 'Card.cs'),
     (Join-Path $core 'Deck.cs'),
     (Join-Path $core 'Player.cs'),

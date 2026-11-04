@@ -15,6 +15,53 @@ namespace Hokm
         }
     }
 
+    public readonly struct RoundContext
+    {
+        public readonly int TrickWinningTeam;
+        public readonly int Team0Tricks;
+        public readonly int Team1Tricks;
+        public readonly int HakemTeam;
+        public readonly int WinningBid;
+
+        public RoundContext(int trickWinningTeam, int team0Tricks, int team1Tricks, int hakemTeam, int winningBid)
+        {
+            TrickWinningTeam = trickWinningTeam;
+            Team0Tricks = team0Tricks;
+            Team1Tricks = team1Tricks;
+            HakemTeam = hakemTeam;
+            WinningBid = winningBid;
+        }
+    }
+
+    public readonly struct RoundScore
+    {
+        public readonly int WinningTeam;
+        public readonly int Team0Delta;
+        public readonly int Team1Delta;
+
+        public RoundScore(int winningTeam, int team0Delta, int team1Delta)
+        {
+            WinningTeam = winningTeam;
+            Team0Delta = team0Delta;
+            Team1Delta = team1Delta;
+        }
+    }
+
+    /// <summary>Auction state of a mode that chooses its Hakem by bidding.</summary>
+    public interface IAuction
+    {
+        int CurrentBidder { get; }
+        int MinimumBid { get; }
+        int MaximumBid { get; }
+        bool CanPass { get; }
+        bool IsComplete { get; }
+        int WinnerIndex { get; }
+        int WinningBid { get; }
+
+        /// <summary>Applies a bid, or a pass when bid is PassBid; false when it is not legal.</summary>
+        bool TryApply(int playerIndex, int bid);
+    }
+
     /// <summary>
     /// Everything that differs between card game modes. Implementations must stay
     /// pure and deterministic, because every client of a table must get the same result.
@@ -23,8 +70,13 @@ namespace Hokm
     {
         int InitialDealCount { get; }
         IReadOnlyList<DealStep> RemainingDealSteps { get; }
+        bool SupportsReDeal { get; }
 
         Deck CreateDeck(int seed);
+
+        /// <summary>Returns null for a mode without bidding.</summary>
+        IAuction CreateAuction(int dealerIndex, int playerCount);
+
         List<Card> GetPlayableCards(Player player, TrickManager trick);
         bool Beats(Card challenger, Card current, Suit? leadSuit, Suit trumpSuit);
 
@@ -32,8 +84,15 @@ namespace Hokm
         bool IsOverCut(Card card, TrickManager trick);
 
         bool TryGetRoundWinner(int team0Tricks, int team1Tricks, out int winningTeam);
-        int GetRoundPoints(int winningTeam, int team0Tricks, int team1Tricks, int hakemTeam);
-        int GetNextHakem(int hakemIndex, int hakemTeam, int winningTeam, int playerCount);
+        RoundScore ScoreRound(RoundContext context);
+        bool TryGetMatchWinner(int team0Score, int team1Score, int winsNeeded, out int winningTeam);
+
+        /// <param name="dealerIndex">The Hakem at the start of the round.</param>
+        int GetNextHakem(int dealerIndex, int hakemTeam, int winningTeam, int playerCount);
+
         int GetFallbackTrump(IReadOnlyList<Card> hand);
+
+        /// <summary>Converts a final team score to the MyPoints value of the reward request.</summary>
+        int GetRewardPoints(int teamScore);
     }
 }

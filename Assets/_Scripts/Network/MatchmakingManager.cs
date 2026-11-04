@@ -165,6 +165,7 @@ public class MatchmakingManager : MonoBehaviour
         else if (selectedMode.modeName == "Table_4") matchKey = "match_table_4";
         else if (selectedMode.modeName == "Table_1_v2") matchKey = "match_table_1_v2";
         else if (selectedMode.modeName == "Table_2_v2") matchKey = "match_table_2_v2";
+        else if (selectedMode.modeName == TarneebRules.ModeName) matchKey = "match_tarneeb";
 
         TetraServer.Match.Make(matchKey, inputFlexData,
             (matchResult) =>
