@@ -202,7 +202,7 @@ public partial class HokmGameSession
             {
                 Debug.Log($"[Timer] Local Player missed turn ({missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}). Auto-playing without AFK suspend.");
 
-                var playable = players[MyPlayerIndex].GetPlayableCards(currentTrick.LeadSuit);
+                var playable = gameRules.GetPlayableCards(players[MyPlayerIndex], currentTrick);
                 if (playable.Count > 0)
                 {
                     // Use the same deterministic fallback as the proxy client.
@@ -214,18 +214,7 @@ public partial class HokmGameSession
                     // so a lost deterministic echo cannot leave input locked.
                     BeginPendingLocalCardAction(fallbackCard.Id);
 
-                    bool isOverCutLocal = false;
-                    if (currentTrick.LeadSuit.HasValue && currentTrick.LeadSuit.Value != trumpSuit)
-                    {
-                        if (fallbackCard.Suit == trumpSuit)
-                        {
-                            Card currentWinningCard = currentTrick.GetCurrentWinningCard();
-                            if (currentWinningCard != null && currentWinningCard.Suit != trumpSuit)
-                                isOverCutLocal = true;
-                            else if (currentWinningCard != null && currentWinningCard.Suit == trumpSuit && fallbackCard.Rank > currentWinningCard.Rank)
-                                isOverCutLocal = true;
-                        }
-                    }
+                    bool isOverCutLocal = gameRules.IsOverCut(fallbackCard, currentTrick);
 
                     int localCutLevel = 0;
                     if (isOverCutLocal)
@@ -493,26 +482,7 @@ public partial class HokmGameSession
             return 0;
         }
 
-        int[] suitCounts = new int[4];
-        foreach (Card card in players[playerIndex].Hand)
-        {
-            int suitIndex = (int)card.Suit;
-            if (suitIndex >= 0 && suitIndex < suitCounts.Length)
-            {
-                suitCounts[suitIndex]++;
-            }
-        }
-
-        int bestSuit = 0;
-        for (int i = 1; i < suitCounts.Length; i++)
-        {
-            if (suitCounts[i] > suitCounts[bestSuit])
-            {
-                bestSuit = i;
-            }
-        }
-
-        return bestSuit;
+        return gameRules.GetFallbackTrump(players[playerIndex].Hand);
     }
 
     private bool AmIProxyForPlayer(int afkPlayerIndex)
@@ -540,7 +510,7 @@ public partial class HokmGameSession
         if (currentPhase != GamePhase.Playing) return new List<Card>();
         if (players == null || idx < 0 || idx >= players.Length) return new List<Card>();
         if (idx != currentTurnIndex) return new List<Card>();
-        return players[idx].GetPlayableCards(currentTrick?.LeadSuit);
+        return gameRules.GetPlayableCards(players[idx], currentTrick);
     }
 
     public void RequestNextRound() { /* auto-managed */ }

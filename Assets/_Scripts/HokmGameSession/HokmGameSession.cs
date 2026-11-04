@@ -33,8 +33,11 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     private bool[] hasGivenUp;
     private Coroutine[] suspendTimers = new Coroutine[PLAYER_COUNT];
     private const int PLAYER_COUNT = 4;
-    private const int TRICKS_TO_WIN = 7;
     private int redealCountInCurrentHand = 0;
+
+    // ══ Game Mode ══
+    private readonly IGameRules gameRules = new HokmRules();
+    private readonly IBotPolicy botPolicy = new HokmBotPolicy();
 
     // ══ Events ══
     public event System.Action<GamePhase> OnPhaseChanged;
