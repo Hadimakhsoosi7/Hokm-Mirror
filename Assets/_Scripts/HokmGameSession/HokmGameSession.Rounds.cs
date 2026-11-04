@@ -336,6 +336,7 @@ public partial class HokmGameSession
 
         yield return IEWait(firstFive.Count * 0.15f + 0.5f);
 
+        ClearReDealPending();
         SetPhase(GamePhase.ChoosingTrump);
         InvokeGameEventSafely(
             OnHakemMustChooseTrump,
@@ -440,6 +441,8 @@ public partial class HokmGameSession
 
         lastRoundWinnerTeam = winningTeam;
 
+        ReportRoundHashForDesyncCheck();
+
         Debug.Log($"[ROUND] Score: T0={team0MatchScore} T1={team1MatchScore}, Need={HokmMatchConfig.I.WinsNeeded} wins");
 
         SetPhase(GamePhase.RoundOver);
@@ -543,6 +546,7 @@ public partial class HokmGameSession
     {
         Debug.Log($"[MATCH] 🏆 Team {winnerTeam} wins! Final: T0={team0MatchScore} T1={team1MatchScore}");
         SetPhase(GamePhase.MatchOver);
+        StopAllSuspendTimers();
 
         int myTeam = players[MyPlayerIndex].TeamIndex;
         bool isWinner = (myTeam == winnerTeam);
