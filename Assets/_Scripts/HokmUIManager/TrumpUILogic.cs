@@ -49,6 +49,7 @@ public class TrumpUILogic
         session.OnHakemMustChooseTrump += HandleHakemMustChooseTrump;
         session.OnTrumpChosen += HandleTrumpChosen;
         session.OnPhaseChanged += HandlePhaseChanged;
+        session.OnReDealRequestFailed += HandleReDealRequestFailed;
 
         // 🟢 با اطمینان کامل به رویداد تایمر متصل می‌شویم
         if (TurnTimerManager.I != null)
@@ -71,6 +72,7 @@ public class TrumpUILogic
         session.OnHakemMustChooseTrump -= HandleHakemMustChooseTrump;
         session.OnTrumpChosen -= HandleTrumpChosen;
         session.OnPhaseChanged -= HandlePhaseChanged;
+        session.OnReDealRequestFailed -= HandleReDealRequestFailed;
 
         if (TurnTimerManager.I != null)
         {
@@ -96,6 +98,19 @@ public class TrumpUILogic
         catch (Exception ex)
         {
             Debug.LogError($"[TrumpUILogic] Error in Timer Tick: {ex.Message}");
+        }
+    }
+
+    private void HandleReDealRequestFailed(string message)
+    {
+        if (ui.btnReDeal != null && session.CurrentPhase == GamePhase.ChoosingTrump)
+        {
+            ui.btnReDeal.interactable = session.RedealCount < 3;
+        }
+
+        if (!string.IsNullOrEmpty(message))
+        {
+            ui.ShowWarningToast(message);
         }
     }
 

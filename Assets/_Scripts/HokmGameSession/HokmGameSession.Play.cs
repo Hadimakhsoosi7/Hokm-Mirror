@@ -20,9 +20,45 @@ public partial class HokmGameSession
     private int pendingPlaySendAttempts = 0;
     private Coroutine pendingPlayEchoCoroutine;
 
+    private bool CanUseLocalCardInteractions()
+    {
+        return currentPhase == GamePhase.Playing &&
+               !IsCatchingUp &&
+               !isActionPending &&
+               MyPlayerIndex >= 0 &&
+               MyPlayerIndex < PLAYER_COUNT &&
+               !IsBot(MyPlayerIndex) &&
+               (hasGivenUp == null || !hasGivenUp[MyPlayerIndex]);
+    }
+
+    [Header("=== ReDeal Safety ===")]
+    [SerializeField, Min(0f)] private float reDealMinimumRemainingSeconds = 5f;
+    [SerializeField, Min(1f)] private float reDealPendingTimeoutSeconds = 10f;
+
+    public event System.Action<string> OnReDealRequestFailed;
+
+    private bool reDealPending;
+    private float reDealPendingUntil;
+
+    // The timeout keeps a lost Net_ReDeal echo from locking trump selection.
+    private bool IsReDealPending =>
+        reDealPending && UnityEngine.Time.realtimeSinceStartup < reDealPendingUntil;
+
+    private void ClearReDealPending()
+    {
+        reDealPending = false;
+    }
+
+    private void FailReDealRequest(string message)
+    {
+        ClearReDealPending();
+        InvokeGameEventSafely(OnReDealRequestFailed, nameof(OnReDealRequestFailed), message);
+    }
+
     public void RequestChooseTrump(int suitIndex)
     {
         if (IsCatchingUp) return;
+        if (IsReDealPending) return;
         if (currentPhase != GamePhase.ChoosingTrump) return;
         if (MyPlayerIndex != hakemIndex) return;
         if (suitIndex < (int)Suit.Clubs || suitIndex > (int)Suit.Spades) return;
@@ -238,7 +274,7 @@ public partial class HokmGameSession
         if (trickCompleted)
         {
             InvokeGameEventSafely(OnTurnChanged, nameof(OnTurnChanged), -1);
-            IECall(IE_CompleteTrick_VisualsOnly(winner));
+            IECall(IE_CompleteTrickTransition(winner));
         }
         else
         {
@@ -246,7 +282,7 @@ public partial class HokmGameSession
         }
     }
 
-    private IEnumerator IE_CompleteTrick_VisualsOnly(int winner)
+    private IEnumerator IE_CompleteTrickTransition(int winner)
     {
         InvokeGameEventSafely(
             OnTrickWon,
@@ -255,14 +291,10 @@ public partial class HokmGameSession
             team0Tricks,
             team1Tricks);
 
-        if (!IsCatchingUp)
-        {
-            yield return IEWait(1.5f);
-        }
-        else
-        {
-            yield return null;
-        }
+        // HOKM-009: IEWait advances with GameSessionBase.DeltaTime. Keeping the
+        // same simulated delay on every client makes the next-turn transition
+        // deterministic; catch-up merely processes those ticks faster visually.
+        yield return IEWait(1.5f);
 
         if (team0Tricks >= TRICKS_TO_WIN) { IECall(IE_EndRound(0)); yield break; }
         if (team1Tricks >= TRICKS_TO_WIN) { IECall(IE_EndRound(1)); yield break; }
@@ -485,7 +517,7 @@ public partial class HokmGameSession
                 playable,
                 isStillMyTurn);
 
-            CardInteraction.CanAllCardsInteract = isStillMyTurn;
+            CardInteraction.CanAllCardsInteract = CanUseLocalCardInteractions();
 
             Debug.LogWarning(
                 $"[HOKM-006][PlayCard] Prediction rolled back. " +
@@ -539,9 +571,24 @@ public partial class HokmGameSession
 
     public void RequestReDeal()
     {
-        if (IsCatchingUp) return;
+        if (IsReDealPending) return;
+
+        if (IsCatchingUp)
+        {
+            FailReDealRequest(null);
+            return;
+        }
+
         if (currentPhase != GamePhase.ChoosingTrump) return;
         if (MyPlayerIndex != hakemIndex) return;
+
+        // Payment is not refundable, so it must not race the trump deadline.
+        TurnTimerManager timer = TurnTimerManager.I;
+        if (timer != null && timer.IsRunning && timer.Remaining < reDealMinimumRemainingSeconds)
+        {
+            FailReDealRequest("زمان کافی برای بر زدن مجدد باقی نمانده است!");
+            return;
+        }
 
         // 🟢 ۱. محدودیت ۳ بار در کلاینت
         if (redealCountInCurrentHand >= 3)
@@ -563,18 +610,27 @@ public partial class HokmGameSession
             currentModeName = PlayerPrefs.GetString("ActiveTableModeName", "Table_1");
         }
 
+        reDealPending = true;
+        reDealPendingUntil = UnityEngine.Time.realtimeSinceStartup + reDealPendingTimeoutSeconds;
+
         // 🟢 ۳. درخواست تراکنش به سرور
         MatchEconomyManager.BuyReDeal(currentModeName, redealCountInCurrentHand,
             onSuccess: () =>
             {
+                if (this == null) return;
+
                 Debug.Log($"<color=green>[ECONOMY]</color> Paid for ReDeal on {currentModeName}!");
+                // Stay pending until the new deal asks for trump again.
+                reDealPendingUntil = UnityEngine.Time.realtimeSinceStartup + reDealPendingTimeoutSeconds;
                 // پیام شبکه رو برای همه کلاینت‌ها (و خودش) بفرست تا کارت‌ها جمع و دوباره پخش بشن
                 NetCall("Net_ReDeal");
             },
             onError: (errorMsg) =>
             {
+                if (this == null) return;
+
                 Debug.LogError($"[REDEAL ERROR] {errorMsg}");
-                // اینجا ارور رو در UI به کاربر نشون بده (مثلا کمبود سکه)
+                FailReDealRequest(errorMsg);
             });
     }
 
