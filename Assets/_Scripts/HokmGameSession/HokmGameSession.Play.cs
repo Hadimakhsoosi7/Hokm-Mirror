@@ -31,9 +31,34 @@ public partial class HokmGameSession
                (hasGivenUp == null || !hasGivenUp[MyPlayerIndex]);
     }
 
+    [Header("=== ReDeal Safety ===")]
+    [SerializeField, Min(0f)] private float reDealMinimumRemainingSeconds = 5f;
+    [SerializeField, Min(1f)] private float reDealPendingTimeoutSeconds = 10f;
+
+    public event System.Action<string> OnReDealRequestFailed;
+
+    private bool reDealPending;
+    private float reDealPendingUntil;
+
+    // The timeout keeps a lost Net_ReDeal echo from locking trump selection.
+    private bool IsReDealPending =>
+        reDealPending && UnityEngine.Time.realtimeSinceStartup < reDealPendingUntil;
+
+    private void ClearReDealPending()
+    {
+        reDealPending = false;
+    }
+
+    private void FailReDealRequest(string message)
+    {
+        ClearReDealPending();
+        InvokeGameEventSafely(OnReDealRequestFailed, nameof(OnReDealRequestFailed), message);
+    }
+
     public void RequestChooseTrump(int suitIndex)
     {
         if (IsCatchingUp) return;
+        if (IsReDealPending) return;
         if (currentPhase != GamePhase.ChoosingTrump) return;
         if (MyPlayerIndex != hakemIndex) return;
         if (suitIndex < (int)Suit.Clubs || suitIndex > (int)Suit.Spades) return;
@@ -546,9 +571,24 @@ public partial class HokmGameSession
 
     public void RequestReDeal()
     {
-        if (IsCatchingUp) return;
+        if (IsReDealPending) return;
+
+        if (IsCatchingUp)
+        {
+            FailReDealRequest(null);
+            return;
+        }
+
         if (currentPhase != GamePhase.ChoosingTrump) return;
         if (MyPlayerIndex != hakemIndex) return;
+
+        // Payment is not refundable, so it must not race the trump deadline.
+        TurnTimerManager timer = TurnTimerManager.I;
+        if (timer != null && timer.IsRunning && timer.Remaining < reDealMinimumRemainingSeconds)
+        {
+            FailReDealRequest("زمان کافی برای بر زدن مجدد باقی نمانده است!");
+            return;
+        }
 
         // 🟢 ۱. محدودیت ۳ بار در کلاینت
         if (redealCountInCurrentHand >= 3)
@@ -570,18 +610,27 @@ public partial class HokmGameSession
             currentModeName = PlayerPrefs.GetString("ActiveTableModeName", "Table_1");
         }
 
+        reDealPending = true;
+        reDealPendingUntil = UnityEngine.Time.realtimeSinceStartup + reDealPendingTimeoutSeconds;
+
         // 🟢 ۳. درخواست تراکنش به سرور
         MatchEconomyManager.BuyReDeal(currentModeName, redealCountInCurrentHand,
             onSuccess: () =>
             {
+                if (this == null) return;
+
                 Debug.Log($"<color=green>[ECONOMY]</color> Paid for ReDeal on {currentModeName}!");
+                // Stay pending until the new deal asks for trump again.
+                reDealPendingUntil = UnityEngine.Time.realtimeSinceStartup + reDealPendingTimeoutSeconds;
                 // پیام شبکه رو برای همه کلاینت‌ها (و خودش) بفرست تا کارت‌ها جمع و دوباره پخش بشن
                 NetCall("Net_ReDeal");
             },
             onError: (errorMsg) =>
             {
+                if (this == null) return;
+
                 Debug.LogError($"[REDEAL ERROR] {errorMsg}");
-                // اینجا ارور رو در UI به کاربر نشون بده (مثلا کمبود سکه)
+                FailReDealRequest(errorMsg);
             });
     }
 

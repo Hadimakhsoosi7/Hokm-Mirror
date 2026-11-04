@@ -1,0 +1,95 @@
+using Hokm;
+using Tetra;
+using Tetra.Data;
+using UnityEngine;
+
+public partial class HokmGameSession
+{
+    [Header("=== Desync Check ===")]
+    [SerializeField, Range(0, 100)] private int desyncSamplePercent = 10;
+
+    // Read-only diagnostics: this must never change any game state.
+    private void ReportRoundHashForDesyncCheck()
+    {
+        try
+        {
+            string sessionId = ClientFlexData["MatchInfo"]["ChatRoomId"].asString;
+            if (string.IsNullOrEmpty(sessionId) || !IsDesyncSampled(sessionId)) return;
+
+            Entity economy = TetraServer.EntityManager.GetEntity("Economy", "Manager");
+            if (economy == null) return;
+
+            FlexData request = new FlexData();
+            request["SessionId"].asString = sessionId;
+            request["Round"].asInt = currentHandInRound;
+            request["Hash"].asString = ComputeRoundStateHash().ToString("x8");
+            request["Version"].asString = Application.version;
+
+            economy.RPC("ReportRoundHash", callback =>
+            {
+                if (!callback.Success) Debug.LogWarning("[Desync] Round hash report failed.");
+            }, request);
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogWarning("[Desync] Could not report round hash: " + exception.Message);
+        }
+    }
+
+    // Every client of a session must make the same sampling decision, so this
+    // uses its own hash instead of string.GetHashCode.
+    private bool IsDesyncSampled(string sessionId)
+    {
+        uint hash = 2166136261;
+        foreach (char character in sessionId)
+        {
+            hash = HashValue(hash, character);
+        }
+
+        return hash % 100 < (uint)Mathf.Clamp(desyncSamplePercent, 0, 100);
+    }
+
+    private uint ComputeRoundStateHash()
+    {
+        uint hash = 2166136261;
+        hash = HashValue(hash, currentHandInRound);
+        hash = HashValue(hash, redealCountInCurrentHand);
+        hash = HashValue(hash, roundSeed);
+        hash = HashValue(hash, hakemIndex);
+        hash = HashValue(hash, (int)trumpSuit);
+        hash = HashValue(hash, trickNumber);
+        hash = HashValue(hash, team0Tricks);
+        hash = HashValue(hash, team1Tricks);
+        hash = HashValue(hash, team0MatchScore);
+        hash = HashValue(hash, team1MatchScore);
+
+        foreach (Card card in playedCardsThisRound)
+        {
+            hash = HashValue(hash, card.Id);
+        }
+
+        for (int i = 0; i < PLAYER_COUNT; i++)
+        {
+            foreach (Card card in players[i].Hand)
+            {
+                hash = HashValue(hash, card.Id);
+            }
+        }
+
+        return hash;
+    }
+
+    private static uint HashValue(uint hash, int value)
+    {
+        unchecked
+        {
+            for (int shift = 0; shift < 32; shift += 8)
+            {
+                hash ^= (uint)((value >> shift) & 0xFF);
+                hash *= 16777619;
+            }
+
+            return hash;
+        }
+    }
+}
