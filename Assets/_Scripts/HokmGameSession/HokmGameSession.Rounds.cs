@@ -305,7 +305,7 @@ public partial class HokmGameSession
 
         if (initialBaseSeed == -1) initialBaseSeed = roundSeed;
 
-        deck = new Deck(roundSeed);
+        deck = gameRules.CreateDeck(roundSeed);
 
         InvokeGameEventSafely(
             OnPlayableCardsUpdated,
@@ -319,7 +319,7 @@ public partial class HokmGameSession
 
         SetPhase(GamePhase.DealingFirstFive);
 
-        var firstFive = deck.Deal(5);
+        var firstFive = deck.Deal(gameRules.InitialDealCount);
         players[hakemIndex].AddCards(firstFive);
         players[hakemIndex].SortHand();
 
@@ -352,10 +352,10 @@ public partial class HokmGameSession
     {
         SetPhase(GamePhase.DealingRemaining);
 
-        for (int i = 1; i < PLAYER_COUNT; i++)
+        foreach (DealStep step in gameRules.RemainingDealSteps)
         {
-            int pIdx = (hakemIndex + i) % PLAYER_COUNT;
-            var cards = deck.Deal(5);
+            int pIdx = (hakemIndex + step.SeatOffsetFromHakem) % PLAYER_COUNT;
+            var cards = deck.Deal(step.CardCount);
             players[pIdx].AddCards(cards);
 
             bool isLocal = (pIdx == MyPlayerIndex);
@@ -365,27 +365,8 @@ public partial class HokmGameSession
                 pIdx,
                 new List<Card>(cards),
                 isLocal);
+
             yield return IEWait(cards.Count * 0.15f + 0.2f);
-        }
-
-        for (int round = 0; round < 2; round++)
-        {
-            for (int i = 0; i < PLAYER_COUNT; i++)
-            {
-                int pIdx = (hakemIndex + i) % PLAYER_COUNT;
-                var cards = deck.Deal(4);
-                players[pIdx].AddCards(cards);
-
-                bool isLocal = (pIdx == MyPlayerIndex);
-                InvokeGameEventSafely(
-                    OnDealBatch,
-                    nameof(OnDealBatch),
-                    pIdx,
-                    new List<Card>(cards),
-                    isLocal);
-
-                yield return IEWait(cards.Count * 0.15f + 0.2f);
-            }
         }
 
         for (int i = 0; i < PLAYER_COUNT; i++)
@@ -400,7 +381,7 @@ public partial class HokmGameSession
             if (!IsCatchingUp) HokmAudioManager.Instance?.PlayRoundStart();
         }, "RoundStartAudio");
 
-        currentTrick = new TrickManager(trumpSuit);
+        currentTrick = new TrickManager(gameRules, trumpSuit);
         SetNextTurn(hakemIndex);
     }
 
@@ -409,32 +390,14 @@ public partial class HokmGameSession
     {
         StopGameplayTimer();
 
-        int loserTricks = (winningTeam == 0) ? team1Tricks : team0Tricks;
-        int losingTeam = (winningTeam == 0) ? 1 : 0;
-
         int currentHakemTeam = players[hakemIndex].TeamIndex;
 
-        int points = 1;
-
-        if (loserTricks == 0)
-        {
-            if (losingTeam == currentHakemTeam)
-            {
-                points = HokmMatchConfig.I.HakemKoutBonusPoints;
-            }
-            else
-            {
-                points = HokmMatchConfig.I.KoutBonusPoints;
-            }
-        }
+        int points = gameRules.GetRoundPoints(winningTeam, team0Tricks, team1Tricks, currentHakemTeam);
 
         if (winningTeam == 0) team0MatchScore += points;
         else team1MatchScore += points;
 
-        if (winningTeam != currentHakemTeam)
-        {
-            hakemIndex = (hakemIndex + 1) % PLAYER_COUNT;
-        }
+        hakemIndex = gameRules.GetNextHakem(hakemIndex, currentHakemTeam, winningTeam, PLAYER_COUNT);
 
         lastRoundWinnerTeam = winningTeam;
 

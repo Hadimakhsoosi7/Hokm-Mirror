@@ -1,5 +1,4 @@
 ﻿using System.Collections.Generic;
-using UnityEngine;
 
 namespace Hokm
 {
@@ -16,6 +15,8 @@ namespace Hokm
             }
         }
 
+        private readonly IGameRules rules;
+
         public List<PlayedCard> PlayedCards { get; private set; }
         public Suit TrumpSuit { get; }
 
@@ -30,8 +31,9 @@ namespace Hokm
 
         public bool IsComplete => PlayedCards.Count >= 4;
 
-        public TrickManager(Suit trumpSuit)
+        public TrickManager(IGameRules rules, Suit trumpSuit)
         {
+            this.rules = rules;
             TrumpSuit = trumpSuit;
             PlayedCards = new List<PlayedCard>(4);
         }
@@ -69,7 +71,7 @@ namespace Hokm
             for (int i = 1; i < PlayedCards.Count; i++)
             {
                 Card current = PlayedCards[i].Card;
-                if (Beats(current, winning))
+                if (rules.Beats(current, winning, LeadSuit, TrumpSuit))
                 {
                     winnerIdx = i;
                     winning = current;
@@ -88,30 +90,13 @@ namespace Hokm
             for (int i = 1; i < PlayedCards.Count; i++)
             {
                 Card current = PlayedCards[i].Card;
-                if (Beats(current, winning))
+                if (rules.Beats(current, winning, LeadSuit, TrumpSuit))
                 {
                     winnerIdx = i;
                     winning = current;
                 }
             }
             return winning;
-        }
-
-        // ─── منطق مقایسه کارت‌ها ───
-
-        private bool Beats(Card challenger, Card current)
-        {
-            if (current.Suit == TrumpSuit && challenger.Suit != TrumpSuit)
-                return false;
-            if (challenger.Suit == TrumpSuit && current.Suit != TrumpSuit)
-                return true;
-            if (challenger.Suit == TrumpSuit && current.Suit == TrumpSuit)
-                return challenger.Rank > current.Rank;
-            if (challenger.Suit != LeadSuit)
-                return false;
-            if (current.Suit != LeadSuit)
-                return true;
-            return challenger.Rank > current.Rank;
         }
 
         public void Reset() => PlayedCards.Clear();
