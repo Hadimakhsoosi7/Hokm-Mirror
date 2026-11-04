@@ -76,24 +76,13 @@ public partial class HokmGameSession
         var card = Card.FromId(cardId);
         if (card == null || !players[MyPlayerIndex].HasCard(card)) return;
 
-        var playable = players[MyPlayerIndex].GetPlayableCards(currentTrick.LeadSuit);
+        var playable = gameRules.GetPlayableCards(players[MyPlayerIndex], currentTrick);
         if (!playable.Contains(card)) return;
 
         BeginPendingLocalCardAction(cardId);
 
         // محاسبه اینکه آیا برش است یا نه
-        bool isOverCutLocal = false;
-        if (currentTrick.LeadSuit.HasValue && currentTrick.LeadSuit.Value != trumpSuit)
-        {
-            if (card.Suit == trumpSuit)
-            {
-                Card currentWinningCard = currentTrick.GetCurrentWinningCard();
-                if (currentWinningCard != null && currentWinningCard.Suit != trumpSuit)
-                    isOverCutLocal = true;
-                else if (currentWinningCard != null && currentWinningCard.Suit == trumpSuit && card.Rank > currentWinningCard.Rank)
-                    isOverCutLocal = true;
-            }
-        }
+        bool isOverCutLocal = gameRules.IsOverCut(card, currentTrick);
 
         // Presentation prediction must never prevent the authoritative packet from being sent.
         int localCutLevel = 0;
@@ -172,7 +161,7 @@ public partial class HokmGameSession
             return;
         }
 
-        List<Card> playableCards = player.GetPlayableCards(currentTrick.LeadSuit);
+        List<Card> playableCards = gameRules.GetPlayableCards(player, currentTrick);
         if (!playableCards.Contains(card)) return;
 
         RecordAcceptedTurnAction(playerIndex);
@@ -195,24 +184,7 @@ public partial class HokmGameSession
             }
         }
 
-        bool isOverCut = false;
-
-        if (currentTrick.LeadSuit.HasValue && currentTrick.LeadSuit.Value != trumpSuit)
-        {
-            if (card.Suit == trumpSuit)
-            {
-                Card currentWinningCard = currentTrick.GetCurrentWinningCard();
-
-                if (currentWinningCard.Suit != trumpSuit)
-                {
-                    isOverCut = true;
-                }
-                else if (currentWinningCard.Suit == trumpSuit && card.Rank > currentWinningCard.Rank)
-                {
-                    isOverCut = true;
-                }
-            }
-        }
+        bool isOverCut = gameRules.IsOverCut(card, currentTrick);
 
         int currentCutLevel = 0;
         if (isOverCut)
@@ -240,7 +212,7 @@ public partial class HokmGameSession
 
             currentTurnIndex = -1;
 
-            currentTrick = new TrickManager(trumpSuit);
+            currentTrick = new TrickManager(gameRules, trumpSuit);
             validCutsInCurrentTrick = 0;
         }
         else
@@ -296,8 +268,11 @@ public partial class HokmGameSession
         // deterministic; catch-up merely processes those ticks faster visually.
         yield return IEWait(1.5f);
 
-        if (team0Tricks >= TRICKS_TO_WIN) { IECall(IE_EndRound(0)); yield break; }
-        if (team1Tricks >= TRICKS_TO_WIN) { IECall(IE_EndRound(1)); yield break; }
+        if (gameRules.TryGetRoundWinner(team0Tricks, team1Tricks, out int winningTeam))
+        {
+            IECall(IE_EndRound(winningTeam));
+            yield break;
+        }
 
         SetNextTurn(winner);
     }
@@ -418,7 +393,7 @@ public partial class HokmGameSession
         Card card = Card.FromId(cardId);
         if (card == null || !players[MyPlayerIndex].HasCard(card)) return false;
 
-        List<Card> playable = players[MyPlayerIndex].GetPlayableCards(currentTrick.LeadSuit);
+        List<Card> playable = gameRules.GetPlayableCards(players[MyPlayerIndex], currentTrick);
         return playable.Contains(card);
     }
 
