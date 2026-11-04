@@ -20,6 +20,8 @@ internal static class Program
         string actual = GenerateReport();
         int botMatches = RunBotSmokeTest();
         Console.WriteLine("Bot smoke test: " + botMatches + " matches played with legal moves.");
+        TarneebTests.Run();
+        Console.WriteLine("Tarneeb tests passed.");
 
         if (args.Contains("--update"))
         {
@@ -165,9 +167,8 @@ internal static class Program
                 int winningTeam = PlayTricks();
                 ScoreRound(winningTeam);
 
-                if (team0MatchScore >= winsNeeded || team1MatchScore >= winsNeeded)
+                if (Rules.TryGetMatchWinner(team0MatchScore, team1MatchScore, winsNeeded, out int winner))
                 {
-                    int winner = team0MatchScore >= winsNeeded ? 0 : 1;
                     report.Append("match=").Append(matchIndex)
                         .Append(" winner=").Append(winner)
                         .Append(" final=").Append(team0MatchScore).Append('-').Append(team1MatchScore)
@@ -277,10 +278,11 @@ internal static class Program
         private void ScoreRound(int winningTeam)
         {
             int currentHakemTeam = players[hakemIndex].TeamIndex;
-            int points = Rules.GetRoundPoints(winningTeam, team0Tricks, team1Tricks, currentHakemTeam);
+            RoundScore score = Rules.ScoreRound(new RoundContext(winningTeam, team0Tricks, team1Tricks, currentHakemTeam, 0));
+            winningTeam = score.WinningTeam;
 
-            if (winningTeam == 0) team0MatchScore += points;
-            else team1MatchScore += points;
+            team0MatchScore += score.Team0Delta;
+            team1MatchScore += score.Team1Delta;
 
             hakemIndex = Rules.GetNextHakem(hakemIndex, currentHakemTeam, winningTeam, PlayerCount);
 

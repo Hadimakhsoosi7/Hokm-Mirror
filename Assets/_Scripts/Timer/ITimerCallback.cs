@@ -6,5 +6,6 @@ public interface ITimerCallback
 public enum TimerType
 {
     ChoosingTrump,
-    PlayingCard
+    PlayingCard,
+    Bidding
 }

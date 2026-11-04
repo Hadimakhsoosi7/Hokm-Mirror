@@ -207,12 +207,11 @@ public class DealAndTurnUILogic
         int targetTricks = (winnerTeam == 0) ? t0 : t1;
 
         GameObject targetTrickDot = null;
-        int dotIndex = Mathf.Clamp(targetTricks - 1, 0, 6);
+        GameObject[] winnerDots = winnerTeam == myTeam ? ui.myTeamTrickDots : ui.opponentTeamTrickDots;
 
-        if (winnerTeam == myTeam && ui.myTeamTrickDots != null && dotIndex < ui.myTeamTrickDots.Length)
-            targetTrickDot = ui.myTeamTrickDots[dotIndex];
-        else if (winnerTeam != myTeam && ui.opponentTeamTrickDots != null && dotIndex < ui.opponentTeamTrickDots.Length)
-            targetTrickDot = ui.opponentTeamTrickDots[dotIndex];
+        // A mode with more tricks than dots keeps using the last dot.
+        if (winnerDots != null && winnerDots.Length > 0)
+            targetTrickDot = winnerDots[Mathf.Clamp(targetTricks - 1, 0, winnerDots.Length - 1)];
 
         if (ui.dealAnimator != null)
         {
@@ -270,9 +269,9 @@ public class DealAndTurnUILogic
     {
         if (dotsArray == null) return;
 
-        for (int i = 0; i < 7; i++)
+        for (int i = 0; i < dotsArray.Length; i++)
         {
-            if (i < dotsArray.Length && dotsArray[i] != null)
+            if (dotsArray[i] != null)
             {
                 var dot = dotsArray[i];
                 bool isActive = i < tricksWon;

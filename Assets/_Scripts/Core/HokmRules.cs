@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace Hokm
 {
-    public sealed class HokmRules : IGameRules
+    public sealed class HokmRules : StandardTrickRules
     {
         private const int TricksToWin = 7;
         private const int KoutPoints = 2;
@@ -15,46 +15,13 @@ namespace Hokm
             new DealStep(0, 4), new DealStep(1, 4), new DealStep(2, 4), new DealStep(3, 4)
         };
 
-        public int InitialDealCount => 5;
-        public IReadOnlyList<DealStep> RemainingDealSteps => RemainingSteps;
+        public override int InitialDealCount => 5;
+        public override IReadOnlyList<DealStep> RemainingDealSteps => RemainingSteps;
+        public override bool SupportsReDeal => true;
 
-        public Deck CreateDeck(int seed) => new Deck(seed);
+        public override IAuction CreateAuction(int dealerIndex, int playerCount) => null;
 
-        public List<Card> GetPlayableCards(Player player, TrickManager trick)
-        {
-            return player.GetPlayableCards(trick?.LeadSuit);
-        }
-
-        public bool Beats(Card challenger, Card current, Suit? leadSuit, Suit trumpSuit)
-        {
-            if (current.Suit == trumpSuit && challenger.Suit != trumpSuit)
-                return false;
-            if (challenger.Suit == trumpSuit && current.Suit != trumpSuit)
-                return true;
-            if (challenger.Suit == trumpSuit && current.Suit == trumpSuit)
-                return challenger.Rank > current.Rank;
-            if (challenger.Suit != leadSuit)
-                return false;
-            if (current.Suit != leadSuit)
-                return true;
-            return challenger.Rank > current.Rank;
-        }
-
-        public bool IsOverCut(Card card, TrickManager trick)
-        {
-            Suit? leadSuit = trick.LeadSuit;
-            Suit trumpSuit = trick.TrumpSuit;
-
-            if (!leadSuit.HasValue || leadSuit.Value == trumpSuit) return false;
-            if (card.Suit != trumpSuit) return false;
-
-            Card winningCard = trick.GetCurrentWinningCard();
-            if (winningCard == null) return false;
-
-            return winningCard.Suit != trumpSuit || card.Rank > winningCard.Rank;
-        }
-
-        public bool TryGetRoundWinner(int team0Tricks, int team1Tricks, out int winningTeam)
+        public override bool TryGetRoundWinner(int team0Tricks, int team1Tricks, out int winningTeam)
         {
             if (team0Tricks >= TricksToWin)
             {
@@ -72,42 +39,46 @@ namespace Hokm
             return false;
         }
 
-        public int GetRoundPoints(int winningTeam, int team0Tricks, int team1Tricks, int hakemTeam)
+        public override RoundScore ScoreRound(RoundContext context)
         {
-            int loserTricks = winningTeam == 0 ? team1Tricks : team0Tricks;
+            int winningTeam = context.TrickWinningTeam;
+            int loserTricks = winningTeam == 0 ? context.Team1Tricks : context.Team0Tricks;
             int losingTeam = winningTeam == 0 ? 1 : 0;
 
-            if (loserTricks != 0) return 1;
-            return losingTeam == hakemTeam ? HakemKoutPoints : KoutPoints;
-        }
-
-        public int GetNextHakem(int hakemIndex, int hakemTeam, int winningTeam, int playerCount)
-        {
-            return winningTeam == hakemTeam ? hakemIndex : (hakemIndex + 1) % playerCount;
-        }
-
-        public int GetFallbackTrump(IReadOnlyList<Card> hand)
-        {
-            int[] suitCounts = new int[4];
-            foreach (Card card in hand)
+            int points = 1;
+            if (loserTricks == 0)
             {
-                int suitIndex = (int)card.Suit;
-                if (suitIndex >= 0 && suitIndex < suitCounts.Length)
-                {
-                    suitCounts[suitIndex]++;
-                }
+                points = losingTeam == context.HakemTeam ? HakemKoutPoints : KoutPoints;
             }
 
-            int bestSuit = 0;
-            for (int i = 1; i < suitCounts.Length; i++)
+            return winningTeam == 0
+                ? new RoundScore(0, points, 0)
+                : new RoundScore(1, 0, points);
+        }
+
+        public override bool TryGetMatchWinner(int team0Score, int team1Score, int winsNeeded, out int winningTeam)
+        {
+            if (team0Score >= winsNeeded)
             {
-                if (suitCounts[i] > suitCounts[bestSuit])
-                {
-                    bestSuit = i;
-                }
+                winningTeam = 0;
+                return true;
             }
 
-            return bestSuit;
+            if (team1Score >= winsNeeded)
+            {
+                winningTeam = 1;
+                return true;
+            }
+
+            winningTeam = -1;
+            return false;
         }
+
+        public override int GetNextHakem(int dealerIndex, int hakemTeam, int winningTeam, int playerCount)
+        {
+            return winningTeam == hakemTeam ? dealerIndex : (dealerIndex + 1) % playerCount;
+        }
+
+        public override int GetRewardPoints(int teamScore) => teamScore;
     }
 }

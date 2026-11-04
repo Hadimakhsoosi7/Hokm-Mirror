@@ -8,6 +8,7 @@ namespace Hokm
         DealingRemaining,
         Playing,
         RoundOver,
-        MatchOver
+        MatchOver,
+        Bidding
     }
 }
