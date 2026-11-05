@@ -22,6 +22,8 @@ internal static class Program
         Console.WriteLine("Bot smoke test: " + botMatches + " matches played with legal moves.");
         TarneebTests.Run();
         Console.WriteLine("Tarneeb tests passed.");
+        ShelemTests.Run();
+        Console.WriteLine("Shelem tests passed.");
 
         if (args.Contains("--update"))
         {

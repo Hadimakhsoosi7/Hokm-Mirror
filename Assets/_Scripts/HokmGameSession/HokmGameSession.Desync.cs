@@ -63,6 +63,12 @@ public partial class HokmGameSession
         hash = HashValue(hash, team0MatchScore);
         hash = HashValue(hash, team1MatchScore);
         if (currentAuction != null) hash = HashValue(hash, winningBid);
+        if (gameRules.KittySize > 0)
+        {
+            hash = HashValue(hash, team0RoundPoints);
+            hash = HashValue(hash, team1RoundPoints);
+            hash = HashValue(hash, discardedPoints);
+        }
 
         foreach (Card card in playedCardsThisRound)
         {

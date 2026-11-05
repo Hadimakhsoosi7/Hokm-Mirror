@@ -35,6 +35,11 @@ namespace Hokm
             return Auction.PassBid;
         }
 
+        public System.Collections.Generic.List<Card> ChooseDiscards(BotContext context, int count)
+        {
+            return new System.Collections.Generic.List<Card>();
+        }
+
         private static float EstimateBestTricks(BotContext context)
         {
             float honourTricks = 0f;

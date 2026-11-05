@@ -15,6 +15,10 @@ namespace Hokm
         public abstract int GetNextHakem(int dealerIndex, int hakemTeam, int winningTeam, int playerCount);
         public abstract int GetRewardPoints(int teamScore);
 
+        public virtual int KittySize => 0;
+        public virtual int GetTrickPoints(TrickManager trick) => 0;
+        public virtual int GetDiscardPoints(IReadOnlyList<Card> discards) => 0;
+
         public Deck CreateDeck(int seed) => new Deck(seed);
 
         public List<Card> GetPlayableCards(Player player, TrickManager trick)
