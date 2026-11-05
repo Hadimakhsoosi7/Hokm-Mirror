@@ -220,7 +220,8 @@ public static class ShelemUIBuilder
         report.Add("Created ShelemScorePanel. Move it if it overlaps the table layout.");
     }
 
-    private static GameObject CreateTextPanel(HokmUIManager ui, string name, Vector2 size, out TextMeshProUGUI text)
+    /// <summary>Creates a hidden information panel from the bid panel's look, with one text and no input.</summary>
+    public static GameObject CreateTextPanel(HokmUIManager ui, string name, Vector2 size, out TextMeshProUGUI text)
     {
         GameObject panel = ClonePanel(ui, name, size);
 

@@ -166,6 +166,23 @@ public class MatchmakingManager : MonoBehaviour
             inputFlexData[HokmMatchConfig.CoupOnCutInputKey].asBool = selectedMode.coupOnCut;
             inputFlexData[HokmMatchConfig.CoupOnJackInputKey].asBool = selectedMode.coupOnJack;
         }
+        else if (selectedMode.modeName == UpsideRules.ModeName)
+        {
+            inputFlexData[HokmMatchConfig.UpsideRevolutionInputKey].asBool = selectedMode.upsideRevolution;
+            inputFlexData[HokmMatchConfig.UpsideBlindHakemInputKey].asBool = selectedMode.upsideBlindHakem;
+            inputFlexData[HokmMatchConfig.UpsideFlameInputKey].asBool = selectedMode.upsideFlame;
+        }
+        else if (selectedMode.modeName == TreasureRules.ModeName)
+        {
+            inputFlexData[HokmMatchConfig.TreasureStarsInputKey].asBool = selectedMode.treasureStars;
+            inputFlexData[HokmMatchConfig.TreasureBombInputKey].asBool = selectedMode.treasureBomb;
+            inputFlexData[HokmMatchConfig.TreasureGoldenInputKey].asBool = selectedMode.treasureGolden;
+        }
+        else if (selectedMode.modeName == ThunderRules.ModeName)
+        {
+            inputFlexData[HokmMatchConfig.ThunderTenCardInputKey].asBool = selectedMode.thunderTenCard;
+            inputFlexData[HokmMatchConfig.ThunderSpeedRumbleInputKey].asBool = selectedMode.thunderSpeedRumble;
+        }
 
         string matchKey = "main";
         if (selectedMode.modeName == "Table_3") matchKey = "match_table_3";
@@ -175,6 +192,9 @@ public class MatchmakingManager : MonoBehaviour
         else if (selectedMode.modeName == TarneebRules.ModeName) matchKey = "match_tarneeb";
         else if (selectedMode.modeName == ShelemRules.ModeName) matchKey = "match_shelem";
         else if (selectedMode.modeName == CoupRules.ModeName) matchKey = "match_coup";
+        else if (selectedMode.modeName == UpsideRules.ModeName) matchKey = "match_upside";
+        else if (selectedMode.modeName == TreasureRules.ModeName) matchKey = "match_treasure";
+        else if (selectedMode.modeName == ThunderRules.ModeName) matchKey = "match_thunder";
 
         TetraServer.Match.Make(matchKey, inputFlexData,
             (matchResult) =>

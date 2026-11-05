@@ -50,7 +50,8 @@ public partial class HokmGameSession
 
     private void AddTrickPoints(int winnerTeam, TrickManager completedTrick)
     {
-        int points = gameRules.GetTrickPoints(completedTrick);
+        // Called before trickNumber advances past this trick.
+        int points = gameRules.GetTrickPoints(completedTrick, trickNumber + 1);
         if (winnerTeam == 0) team0RoundPoints += points;
         else team1RoundPoints += points;
     }

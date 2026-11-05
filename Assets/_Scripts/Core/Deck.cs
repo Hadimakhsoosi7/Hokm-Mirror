@@ -9,13 +9,17 @@ namespace Hokm
 
         public int Remaining => cards.Count - dealIndex;
 
-        public Deck(int seed)
+        private readonly int lowestRank;
+
+        /// <param name="lowestRank">Ranks below this are left out of the deck.</param>
+        public Deck(int seed, int lowestRank = 2)
         {
+            this.lowestRank = lowestRank;
             cards = new List<Card>(52);
             dealIndex = 0;
 
             for (int s = 0; s < 4; s++)
-                for (int r = 2; r <= 14; r++)
+                for (int r = lowestRank; r <= 14; r++)
                     cards.Add(new Card((Suit)s, (Rank)r));
 
             Shuffle(seed);
@@ -57,7 +61,7 @@ namespace Hokm
             cards.Clear();
             dealIndex = 0;
             for (int s = 0; s < 4; s++)
-                for (int r = 2; r <= 14; r++)
+                for (int r = lowestRank; r <= 14; r++)
                     cards.Add(new Card((Suit)s, (Rank)r));
             Shuffle(newSeed);
         }

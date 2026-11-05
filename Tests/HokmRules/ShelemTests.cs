@@ -73,10 +73,10 @@ internal static class ShelemTests
         trick.AddCard(1, new Card(Suit.Hearts, Rank.Five));
         trick.AddCard(2, new Card(Suit.Hearts, Rank.Two));
         trick.AddCard(3, new Card(Suit.Hearts, Rank.Ten));
-        Require(rules.GetTrickPoints(trick) == 30, "trick points");
+        Require(rules.GetTrickPoints(trick, 1) == 30, "trick points");
 
         Require(rules.GetDiscardPoints(new List<Card> { new Card(Suit.Clubs, Rank.Ten), new Card(Suit.Clubs, Rank.Two) }) == 15, "discard points");
-        Require(new TarneebRules().GetTrickPoints(trick) == 0 && new HokmRules().GetTrickPoints(trick) == 0, "other modes count tricks only");
+        Require(new TarneebRules().GetTrickPoints(trick, 1) == 0 && new HokmRules().GetTrickPoints(trick, 1) == 0, "other modes count tricks only");
     }
 
     private static void TestScoring()
@@ -278,7 +278,7 @@ internal static class ShelemTests
                 }
 
                 int winner = trick.DetermineWinner();
-                int trickPoints = rules.GetTrickPoints(trick);
+                int trickPoints = rules.GetTrickPoints(trick, tricks0 + tricks1 + 1);
                 if (players[winner].TeamIndex == 0)
                 {
                     tricks0++;

@@ -45,7 +45,7 @@ namespace Hokm
             return 0;
         }
 
-        public override int GetTrickPoints(TrickManager trick)
+        public override int GetTrickPoints(TrickManager trick, int trickNumber)
         {
             int points = PointsPerTrick;
             foreach (TrickManager.PlayedCard played in trick.PlayedCards)
