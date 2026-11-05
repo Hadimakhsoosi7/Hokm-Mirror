@@ -53,6 +53,15 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     /// <summary>The trick winner's index and the new trump, when a trick changes trump.</summary>
     public event System.Action<int, Suit> OnTrumpCoup;
     private bool pendingTrumpCoup;
+
+    /// <summary>The cards a rule has just boosted, such as flame cards.</summary>
+    public event System.Action<List<Card>> OnBonusCardsGranted;
+    private List<Card> pendingBonusCards;
+
+    public bool IsBonusCard(Card card) => gameRules.IsBonusCard(card);
+    public bool HidesCardsUntilTrump => gameRules.HidesCardsUntilTrump;
+    public IGameRules Rules => gameRules;
+    public bool IsCardPlayed(Card card) => playedCardsThisRound.Contains(card);
     public event System.Action<int, int, int> OnRoundScored;
     public event System.Action<int> OnMatchOver;
     public event System.Action OnCatchupCompletedEvent;

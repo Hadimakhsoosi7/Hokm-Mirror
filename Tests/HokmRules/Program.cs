@@ -26,6 +26,12 @@ internal static class Program
         Console.WriteLine("Shelem tests passed.");
         CoupTests.Run();
         Console.WriteLine("Coup tests passed.");
+        UpsideTests.Run();
+        Console.WriteLine("Upside tests passed.");
+        TreasureTests.Run();
+        Console.WriteLine("Treasure tests passed.");
+        ThunderTests.Run();
+        Console.WriteLine("Thunder tests passed.");
 
         if (args.Contains("--update"))
         {

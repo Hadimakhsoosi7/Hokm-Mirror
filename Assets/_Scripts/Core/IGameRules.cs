@@ -92,7 +92,7 @@ namespace Hokm
 
     /// <summary>
     /// Everything that differs between card game modes. Implementations must stay
-    /// pure and deterministic, because every client of a table must get the same result.
+    /// deterministic, because every client of a table must get the same result.
     /// </summary>
     public interface IGameRules
     {
@@ -109,10 +109,37 @@ namespace Hokm
         int KittySize { get; }
 
         /// <summary>Points the winner of this completed trick earns; 0 when the mode counts only tricks.</summary>
-        int GetTrickPoints(TrickManager trick);
+        /// <param name="trickNumber">The 1-based number of this trick in the round.</param>
+        int GetTrickPoints(TrickManager trick, int trickNumber);
 
         /// <summary>Points the bid winner's team earns from the set-aside cards.</summary>
         int GetDiscardPoints(IReadOnlyList<Card> discards);
+
+        /// <summary>Seconds for each card play; 0 uses the normal turn timer.</summary>
+        float PlayCardSeconds { get; }
+
+        /// <summary>Whether the Hakem chooses trump without seeing the first cards.</summary>
+        bool HidesCardsUntilTrump { get; }
+
+        /// <summary>Resets per-round rule state. Called at the start of every round on every client, with the same seed.</summary>
+        void BeginRound(int seed);
+
+        /// <summary>The round-end check the session uses. By default it only looks at tricks.</summary>
+        bool TryGetRoundWinnerByPoints(
+            int team0Tricks,
+            int team1Tricks,
+            int team0Points,
+            int team1Points,
+            int hakemTeam,
+            out int winningTeam);
+
+        /// <summary>Marks and returns any cards this trick's result boosts. The seed must be the same on every client.</summary>
+        List<Card> GrantBonusCards(Player[] players, int team0Tricks, int team1Tricks, int seed);
+
+        bool IsBonusCard(Card card);
+
+        /// <summary>Hash of per-round rule state for the desync log; 0 when the mode has none.</summary>
+        int GetRoundStateHash();
 
         /// <summary>Whether this completed trick changes trump for the rest of the round.</summary>
         bool TryGetTrumpAfterTrick(TrickManager completedTrick, out Suit newTrump);
