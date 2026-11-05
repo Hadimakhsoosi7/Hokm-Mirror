@@ -9,6 +9,14 @@ namespace Hokm
         public const string ActiveWinsNeededPrefKey = "ActiveMatchWinsNeeded";
         public const string CoupOnCutInputKey = "CoupOnCut";
         public const string CoupOnJackInputKey = "CoupOnJack";
+        public const string UpsideRevolutionInputKey = "UpsideRevolution";
+        public const string UpsideBlindHakemInputKey = "UpsideBlindHakem";
+        public const string UpsideFlameInputKey = "UpsideFlame";
+        public const string TreasureStarsInputKey = "TreasureStars";
+        public const string TreasureBombInputKey = "TreasureBomb";
+        public const string TreasureGoldenInputKey = "TreasureGolden";
+        public const string ThunderTenCardInputKey = "ThunderTenCard";
+        public const string ThunderSpeedRumbleInputKey = "ThunderSpeedRumble";
 
         private static HokmMatchConfig _instance;
         public static HokmMatchConfig I => _instance ??= new HokmMatchConfig();
@@ -68,6 +76,18 @@ namespace Hokm
 
                 case CoupRules.ModeName:
                     winsNeeded = CoupRules.MatchWinsNeeded;
+                    return true;
+
+                case UpsideRules.ModeName:
+                    winsNeeded = UpsideRules.DefaultMatchWinsNeeded;
+                    return true;
+
+                case TreasureRules.ModeName:
+                    winsNeeded = TreasureRules.DefaultMatchWinsNeeded;
+                    return true;
+
+                case ThunderRules.ModeName:
+                    winsNeeded = ThunderRules.DefaultMatchWinsNeeded;
                     return true;
 
                 default:

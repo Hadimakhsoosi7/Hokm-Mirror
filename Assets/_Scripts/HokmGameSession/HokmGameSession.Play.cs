@@ -216,6 +216,12 @@ public partial class HokmGameSession
                 pendingTrumpCoup = true;
             }
 
+            pendingBonusCards = gameRules.GrantBonusCards(
+                players,
+                team0Tricks,
+                team1Tricks,
+                unchecked(roundSeed * 31 + trickNumber));
+
             currentTurnIndex = -1;
 
             currentTrick = new TrickManager(gameRules, trumpSuit);
@@ -274,12 +280,25 @@ public partial class HokmGameSession
             InvokeGameEventSafely(OnTrumpCoup, nameof(OnTrumpCoup), winner, trumpSuit);
         }
 
+        if (pendingBonusCards != null && pendingBonusCards.Count > 0)
+        {
+            List<Card> granted = pendingBonusCards;
+            pendingBonusCards = null;
+            InvokeGameEventSafely(OnBonusCardsGranted, nameof(OnBonusCardsGranted), granted);
+        }
+
         // HOKM-009: IEWait advances with GameSessionBase.DeltaTime. Keeping the
         // same simulated delay on every client makes the next-turn transition
         // deterministic; catch-up merely processes those ticks faster visually.
         yield return IEWait(1.5f);
 
-        if (gameRules.TryGetRoundWinner(team0Tricks, team1Tricks, out int winningTeam))
+        if (gameRules.TryGetRoundWinnerByPoints(
+                team0Tricks,
+                team1Tricks,
+                team0RoundPoints,
+                team1RoundPoints,
+                players[hakemIndex].TeamIndex,
+                out int winningTeam))
         {
             IECall(IE_EndRound(winningTeam));
             yield break;
