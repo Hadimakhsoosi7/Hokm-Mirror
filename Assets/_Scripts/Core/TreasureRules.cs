@@ -89,6 +89,15 @@ namespace Hokm
             }
         }
 
+        /// <summary>Replaces the round state chosen by BeginRound. Only the offline mode tutorial uses this.</summary>
+        public void OverrideRoundState(IList<Card> stars, Card bomb, int golden)
+        {
+            starCards.Clear();
+            if (this.stars && stars != null) starCards.AddRange(stars);
+            BombCard = this.bomb ? bomb : null;
+            GoldenTrick = goldenTrick ? golden : 0;
+        }
+
         public override int GetTrickPoints(TrickManager trick, int trickNumber)
         {
             int points = 1;

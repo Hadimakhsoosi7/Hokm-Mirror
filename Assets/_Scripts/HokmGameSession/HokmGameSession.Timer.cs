@@ -91,6 +91,9 @@ public partial class HokmGameSession
         float duration,
         int expectedPlayerIndex)
     {
+        // The tutorial never hurries or auto-plays for the player.
+        if (TutorialSkipsTimer(expectedPlayerIndex)) return;
+
         int contextId = NextGameplayTimerContextId();
 
         activeGameplayTimerContextId = contextId;
@@ -545,7 +548,7 @@ public partial class HokmGameSession
         if (currentPhase != GamePhase.Playing) return new List<Card>();
         if (players == null || idx < 0 || idx >= players.Length) return new List<Card>();
         if (idx != currentTurnIndex) return new List<Card>();
-        return gameRules.GetPlayableCards(players[idx], currentTrick);
+        return TutorialFilterPlayable(idx, gameRules.GetPlayableCards(players[idx], currentTrick));
     }
 
     public void RequestNextRound() { /* auto-managed */ }
