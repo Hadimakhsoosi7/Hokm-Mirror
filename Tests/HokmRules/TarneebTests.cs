@@ -7,6 +7,7 @@ internal static class TarneebTests
     public static void Run()
     {
         TestAuction();
+        TestBidContract();
         TestScoring();
         TestMatchWinner();
         TestModeSelection();
@@ -36,6 +37,40 @@ internal static class TarneebTests
         var maximum = new TarneebAuction(0, 4);
         Require(maximum.TryApply(1, 13) && maximum.IsComplete && maximum.WinnerIndex == 1, "bid 13 ends the auction");
         Require(!maximum.TryApply(2, 0), "complete auction rejects bids");
+    }
+
+    private static void TestBidContract()
+    {
+        Require(Auction.PassBid == 0, "pass keeps its network value");
+
+        var auction = new TarneebAuction(0, 4);
+        Require(auction.FirstBid == 7 && auction.BidStep == 1, "the UI maps seven buttons to bids 7 to 13");
+        Require(auction.FirstBid + 6 * auction.BidStep == auction.MaximumBid, "the last button is the highest bid");
+
+        RequireLegalBidsMatchTryApply(new[] { 8 });
+        RequireLegalBidsMatchTryApply(new[] { 0, 9, 0 });
+        RequireLegalBidsMatchTryApply(new[] { 0, 0, 0 });
+        RequireLegalBidsMatchTryApply(new[] { 13 });
+    }
+
+    // Replays the bids, then checks every value against a fresh copy of that state.
+    private static void RequireLegalBidsMatchTryApply(int[] bids)
+    {
+        const int dealer = 0;
+        var state = new TarneebAuction(dealer, 4);
+        foreach (int bid in bids)
+        {
+            Require(state.TryApply(state.CurrentBidder, bid), "replayed bid is legal");
+        }
+
+        for (int value = -1; value <= 20; value++)
+        {
+            var copy = new TarneebAuction(dealer, 4);
+            foreach (int bid in bids) copy.TryApply(copy.CurrentBidder, bid);
+
+            bool expected = state.IsLegalBid(value);
+            Require(copy.TryApply(copy.CurrentBidder, value) == expected, "IsLegalBid agrees with TryApply for " + value);
+        }
     }
 
     private static void TestScoring()
@@ -219,10 +254,10 @@ internal static class TarneebTests
 
         private int ChooseRandomBid(IAuction auction)
         {
-            if (auction.CanPass && random.Next(100) < 70) return TarneebRules.PassBid;
+            if (auction.CanPass && random.Next(100) < 70) return Auction.PassBid;
             int bid = auction.MinimumBid;
             if (bid <= auction.MaximumBid) return bid;
-            return TarneebRules.PassBid;
+            return Auction.PassBid;
         }
 
         private BotContext Context(int playerIndex, List<Card> playable, TrickManager trick, Suit trump)

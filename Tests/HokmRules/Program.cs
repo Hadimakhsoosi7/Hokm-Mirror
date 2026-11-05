@@ -36,7 +36,8 @@ internal static class Program
             return 1;
         }
 
-        string expected = File.ReadAllText(goldenPath);
+        // Git may check golden.txt out with CRLF; the report always uses LF.
+        string expected = File.ReadAllText(goldenPath).Replace("\r\n", "\n");
         if (expected == actual)
         {
             Console.WriteLine("PASSED: " + CountLines(actual) + " lines match golden.txt.");

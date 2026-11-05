@@ -1,4 +1,5 @@
 using Hokm;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -27,14 +28,14 @@ public class BiddingUILogic
             {
                 if (ui.bidButtons[i] == null) continue;
 
-                int bid = TarneebRules.MinimumBidValue + i;
-                ui.bidButtons[i].onClick.AddListener(() => session.RequestPlaceBid(bid));
+                int buttonIndex = i;
+                ui.bidButtons[i].onClick.AddListener(() => HandleBidButtonClicked(buttonIndex));
             }
         }
 
         if (ui.btnBidPass != null)
         {
-            ui.btnBidPass.onClick.AddListener(() => session.RequestPlaceBid(TarneebRules.PassBid));
+            ui.btnBidPass.onClick.AddListener(() => session.RequestPlaceBid(Auction.PassBid));
         }
 
         session.OnPhaseChanged += HandlePhaseChanged;
@@ -57,6 +58,18 @@ public class BiddingUILogic
 
     private void HandleTurnChanged(int playerIndex) => Refresh();
 
+    // Buttons are bound before the session knows its mode, so the value is read on click.
+    private void HandleBidButtonClicked(int buttonIndex)
+    {
+        IAuction auction = session.CurrentAuction;
+        if (auction != null) session.RequestPlaceBid(GetButtonBid(auction, buttonIndex));
+    }
+
+    private static int GetButtonBid(IAuction auction, int buttonIndex)
+    {
+        return auction.FirstBid + buttonIndex * auction.BidStep;
+    }
+
     private void Refresh()
     {
         if (ui.bidPanel == null)
@@ -75,12 +88,26 @@ public class BiddingUILogic
 
         if (ui.bidButtons != null)
         {
+            if (GetButtonBid(auction, ui.bidButtons.Length - 1) < auction.MaximumBid)
+            {
+                Debug.LogError($"[BiddingUILogic] {ui.bidButtons.Length} bid buttons cannot reach bid {auction.MaximumBid}.");
+            }
+
             for (int i = 0; i < ui.bidButtons.Length; i++)
             {
-                if (ui.bidButtons[i] == null) continue;
+                Button button = ui.bidButtons[i];
+                if (button == null) continue;
 
-                int bid = TarneebRules.MinimumBidValue + i;
-                ui.bidButtons[i].interactable = bid >= auction.MinimumBid && bid <= auction.MaximumBid;
+                int bid = GetButtonBid(auction, i);
+                bool isModeBid = bid <= auction.MaximumBid;
+
+                button.gameObject.SetActive(isModeBid);
+                if (!isModeBid) continue;
+
+                button.interactable = auction.IsLegalBid(bid);
+
+                TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
+                if (label != null) label.text = bid.ToString();
             }
         }
 
@@ -99,12 +126,12 @@ public class BiddingUILogic
         if (auction != null && auction.IsComplete)
         {
             // The last bidder is often not the winner: everyone else may have just passed.
-            ui.ShowBidToast(ui.GetPlayerNickname(auction.WinnerIndex), $"با {auction.WinningBid} دست حاکم شد");
+            ui.ShowBidToast(ui.GetPlayerNickname(auction.WinnerIndex), $"با خواندن {auction.WinningBid} حاکم شد");
             return;
         }
 
         ui.ShowBidToast(
             ui.GetPlayerNickname(playerIndex),
-            bid == TarneebRules.PassBid ? "پاس" : bid.ToString());
+            bid == Auction.PassBid ? "پاس" : bid.ToString());
     }
 }

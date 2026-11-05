@@ -32,7 +32,7 @@ namespace Hokm
                 return minimumBid;
             }
 
-            return TarneebRules.PassBid;
+            return Auction.PassBid;
         }
 
         private static float EstimateBestTricks(BotContext context)
