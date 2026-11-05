@@ -160,6 +160,13 @@ public class MatchmakingManager : MonoBehaviour
         inputFlexData["ModeName"].asString = selectedMode.modeName;
         inputFlexData["WinsNeeded"].asInt = winsNeeded;
 
+        if (selectedMode.modeName == CoupRules.ModeName)
+        {
+            // Sent with the session so every client and every reconnect plays the same rules.
+            inputFlexData[HokmMatchConfig.CoupOnCutInputKey].asBool = selectedMode.coupOnCut;
+            inputFlexData[HokmMatchConfig.CoupOnJackInputKey].asBool = selectedMode.coupOnJack;
+        }
+
         string matchKey = "main";
         if (selectedMode.modeName == "Table_3") matchKey = "match_table_3";
         else if (selectedMode.modeName == "Table_4") matchKey = "match_table_4";
@@ -167,6 +174,7 @@ public class MatchmakingManager : MonoBehaviour
         else if (selectedMode.modeName == "Table_2_v2") matchKey = "match_table_2_v2";
         else if (selectedMode.modeName == TarneebRules.ModeName) matchKey = "match_tarneeb";
         else if (selectedMode.modeName == ShelemRules.ModeName) matchKey = "match_shelem";
+        else if (selectedMode.modeName == CoupRules.ModeName) matchKey = "match_coup";
 
         TetraServer.Match.Make(matchKey, inputFlexData,
             (matchResult) =>

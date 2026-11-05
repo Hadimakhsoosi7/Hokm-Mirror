@@ -7,6 +7,8 @@ namespace Hokm
     {
         public const string ActiveModePrefKey = "ActiveTableModeName";
         public const string ActiveWinsNeededPrefKey = "ActiveMatchWinsNeeded";
+        public const string CoupOnCutInputKey = "CoupOnCut";
+        public const string CoupOnJackInputKey = "CoupOnJack";
 
         private static HokmMatchConfig _instance;
         public static HokmMatchConfig I => _instance ??= new HokmMatchConfig();
@@ -62,6 +64,10 @@ namespace Hokm
 
                 case ShelemRules.ModeName:
                     winsNeeded = ShelemRules.MatchTargetScore;
+                    return true;
+
+                case CoupRules.ModeName:
+                    winsNeeded = CoupRules.MatchWinsNeeded;
                     return true;
 
                 default:
