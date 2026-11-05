@@ -62,6 +62,7 @@ public partial class HokmGameSession
         if (currentPhase != GamePhase.ChoosingTrump) return;
         if (MyPlayerIndex != hakemIndex) return;
         if (suitIndex < (int)Suit.Clubs || suitIndex > (int)Suit.Spades) return;
+        if (!TutorialAllowsTrump(suitIndex)) return;
         NetCall("Net_ChooseTrump", suitIndex);
     }
 
@@ -78,6 +79,7 @@ public partial class HokmGameSession
 
         var playable = gameRules.GetPlayableCards(players[MyPlayerIndex], currentTrick);
         if (!playable.Contains(card)) return;
+        if (!TutorialAllowsCard(card)) return;
 
         BeginPendingLocalCardAction(cardId);
 
@@ -578,6 +580,7 @@ public partial class HokmGameSession
 
     public void RequestReDeal()
     {
+        if (IsTutorial) return;
         if (IsReDealPending) return;
         if (!gameRules.SupportsReDeal) return;
 

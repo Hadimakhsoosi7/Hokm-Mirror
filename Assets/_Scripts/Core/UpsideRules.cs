@@ -56,6 +56,9 @@ namespace Hokm
 
         public override bool IsBonusCard(Card card) => flameCardIds.Contains(card.Id);
 
+        /// <summary>Card ids the flame rule picks first when a player holds one. Set only by the offline mode tutorial.</summary>
+        public readonly HashSet<int> PreferredFlameCards = new HashSet<int>();
+
         public override List<Card> GrantBonusCards(Player[] players, int team0Tricks, int team1Tricks, int seed)
         {
             var granted = new List<Card>();
@@ -77,7 +80,9 @@ namespace Hokm
                     List<Card> candidates = player.Hand.FindAll(card => !IsBonusCard(card));
                     if (candidates.Count == 0) continue;
 
-                    Card chosen = candidates[random.Next(candidates.Count)];
+                    // Only the offline mode tutorial sets preferred cards; online play keeps the random pick.
+                    Card chosen = candidates.Find(card => PreferredFlameCards.Contains(card.Id))
+                                  ?? candidates[random.Next(candidates.Count)];
                     flameCardIds.Add(chosen.Id);
                     granted.Add(chosen);
                 }

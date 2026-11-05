@@ -76,6 +76,7 @@ public partial class HokmGameSession
         if (!IsLocalBidTurn) return;
 
         if (!currentAuction.IsLegalBid(bid)) return;
+        if (!TutorialAllowsBid(bid)) return;
 
         // A lost packet is resolved by the bidding timer.
         bidRequestPending = true;
@@ -165,6 +166,7 @@ public partial class HokmGameSession
         if (!IsBot(botIndex) || !AmIProxyForPlayer(botIndex)) yield break;
 
         int bid = TakeSearchBid(search) ?? botPolicy.ChooseBid(CreateBotContext(botIndex, null), currentAuction);
+        bid = TutorialBotBid(botIndex, bid);
 
         NetCall("Net_PlaceBid", botIndex, bid);
     }

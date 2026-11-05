@@ -193,6 +193,7 @@ public partial class HokmGameSession
         if (playable.Count == 0) yield break;
 
         Card cardToPlay = TakeSearchCard(search, playable) ?? botPolicy.ChooseCard(CreateBotContext(botIndex, playable));
+        cardToPlay = TutorialBotCard(botIndex, cardToPlay, playable);
 
         NetCall("Net_PlayCard", botIndex, cardToPlay.Id);
     }
