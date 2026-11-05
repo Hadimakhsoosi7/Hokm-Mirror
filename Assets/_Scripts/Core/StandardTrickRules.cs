@@ -16,7 +16,7 @@ namespace Hokm
         public abstract int GetRewardPoints(int teamScore);
 
         public virtual int KittySize => 0;
-        public virtual int GetTrickPoints(TrickManager trick) => 0;
+        public virtual int GetTrickPoints(TrickManager trick, int trickNumber) => 0;
         public virtual int GetDiscardPoints(IReadOnlyList<Card> discards) => 0;
 
         public virtual bool TryGetTrumpAfterTrick(TrickManager completedTrick, out Suit newTrump)
@@ -25,7 +25,68 @@ namespace Hokm
             return false;
         }
 
-        public Deck CreateDeck(int seed) => new Deck(seed);
+        public virtual bool HidesCardsUntilTrump => false;
+        public virtual void BeginRound(int seed) { }
+
+        public virtual bool TryGetRoundWinnerByPoints(
+            int team0Tricks,
+            int team1Tricks,
+            int team0Points,
+            int team1Points,
+            int hakemTeam,
+            out int winningTeam)
+        {
+            return TryGetRoundWinner(team0Tricks, team1Tricks, out winningTeam);
+        }
+
+        public virtual bool IsBonusCard(Card card) => false;
+        public virtual int GetRoundStateHash() => 0;
+
+        public virtual List<Card> GrantBonusCards(Player[] players, int team0Tricks, int team1Tricks, int seed)
+        {
+            return new List<Card>();
+        }
+
+        /// <summary>Strength of a card against others of its suit.</summary>
+        public virtual int GetCardPower(Card card) => (int)card.Rank;
+
+        public virtual float PlayCardSeconds => 0f;
+
+        public virtual Deck CreateDeck(int seed) => new Deck(seed);
+
+        /// <summary>Round end of a mode played on points: a team reaches the target, or all tricks are played.</summary>
+        protected static bool TryGetPointsRoundWinner(
+            int pointsTarget,
+            int tricksPerRound,
+            int team0Tricks,
+            int team1Tricks,
+            int team0Points,
+            int team1Points,
+            int hakemTeam,
+            out int winningTeam)
+        {
+            winningTeam = -1;
+
+            if (team0Points >= pointsTarget)
+            {
+                winningTeam = 0;
+                return true;
+            }
+
+            if (team1Points >= pointsTarget)
+            {
+                winningTeam = 1;
+                return true;
+            }
+
+            if (team0Tricks + team1Tricks < tricksPerRound) return false;
+
+            // All tricks are played: the higher score wins and a tie goes against the Hakem.
+            if (team0Points == team1Points) winningTeam = 1 - hakemTeam;
+            else winningTeam = team0Points > team1Points ? 0 : 1;
+
+            return true;
+        }
 
         public List<Card> GetPlayableCards(Player player, TrickManager trick)
         {
@@ -39,12 +100,12 @@ namespace Hokm
             if (challenger.Suit == trumpSuit && current.Suit != trumpSuit)
                 return true;
             if (challenger.Suit == trumpSuit && current.Suit == trumpSuit)
-                return challenger.Rank > current.Rank;
+                return GetCardPower(challenger) > GetCardPower(current);
             if (challenger.Suit != leadSuit)
                 return false;
             if (current.Suit != leadSuit)
                 return true;
-            return challenger.Rank > current.Rank;
+            return GetCardPower(challenger) > GetCardPower(current);
         }
 
         public bool IsOverCut(Card card, TrickManager trick)
@@ -58,7 +119,7 @@ namespace Hokm
             Card winningCard = trick.GetCurrentWinningCard();
             if (winningCard == null) return false;
 
-            return winningCard.Suit != trumpSuit || card.Rank > winningCard.Rank;
+            return winningCard.Suit != trumpSuit || GetCardPower(card) > GetCardPower(winningCard);
         }
 
         public int GetFallbackTrump(IReadOnlyList<Card> hand)

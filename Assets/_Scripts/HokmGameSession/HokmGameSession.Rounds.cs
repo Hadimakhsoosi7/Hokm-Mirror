@@ -154,13 +154,37 @@ public partial class HokmGameSession
         IECall(IE_StartRound());
     }
 
-    private static CoupRules CreateCoupRules(SessionMember authority)
+    private static IGameRules CreateSessionRules(string modeName, SessionMember authority)
     {
         FlexData input = authority != null ? authority.InputFlexData : null;
 
-        return new CoupRules(
-            ReadRuleSwitch(input, HokmMatchConfig.CoupOnCutInputKey),
-            ReadRuleSwitch(input, HokmMatchConfig.CoupOnJackInputKey));
+        switch (modeName)
+        {
+            case CoupRules.ModeName:
+                return new CoupRules(
+                    ReadRuleSwitch(input, HokmMatchConfig.CoupOnCutInputKey),
+                    ReadRuleSwitch(input, HokmMatchConfig.CoupOnJackInputKey));
+
+            case UpsideRules.ModeName:
+                return new UpsideRules(
+                    ReadRuleSwitch(input, HokmMatchConfig.UpsideRevolutionInputKey),
+                    ReadRuleSwitch(input, HokmMatchConfig.UpsideBlindHakemInputKey),
+                    ReadRuleSwitch(input, HokmMatchConfig.UpsideFlameInputKey));
+
+            case TreasureRules.ModeName:
+                return new TreasureRules(
+                    ReadRuleSwitch(input, HokmMatchConfig.TreasureStarsInputKey),
+                    ReadRuleSwitch(input, HokmMatchConfig.TreasureBombInputKey),
+                    ReadRuleSwitch(input, HokmMatchConfig.TreasureGoldenInputKey));
+
+            case ThunderRules.ModeName:
+                return new ThunderRules(
+                    ReadRuleSwitch(input, HokmMatchConfig.ThunderTenCardInputKey),
+                    ReadRuleSwitch(input, HokmMatchConfig.ThunderSpeedRumbleInputKey));
+
+            default:
+                return GameModes.CreateRules(modeName);
+        }
     }
 
     private static bool ReadRuleSwitch(FlexData input, string key)
@@ -299,10 +323,8 @@ public partial class HokmGameSession
             HokmMatchConfig.I.ApplyRules(modeName, winsNeeded, true);
 
             // Every client and every reconnect reads the same session ModeName.
-            gameRules = modeName == CoupRules.ModeName
-                ? CreateCoupRules(authority)
-                : GameModes.CreateRules(modeName);
-            botPolicy = GameModes.CreateBotPolicy(modeName);
+            gameRules = CreateSessionRules(modeName, authority);
+            botPolicy = GameModes.CreateBotPolicy(modeName, gameRules);
 
             if (rulesMismatch)
             {
@@ -328,6 +350,7 @@ public partial class HokmGameSession
     {
         team0Tricks = team1Tricks = trickNumber = 0;
         ResetRoundPoints();
+        gameRules.BeginRound(roundSeed);
         playedCardsThisRound.Clear();
         for (int i = 0; i < PLAYER_COUNT; i++) players[i].ClearHand();
 
@@ -366,7 +389,7 @@ public partial class HokmGameSession
             nameof(OnDealBatch),
             hakemIndex,
             new List<Card>(firstFive),
-            hakemIsLocal);
+            hakemIsLocal && !gameRules.HidesCardsUntilTrump);
 
         yield return IEWait(firstFive.Count * 0.15f + 0.5f);
 
@@ -707,7 +730,7 @@ public partial class HokmGameSession
         InvokeGameEventSafely(OnTurnChanged, nameof(OnTurnChanged), currentTurnIndex);
         StartGameplayTimer(
             TimerType.PlayingCard,
-            TurnTimerConfig.I.playCardDuration,
+            gameRules.PlayCardSeconds > 0f ? gameRules.PlayCardSeconds : TurnTimerConfig.I.playCardDuration,
             currentTurnIndex);
         TryBotAction();
     }

@@ -97,6 +97,14 @@ public class HokmUIManager : MonoBehaviour
     public GameObject shelemScorePanel;
     public TextMeshProUGUI shelemScoreText;
 
+    [Header("Treasure Panel")]
+    public GameObject treasurePanel;
+    public TextMeshProUGUI treasureText;
+
+    [Header("Thunder Panel")]
+    public GameObject thunderPanel;
+    public TextMeshProUGUI thunderText;
+
     [Header("Crown Animation Center")]
     public Animator crownAnimator;
     public GameObject centerCrownObject;
@@ -171,6 +179,9 @@ public class HokmUIManager : MonoBehaviour
     private BiddingUILogic shelemBiddingLogic;
     private ShelemKittyUILogic shelemKittyLogic;
     private ShelemScoreUILogic shelemScoreLogic;
+    private UpsideUILogic upsideLogic;
+    private TreasureUILogic treasureLogic;
+    private ThunderUILogic thunderLogic;
 
     [Header("Friend Request Confirm Panel")]
     public GameObject friendRequestConfirmPanel;
@@ -215,7 +226,13 @@ public class HokmUIManager : MonoBehaviour
             this, session, shelemBidPanel, shelemBidButtons, btnShelemBidPass, auction => auction is Hokm.ShelemAuction);
         shelemKittyLogic = new ShelemKittyUILogic(this, session);
         shelemScoreLogic = new ShelemScoreUILogic(this, session);
+        upsideLogic = new UpsideUILogic(this, session);
+        treasureLogic = new TreasureUILogic(this, session);
+        thunderLogic = new ThunderUILogic(this, session);
 
+        upsideLogic.Initialize();
+        treasureLogic.Initialize();
+        thunderLogic.Initialize();
         biddingLogic.Initialize();
         shelemBiddingLogic.Initialize();
         shelemKittyLogic.Initialize();
@@ -320,6 +337,9 @@ public class HokmUIManager : MonoBehaviour
         shelemBiddingLogic?.Dispose();
         shelemKittyLogic?.Dispose();
         shelemScoreLogic?.Dispose();
+        upsideLogic?.Dispose();
+        treasureLogic?.Dispose();
+        thunderLogic?.Dispose();
     }
 
     public int ToSeatIndex(int playerIndex) => (playerIndex - session.MyPlayerIndex + 4) % 4;

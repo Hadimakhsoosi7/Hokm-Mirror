@@ -28,6 +28,20 @@ public class GameModeConfig
     [Header("Coup Rules (read from TablesData)")]
     public bool coupOnCut = true;
     public bool coupOnJack = true;
+
+    [Header("Upside Rules (read from TablesData)")]
+    public bool upsideRevolution = true;
+    public bool upsideBlindHakem = true;
+    public bool upsideFlame = true;
+
+    [Header("Treasure Rules (read from TablesData)")]
+    public bool treasureStars = true;
+    public bool treasureBomb = true;
+    public bool treasureGolden = true;
+
+    [Header("Thunder Rules (read from TablesData)")]
+    public bool thunderTenCard = true;
+    public bool thunderSpeedRumble = true;
 }
 
 public enum CurrencyType
