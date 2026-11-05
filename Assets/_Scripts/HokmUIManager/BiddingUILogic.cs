@@ -94,17 +94,17 @@ public class BiddingUILogic
     {
         if (session.IsCatchingUp) return;
 
-        string playerName = ui.GetPlayerNickname(playerIndex);
         IAuction auction = session.CurrentAuction;
 
         if (auction != null && auction.IsComplete)
         {
-            ui.ShowToastMessage($"{playerName} با {auction.WinningBid} دست حاکم شد");
+            // The last bidder is often not the winner: everyone else may have just passed.
+            ui.ShowBidToast(ui.GetPlayerNickname(auction.WinnerIndex), $"با {auction.WinningBid} دست حاکم شد");
             return;
         }
 
-        ui.ShowToastMessage(bid == TarneebRules.PassBid
-            ? $"{playerName}: پاس"
-            : $"{playerName}: {bid}");
+        ui.ShowBidToast(
+            ui.GetPlayerNickname(playerIndex),
+            bid == TarneebRules.PassBid ? "پاس" : bid.ToString());
     }
 }

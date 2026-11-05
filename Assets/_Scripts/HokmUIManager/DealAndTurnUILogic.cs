@@ -10,7 +10,12 @@ public class DealAndTurnUILogic
 
     // Tricks beyond this count share the space of these slots by overlapping.
     private const int TrickDotSlots = 7;
-    private const float TrickDotShiftDuration = 0.5f;
+    // Tricks start gathering after TrickCollectDelay and leave for the dot TrickDotShiftWindow later,
+    // so the last dot slot is free before the cards arrive.
+    private const float TrickCollectDelay = 0.5f;
+    private const float TrickDotShiftWindow = 0.4f;
+    private const float TrickDotShiftDuration = 0.2f;
+    private const float TrickDotShiftMaxStagger = 0.05f;
     private readonly Dictionary<GameObject[], Vector2[]> trickDotSlotPositions = new Dictionary<GameObject[], Vector2[]>();
 
     public DealAndTurnUILogic(HokmUIManager ui, HokmGameSession session)
@@ -37,6 +42,8 @@ public class DealAndTurnUILogic
         CaptureTrickDotSlots(ui.myTeamTrickDots);
         CaptureTrickDotSlots(ui.opponentTeamTrickDots);
 
+        if (ui.dealAnimator != null) ui.dealAnimator.OnCutImpact += ui.PlayCutEffectForPlayer;
+
         if (ui.dealAnimator != null && session.MyPlayerIndex >= 0)
             ui.dealAnimator.Initialize(session.MyPlayerIndex);
     }
@@ -55,6 +62,8 @@ public class DealAndTurnUILogic
         session.OnCatchupCompletedEvent -= HandleCatchupCompleted;
         session.OnPlayableCardsUpdated -= HandlePlayableCardsUpdated;
         session.OnLocalCardPredictionRollback -= HandleLocalCardPredictionRollback;
+
+        if (ui.dealAnimator != null) ui.dealAnimator.OnCutImpact -= ui.PlayCutEffectForPlayer;
     }
 
     private void HandleDealClearAll()
@@ -230,6 +239,9 @@ public class DealAndTurnUILogic
                     UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(targetTrickDot.transform.parent.GetComponent<RectTransform>());
 
                 targetPos = targetTrickDot.transform.position;
+
+                if (targetTricks > TrickDotSlots && trickDotSlotPositions.ContainsKey(winnerDots))
+                    ShiftTrickDotsForOverflow(winnerDots, Mathf.Min(targetTricks, winnerDots.Length));
             }
 
             ui.dealAnimator.CollectCardsToPoint(targetPos, () =>
@@ -237,12 +249,9 @@ public class DealAndTurnUILogic
                 UpdateScore();
                 if (targetTrickDot != null)
                 {
-                    if (targetTricks > TrickDotSlots && trickDotSlotPositions.ContainsKey(winnerDots))
-                        AnimateOverflowTrickDot(winnerDots, targetTrickDot, Mathf.Min(targetTricks, winnerDots.Length));
-                    else
-                        AnimateTrickDot(targetTrickDot);
+                    AnimateTrickDot(targetTrickDot);
                 }
-            }, 0.5f, false);
+            }, TrickCollectDelay, false);
         }
     }
 
@@ -361,22 +370,27 @@ public class DealAndTurnUILogic
         return parentRect.min + Vector2.Scale(parentRect.size, anchor);
     }
 
-    private void AnimateOverflowTrickDot(GameObject[] dots, GameObject newDot, int visibleCount)
+    // Slides the visible dots toward the first one, the newest first, to free the last slot.
+    private void ShiftTrickDotsForOverflow(GameObject[] dots, int visibleCount)
     {
-        for (int i = 0; i < visibleCount - 1; i++)
+        int movingCount = visibleCount - 2; // The first dot stays and the new dot is still hidden.
+        if (movingCount <= 0) return;
+
+        float stagger = movingCount > 1
+            ? Mathf.Min(TrickDotShiftMaxStagger, (TrickDotShiftWindow - TrickDotShiftDuration) / (movingCount - 1))
+            : 0f;
+
+        for (int step = 0; step < movingCount; step++)
         {
-            if (dots[i] == null) continue;
+            int index = visibleCount - 2 - step;
+            if (dots[index] == null) continue;
 
-            RectTransform rect = (RectTransform)dots[i].transform;
-            rect.anchoredPosition = GetTrickDotAnchoredPosition(dots, i, visibleCount - 1);
-            LeanTween.move(rect, GetTrickDotAnchoredPosition(dots, i, visibleCount), TrickDotShiftDuration).setEaseInOutSine();
+            RectTransform rect = (RectTransform)dots[index].transform;
+            LeanTween.cancel(dots[index]);
+            LeanTween.move(rect, GetTrickDotAnchoredPosition(dots, index, visibleCount), TrickDotShiftDuration)
+                .setDelay(TrickCollectDelay + step * stagger)
+                .setEaseInOutSine();
         }
-
-        newDot.SetActive(true);
-        CanvasGroup canvasGroup = newDot.GetComponent<CanvasGroup>();
-        if (canvasGroup == null) canvasGroup = newDot.AddComponent<CanvasGroup>();
-        canvasGroup.alpha = 0f;
-        LeanTween.alphaCanvas(canvasGroup, 1f, TrickDotShiftDuration).setEaseInOutSine();
     }
 
     private void ShowYourTurnMessage()
