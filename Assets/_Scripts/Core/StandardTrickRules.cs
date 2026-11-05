@@ -19,6 +19,12 @@ namespace Hokm
         public virtual int GetTrickPoints(TrickManager trick) => 0;
         public virtual int GetDiscardPoints(IReadOnlyList<Card> discards) => 0;
 
+        public virtual bool TryGetTrumpAfterTrick(TrickManager completedTrick, out Suit newTrump)
+        {
+            newTrump = completedTrick.TrumpSuit;
+            return false;
+        }
+
         public Deck CreateDeck(int seed) => new Deck(seed);
 
         public List<Card> GetPlayableCards(Player player, TrickManager trick)

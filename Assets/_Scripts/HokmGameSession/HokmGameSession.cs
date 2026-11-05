@@ -49,6 +49,10 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     public event System.Action<int> OnRoundOver;
     public event System.Action<int, List<Card>> OnHakemMustChooseTrump;
     public event System.Action<Suit> OnTrumpChosen;
+
+    /// <summary>The trick winner's index and the new trump, when a trick changes trump.</summary>
+    public event System.Action<int, Suit> OnTrumpCoup;
+    private bool pendingTrumpCoup;
     public event System.Action<int, int, int> OnRoundScored;
     public event System.Action<int> OnMatchOver;
     public event System.Action OnCatchupCompletedEvent;

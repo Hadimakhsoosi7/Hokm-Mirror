@@ -114,6 +114,9 @@ namespace Hokm
         /// <summary>Points the bid winner's team earns from the set-aside cards.</summary>
         int GetDiscardPoints(IReadOnlyList<Card> discards);
 
+        /// <summary>Whether this completed trick changes trump for the rest of the round.</summary>
+        bool TryGetTrumpAfterTrick(TrickManager completedTrick, out Suit newTrump);
+
         List<Card> GetPlayableCards(Player player, TrickManager trick);
         bool Beats(Card challenger, Card current, Suit? leadSuit, Suit trumpSuit);
 
