@@ -15,6 +15,9 @@ namespace Hokm
         public abstract int GetNextHakem(int dealerIndex, int hakemTeam, int winningTeam, int playerCount);
         public abstract int GetRewardPoints(int teamScore);
 
+        /// <summary>A mode with per-round collections must override this and copy them.</summary>
+        public virtual IGameRules Clone() => (IGameRules)MemberwiseClone();
+
         public virtual int KittySize => 0;
         public virtual int GetTrickPoints(TrickManager trick, int trickNumber) => 0;
         public virtual int GetDiscardPoints(IReadOnlyList<Card> discards) => 0;
@@ -91,6 +94,11 @@ namespace Hokm
         public List<Card> GetPlayableCards(Player player, TrickManager trick)
         {
             return player.GetPlayableCards(trick?.LeadSuit);
+        }
+
+        public void GetPlayableCards(Player player, TrickManager trick, List<Card> result)
+        {
+            player.GetPlayableCards(trick?.LeadSuit, result);
         }
 
         public bool Beats(Card challenger, Card current, Suit? leadSuit, Suit trumpSuit)

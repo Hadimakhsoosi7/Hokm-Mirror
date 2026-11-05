@@ -43,10 +43,27 @@ namespace Hokm
 
         public List<Card> GetPlayableCards(Suit? leadSuit)
         {
-            if (!leadSuit.HasValue) return new List<Card>(Hand);
-            List<Card> sameSuit = GetCardsOfSuit(leadSuit.Value);
-            if (sameSuit.Count > 0) return sameSuit;
-            return new List<Card>(Hand);
+            var result = new List<Card>(Hand.Count);
+            GetPlayableCards(leadSuit, result);
+            return result;
+        }
+
+        /// <summary>Fills a caller's list instead of allocating one; bot simulations call this very often.</summary>
+        public void GetPlayableCards(Suit? leadSuit, List<Card> result)
+        {
+            result.Clear();
+
+            if (leadSuit.HasValue)
+            {
+                for (int i = 0; i < Hand.Count; i++)
+                {
+                    if (Hand[i].Suit == leadSuit.Value) result.Add(Hand[i]);
+                }
+
+                if (result.Count > 0) return;
+            }
+
+            result.AddRange(Hand);
         }
 
         private static readonly Dictionary<Suit, int> SuitOrder = new Dictionary<Suit, int>

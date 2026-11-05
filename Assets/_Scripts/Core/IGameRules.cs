@@ -96,6 +96,9 @@ namespace Hokm
     /// </summary>
     public interface IGameRules
     {
+        /// <summary>An independent copy with the same per-round state, so a simulation cannot change the live rules.</summary>
+        IGameRules Clone();
+
         int InitialDealCount { get; }
         IReadOnlyList<DealStep> RemainingDealSteps { get; }
         bool SupportsReDeal { get; }
@@ -145,6 +148,9 @@ namespace Hokm
         bool TryGetTrumpAfterTrick(TrickManager completedTrick, out Suit newTrump);
 
         List<Card> GetPlayableCards(Player player, TrickManager trick);
+
+        /// <summary>The same cards as GetPlayableCards, written into a list the caller reuses.</summary>
+        void GetPlayableCards(Player player, TrickManager trick, List<Card> result);
         bool Beats(Card challenger, Card current, Suit? leadSuit, Suit trumpSuit);
 
         /// <summary>Call before the card is added to the trick.</summary>
