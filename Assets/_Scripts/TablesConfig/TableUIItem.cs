@@ -19,10 +19,26 @@ public class TableUIItem : MonoBehaviour
 
     [SerializeField] private Button playButton;
 
+    [Header("Tutorial")]
+    [SerializeField] private Button infoButton;
+    [SerializeField] private ModeTutorialPanel tutorialPanel;
+    [SerializeField] private ModeTutorialData tutorialData;
+
     // این متد دقیقاً زمانی اجرا می‌شود که آبجکت در بازی Active شود
     private void OnEnable()
     {
         UpdateTableData();
+
+        if (infoButton != null)
+        {
+            infoButton.onClick.RemoveAllListeners();
+            infoButton.onClick.AddListener(OnInfoClicked);
+        }
+    }
+
+    private void OnInfoClicked()
+    {
+        if (tutorialPanel != null) tutorialPanel.Open(tutorialData);
     }
 
     public void UpdateTableData()

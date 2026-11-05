@@ -25,6 +25,15 @@ namespace Hokm
             Shuffle(seed);
         }
 
+        /// <summary>A deck dealt in exactly this order. Used by the offline mode tutorial.</summary>
+        public static Deck FromOrder(IList<Card> order, int lowestRank = 2)
+        {
+            var deck = new Deck(0, lowestRank);
+            deck.cards = new List<Card>(order);
+            deck.dealIndex = 0;
+            return deck;
+        }
+
         private void Shuffle(int seed)
         {
             System.Random rng = new System.Random(seed);
