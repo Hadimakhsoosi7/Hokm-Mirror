@@ -9,6 +9,7 @@ namespace Hokm
         Playing,
         RoundOver,
         MatchOver,
-        Bidding
+        Bidding,
+        ExchangingKitty
     }
 }

@@ -5,8 +5,8 @@
 | وضعیت این راهنما | توضیح |
 |---|---|
 | نام فایل‌ها و متدها | با کد فعلی چک شد |
-| `ShelemRules` و `ShelemAuction` | بیرون از Unity کامپایل و تست شد؛ در پروژه اضافه نشده |
-| کدهای فاز کارت وسط و UI (بخش ۶) | فقط طرح است؛ کامپایل و اجرا نشده |
+| شلم | در پروژه اضافه شد و کد واقعی‌اش الگوی بهتری از بخش ۶ است؛ `HokmGameSession.Kitty.cs`، `ShelemKittyUILogic.cs`، `ShelemScoreUILogic.cs` و منوی `Tools > Shelem > Build UI` را ببین |
+| قوانین شلم | با تست خودکار پاس شد؛ بازی واقعی در Unity هنوز تست نشده |
 | ترنیب | تست کامل چند کلاینته هنوز مانده (`GameplayTasks-fa.md` بخش ۱۵) |
 
 ---
@@ -39,7 +39,7 @@ Reconnect یعنی بازپخش همه پیام‌ها. هر state جدید اگ
 | قرارداد قوانین | `Core/IGameRules.cs` | هر چیزی که بین مودها فرق دارد | شاید کمی گسترش |
 | قوانین مشترک | `Core/StandardTrickRules.cs` | پیروی از خال، قدرت کارت، بریدن | معمولاً ارث‌بری |
 | قوانین هر مود | `Core/HokmRules.cs`، `Core/TarneebRules.cs` | پخش، امتیاز، پایان بازی | **فایل جدید** |
-| ثبت مود | `GameModes` داخل `Core/TarneebRules.cs` | نام مود به قوانین و بات | **یک خط** |
+| ثبت مود | `Core/GameModes.cs` | نام مود به قوانین و بات | **یک خط** |
 | بات | `Core/IBotPolicy.cs`، `Core/TarneebBotPolicy.cs` | تصمیم بات | **فایل جدید** |
 | تعداد امتیاز بازی | `Core/HokmMatchConfig.cs` | `TryGetWinsNeededForMode` | **یک خط** |
 | مچ‌میکینگ | `Network/MatchmakingManager.cs` | نام مود به `matchKey` | **یک خط** |
@@ -329,9 +329,7 @@ public void Net_DiscardKitty(int playerIndex, int card0, int card1, int card2, i
 
 | کار | جا | نکته |
 |---|---|---|
-| دکمه‌های خواندن | `bidButtons` روی `HokmUIManager` | شلم ۱۴ مقدار دارد؛ ۷ دکمه دیگر به پنل و همین آرایه اضافه کن. عدد روی دکمه خودکار عوض می‌شود و دکمه اضافه در ترنیب مخفی می‌شود. اگر دکمه کم باشد `[BiddingUILogic]` خطا می‌دهد |
-| چیدمان پنل | `BidPanel` در صحنه بازی | باید هم با ۷ و هم با ۱۴ دکمه درست بچیند |
-| عنوان پنل | `Title` در `BidPanel` | «چند دست می‌خوانی؟» مخصوص ترنیب است؛ در صحنه عوضش کن، مثلاً به «چند می‌خوانی؟» |
+| پنل خواندن هر مود | `HokmUIManager.Start` | هر پنل یک نمونه `BiddingUILogic` با دکمه‌های خودش دارد؛ شرط آخر سازنده مشخص می‌کند پنل برای کدام auction است |
 | پنل کارت وسط | `KittyUILogic.cs` جدید | انتخاب ۴ کارت و تأیید؛ فقط برای حاکم |
 | دست ۱۶ کارتی | `CardDealAnimator` | چیدمان را در Unity چک کن |
 | حذف کارت کنار گذاشته از دست | `CardDealAnimator` | در catch-up هم درست باشد |

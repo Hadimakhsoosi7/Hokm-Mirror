@@ -207,6 +207,7 @@ public partial class HokmGameSession
             int winnerTeam = players[winner].TeamIndex;
 
             if (winnerTeam == 0) team0Tricks++; else team1Tricks++;
+            AddTrickPoints(winnerTeam, currentTrick);
             trickNumber++;
 
             currentTurnIndex = -1;
