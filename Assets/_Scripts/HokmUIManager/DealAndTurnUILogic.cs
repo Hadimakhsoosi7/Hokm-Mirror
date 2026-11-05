@@ -8,6 +8,11 @@ public class DealAndTurnUILogic
     private HokmUIManager ui;
     private HokmGameSession session;
 
+    // Tricks beyond this count share the space of these slots by overlapping.
+    private const int TrickDotSlots = 7;
+    private const float TrickDotShiftDuration = 0.5f;
+    private readonly Dictionary<GameObject[], Vector2[]> trickDotSlotPositions = new Dictionary<GameObject[], Vector2[]>();
+
     public DealAndTurnUILogic(HokmUIManager ui, HokmGameSession session)
     {
         this.ui = ui;
@@ -28,6 +33,9 @@ public class DealAndTurnUILogic
         session.OnCatchupCompletedEvent += HandleCatchupCompleted;
         session.OnPlayableCardsUpdated += HandlePlayableCardsUpdated;
         session.OnLocalCardPredictionRollback += HandleLocalCardPredictionRollback;
+
+        CaptureTrickDotSlots(ui.myTeamTrickDots);
+        CaptureTrickDotSlots(ui.opponentTeamTrickDots);
 
         if (ui.dealAnimator != null && session.MyPlayerIndex >= 0)
             ui.dealAnimator.Initialize(session.MyPlayerIndex);
@@ -229,7 +237,10 @@ public class DealAndTurnUILogic
                 UpdateScore();
                 if (targetTrickDot != null)
                 {
-                    AnimateTrickDot(targetTrickDot);
+                    if (targetTricks > TrickDotSlots && trickDotSlotPositions.ContainsKey(winnerDots))
+                        AnimateOverflowTrickDot(winnerDots, targetTrickDot, Mathf.Min(targetTricks, winnerDots.Length));
+                    else
+                        AnimateTrickDot(targetTrickDot);
                 }
             }, 0.5f, false);
         }
@@ -275,6 +286,15 @@ public class DealAndTurnUILogic
             {
                 var dot = dotsArray[i];
                 bool isActive = i < tricksWon;
+
+                if (trickDotSlotPositions.ContainsKey(dotsArray))
+                {
+                    // A hidden dot waits where it will appear, which is also where won cards fly to.
+                    LeanTween.cancel(dot);
+                    int visibleCount = Mathf.Max(tricksWon, i + 1);
+                    ((RectTransform)dot.transform).anchoredPosition = GetTrickDotAnchoredPosition(dotsArray, i, visibleCount);
+                }
+
                 dot.SetActive(isActive);
 
                 if (isActive)
@@ -296,6 +316,67 @@ public class DealAndTurnUILogic
 
         LeanTween.alphaCanvas(cg, 1f, 0.35f).setEaseOutBack();
         LeanTween.scale(dotObject, Vector3.one, 0.35f).setEaseOutBack().setOvershoot(1.5f);
+    }
+
+    private void CaptureTrickDotSlots(GameObject[] dots)
+    {
+        if (dots == null || dots.Length <= TrickDotSlots) return;
+
+        Vector2[] slots = new Vector2[TrickDotSlots];
+        for (int i = 0; i < TrickDotSlots; i++)
+        {
+            if (dots[i] == null) return;
+            slots[i] = ((RectTransform)dots[i].transform).anchoredPosition;
+        }
+
+        trickDotSlotPositions[dots] = slots;
+    }
+
+    /// <summary>
+    /// Up to TrickDotSlots dots sit on their own slots. Beyond that, the first stays on
+    /// the first slot, the last takes the last slot and the rest spread evenly between.
+    /// </summary>
+    private Vector2 GetTrickDotAnchoredPosition(GameObject[] dots, int index, int visibleCount)
+    {
+        RectTransform rect = (RectTransform)dots[index].transform;
+
+        if (visibleCount <= TrickDotSlots)
+            return GetTrickDotSlotInParent(dots, index) - GetAnchorReference(rect);
+
+        Vector2 first = GetTrickDotSlotInParent(dots, 0);
+        Vector2 last = GetTrickDotSlotInParent(dots, TrickDotSlots - 1);
+        return Vector2.Lerp(first, last, index / (float)(visibleCount - 1)) - GetAnchorReference(rect);
+    }
+
+    private Vector2 GetTrickDotSlotInParent(GameObject[] dots, int slot)
+    {
+        return GetAnchorReference((RectTransform)dots[slot].transform) + trickDotSlotPositions[dots][slot];
+    }
+
+    // The parent-space point anchoredPosition is measured from.
+    private static Vector2 GetAnchorReference(RectTransform rect)
+    {
+        Rect parentRect = ((RectTransform)rect.parent).rect;
+        Vector2 anchor = rect.anchorMin + Vector2.Scale(rect.anchorMax - rect.anchorMin, rect.pivot);
+        return parentRect.min + Vector2.Scale(parentRect.size, anchor);
+    }
+
+    private void AnimateOverflowTrickDot(GameObject[] dots, GameObject newDot, int visibleCount)
+    {
+        for (int i = 0; i < visibleCount - 1; i++)
+        {
+            if (dots[i] == null) continue;
+
+            RectTransform rect = (RectTransform)dots[i].transform;
+            rect.anchoredPosition = GetTrickDotAnchoredPosition(dots, i, visibleCount - 1);
+            LeanTween.move(rect, GetTrickDotAnchoredPosition(dots, i, visibleCount), TrickDotShiftDuration).setEaseInOutSine();
+        }
+
+        newDot.SetActive(true);
+        CanvasGroup canvasGroup = newDot.GetComponent<CanvasGroup>();
+        if (canvasGroup == null) canvasGroup = newDot.AddComponent<CanvasGroup>();
+        canvasGroup.alpha = 0f;
+        LeanTween.alphaCanvas(canvasGroup, 1f, TrickDotShiftDuration).setEaseInOutSine();
     }
 
     private void ShowYourTurnMessage()
