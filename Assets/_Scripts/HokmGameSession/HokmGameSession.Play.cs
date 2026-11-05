@@ -210,6 +210,12 @@ public partial class HokmGameSession
             AddTrickPoints(winnerTeam, currentTrick);
             trickNumber++;
 
+            if (gameRules.TryGetTrumpAfterTrick(currentTrick, out Suit newTrump))
+            {
+                trumpSuit = newTrump;
+                pendingTrumpCoup = true;
+            }
+
             currentTurnIndex = -1;
 
             currentTrick = new TrickManager(gameRules, trumpSuit);
@@ -261,6 +267,12 @@ public partial class HokmGameSession
             winner,
             team0Tricks,
             team1Tricks);
+
+        if (pendingTrumpCoup)
+        {
+            pendingTrumpCoup = false;
+            InvokeGameEventSafely(OnTrumpCoup, nameof(OnTrumpCoup), winner, trumpSuit);
+        }
 
         // HOKM-009: IEWait advances with GameSessionBase.DeltaTime. Keeping the
         // same simulated delay on every client makes the next-turn transition

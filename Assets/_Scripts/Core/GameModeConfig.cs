@@ -24,6 +24,10 @@ public class GameModeConfig
     [Range(0, 3)] public int easyBotCount = 0;
     [Range(0, 3)] public int mediumBotCount = 0;
     [Range(0, 3)] public int hardBotCount = 0;
+
+    [Header("Coup Rules (read from TablesData)")]
+    public bool coupOnCut = true;
+    public bool coupOnJack = true;
 }
 
 public enum CurrencyType

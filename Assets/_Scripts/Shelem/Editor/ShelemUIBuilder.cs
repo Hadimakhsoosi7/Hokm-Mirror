@@ -38,8 +38,8 @@ public static class ShelemUIBuilder
 
         var report = new List<string>();
         BuildGamePanels(report);
-        BuildTableButton(report);
-        WireMenuTableButton(report);
+        BuildTableButton(ShelemButtonName, ShelemTableIndex, "شلم", report);
+        WireMenuTableButton(ShelemTableIndex, report);
 
         if (!string.IsNullOrEmpty(previousScene) && previousScene != SceneManager.GetActiveScene().path)
         {
@@ -247,13 +247,14 @@ public static class ShelemUIBuilder
         return panel;
     }
 
-    private static void BuildTableButton(List<string> report)
+    /// <summary>Clones TarneebButton into FreeCompetitionPanel for a new table.</summary>
+    public static void BuildTableButton(string buttonName, int tableIndex, string title, List<string> report)
     {
         GameObject root = PrefabUtility.LoadPrefabContents(TablePanelPrefabPath);
 
         try
         {
-            if (FindDeep(root.transform, ShelemButtonName) != null) return;
+            if (FindDeep(root.transform, buttonName) != null) return;
 
             Transform tarneeb = FindDeep(root.transform, TarneebButtonName);
             if (tarneeb == null)
@@ -263,18 +264,18 @@ public static class ShelemUIBuilder
             }
 
             GameObject button = Object.Instantiate(tarneeb.gameObject, tarneeb.parent);
-            button.name = ShelemButtonName;
-            button.transform.SetSiblingIndex(tarneeb.GetSiblingIndex() + 1);
+            button.name = buttonName;
+            button.transform.SetAsLastSibling();
 
             var item = new SerializedObject(button.GetComponent<TableUIItem>());
-            item.FindProperty("tableIndex").intValue = ShelemTableIndex;
+            item.FindProperty("tableIndex").intValue = tableIndex;
             item.ApplyModifiedPropertiesWithoutUndo();
 
-            var title = item.FindProperty("titleText").objectReferenceValue as TMP_Text;
-            if (title != null) title.text = "شلم";
+            var titleText = item.FindProperty("titleText").objectReferenceValue as TMP_Text;
+            if (titleText != null) titleText.text = title;
 
             PrefabUtility.SaveAsPrefabAsset(root, TablePanelPrefabPath);
-            report.Add("Created ShelemButton in FreeCompetitionPanel with table index 6.");
+            report.Add($"Created {buttonName} in FreeCompetitionPanel with table index {tableIndex}.");
         }
         finally
         {
@@ -282,13 +283,13 @@ public static class ShelemUIBuilder
         }
     }
 
-    // TarneebButton gets its MatchmakingManager as a Menu scene override, so the new button needs the same.
-    private static void WireMenuTableButton(List<string> report)
+    // TarneebButton gets its MatchmakingManager as a Menu scene override, so a new button needs the same.
+    public static void WireMenuTableButton(int tableIndex, List<string> report)
     {
         Scene scene = EditorSceneManager.OpenScene(MenuScenePath, OpenSceneMode.Single);
 
         Object matchManager = null;
-        SerializedObject shelemItem = null;
+        SerializedObject newItem = null;
 
         foreach (TableUIItem item in Object.FindObjectsByType<TableUIItem>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
@@ -296,24 +297,24 @@ public static class ShelemUIBuilder
             int index = serialized.FindProperty("tableIndex").intValue;
 
             if (index == TarneebTableIndex) matchManager = serialized.FindProperty("matchManager").objectReferenceValue;
-            else if (index == ShelemTableIndex) shelemItem = serialized;
+            else if (index == tableIndex) newItem = serialized;
         }
 
-        if (matchManager == null || shelemItem == null)
+        if (matchManager == null || newItem == null)
         {
-            Debug.LogError("[ShelemUIBuilder] The Tarneeb or Shelem table button was not found in the Menu scene.");
+            Debug.LogError($"[ShelemUIBuilder] The Tarneeb button or table {tableIndex} button was not found in the Menu scene.");
             return;
         }
 
-        SerializedProperty target = shelemItem.FindProperty("matchManager");
+        SerializedProperty target = newItem.FindProperty("matchManager");
         if (target.objectReferenceValue == matchManager) return;
 
         target.objectReferenceValue = matchManager;
-        shelemItem.ApplyModifiedPropertiesWithoutUndo();
+        newItem.ApplyModifiedPropertiesWithoutUndo();
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
-        report.Add("Connected ShelemButton to MatchmakingManager in the Menu scene.");
+        report.Add($"Connected table {tableIndex} button to MatchmakingManager in the Menu scene.");
     }
 
     private static void SetChildText(GameObject parent, string childName, string value)

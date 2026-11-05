@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace Hokm
 {
-    public sealed class HokmRules : StandardTrickRules
+    public class HokmRules : StandardTrickRules
     {
         private const int TricksToWin = 7;
         private const int KoutPoints = 2;
