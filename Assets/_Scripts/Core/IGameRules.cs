@@ -47,10 +47,24 @@ namespace Hokm
         }
     }
 
+    public static class Auction
+    {
+        /// <summary>Network value of a pass in every mode, so real bids must be above it.</summary>
+        public const int PassBid = 0;
+    }
+
     /// <summary>Auction state of a mode that chooses its Hakem by bidding.</summary>
     public interface IAuction
     {
         int CurrentBidder { get; }
+
+        /// <summary>The lowest bid of this mode. It never changes during the auction.</summary>
+        int FirstBid { get; }
+
+        /// <summary>The gap between two consecutive bids of this mode.</summary>
+        int BidStep { get; }
+
+        /// <summary>The lowest bid that is legal now.</summary>
         int MinimumBid { get; }
         int MaximumBid { get; }
         bool CanPass { get; }
@@ -58,7 +72,10 @@ namespace Hokm
         int WinnerIndex { get; }
         int WinningBid { get; }
 
-        /// <summary>Applies a bid, or a pass when bid is PassBid; false when it is not legal.</summary>
+        /// <summary>Whether the current bidder may make this bid, or pass when bid is Auction.PassBid.</summary>
+        bool IsLegalBid(int bid);
+
+        /// <summary>Applies a bid, or a pass when bid is Auction.PassBid; false when it is not legal.</summary>
         bool TryApply(int playerIndex, int bid);
     }
 
