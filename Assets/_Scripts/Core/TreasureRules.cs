@@ -25,7 +25,7 @@ namespace Hokm
         private readonly bool stars;
         private readonly bool bomb;
         private readonly bool goldenTrick;
-        private readonly List<Card> starCards = new List<Card>();
+        private List<Card> starCards = new List<Card>();
 
         public IReadOnlyList<Card> StarCards => starCards;
 
@@ -40,6 +40,13 @@ namespace Hokm
             this.stars = stars;
             this.bomb = bomb;
             this.goldenTrick = goldenTrick;
+        }
+
+        public override IGameRules Clone()
+        {
+            var copy = (TreasureRules)base.Clone();
+            copy.starCards = new List<Card>(starCards);
+            return copy;
         }
 
         public override bool SupportsReDeal => false;

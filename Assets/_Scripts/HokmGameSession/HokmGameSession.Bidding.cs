@@ -154,14 +154,17 @@ public partial class HokmGameSession
     {
         float delay = Random.Range(botMinDelay, botMaxDelay);
 
+        SearchJob search = currentAuction != null ? TryStartSearch(botIndex, SearchDecision.Bid, null, delay) : null;
+
         yield return IEWait(delay);
+        yield return IE_WaitForSearch(search);
 
         if (actionToken != currentBotActionToken) yield break;
         if (currentPhase != GamePhase.Bidding || currentAuction == null) yield break;
         if (currentTurnIndex != botIndex) yield break;
         if (!IsBot(botIndex) || !AmIProxyForPlayer(botIndex)) yield break;
 
-        int bid = botPolicy.ChooseBid(CreateBotContext(botIndex, null), currentAuction);
+        int bid = TakeSearchBid(search) ?? botPolicy.ChooseBid(CreateBotContext(botIndex, null), currentAuction);
 
         NetCall("Net_PlaceBid", botIndex, bid);
     }

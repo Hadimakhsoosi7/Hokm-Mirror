@@ -152,14 +152,18 @@ public partial class HokmGameSession
     {
         float delay = UnityEngine.Random.Range(botMinDelay, botMaxDelay);
 
+        // The search thinks during the delay; without it the bot decides after the delay, as before.
+        SearchJob search = TryStartSearch(botIndex, SearchDecision.Trump, null, delay);
+
         yield return IEWait(delay);
+        yield return IE_WaitForSearch(search);
 
         if (actionToken != currentBotActionToken) yield break;
         if (currentPhase != GamePhase.ChoosingTrump) yield break;
         if (hakemIndex != botIndex) yield break;
         if (!IsBot(botIndex) || !AmIProxyForPlayer(botIndex)) yield break;
 
-        int bestSuitIndex = botPolicy.ChooseTrump(CreateBotContext(botIndex, null));
+        int bestSuitIndex = TakeSearchTrump(search) ?? botPolicy.ChooseTrump(CreateBotContext(botIndex, null));
 
         NetCall("Net_ChooseTrump", bestSuitIndex);
     }
@@ -168,7 +172,17 @@ public partial class HokmGameSession
     {
         float delay = UnityEngine.Random.Range(botMinDelay, botMaxDelay);
 
+        SearchJob search = null;
+        if (currentPhase == GamePhase.Playing && currentTurnIndex == botIndex)
+        {
+            List<Card> playableNow = GetPlayableCardsForPlayer(botIndex);
+
+            // A forced card needs no thinking.
+            if (playableNow.Count > 1) search = TryStartSearch(botIndex, SearchDecision.Card, playableNow, delay);
+        }
+
         yield return IEWait(delay);
+        yield return IE_WaitForSearch(search);
 
         if (actionToken != currentBotActionToken) yield break;
         if (currentPhase != GamePhase.Playing) yield break;
@@ -178,7 +192,7 @@ public partial class HokmGameSession
         var playable = GetPlayableCardsForPlayer(botIndex);
         if (playable.Count == 0) yield break;
 
-        Card cardToPlay = botPolicy.ChooseCard(CreateBotContext(botIndex, playable));
+        Card cardToPlay = TakeSearchCard(search, playable) ?? botPolicy.ChooseCard(CreateBotContext(botIndex, playable));
 
         NetCall("Net_PlayCard", botIndex, cardToPlay.Id);
     }
@@ -195,7 +209,21 @@ public partial class HokmGameSession
             Playable = playable,
             Trick = currentTrick,
             PlayedCards = playedCardsThisRound,
-            RandomRange = UnityEngine.Random.Range
+            RandomRange = UnityEngine.Random.Range,
+
+            // Read only by the search bot, which gets copies (CreateSearchContext).
+            PlayHistory = playHistoryThisRound,
+            OwnDiscards = botIndex == hakemIndex ? discardsThisRound : null,
+            RoundTrump = roundTrumpSuit,
+            TrickNumber = trickNumber,
+            WinningBid = winningBid,
+            Team0Tricks = team0Tricks,
+            Team1Tricks = team1Tricks,
+            Team0RoundPoints = team0RoundPoints,
+            Team1RoundPoints = team1RoundPoints,
+            Team0MatchScore = team0MatchScore,
+            Team1MatchScore = team1MatchScore,
+            WinsNeeded = HokmMatchConfig.I.WinsNeeded
         };
     }
 }
