@@ -138,7 +138,7 @@ public static IGameRules CreateRules(string modeName)
 | `GetNextHakem` | پخش‌کننده یا حاکم دور بعد | نفر بعدی |
 | `GetRewardPoints` | عدد `MyPoints` برای سرور | برد یا باخت؛ نه امتیاز خام |
 
-`WinsNeeded` در مودهای امتیازی یعنی امتیاز هدف. در ترنیب همان ۳۱ است.
+`WinsNeeded` در مودهای امتیازی یعنی امتیاز هدف. در ترنیب همان ۳۱ است و در کلاینت ثابت مانده. هدف شلم از `handsPerRound` ردیفش در `TablesData` می‌آید؛ برای مودی که بخواهی هدفش از سرور بیاید، نامش را در `GameModes.ResolveWinsNeeded` اضافه کن.
 
 ---
 

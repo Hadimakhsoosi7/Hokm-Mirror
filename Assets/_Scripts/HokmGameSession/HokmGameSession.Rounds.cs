@@ -258,15 +258,21 @@ public partial class HokmGameSession
             // for Friendly mode because its hand count is selected by the host.
             if (HokmMatchConfig.TryGetWinsNeededForMode(modeName, out int mappedWins))
             {
-                if (winsNeeded > 0 && winsNeeded != mappedWins)
+                int resolvedWins = GameModes.ResolveWinsNeeded(modeName, winsNeeded, mappedWins);
+
+                if (winsNeeded > 0 && winsNeeded != resolvedWins)
                 {
                     Debug.LogWarning(
                         $"[HOKM-004][Rules] Ignored WinsNeeded={winsNeeded} for " +
-                        $"{modeName}; expected {mappedWins}.");
+                        $"{modeName}; expected {resolvedWins}.");
                 }
 
-                winsNeeded = mappedWins;
-                source = "CanonicalModeMap";
+                if (winsNeeded != resolvedWins || resolvedWins == mappedWins)
+                {
+                    source = "CanonicalModeMap";
+                }
+
+                winsNeeded = resolvedWins;
             }
 
             if (winsNeeded <= 0)
