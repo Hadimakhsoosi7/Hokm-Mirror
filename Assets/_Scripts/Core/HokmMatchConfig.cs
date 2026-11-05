@@ -60,6 +60,10 @@ namespace Hokm
                     winsNeeded = TarneebRules.MatchTargetScore;
                     return true;
 
+                case ShelemRules.ModeName:
+                    winsNeeded = ShelemRules.MatchTargetScore;
+                    return true;
+
                 default:
                     winsNeeded = 0;
                     return false;

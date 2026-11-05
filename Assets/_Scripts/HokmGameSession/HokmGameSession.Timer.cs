@@ -164,6 +164,9 @@ public partial class HokmGameSession
             case TimerType.Bidding:
                 HandleBidTimeout(expectedPlayerIndex, contextId, expectedTurnToken);
                 break;
+            case TimerType.ExchangingKitty:
+                HandleKittyTimeout(expectedPlayerIndex, contextId);
+                break;
         }
     }
 
@@ -182,6 +185,9 @@ public partial class HokmGameSession
                 return currentPhase == GamePhase.Bidding &&
                        currentTurnIndex == playerIndex &&
                        currentTurnToken == turnToken;
+            case TimerType.ExchangingKitty:
+                return IsKittyExchangeOpen &&
+                       hakemIndex == playerIndex;
             default:
                 return false;
         }
@@ -485,6 +491,15 @@ public partial class HokmGameSession
                     $"[Bidding] Proxy bidding for P{playerIndex} without suspend. " +
                     $"Missed={missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}, Bid={fallbackBid}.");
                 NetCall("Net_PlaceBid", playerIndex, fallbackBid);
+                return;
+            }
+
+            if (timerType == TimerType.ExchangingKitty)
+            {
+                Debug.LogWarning(
+                    $"[Kitty] Proxy setting cards aside for P{playerIndex} without suspend. " +
+                    $"Missed={missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}.");
+                NetCall("Net_DiscardKitty", playerIndex, GetFallbackDiscards(playerIndex));
             }
         }
         catch (System.Exception exception)

@@ -7,5 +7,6 @@ public enum TimerType
 {
     ChoosingTrump,
     PlayingCard,
-    Bidding
+    Bidding,
+    ExchangingKitty
 }

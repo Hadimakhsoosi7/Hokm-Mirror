@@ -104,6 +104,13 @@ public partial class HokmGameSession
         hakemIndex = currentAuction.WinnerIndex;
         CommitNextTurnState(-1);
         InvokeGameEventSafely(OnTurnChanged, nameof(OnTurnChanged), -1);
+
+        if (gameRules.KittySize > 0)
+        {
+            IECall(IE_BeginKittyExchange());
+            return;
+        }
+
         BeginTrumpSelection(players[hakemIndex].Hand);
     }
 

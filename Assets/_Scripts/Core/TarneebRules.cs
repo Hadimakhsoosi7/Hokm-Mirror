@@ -151,20 +151,4 @@ namespace Hokm
         }
     }
 
-    public static class GameModes
-    {
-        public static IGameRules CreateRules(string modeName)
-        {
-            return modeName == TarneebRules.ModeName
-                ? (IGameRules)new TarneebRules()
-                : new HokmRules();
-        }
-
-        public static IBotPolicy CreateBotPolicy(string modeName)
-        {
-            return modeName == TarneebRules.ModeName
-                ? (IBotPolicy)new TarneebBotPolicy()
-                : new HokmBotPolicy();
-        }
-    }
 }
