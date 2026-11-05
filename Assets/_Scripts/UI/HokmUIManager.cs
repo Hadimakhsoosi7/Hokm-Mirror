@@ -75,7 +75,7 @@ public class HokmUIManager : MonoBehaviour
 
     [Header("Bidding Panel")]
     public GameObject bidPanel;
-    [Tooltip("In bid order: element 0 is the lowest bid (7), the last element is the highest (13).")]
+    [Tooltip("In bid order from the lowest bid. Needs enough buttons for the mode with the most bids; extra buttons are hidden.")]
     public Button[] bidButtons;
     public Button btnBidPass;
     public GameObject bidToastPanel;
