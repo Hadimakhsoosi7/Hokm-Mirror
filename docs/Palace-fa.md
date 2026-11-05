@@ -1,0 +1,23 @@
+# سیستم چیدمان قصر
+
+- کد: `Assets/_Scripts/Palace/`
+- دارایی‌ها، کانفیگ و Prefab: `Assets/_Assets/Palace/`
+
+## راه‌اندازی
+منوی `Tools > Palace > Setup Test Scene` را بزنید. این منو آیتم‌های نمونه، `PalaceConfig`، `PalaceRoot.prefab` و صحنه Test را می‌سازد.
+
+## بردن به سین دیگر
+`PalaceRoot.prefab` را زیر یک Canvas بکشید. صحنه باید EventSystem داشته باشد و Canvas بهتر است Scale With Screen Size با مرجع 1080×1920 باشد.
+
+## آیتم جدید
+از `Tools > Palace > Item Creator` این‌ها را تنظیم کنید: اسپرایت، اندازه گرید، فرش بودن و انیمیشن (Flipbook یا Animator).
+- کلیپ‌های Animator باید `Image.sprite` را روی آبجکت `Visual` انیمیت کنند.
+- اگر چینش پیش‌فرض را تغییر دادید، `Tools > Palace > Clear Saved Data` را بزنید تا ذخیره‌ی قبلی پاک شود.
+
+## اتصال‌های بعدی
+- کار تپ روی وسیله: `PalaceController.ItemTapped`
+- ذخیره روی سرور: یک `IPalaceStorage` بسازید و پیش از لود صحنه در `PalaceController.StorageOverride` بگذارید.
+- تنظیمات صدا و ویبره بازی: `PalaceFeedback.SoundEnabled` و `PalaceHaptics.Enabled`
+
+## تنظیم حس بازی
+در `PalaceConfig` این‌ها قابل تغییرند: زمان Hold، حساسیت جابجایی، ارتفاع و مقیاس بلند شدن، لرزش خطا و آستانه Alpha Picking.
