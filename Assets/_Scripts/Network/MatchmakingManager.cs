@@ -151,7 +151,7 @@ public class MatchmakingManager : MonoBehaviour
         int winsNeeded = selectedMode.handsPerRound;
         if (HokmMatchConfig.TryGetWinsNeededForMode(selectedMode.modeName, out int configuredWins))
         {
-            winsNeeded = configuredWins;
+            winsNeeded = GameModes.ResolveWinsNeeded(selectedMode.modeName, selectedMode.handsPerRound, configuredWins);
         }
 
         HokmMatchConfig.I.ApplyRules(selectedMode.modeName, winsNeeded, true);
