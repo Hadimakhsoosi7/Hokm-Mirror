@@ -75,10 +75,7 @@ public partial class HokmGameSession
     {
         if (!IsLocalBidTurn) return;
 
-        bool isLegal = bid == TarneebRules.PassBid
-            ? currentAuction.CanPass
-            : bid >= currentAuction.MinimumBid && bid <= currentAuction.MaximumBid;
-        if (!isLegal) return;
+        if (!currentAuction.IsLegalBid(bid)) return;
 
         // A lost packet is resolved by the bidding timer.
         bidRequestPending = true;
@@ -112,7 +109,7 @@ public partial class HokmGameSession
 
     private int GetFallbackBid()
     {
-        if (currentAuction == null || currentAuction.CanPass) return TarneebRules.PassBid;
+        if (currentAuction == null || currentAuction.CanPass) return Auction.PassBid;
         return currentAuction.MinimumBid;
     }
 
