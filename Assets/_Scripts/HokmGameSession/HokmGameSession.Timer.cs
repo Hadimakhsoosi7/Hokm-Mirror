@@ -244,7 +244,6 @@ public partial class HokmGameSession
                         if (isOverCutLocal)
                         {
                             HokmAudioManager.Instance?.PlayCardCut(localCutLevel);
-                            FindObjectOfType<HokmUIManager>()?.PlayCutEffectForPlayer(MyPlayerIndex);
                         }
                         else
                         {
