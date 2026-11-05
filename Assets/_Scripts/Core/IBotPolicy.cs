@@ -19,8 +19,33 @@ namespace Hokm
         public Suit TrumpSuit;
         public List<Card> Hand;
         public List<Card> Playable;
+        /// <summary>The current trick; null before the play starts (bidding, set-aside cards, trump).</summary>
         public TrickManager Trick;
         public IReadOnlyList<Card> PlayedCards;
+
+        // ─── Round and match state for a policy that simulates the rest of the round ───
+
+        /// <summary>Every card of this round in play order, with its seat, including the current trick.</summary>
+        public IReadOnlyList<TrickManager.PlayedCard> PlayHistory;
+
+        /// <summary>The cards this bot set aside as Hakem; empty for everyone else.</summary>
+        public IReadOnlyList<Card> OwnDiscards;
+
+        /// <summary>Trump when the play of this round started; Coup can change TrumpSuit later.</summary>
+        public Suit RoundTrump;
+
+        public int TrickNumber;
+        public int WinningBid;
+        public int Team0Tricks;
+        public int Team1Tricks;
+
+        /// <summary>Points from won tricks only; set-aside cards are not included.</summary>
+        public int Team0RoundPoints;
+        public int Team1RoundPoints;
+
+        public int Team0MatchScore;
+        public int Team1MatchScore;
+        public int WinsNeeded;
 
         /// <summary>Returns a value from min (inclusive) to max (exclusive).</summary>
         public Func<int, int, int> RandomRange;

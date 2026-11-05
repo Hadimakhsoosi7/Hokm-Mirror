@@ -38,11 +38,21 @@
 
         public int Id => (int)Suit * 13 + ((int)Rank - 2);
 
-        public static Card FromId(int id)
+        // Cards are immutable, so bot simulations can share these instead of allocating.
+        private static readonly Card[] CardsById = CreateCardsById();
+
+        public static Card FromId(int id) => CardsById[id];
+
+        private static Card[] CreateCardsById()
         {
-            Suit suit = (Suit)(id / 13);
-            Rank rank = (Rank)(id % 13 + 2);
-            return new Card(suit, rank);
+            var cards = new Card[52];
+
+            for (int id = 0; id < cards.Length; id++)
+            {
+                cards[id] = new Card((Suit)(id / 13), (Rank)(id % 13 + 2));
+            }
+
+            return cards;
         }
 
         public string ToShortString()

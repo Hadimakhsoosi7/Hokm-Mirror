@@ -134,6 +134,7 @@ public partial class HokmGameSession
         RecordAcceptedTurnAction(hakemIndex);
         StopGameplayTimer();
         trumpSuit = (Suit)suitIndex;
+        roundTrumpSuit = trumpSuit;
         RunPresentationSafely(() =>
         {
             if (!IsCatchingUp) HokmAudioManager.Instance?.PlayTrumpSelected();
@@ -195,6 +196,7 @@ public partial class HokmGameSession
         player.PlayCard(card);
         currentTrick.AddCard(playerIndex, card);
         playedCardsThisRound.Add(card);
+        playHistoryThisRound.Add(new TrickManager.PlayedCard(playerIndex, card));
 
         bool trickCompleted = currentTrick.IsComplete;
         int winner = -1;

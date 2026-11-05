@@ -25,6 +25,10 @@ public class GameModeConfig
     [Range(0, 3)] public int mediumBotCount = 0;
     [Range(0, 3)] public int hardBotCount = 0;
 
+    [Header("Search Bots (read from TablesData)")]
+    [Tooltip("Deals the Hard bots try per decision. 0 keeps the old bots. Weak phones use half.")]
+    public int botSearchWorlds = 0;
+
     [Header("Coup Rules (read from TablesData)")]
     public bool coupOnCut = true;
     public bool coupOnJack = true;
