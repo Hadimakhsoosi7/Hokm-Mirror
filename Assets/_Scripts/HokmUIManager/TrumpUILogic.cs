@@ -48,6 +48,7 @@ public class TrumpUILogic
 
         session.OnHakemMustChooseTrump += HandleHakemMustChooseTrump;
         session.OnTrumpChosen += HandleTrumpChosen;
+        session.OnTrumpCoup += HandleTrumpCoup;
         session.OnPhaseChanged += HandlePhaseChanged;
         session.OnReDealRequestFailed += HandleReDealRequestFailed;
 
@@ -71,6 +72,7 @@ public class TrumpUILogic
 
         session.OnHakemMustChooseTrump -= HandleHakemMustChooseTrump;
         session.OnTrumpChosen -= HandleTrumpChosen;
+        session.OnTrumpCoup -= HandleTrumpCoup;
         session.OnPhaseChanged -= HandlePhaseChanged;
         session.OnReDealRequestFailed -= HandleReDealRequestFailed;
 
@@ -310,6 +312,19 @@ public class TrumpUILogic
         }
 
         ui.StartCoroutine(TrumpChosenRoutine(suit));
+    }
+
+    private void HandleTrumpCoup(int winnerIndex, Suit newTrump)
+    {
+        if (ui.trumpAnimatorController != null && ui.cardSpriteData != null)
+        {
+            ui.trumpAnimatorController.PlayTrumpAnimation(GetTrumpSprite(newTrump));
+        }
+
+        if (!session.IsCatchingUp)
+        {
+            ui.ShowBidToast(ui.GetPlayerNickname(winnerIndex), "کودتا! حکم عوض شد");
+        }
     }
 
     private IEnumerator TrumpChosenRoutine(Suit suit)

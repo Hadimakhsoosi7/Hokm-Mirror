@@ -157,6 +157,20 @@ public partial class HokmGameSession
         IECall(IE_StartRound());
     }
 
+    private static CoupRules CreateCoupRules(SessionMember authority)
+    {
+        FlexData input = authority != null ? authority.InputFlexData : null;
+
+        return new CoupRules(
+            ReadRuleSwitch(input, HokmMatchConfig.CoupOnCutInputKey),
+            ReadRuleSwitch(input, HokmMatchConfig.CoupOnJackInputKey));
+    }
+
+    private static bool ReadRuleSwitch(FlexData input, string key)
+    {
+        return input == null || !input.Exist(key) || input[key].asBoolDef(true);
+    }
+
     private void RestoreMatchRulesFromSession()
     {
         try
@@ -282,7 +296,9 @@ public partial class HokmGameSession
             HokmMatchConfig.I.ApplyRules(modeName, winsNeeded, true);
 
             // Every client and every reconnect reads the same session ModeName.
-            gameRules = GameModes.CreateRules(modeName);
+            gameRules = modeName == CoupRules.ModeName
+                ? CreateCoupRules(authority)
+                : GameModes.CreateRules(modeName);
             botPolicy = GameModes.CreateBotPolicy(modeName);
 
             if (rulesMismatch)

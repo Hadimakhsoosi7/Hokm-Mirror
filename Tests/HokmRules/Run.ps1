@@ -25,6 +25,8 @@ $sources = @(
     (Join-Path $root 'Program.cs'),
     (Join-Path $root 'TarneebTests.cs'),
     (Join-Path $root 'ShelemTests.cs'),
+    (Join-Path $root 'CoupTests.cs'),
+    (Join-Path $core 'CoupRules.cs'),
     (Join-Path $core 'StandardTrickRules.cs'),
     (Join-Path $core 'GameModes.cs'),
     (Join-Path $core 'TarneebRules.cs'),

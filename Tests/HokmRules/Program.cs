@@ -24,6 +24,8 @@ internal static class Program
         Console.WriteLine("Tarneeb tests passed.");
         ShelemTests.Run();
         Console.WriteLine("Shelem tests passed.");
+        CoupTests.Run();
+        Console.WriteLine("Coup tests passed.");
 
         if (args.Contains("--update"))
         {

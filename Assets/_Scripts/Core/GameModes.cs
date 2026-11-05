@@ -9,6 +9,7 @@ namespace Hokm
             {
                 case TarneebRules.ModeName: return new TarneebRules();
                 case ShelemRules.ModeName: return new ShelemRules();
+                case CoupRules.ModeName: return new CoupRules();
                 default: return new HokmRules();
             }
         }
