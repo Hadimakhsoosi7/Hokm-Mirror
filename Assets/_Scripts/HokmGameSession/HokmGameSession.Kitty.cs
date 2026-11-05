@@ -116,6 +116,9 @@ public partial class HokmGameSession
             players[playerIndex].PlayCard(card);
         }
 
+        discardsThisRound.Clear();
+        discardsThisRound.AddRange(discards);
+
         players[playerIndex].SortHand();
         discardedPoints = gameRules.GetDiscardPoints(discards);
 
@@ -195,12 +198,15 @@ public partial class HokmGameSession
     {
         float delay = Random.Range(botMinDelay, botMaxDelay);
 
+        SearchJob search = TryStartSearch(botIndex, SearchDecision.Discards, null, delay);
+
         yield return IEWait(delay);
+        yield return IE_WaitForSearch(search);
 
         if (actionToken != currentBotActionToken) yield break;
         if (!IsKittyExchangeOpen || hakemIndex != botIndex) yield break;
         if (!IsBot(botIndex) || !AmIProxyForPlayer(botIndex)) yield break;
 
-        NetCall("Net_DiscardKitty", botIndex, GetFallbackDiscards(botIndex));
+        NetCall("Net_DiscardKitty", botIndex, TakeSearchDiscards(search, botIndex) ?? GetFallbackDiscards(botIndex));
     }
 }

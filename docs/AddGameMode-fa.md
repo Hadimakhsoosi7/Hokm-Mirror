@@ -137,6 +137,7 @@ public static IGameRules CreateRules(string modeName)
 | `TryGetMatchWinner` | پایان بازی | ۳۱؛ تساوی ادامه دارد |
 | `GetNextHakem` | پخش‌کننده یا حاکم دور بعد | نفر بعدی |
 | `GetRewardPoints` | عدد `MyPoints` برای سرور | برد یا باخت؛ نه امتیاز خام |
+| `Clone` | کپی مستقل برای شبیه‌سازی بات؛ مودی که `List` یا `HashSet` دور دارد باید `override` کند | لازم نیست؛ نمونه: `UpsideRules` |
 
 `WinsNeeded` در مودهای امتیازی یعنی امتیاز هدف. در ترنیب همان ۳۱ است و در کلاینت ثابت مانده. هدف شلم از `handsPerRound` ردیفش در `TablesData` می‌آید؛ برای مودی که بخواهی هدفش از سرور بیاید، نامش را در `GameModes.ResolveWinsNeeded` اضافه کن.
 

@@ -20,14 +20,22 @@ namespace Hokm
         private readonly bool revolution;
         private readonly bool blindHakem;
         private readonly bool flame;
-        private readonly HashSet<int> flameCardIds = new HashSet<int>();
-        private readonly bool[] flameUsed = new bool[2];
+        private HashSet<int> flameCardIds = new HashSet<int>();
+        private bool[] flameUsed = new bool[2];
 
         public UpsideRules(bool revolution = true, bool blindHakem = true, bool flame = true)
         {
             this.revolution = revolution;
             this.blindHakem = blindHakem;
             this.flame = flame;
+        }
+
+        public override IGameRules Clone()
+        {
+            var copy = (UpsideRules)base.Clone();
+            copy.flameCardIds = new HashSet<int>(flameCardIds);
+            copy.flameUsed = (bool[])flameUsed.Clone();
+            return copy;
         }
 
         public override bool SupportsReDeal => false;

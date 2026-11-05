@@ -325,6 +325,7 @@ public partial class HokmGameSession
             // Every client and every reconnect reads the same session ModeName.
             gameRules = CreateSessionRules(modeName, authority);
             botPolicy = GameModes.CreateBotPolicy(modeName, gameRules);
+            activeModeName = modeName;
 
             if (rulesMismatch)
             {
@@ -352,6 +353,7 @@ public partial class HokmGameSession
         ResetRoundPoints();
         gameRules.BeginRound(roundSeed);
         playedCardsThisRound.Clear();
+        ResetSearchRoundState();
         for (int i = 0; i < PLAYER_COUNT; i++) players[i].ClearHand();
 
         if (initialBaseSeed == -1) initialBaseSeed = roundSeed;
