@@ -149,6 +149,7 @@ public partial class HokmGameSession
         initialBaseSeed = roundSeed;
 
         hakemIndex = RandomRange(0, PLAYER_COUNT);
+        TutorialOnSessionStart();
         currentHandInRound = 1;
 
         IECall(IE_StartRound());
@@ -359,6 +360,7 @@ public partial class HokmGameSession
         if (initialBaseSeed == -1) initialBaseSeed = roundSeed;
 
         deck = gameRules.CreateDeck(roundSeed);
+        TutorialPrepareRound();
 
         InvokeGameEventSafely(
             OnPlayableCardsUpdated,
@@ -461,6 +463,7 @@ public partial class HokmGameSession
     private IEnumerator IE_EndRound(int winningTeam)
     {
         StopGameplayTimer();
+        if (TutorialHandlesRoundEnd(winningTeam)) yield break;
 
         int currentHakemTeam = players[hakemIndex].TeamIndex;
 

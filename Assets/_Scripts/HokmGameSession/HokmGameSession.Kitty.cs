@@ -90,6 +90,7 @@ public partial class HokmGameSession
     public void RequestDiscardKitty(List<Card> cards)
     {
         if (!IsLocalKittyTurn || cards == null) return;
+        if (!TutorialAllowsDiscard(cards)) return;
 
         string cardIds = FormatCardIds(cards);
         if (!TryParseDiscards(cardIds, players[MyPlayerIndex], out _)) return;

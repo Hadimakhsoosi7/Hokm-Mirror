@@ -251,6 +251,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     public void SendSuspendState(bool isSuspended)
     {
         if (!hasSessionStarted || MyPlayerIndex == -1) return;
+        if (IsTutorial) return;
 
         NetCall("Net_PlayerSuspended", MyPlayerIndex, isSuspended);
     }

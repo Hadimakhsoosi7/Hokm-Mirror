@@ -15,6 +15,7 @@ public class FreeCompetitionPanel : MonoBehaviour
     public RectTransform sheet;
     public CanvasGroup dimBackground;
     public Button[] closeButtons;
+    public ModeTutorialPanel tutorialPanel;
 
     [Header("Animation")]
     public float openDuration = 0.35f;
@@ -81,7 +82,10 @@ public class FreeCompetitionPanel : MonoBehaviour
 
     private void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Escape)) Close();
+        if (!Input.GetKeyDown(KeyCode.Escape)) return;
+
+        if (tutorialPanel != null && tutorialPanel.IsOpen) tutorialPanel.Close();
+        else Close();
     }
 
     private void OnDisable()
