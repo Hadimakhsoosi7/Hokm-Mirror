@@ -104,6 +104,16 @@ internal static class ShelemTests
         Require(GameModes.CreateBotPolicy("Shelem") is ShelemBotPolicy, "Shelem bots");
         Require(GameModes.CreateRules("Tarneeb") is TarneebRules, "Tarneeb still works");
         Require(GameModes.CreateRules("Table_3") is HokmRules, "tables use Hokm");
+
+        Require(GameModes.ResolveWinsNeeded("Shelem", 500, 1165) == 500, "the server sets the Shelem target");
+        Require(GameModes.ResolveWinsNeeded("Shelem", 0, 1165) == 1165, "a missing Shelem target uses the fallback");
+        Require(GameModes.ResolveWinsNeeded("Shelem", -5, 1165) == 1165, "an invalid Shelem target uses the fallback");
+        Require(GameModes.ResolveWinsNeeded("Tarneeb", 500, 31) == 31, "the Tarneeb target stays on the client");
+        Require(GameModes.ResolveWinsNeeded("Table_3", 9, 5) == 5, "Hokm table targets stay on the client");
+
+        var rules = new ShelemRules();
+        Require(rules.TryGetMatchWinner(500, 300, 500, out int winner) && winner == 0, "a lower target ends the match");
+        Require(!rules.TryGetMatchWinner(499, 300, 500, out _), "the match continues below the target");
     }
 
     private static void TestDiscards()

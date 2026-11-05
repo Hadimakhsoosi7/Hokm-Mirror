@@ -12,6 +12,7 @@ namespace Hokm
     public sealed class ShelemRules : StandardTrickRules
     {
         public const string ModeName = "Shelem";
+        // Only a fallback: the real target is handsPerRound of the Shelem row in TablesData.
         public const int MatchTargetScore = 1165;
         public const int MinimumBidValue = 100;
         public const int MaximumBidValue = 165;
