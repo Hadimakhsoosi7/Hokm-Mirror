@@ -1,0 +1,227 @@
+using System;
+using System.Collections.Generic;
+
+namespace AvrinGames.Palace
+{
+    // Pure C# data and rules (no UnityEngine dependency) so they stay easy to test.
+
+    [Serializable]
+    public class PalacePlacedItem
+    {
+        public string uid;      // unique per placed copy
+        public string defId;    // PalaceItemDefinition.id
+        public int x, y;        // top-left cell of the footprint
+        public bool flip;
+
+        public PalacePlacedItem Clone() => (PalacePlacedItem)MemberwiseClone();
+
+        public bool SameAs(PalacePlacedItem o) =>
+            uid == o.uid && defId == o.defId && x == o.x && y == o.y && flip == o.flip;
+    }
+
+    /// <summary>A whole arrangement. List order is draw order (last = on top).</summary>
+    [Serializable]
+    public class PalaceLayout
+    {
+        public List<PalacePlacedItem> items = new List<PalacePlacedItem>();
+
+        public PalaceLayout Clone()
+        {
+            var c = new PalaceLayout();
+            foreach (var i in items) c.items.Add(i.Clone());
+            return c;
+        }
+
+        public PalacePlacedItem Find(string uid)
+        {
+            foreach (var i in items) if (i.uid == uid) return i;
+            return null;
+        }
+
+        public int IndexOf(string uid)
+        {
+            for (int i = 0; i < items.Count; i++) if (items[i].uid == uid) return i;
+            return -1;
+        }
+
+        public bool SameAs(PalaceLayout o)
+        {
+            if (o == null || o.items.Count != items.Count) return false;
+            for (int i = 0; i < items.Count; i++) if (!items[i].SameAs(o.items[i])) return false;
+            return true;
+        }
+    }
+
+    [Serializable]
+    public class PalaceSlot
+    {
+        public bool used;
+        public long savedAtTicks;   // UTC ticks
+        public PalaceLayout layout;
+    }
+
+    /// <summary>Everything that gets persisted.</summary>
+    [Serializable]
+    public class PalaceSaveData
+    {
+        public PalaceLayout current;
+        public List<PalaceSlot> slots = new List<PalaceSlot>();
+        public int activeSlot = -1;
+    }
+
+    public struct PalaceFootprint
+    {
+        public int w, h;
+        public bool isFloor;   // floor items (carpets) collide only with other floor items
+        public PalaceFootprint(int w, int h, bool isFloor) { this.w = w; this.h = h; this.isFloor = isFloor; }
+    }
+
+    public enum PalaceLayerOp { Up, Down, Front, Back }
+
+    public static class PalaceRules
+    {
+        public static bool InBounds(PalaceFootprint f, int x, int y, int cols, int rows) =>
+            x >= 0 && y >= 0 && x + f.w <= cols && y + f.h <= rows;
+
+        static bool Overlap(int ax, int ay, PalaceFootprint a, int bx, int by, PalaceFootprint b) =>
+            ax < bx + b.w && ax + a.w > bx && ay < by + b.h && ay + a.h > by;
+
+        /// <summary>True when an item may sit at (x,y). Floor and furniture layers ignore each other.</summary>
+        public static bool CanPlace(PalaceLayout layout, string uid, PalaceFootprint f, int x, int y,
+            int cols, int rows, Func<string, PalaceFootprint> footprintOf)
+        {
+            if (!InBounds(f, x, y, cols, rows)) return false;
+            foreach (var other in layout.items)
+            {
+                if (other.uid == uid) continue;
+                var of = footprintOf(other.defId);
+                if (of.isFloor != f.isFloor) continue;
+                if (Overlap(x, y, f, other.x, other.y, of)) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Nearest free cell to (nearX,nearY). Returns false if the room is full.</summary>
+        public static bool FindFreeCell(PalaceLayout layout, string uid, PalaceFootprint f, int nearX, int nearY,
+            int cols, int rows, Func<string, PalaceFootprint> footprintOf, out int outX, out int outY)
+        {
+            outX = outY = 0;
+            int best = int.MaxValue;
+            for (int y = 0; y <= rows - f.h; y++)
+            for (int x = 0; x <= cols - f.w; x++)
+            {
+                int d = (x - nearX) * (x - nearX) + (y - nearY) * (y - nearY);
+                if (d >= best || !CanPlace(layout, uid, f, x, y, cols, rows, footprintOf)) continue;
+                best = d; outX = x; outY = y;
+            }
+            return best != int.MaxValue;
+        }
+
+        /// <summary>
+        /// Changes draw order. Up/Down jump past the next item that visually overlaps,
+        /// so every press makes a visible difference. Returns false if nothing changed.
+        /// </summary>
+        public static bool ChangeLayer(PalaceLayout layout, string uid, PalaceLayerOp op, Func<string, string, bool> visuallyOverlaps)
+        {
+            var list = layout.items;
+            int i = layout.IndexOf(uid);
+            if (i < 0) return false;
+            var me = list[i];
+            int target = i;
+            switch (op)
+            {
+                case PalaceLayerOp.Front: target = list.Count - 1; break;
+                case PalaceLayerOp.Back: target = 0; break;
+                case PalaceLayerOp.Up:
+                    target = Math.Min(i + 1, list.Count - 1);
+                    for (int n = i + 1; n < list.Count; n++)
+                        if (visuallyOverlaps(uid, list[n].uid)) { target = n; break; }
+                    break;
+                case PalaceLayerOp.Down:
+                    target = Math.Max(i - 1, 0);
+                    for (int n = i - 1; n >= 0; n--)
+                        if (visuallyOverlaps(uid, list[n].uid)) { target = n; break; }
+                    break;
+            }
+            if (target == i) return false;
+            list.RemoveAt(i);
+            list.Insert(target, me);
+            return true;
+        }
+
+        /// <summary>
+        /// Repairs a loaded layout after content changed: removes unknown or duplicate items, relocates
+        /// items that no longer fit, and adds new default items. Items with no free space are skipped.
+        /// </summary>
+        public static PalaceLayout Sanitize(PalaceLayout loaded, PalaceLayout defaults, int cols, int rows,
+            Func<string, bool> defExists, Func<string, PalaceFootprint> footprintOf)
+        {
+            var result = new PalaceLayout();
+            var seen = new HashSet<string>();
+            if (loaded != null)
+                foreach (var item in loaded.items)
+                {
+                    if (item == null || string.IsNullOrEmpty(item.uid) || !defExists(item.defId) || !seen.Add(item.uid)) continue;
+                    TryAdd(result, item.Clone(), cols, rows, footprintOf);
+                }
+            for (int i = 0; i < defaults.items.Count; i++)
+            {
+                var d = defaults.items[i];
+                if (seen.Contains(d.uid) || !defExists(d.defId)) continue;
+                TryAdd(result, d.Clone(), cols, rows, footprintOf);
+            }
+            return result;
+        }
+
+        static void TryAdd(PalaceLayout layout, PalacePlacedItem item, int cols, int rows, Func<string, PalaceFootprint> footprintOf)
+        {
+            var f = footprintOf(item.defId);
+            if (!CanPlace(layout, item.uid, f, item.x, item.y, cols, rows, footprintOf))
+            {
+                if (!FindFreeCell(layout, item.uid, f, item.x, item.y, cols, rows, footprintOf, out int fx, out int fy)) return;
+                item.x = fx; item.y = fy;
+            }
+            if (f.isFloor) layout.items.Insert(CountFloor(layout, footprintOf), item);
+            else layout.items.Add(item);
+        }
+
+        static int CountFloor(PalaceLayout layout, Func<string, PalaceFootprint> footprintOf)
+        {
+            int n = 0;
+            foreach (var i in layout.items) if (footprintOf(i.defId).isFloor) n++;
+            return n;
+        }
+    }
+
+    /// <summary>Bounded undo/redo of layout snapshots.</summary>
+    public class PalaceHistory
+    {
+        readonly int limit;
+        readonly List<PalaceLayout> undo = new List<PalaceLayout>();
+        readonly List<PalaceLayout> redo = new List<PalaceLayout>();
+
+        public PalaceHistory(int limit) { this.limit = Math.Max(1, limit); }
+
+        public bool CanUndo => undo.Count > 0;
+        public bool CanRedo => redo.Count > 0;
+
+        public void Record(PalaceLayout before)
+        {
+            undo.Add(before);
+            if (undo.Count > limit) undo.RemoveAt(0);
+            redo.Clear();
+        }
+
+        public PalaceLayout Undo(PalaceLayout current) => Step(undo, redo, current);
+        public PalaceLayout Redo(PalaceLayout current) => Step(redo, undo, current);
+
+        static PalaceLayout Step(List<PalaceLayout> from, List<PalaceLayout> to, PalaceLayout current)
+        {
+            if (from.Count == 0) return current;
+            to.Add(current);
+            var r = from[from.Count - 1];
+            from.RemoveAt(from.Count - 1);
+            return r;
+        }
+    }
+}

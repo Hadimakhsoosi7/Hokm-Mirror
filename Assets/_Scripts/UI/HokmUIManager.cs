@@ -73,6 +73,12 @@ public class HokmUIManager : MonoBehaviour
     public GameObject waitingForHakemPanel;
     public TextMeshProUGUI waitingHakemNameText;
 
+    [Header("Bidding Panel")]
+    public GameObject bidPanel;
+    [Tooltip("In bid order: element 0 is the lowest bid (7), the last element is the highest (13).")]
+    public Button[] bidButtons;
+    public Button btnBidPass;
+
     [Header("Crown Animation Center")]
     public Animator crownAnimator;
     public GameObject centerCrownObject;
