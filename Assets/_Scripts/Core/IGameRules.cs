@@ -22,9 +22,20 @@ namespace Hokm
         public readonly int Team1Tricks;
         public readonly int HakemTeam;
         public readonly int WinningBid;
+        public readonly int Team0Points;
+        public readonly int Team1Points;
 
-        public RoundContext(int trickWinningTeam, int team0Tricks, int team1Tricks, int hakemTeam, int winningBid)
+        public RoundContext(
+            int trickWinningTeam,
+            int team0Tricks,
+            int team1Tricks,
+            int hakemTeam,
+            int winningBid,
+            int team0Points = 0,
+            int team1Points = 0)
         {
+            Team0Points = team0Points;
+            Team1Points = team1Points;
             TrickWinningTeam = trickWinningTeam;
             Team0Tricks = team0Tricks;
             Team1Tricks = team1Tricks;
@@ -93,6 +104,15 @@ namespace Hokm
 
         /// <summary>Returns null for a mode without bidding.</summary>
         IAuction CreateAuction(int dealerIndex, int playerCount);
+
+        /// <summary>Cards the bid winner takes from the middle and sets aside; 0 when the mode has none.</summary>
+        int KittySize { get; }
+
+        /// <summary>Points the winner of this completed trick earns; 0 when the mode counts only tricks.</summary>
+        int GetTrickPoints(TrickManager trick);
+
+        /// <summary>Points the bid winner's team earns from the set-aside cards.</summary>
+        int GetDiscardPoints(IReadOnlyList<Card> discards);
 
         List<Card> GetPlayableCards(Player player, TrickManager trick);
         bool Beats(Card challenger, Card current, Suit? leadSuit, Suit trumpSuit);

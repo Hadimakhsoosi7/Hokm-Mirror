@@ -308,6 +308,7 @@ public partial class HokmGameSession
     private IEnumerator IE_StartRound()
     {
         team0Tricks = team1Tricks = trickNumber = 0;
+        ResetRoundPoints();
         playedCardsThisRound.Clear();
         for (int i = 0; i < PLAYER_COUNT; i++) players[i].ClearHand();
 
@@ -420,7 +421,14 @@ public partial class HokmGameSession
         int currentHakemTeam = players[hakemIndex].TeamIndex;
 
         RoundScore roundScore = gameRules.ScoreRound(
-            new RoundContext(winningTeam, team0Tricks, team1Tricks, currentHakemTeam, winningBid));
+            new RoundContext(
+                winningTeam,
+                team0Tricks,
+                team1Tricks,
+                currentHakemTeam,
+                winningBid,
+                GetFinalRoundPoints(0, currentHakemTeam),
+                GetFinalRoundPoints(1, currentHakemTeam)));
 
         winningTeam = roundScore.WinningTeam;
         int points = winningTeam == 0 ? roundScore.Team0Delta : roundScore.Team1Delta;

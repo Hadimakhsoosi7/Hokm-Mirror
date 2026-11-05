@@ -82,6 +82,21 @@ public class HokmUIManager : MonoBehaviour
     public TextMeshProUGUI bidToastNameText;
     public TextMeshProUGUI bidToastMessageText;
 
+    [Header("Shelem Panels")]
+    public GameObject shelemBidPanel;
+    [Tooltip("In bid order from the lowest bid.")]
+    public Button[] shelemBidButtons;
+    public Button btnShelemBidPass;
+    public GameObject shelemKittyPanel;
+    [Tooltip("One button per card of the Hakem's full hand.")]
+    public Button[] shelemKittyCardButtons;
+    public Button btnShelemKittyConfirm;
+    public TextMeshProUGUI shelemKittyTimerText;
+    public GameObject shelemKittyWaitingPanel;
+    public TextMeshProUGUI shelemKittyWaitingText;
+    public GameObject shelemScorePanel;
+    public TextMeshProUGUI shelemScoreText;
+
     [Header("Crown Animation Center")]
     public Animator crownAnimator;
     public GameObject centerCrownObject;
@@ -153,6 +168,9 @@ public class HokmUIManager : MonoBehaviour
     private DealAndTurnUILogic dealTurnLogic;
     private SystemAndChatUILogic systemChatLogic;
     private BiddingUILogic biddingLogic;
+    private BiddingUILogic shelemBiddingLogic;
+    private ShelemKittyUILogic shelemKittyLogic;
+    private ShelemScoreUILogic shelemScoreLogic;
 
     [Header("Friend Request Confirm Panel")]
     public GameObject friendRequestConfirmPanel;
@@ -191,9 +209,17 @@ public class HokmUIManager : MonoBehaviour
         profileLogic = new PlayerProfileUILogic(this, session);
         dealTurnLogic = new DealAndTurnUILogic(this, session);
         systemChatLogic = new SystemAndChatUILogic(this, session);
-        biddingLogic = new BiddingUILogic(this, session);
+        biddingLogic = new BiddingUILogic(
+            this, session, bidPanel, bidButtons, btnBidPass, auction => !(auction is Hokm.ShelemAuction));
+        shelemBiddingLogic = new BiddingUILogic(
+            this, session, shelemBidPanel, shelemBidButtons, btnShelemBidPass, auction => auction is Hokm.ShelemAuction);
+        shelemKittyLogic = new ShelemKittyUILogic(this, session);
+        shelemScoreLogic = new ShelemScoreUILogic(this, session);
 
         biddingLogic.Initialize();
+        shelemBiddingLogic.Initialize();
+        shelemKittyLogic.Initialize();
+        shelemScoreLogic.Initialize();
         trumpLogic.Initialize();
         matchResultLogic.Initialize();
         profileLogic.Initialize();
@@ -291,6 +317,9 @@ public class HokmUIManager : MonoBehaviour
         dealTurnLogic?.Dispose();
         systemChatLogic?.Dispose();
         biddingLogic?.Dispose();
+        shelemBiddingLogic?.Dispose();
+        shelemKittyLogic?.Dispose();
+        shelemScoreLogic?.Dispose();
     }
 
     public int ToSeatIndex(int playerIndex) => (playerIndex - session.MyPlayerIndex + 4) % 4;

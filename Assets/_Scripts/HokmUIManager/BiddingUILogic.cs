@@ -4,38 +4,52 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Bidding panel of modes with an auction. The panel lives in the game scene
-/// and is wired through HokmUIManager; this class only drives its behaviour.
+/// One bidding panel of a mode with an auction. Each panel lives in the game scene and
+/// has its own instance of this class, which only acts on the auctions of that panel.
 /// </summary>
 public class BiddingUILogic
 {
     private readonly HokmUIManager ui;
     private readonly HokmGameSession session;
+    private readonly GameObject panel;
+    private readonly Button[] bidButtons;
+    private readonly Button passButton;
+    private readonly System.Func<IAuction, bool> isPanelAuction;
 
-    public BiddingUILogic(HokmUIManager ui, HokmGameSession session)
+    public BiddingUILogic(
+        HokmUIManager ui,
+        HokmGameSession session,
+        GameObject panel,
+        Button[] bidButtons,
+        Button passButton,
+        System.Func<IAuction, bool> isPanelAuction)
     {
         this.ui = ui;
         this.session = session;
+        this.panel = panel;
+        this.bidButtons = bidButtons;
+        this.passButton = passButton;
+        this.isPanelAuction = isPanelAuction;
     }
 
     public void Initialize()
     {
-        if (ui.bidPanel != null) ui.bidPanel.SetActive(false);
+        if (panel != null) panel.SetActive(false);
 
-        if (ui.bidButtons != null)
+        if (bidButtons != null)
         {
-            for (int i = 0; i < ui.bidButtons.Length; i++)
+            for (int i = 0; i < bidButtons.Length; i++)
             {
-                if (ui.bidButtons[i] == null) continue;
+                if (bidButtons[i] == null) continue;
 
                 int buttonIndex = i;
-                ui.bidButtons[i].onClick.AddListener(() => HandleBidButtonClicked(buttonIndex));
+                bidButtons[i].onClick.AddListener(() => HandleBidButtonClicked(buttonIndex));
             }
         }
 
-        if (ui.btnBidPass != null)
+        if (passButton != null)
         {
-            ui.btnBidPass.onClick.AddListener(() => session.RequestPlaceBid(Auction.PassBid));
+            passButton.onClick.AddListener(() => session.RequestPlaceBid(Auction.PassBid));
         }
 
         session.OnPhaseChanged += HandlePhaseChanged;
@@ -70,32 +84,35 @@ public class BiddingUILogic
         return auction.FirstBid + buttonIndex * auction.BidStep;
     }
 
+    private bool IsPanelAuction(IAuction auction) => auction != null && isPanelAuction(auction);
+
     private void Refresh()
     {
-        if (ui.bidPanel == null)
-        {
-            if (session.IsLocalBidTurn) Debug.LogError("[BiddingUILogic] bidPanel is not assigned on HokmUIManager.");
-            return;
-        }
-
-        if (!session.IsLocalBidTurn)
-        {
-            ui.bidPanel.SetActive(false);
-            return;
-        }
-
         IAuction auction = session.CurrentAuction;
+        bool showPanel = session.IsLocalBidTurn && IsPanelAuction(auction);
 
-        if (ui.bidButtons != null)
+        if (panel == null)
         {
-            if (GetButtonBid(auction, ui.bidButtons.Length - 1) < auction.MaximumBid)
+            if (showPanel) Debug.LogError("[BiddingUILogic] The bidding panel of this mode is not assigned on HokmUIManager.");
+            return;
+        }
+
+        if (!showPanel)
+        {
+            panel.SetActive(false);
+            return;
+        }
+
+        if (bidButtons != null)
+        {
+            if (GetButtonBid(auction, bidButtons.Length - 1) < auction.MaximumBid)
             {
-                Debug.LogError($"[BiddingUILogic] {ui.bidButtons.Length} bid buttons cannot reach bid {auction.MaximumBid}.");
+                Debug.LogError($"[BiddingUILogic] {bidButtons.Length} bid buttons cannot reach bid {auction.MaximumBid}.");
             }
 
-            for (int i = 0; i < ui.bidButtons.Length; i++)
+            for (int i = 0; i < bidButtons.Length; i++)
             {
-                Button button = ui.bidButtons[i];
+                Button button = bidButtons[i];
                 if (button == null) continue;
 
                 int bid = GetButtonBid(auction, i);
@@ -111,10 +128,10 @@ public class BiddingUILogic
             }
         }
 
-        if (ui.btnBidPass != null) ui.btnBidPass.interactable = auction.CanPass;
+        if (passButton != null) passButton.interactable = auction.CanPass;
 
-        ui.bidPanel.transform.SetAsLastSibling();
-        ui.bidPanel.SetActive(true);
+        panel.transform.SetAsLastSibling();
+        panel.SetActive(true);
     }
 
     private void HandleBidPlaced(int playerIndex, int bid)
@@ -122,8 +139,9 @@ public class BiddingUILogic
         if (session.IsCatchingUp) return;
 
         IAuction auction = session.CurrentAuction;
+        if (!IsPanelAuction(auction)) return;
 
-        if (auction != null && auction.IsComplete)
+        if (auction.IsComplete)
         {
             // The last bidder is often not the winner: everyone else may have just passed.
             ui.ShowBidToast(ui.GetPlayerNickname(auction.WinnerIndex), $"با خواندن {auction.WinningBid} حاکم شد");
