@@ -78,6 +78,9 @@ public class HokmUIManager : MonoBehaviour
     [Tooltip("In bid order: element 0 is the lowest bid (7), the last element is the highest (13).")]
     public Button[] bidButtons;
     public Button btnBidPass;
+    public GameObject bidToastPanel;
+    public TextMeshProUGUI bidToastNameText;
+    public TextMeshProUGUI bidToastMessageText;
 
     [Header("Crown Animation Center")]
     public Animator crownAnimator;
@@ -657,6 +660,21 @@ public class HokmUIManager : MonoBehaviour
                 }
             });
         }
+    }
+
+    public void ShowBidToast(string playerName, string message)
+    {
+        if (bidToastPanel == null || bidToastNameText == null || bidToastMessageText == null) return;
+
+        bidToastNameText.text = playerName;
+        bidToastMessageText.text = message;
+        bidToastPanel.SetActive(true);
+
+        LeanTween.cancel(bidToastPanel);
+        LeanTween.delayedCall(bidToastPanel, 3f, () =>
+        {
+            if (bidToastPanel != null) bidToastPanel.SetActive(false);
+        });
     }
 
     public void ShowWarningToast(string message)

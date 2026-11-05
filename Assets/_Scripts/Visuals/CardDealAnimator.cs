@@ -579,6 +579,9 @@ public class CardDealAnimator : MonoBehaviour
 
     #region Playing Cards (Core Consolidation)
 
+    /// <summary>Raised when a cutting card hits the table, with the player who played it.</summary>
+    public event Action<int> OnCutImpact;
+
     public void PlayRemoteCard(int playerIndex, Card card, bool flipToFaceUp = true, int cutLevel = 0, bool isCatchingUp = false)
         => PlayCardVisualCore(playerIndex, card, flipToFaceUp, cutLevel, isCatchingUp);
 
@@ -705,6 +708,7 @@ public class CardDealAnimator : MonoBehaviour
 
                     // لرزش دوربین دقیقا در لحظه اصابت فیزیکی
                     UIShakeTest.Instance?.PlayShake(cutLevel == 1 ? 0.8f : 1.2f);
+                    OnCutImpact?.Invoke(playerIndex);
 
                     // پرش ریز خود کارت بعد از ضربه
                     LeanTween.scale(cardObj, Vector3.one * 1.05f, 0.05f).setLoopPingPong(1);
