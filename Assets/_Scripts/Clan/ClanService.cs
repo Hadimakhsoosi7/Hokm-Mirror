@@ -89,7 +89,10 @@ namespace Hokm.Clans
             // Preserve deletions even when reconnect replaces all SDK instances.
             var ids = new HashSet<string>(current.Messages.Select(x => x.Id));
             foreach (var message in messages.Items.ToArray())
-                if (!ids.Contains(message.Id)) messages.Remove(message.Id);
+                if (!ids.Contains(message.Id) && !IsShadow(message)) messages.Remove(message.Id);
+            if (!string.IsNullOrEmpty(clanId))
+                foreach (var entry in ChatShadowBan.Get(ShadowRoom(clanId)))
+                    messages.Upsert(ShadowMessage(entry));
             if (visible) MarkRead(false);
             Emit();
         }
@@ -135,6 +138,16 @@ namespace Hokm.Clans
             bool changed = false;
             foreach (var name in typing.Where(x => x.Value <= now).Select(x => x.Key).ToArray())
             { typing.Remove(name); changed = true; }
+            // The server silently drops a swear message and then starts the shadow ban:
+            // show the pending draft as sent instead of "delivery unknown".
+            if (outgoing.Count > 0 && ChatShadowBan.IsActive)
+                foreach (var draft in outgoing.Where(x => x.Delivery == ClanDelivery.Pending).ToArray())
+                {
+                    outgoing.Remove(draft);
+                    DraftAccepted?.Invoke(draft.ClientId);
+                    if (!string.IsNullOrEmpty(clanId)) AddShadow(draft.Body, draft.Type);
+                    changed = true;
+                }
             foreach (var draft in outgoing)
                 if (draft.Delivery == ClanDelivery.Pending && now - draft.SentAt >= TimeSpan.FromSeconds(12))
                 { draft.Delivery = ClanDelivery.Unknown; Notice = "وضعیت ارسال نامشخص است؛ پیش از ارسال دوباره چت را بررسی کنید."; changed = true; }
@@ -147,6 +160,15 @@ namespace Hokm.Clans
             if (text.Length == 0 || text.Length > 200) return Fail("پیام باید بین ۱ تا ۲۰۰ کاراکتر باشد.");
             if (DateTime.UtcNow < nextSend || outgoing.Any(x => x.Delivery == ClanDelivery.Pending))
                 return Fail("لطفاً کمی برای ارسال پیام قبلی صبر کنید.");
+            if (ChatShadowBan.IsActive)
+            {
+                // Shadow ban: only the sender sees the message; nothing goes to the server.
+                var style = new ClanMessage();
+                if (gateway is IClanLocalMessageAppearance look) look.ApplyLocalAppearance(style);
+                AddShadow(text, style.Type);
+                nextSend = DateTime.UtcNow.AddSeconds(1);
+                Notice = ""; Emit(); return true;
+            }
             string id = Guid.NewGuid().ToString("N");
             var draft = new ClanMessage { Id = "local:" + id, ClientId = id, Body = text,
                 SenderId = accountId, SentAt = DateTime.UtcNow, Delivery = ClanDelivery.Pending };
@@ -159,6 +181,21 @@ namespace Hokm.Clans
             nextSend = DateTime.UtcNow.AddSeconds(1);
             try { gateway.Send(text, id); Notice = ""; Emit(); return true; }
             catch (Exception) { outgoing.Remove(draft); return Fail("ارسال پیام ممکن نشد؛ متن حفظ شده است."); }
+        }
+        private static string ShadowRoom(string clan) => "clan:" + clan;
+        private static bool IsShadow(ClanMessage message) => message.Id != null && message.Id.StartsWith("shadow_", StringComparison.Ordinal);
+        private void AddShadow(string body, string type)
+        {
+            var entry = ChatShadowBan.Remember(ShadowRoom(clanId), type, body);
+            messages.Upsert(ShadowMessage(entry));
+            if (visible) MarkRead(false);
+        }
+        private ClanMessage ShadowMessage(ChatShadowBan.Entry entry)
+        {
+            var sender = Snapshot.Members.FirstOrDefault(member => member.Id == accountId);
+            return new ClanMessage { Id = entry.Id, ClientId = "", Body = entry.Body, Type = entry.Type,
+                SenderId = accountId, SenderName = sender?.Name, Avatar = sender?.Avatar,
+                SentAt = entry.SentUtc, Delivery = ClanDelivery.Confirmed };
         }
         public void DismissDraft(string id) { outgoing.RemoveAll(x => x.Id == id && x.Delivery == ClanDelivery.Unknown); Emit(); }
         public void SendTyping()

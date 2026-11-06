@@ -173,6 +173,7 @@ public class ChatRoomManager : MonoBehaviour
                 CurrentRoom = result.Item;
                 Messages.Clear();
                 Messages.AddRange(CurrentRoom.messages);
+                MergeShadowMessages(CurrentRoom.Id);
                 OnlineCount = CurrentRoom.Onlines;
 
                 CurrentRoom.OnNewMessage += HandleNewMessage;
@@ -259,8 +260,27 @@ public class ChatRoomManager : MonoBehaviour
 
         string messageType = isPremium ? "golden" : "normal";
 
-        CurrentRoom.SendMessage(messageType, message, (result) =>
+        // Shadow ban: only the sender sees the message; nothing goes to the server.
+        if (ChatShadowBan.IsActive)
         {
+            AddShadowMessage(CurrentRoom.Id, messageType, message);
+            onComplete?.Invoke(true);
+            return;
+        }
+
+        var room = CurrentRoom;
+        room.SendMessage(messageType, message, (result) =>
+        {
+            if (!result.Success)
+            {
+                // A swear word is rejected by the server, which then starts the shadow ban.
+                StartCoroutine(ChatShadowBan.WaitForActivation(2.5f, active =>
+                {
+                    if (active) AddShadowMessage(room.Id, messageType, message);
+                    onComplete?.Invoke(active);
+                }));
+                return;
+            }
             if (result.Success && IsPrivateChat)
             {
                 string[] parts = CurrentRoom.Id.Split('_');
@@ -336,6 +356,62 @@ public class ChatRoomManager : MonoBehaviour
                     UnreadSenders.Add(acc);
             }
         }
+    }
+
+    private void AddShadowMessage(string roomId, string type, string body)
+    {
+        var entry = ChatShadowBan.Remember(roomId, type, body);
+        if (CurrentRoom == null || CurrentRoom.Id != roomId) return;
+
+        var message = BuildOwnMessage(entry, TimeSpan.Zero);
+        Messages.Add(message);
+        if (Messages.Count > maxMessages) Messages.RemoveAt(0);
+        OnMessageReceived?.Invoke(message);
+    }
+
+    private void MergeShadowMessages(string roomId)
+    {
+        var entries = ChatShadowBan.Get(roomId);
+        if (entries.Count == 0) return;
+        DateTime now = DateTime.UtcNow;
+        foreach (var entry in entries)
+        {
+            TimeSpan age = now - entry.SentUtc;
+            if (age < TimeSpan.Zero) age = TimeSpan.Zero;
+            var message = BuildOwnMessage(entry, age);
+            // Server messages carry their age; keep the list oldest-first.
+            int index = Messages.FindIndex(x => x.TimeSpan < age);
+            if (index < 0) Messages.Add(message); else Messages.Insert(index, message);
+        }
+        while (Messages.Count > maxMessages) Messages.RemoveAt(0);
+    }
+
+    private TetraServer.ChatRoom.Message BuildOwnMessage(ChatShadowBan.Entry entry, TimeSpan age)
+    {
+        // Reuse how the server describes us (avatar/resources) from one of our real messages.
+        var own = Messages.FindLast(x => x.User != null && x.User.AccountId == TetraServer.AccountId && x.Id != null && !x.Id.StartsWith("shadow_"));
+        string nickname = own?.User.Nickname;
+        if (string.IsNullOrEmpty(nickname)) nickname = !string.IsNullOrEmpty(LocalNickname) ? LocalNickname : TetraServer.Nickname;
+        string avatar = own?.User.Avatar;
+        if (string.IsNullOrEmpty(avatar)) avatar = !string.IsNullOrEmpty(LocalAvatarData) ? LocalAvatarData : TetraServer.Avatar?.ToJObject().ToString(Newtonsoft.Json.Formatting.None);
+
+        var json = new Newtonsoft.Json.Linq.JObject
+        {
+            ["id"] = entry.Id,
+            ["type"] = entry.Type,
+            ["body"] = entry.Body,
+            ["timeSpan"] = age,
+            ["user"] = new Newtonsoft.Json.Linq.JObject
+            {
+                ["id"] = TetraServer.AccountId,
+                ["nickname"] = nickname ?? "",
+                ["avatar"] = avatar ?? "",
+                ["resources"] = own?.User.Resource != null ? (Newtonsoft.Json.Linq.JObject)own.User.Resource.DeepClone() : new Newtonsoft.Json.Linq.JObject()
+            }
+        };
+        var message = TetraServer.ChatRoom.Message.Parse(json);
+        message.Room = CurrentRoom;
+        return message;
     }
 
     public void InjectBotFakeMessage(string botAccountId, string botNickname, string messageBody, string botAvatar = "")
