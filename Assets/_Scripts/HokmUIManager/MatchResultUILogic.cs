@@ -85,6 +85,18 @@ public class MatchResultUILogic
         int winner1 = winningTeam, winner2 = winningTeam + 2;
         int loser1 = 1 - winningTeam, loser2 = (1 - winningTeam) + 2;
 
+        if (session.IsLiarsMode)
+        {
+            // One winner; the loser slots show the next two players after them.
+            int winner = session.LiarsWinnerIndex;
+            didIWin = session.MyPlayerIndex == winner;
+            winner1 = winner2 = winner;
+            loser1 = (winner + 1) % 4;
+            loser2 = (winner + 2) % 4;
+            if (ui.winPanel != null) ui.winPanel.SetActive(didIWin);
+            if (ui.losePanel != null) ui.losePanel.SetActive(!didIWin);
+        }
+
         int winningScore = (winningTeam == 0) ? session.Team0MatchScore : session.Team1MatchScore;
         int losingScore = (winningTeam == 0) ? session.Team1MatchScore : session.Team0MatchScore;
 
@@ -226,6 +238,13 @@ public class MatchResultUILogic
         if (loseAvs != null && loseAvs.Length >= 2) { loseAvs[0].sprite = ui.GetPlayerAvatarSprite(l1); loseAvs[1].sprite = ui.GetPlayerAvatarSprite(l2); }
         if (winNames != null && winNames.Length >= 2) { winNames[0].text = ui.GetPlayerNickname(w1); winNames[1].text = ui.GetPlayerNickname(w2); }
         if (loseNames != null && loseNames.Length >= 2) { loseNames[0].text = ui.GetPlayerNickname(l1); loseNames[1].text = ui.GetPlayerNickname(l2); }
+
+        // Liars has a single winner, so its second winner slot is hidden.
+        if (w1 == w2)
+        {
+            if (winAvs != null && winAvs.Length >= 2 && winAvs[1] != null) winAvs[1].gameObject.SetActive(false);
+            if (winNames != null && winNames.Length >= 2 && winNames[1] != null) winNames[1].gameObject.SetActive(false);
+        }
     }
 
     private void OnBackToMenu()

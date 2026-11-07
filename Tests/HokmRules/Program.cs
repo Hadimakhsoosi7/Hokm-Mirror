@@ -32,6 +32,8 @@ internal static class Program
         Console.WriteLine("Treasure tests passed.");
         ThunderTests.Run();
         Console.WriteLine("Thunder tests passed.");
+        LiarsTests.Run();
+        Console.WriteLine("Liars tests passed.");
 
         if (args.Contains("--update"))
         {

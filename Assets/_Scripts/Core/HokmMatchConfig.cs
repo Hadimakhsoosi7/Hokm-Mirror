@@ -17,6 +17,11 @@ namespace Hokm
         public const string TreasureGoldenInputKey = "TreasureGolden";
         public const string ThunderTenCardInputKey = "ThunderTenCard";
         public const string ThunderSpeedRumbleInputKey = "ThunderSpeedRumble";
+        public const string LiarsDevilCardInputKey = "LiarsDevilCard";
+        public const string LiarsJokerCountInputKey = "LiarsJokerCount";
+        public const string LiarsHandSizeInputKey = "LiarsHandSize";
+        public const string LiarsChamberCountInputKey = "LiarsChamberCount";
+        public const string LiarsTurnSecondsInputKey = "LiarsTurnSeconds";
 
         private static HokmMatchConfig _instance;
         public static HokmMatchConfig I => _instance ??= new HokmMatchConfig();
@@ -88,6 +93,11 @@ namespace Hokm
 
                 case ThunderRules.ModeName:
                     winsNeeded = ThunderRules.DefaultMatchWinsNeeded;
+                    return true;
+
+                case LiarsGame.ModeName:
+                    // Last player standing; the match has no score target.
+                    winsNeeded = 1;
                     return true;
 
                 default:

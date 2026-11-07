@@ -239,12 +239,14 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     // ══ Player Requests ══
     public void RequestSendQuickChat(int messageId)
     {
+        if (IsLiarsGhost(MyPlayerIndex)) return;
         NetCall("Net_SendQuickChat", MyPlayerIndex, messageId);
     }
 
     // ══ Net Receivers ══
     public void Net_SendQuickChat(int senderIndex, int messageId)
     {
+        if (IsLiarsGhost(senderIndex)) return;
         InvokeGameEventSafely(OnQuickChatReceived, nameof(OnQuickChatReceived), senderIndex, messageId);
     }
 
@@ -392,12 +394,14 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
     public void RequestThrowItem(int targetPlayerIndex, string itemId)
     {
         if (!hasSessionStarted || MyPlayerIndex == -1) return;
+        if (IsLiarsGhost(MyPlayerIndex)) return;
 
         NetCall("Net_ThrowItem", MyPlayerIndex, targetPlayerIndex, itemId);
     }
 
     public void Net_ThrowItem(int senderIndex, int targetIndex, string itemId)
     {
+        if (IsLiarsGhost(senderIndex)) return;
         InvokeGameEventSafely(
             OnThrowableReceived,
             nameof(OnThrowableReceived),
