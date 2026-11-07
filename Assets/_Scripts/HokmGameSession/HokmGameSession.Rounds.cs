@@ -155,7 +155,7 @@ public partial class HokmGameSession
         TutorialOnSessionStart();
         currentHandInRound = 1;
 
-        IECall(IE_StartRound());
+        IECall(IsLiarsMode ? IE_LiarsStartMatch() : IE_StartRound());
     }
 
     private static IGameRules CreateSessionRules(string modeName, SessionMember authority)
@@ -330,6 +330,7 @@ public partial class HokmGameSession
             gameRules = CreateSessionRules(modeName, authority);
             botPolicy = GameModes.CreateBotPolicy(modeName, gameRules);
             activeModeName = modeName;
+            liarsGame = modeName == LiarsGame.ModeName ? new LiarsGame(ReadLiarsSettings(authority)) : null;
 
             if (rulesMismatch)
             {
@@ -605,6 +606,13 @@ public partial class HokmGameSession
 
         int myPoints = gameRules.GetRewardPoints((myTeam == 0) ? team0MatchScore : team1MatchScore);
 
+        if (IsLiarsMode)
+        {
+            // Last player standing: one winner, three losers.
+            isWinner = MyPlayerIndex == liarsGame.Winner;
+            myPoints = isWinner ? 1 : 0;
+        }
+
         RunPresentationSafely(() =>
         {
             if (!IsCatchingUp)
@@ -671,7 +679,10 @@ public partial class HokmGameSession
             if (seat < 0)
                 throw new System.InvalidOperationException("Missing member for finished team " + team.TeamId);
             // Tarneeb scores can be negative; finish scores stay non-negative.
-            finishInfo.SetTeamScore(team.TeamId, Mathf.Max(0, seat % 2 == 0 ? team0MatchScore : team1MatchScore));
+            int finishScore = IsLiarsMode
+                ? (seat == liarsGame.Winner ? 1 : 0)
+                : (seat % 2 == 0 ? team0MatchScore : team1MatchScore);
+            finishInfo.SetTeamScore(team.TeamId, Mathf.Max(0, finishScore));
         }
 
         if (PlayerPrefs.GetInt("IsFirstMatchEverPlayed", 0) == 0)

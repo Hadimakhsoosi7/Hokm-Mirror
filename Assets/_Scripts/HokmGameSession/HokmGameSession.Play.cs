@@ -22,7 +22,8 @@ public partial class HokmGameSession
 
     private bool CanUseLocalCardInteractions()
     {
-        return currentPhase == GamePhase.Playing &&
+        return (currentPhase == GamePhase.Playing ||
+                (IsLiarsMode && currentPhase == GamePhase.LiarsPlaying)) &&
                !IsCatchingUp &&
                !isActionPending &&
                MyPlayerIndex >= 0 &&
