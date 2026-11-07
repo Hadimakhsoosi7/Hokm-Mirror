@@ -149,6 +149,8 @@ public class CardDealAnimator : MonoBehaviour
     private void HandleCatchUpCompleted()
     {
         _catchUpVisualMode = false;
+        // Liars hands are not in session.Players; LiarsTableUI rebuilds them.
+        if (_session != null && _session.IsLiarsMode) return;
         RebuildFromAuthoritativeState();
     }
 
@@ -167,7 +169,8 @@ public class CardDealAnimator : MonoBehaviour
 
     private int GetActiveTurnPlayerIndex()
     {
-        if (_session == null || _session.CurrentPhase != GamePhase.Playing)
+        if (_session == null ||
+            (_session.CurrentPhase != GamePhase.Playing && _session.CurrentPhase != GamePhase.LiarsPlaying))
             return -1;
 
         int activePlayerIndex = _session.CurrentTurnIndex;
@@ -588,13 +591,29 @@ public class CardDealAnimator : MonoBehaviour
     public void ForcePlayLocalCardVisual(Card card, bool isCatchingUp = false)
         => PlayCardVisualCore(_localPlayerIndex, card, false, 0, isCatchingUp);
 
-    private void PlayCardVisualCore(int playerIndex, Card card, bool flipToFaceUp, int cutLevel, bool isCatchingUp)
+    /// <summary>Liars: throws a card face down to the player's table slot, shifted by slotOffset.</summary>
+    public void PlayCardFaceDown(int playerIndex, Card card, Vector3 slotOffset, bool isCatchingUp = false)
+    {
+        CardView view = GetCardView(playerIndex, card);
+        if (view != null) view.SetFaceUp(false);
+        PlayCardVisualCore(playerIndex, card, false, 0, isCatchingUp, slotOffset);
+    }
+
+    /// <summary>Raised instead of RequestPlayCard when a local card is dropped in Liars mode.</summary>
+    public event Action<Card> OnLiarsCardDropped;
+
+    /// <summary>Removes the deck pile left after a deal that is not 52 cards.</summary>
+    public void FinishDeal() => RemoveDynamicDeckVisual();
+
+    private void PlayCardVisualCore(int playerIndex, Card card, bool flipToFaceUp, int cutLevel, bool isCatchingUp,
+        Vector3 slotOffset = default)
     {
         if (isCatchingUp) BeginCatchUpVisualMode();
 
         int presentationGeneration = _presentationGeneration;
         Transform slot = GetTableSlot(playerIndex);
         if (slot == null) return;
+        Vector3 slotPosition = slot.position + slotOffset;
 
         var hand = _handCards[playerIndex];
         int targetIdx = hand.FindLastIndex(cv => cv.Card.Id == card.Id);
@@ -640,7 +659,7 @@ public class CardDealAnimator : MonoBehaviour
 
         if (isCatchingUp)
         {
-            cardObj.transform.SetPositionAndRotation(slot.position, Quaternion.Euler(0, 0, slot.eulerAngles.z));
+            cardObj.transform.SetPositionAndRotation(slotPosition, Quaternion.Euler(0, 0, slot.eulerAngles.z));
             cardObj.transform.localScale = Vector3.one;
             cardObj.transform.localRotation = Quaternion.Euler(0, 0, slot.eulerAngles.z);
         }
@@ -655,13 +674,13 @@ public class CardDealAnimator : MonoBehaviour
 
                 if (isLocal)
                 {
-                    LeanTween.move(cardObj, slot.position, moveDur).setEaseOutQuart();
+                    LeanTween.move(cardObj, slotPosition, moveDur).setEaseOutQuart();
                     LeanTween.rotateZ(cardObj, slot.eulerAngles.z, moveDur).setEaseOutQuart();
                     LeanTween.scale(cardObj, Vector3.one, moveDur).setEaseOutQuart();
                 }
                 else
                 {
-                    LeanTween.move(cardObj, slot.position, moveDur).setEaseOutQuad();
+                    LeanTween.move(cardObj, slotPosition, moveDur).setEaseOutQuad();
                     LeanTween.rotateZ(cardObj, slot.eulerAngles.z, moveDur).setEaseOutQuad();
                     LeanTween.scale(cardObj, Vector3.one, moveDur).setEaseOutQuad();
 
@@ -702,7 +721,7 @@ public class CardDealAnimator : MonoBehaviour
                 LeanTween.rotateZ(cardObj, slot.eulerAngles.z, cutMoveDur).setEase(LeanTweenType.easeInCubic);
 
                 // ۲. حرکت اصلی: شتاب گرفتن در انتهای مسیر (کوبیده شدن)
-                LeanTween.move(cardObj, slot.position, cutMoveDur).setEase(LeanTweenType.easeInCubic).setOnComplete(() =>
+                LeanTween.move(cardObj, slotPosition, cutMoveDur).setEase(LeanTweenType.easeInCubic).setOnComplete(() =>
                 {
                     if (!IsPresentationCurrent(presentationGeneration) || cardObj == null) return;
 
@@ -757,6 +776,12 @@ public class CardDealAnimator : MonoBehaviour
     {
         if (interaction?.CardView?.Card == null) return;
         Card card = interaction.CardView.Card;
+
+        if (_session != null && _session.IsLiarsMode)
+        {
+            OnLiarsCardDropped?.Invoke(card);
+            return;
+        }
 
         FindObjectOfType<HokmGameSession>()?.RequestPlayCard(card.Id);
 

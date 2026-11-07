@@ -46,6 +46,13 @@ public class GameModeConfig
     [Header("Thunder Rules (read from TablesData)")]
     public bool thunderTenCard = true;
     public bool thunderSpeedRumble = true;
+
+    [Header("Liars Rules (read from TablesData)")]
+    public bool liarsDevilCard = false;
+    public int liarsJokerCount = 2;
+    public int liarsHandSize = 5;
+    public int liarsChamberCount = 6;
+    public int liarsTurnSeconds = 20;
 }
 
 public enum CurrencyType

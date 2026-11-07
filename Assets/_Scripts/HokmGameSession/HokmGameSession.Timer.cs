@@ -170,6 +170,9 @@ public partial class HokmGameSession
             case TimerType.ExchangingKitty:
                 HandleKittyTimeout(expectedPlayerIndex, contextId);
                 break;
+            case TimerType.LiarsTurn:
+                HandleLiarsTurnTimeout(expectedPlayerIndex, contextId, expectedTurnToken);
+                break;
         }
     }
 
@@ -191,6 +194,10 @@ public partial class HokmGameSession
             case TimerType.ExchangingKitty:
                 return IsKittyExchangeOpen &&
                        hakemIndex == playerIndex;
+            case TimerType.LiarsTurn:
+                return currentPhase == GamePhase.LiarsPlaying &&
+                       currentTurnIndex == playerIndex &&
+                       currentTurnToken == turnToken;
             default:
                 return false;
         }
@@ -494,6 +501,15 @@ public partial class HokmGameSession
                     $"[Bidding] Proxy bidding for P{playerIndex} without suspend. " +
                     $"Missed={missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}, Bid={fallbackBid}.");
                 NetCall("Net_PlaceBid", playerIndex, fallbackBid);
+                return;
+            }
+
+            if (timerType == TimerType.LiarsTurn)
+            {
+                Debug.LogWarning(
+                    $"[Liars] Proxy playing for P{playerIndex} without suspend. " +
+                    $"Missed={missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}.");
+                SendLiarsFallback(playerIndex);
                 return;
             }
 

@@ -19,6 +19,15 @@ public class CardView : MonoBehaviour
 
     public Card Card => _card;
 
+    /// <summary>Optional face resolver for modes whose cards are not a plain 52-card deck (Liars).</summary>
+    public static System.Func<Card, Sprite> FaceSpriteOverride;
+
+    private Sprite GetFaceSprite(Card card)
+    {
+        Sprite sprite = FaceSpriteOverride != null ? FaceSpriteOverride(card) : null;
+        return sprite != null ? sprite : _spriteData.Get(card);
+    }
+
     public void Init(Card card, CardSpriteData spriteData, bool faceUp = true)
     {
         _card = card;
@@ -27,7 +36,7 @@ public class CardView : MonoBehaviour
 
         ResolveTurnIndicatorIfNeeded();
 
-        cardImage.sprite = _faceUp ? _spriteData.Get(card) : _spriteData.Back;
+        cardImage.sprite = _faceUp ? GetFaceSprite(card) : _spriteData.Back;
         if (disabledOverlay != null) disabledOverlay.sprite = cardImage.sprite;
         if (AOImage != null) AOImage.sprite = cardImage.sprite;
 
@@ -44,7 +53,7 @@ public class CardView : MonoBehaviour
     public void SetFaceUp(bool faceUp)
     {
         _faceUp = faceUp;
-        cardImage.sprite = _faceUp ? _spriteData.Get(_card) : _spriteData.Back;
+        cardImage.sprite = _faceUp ? GetFaceSprite(_card) : _spriteData.Back;
         if (disabledOverlay != null) disabledOverlay.sprite = cardImage.sprite;
         if (AOImage != null) AOImage.sprite = cardImage.sprite;
     }
