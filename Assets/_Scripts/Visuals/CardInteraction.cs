@@ -45,6 +45,8 @@ public class CardInteraction : MonoBehaviour,
 
     private int? _trackedPointerId = null;
     public static bool CanAllCardsInteract = true;
+    /// <summary>Several cards can be lifted at once; a tap toggles and only a drag plays (Liars).</summary>
+    public static bool MultiSelect;
 
     public CardView CardView => _cardView;
     public bool IsSelected => _isSelected;
@@ -146,7 +148,12 @@ public class CardInteraction : MonoBehaviour,
             float dist = Vector2.Distance(_dragStartScreenPos, eventData.position);
             if (dist <= dragThreshold)
             {
-                if (_isSelected) PlayCard();
+                if (MultiSelect)
+                {
+                    if (_isSelected) Deselect();
+                    else Select();
+                }
+                else if (_isSelected) PlayCard();
                 else Select();
             }
         }
@@ -154,7 +161,7 @@ public class CardInteraction : MonoBehaviour,
 
     private void Select()
     {
-        if (_currentSelected != null && _currentSelected != this)
+        if (!MultiSelect && _currentSelected != null && _currentSelected != this)
             _currentSelected.Deselect();
 
         _isSelected = true;

@@ -183,6 +183,14 @@ public class MatchmakingManager : MonoBehaviour
             inputFlexData[HokmMatchConfig.ThunderTenCardInputKey].asBool = selectedMode.thunderTenCard;
             inputFlexData[HokmMatchConfig.ThunderSpeedRumbleInputKey].asBool = selectedMode.thunderSpeedRumble;
         }
+        else if (selectedMode.modeName == LiarsGame.ModeName)
+        {
+            inputFlexData[HokmMatchConfig.LiarsDevilCardInputKey].asBool = selectedMode.liarsDevilCard;
+            inputFlexData[HokmMatchConfig.LiarsJokerCountInputKey].asInt = selectedMode.liarsJokerCount;
+            inputFlexData[HokmMatchConfig.LiarsHandSizeInputKey].asInt = selectedMode.liarsHandSize;
+            inputFlexData[HokmMatchConfig.LiarsChamberCountInputKey].asInt = selectedMode.liarsChamberCount;
+            inputFlexData[HokmMatchConfig.LiarsTurnSecondsInputKey].asInt = selectedMode.liarsTurnSeconds;
+        }
 
         string matchKey = "main";
         if (selectedMode.modeName == "Table_3") matchKey = "match_table_3";
@@ -195,6 +203,7 @@ public class MatchmakingManager : MonoBehaviour
         else if (selectedMode.modeName == UpsideRules.ModeName) matchKey = "match_upside";
         else if (selectedMode.modeName == TreasureRules.ModeName) matchKey = "match_treasure";
         else if (selectedMode.modeName == ThunderRules.ModeName) matchKey = "match_thunder";
+        else if (selectedMode.modeName == LiarsGame.ModeName) matchKey = "match_liars";
 
         TetraServer.Match.Make(matchKey, inputFlexData,
             (matchResult) =>

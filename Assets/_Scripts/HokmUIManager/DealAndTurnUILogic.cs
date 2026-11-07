@@ -136,6 +136,9 @@ public class DealAndTurnUILogic
 
     private void ReorderInstantly()
     {
+        // Liars hands are not in session.Players; LiarsTableUI owns them.
+        if (session.IsLiarsMode) return;
+
         if (ui.dealAnimator != null && session.Players != null)
         {
             for (int i = 0; i < 4; i++)
