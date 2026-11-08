@@ -49,11 +49,11 @@ namespace Hokm.Clans
                 Avatar.sprite = AvatarDatabase.GetSprite("Avatar01");
             if (Background != null) Background.raycastTarget = true;
             HeadingText = heading ?? "";
-            Heading.text = HeadingText; Body.text = body ?? "";
+            Heading.text = HeadingText; if (Body != null) Body.text = body ?? "";
             if (RoleLabel != null) RoleLabel.text = "";
             if (Score != null) Score.text = "";
             if (MemberCount != null) MemberCount.text = "";
-            Body.gameObject.SetActive(!string.IsNullOrEmpty(body));
+            if (Body != null) Body.gameObject.SetActive(!string.IsNullOrEmpty(body));
             if (ChatStyle != null) ChatStyle.SetupClan(HeadingText, body ?? "", mine, golden, () => Clicked?.Invoke(this));
             else if (Background != null) Background.color = mine ? MineColor : NormalColor;
             actionCount = 0;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
@@ -9,8 +10,11 @@ namespace Hokm.Clans
     public static class ClanAccessClient
     {
         private static string account;
+        private static readonly HashSet<string> claimedGifts = new HashSet<string>();
+        private static readonly HashSet<string> claimingGifts = new HashSet<string>();
         public static bool Allowed { get; private set; }
         public static int CreateCostCoin { get; private set; } = 2000;
+        public static int GoldenPassClanGiftCoin { get; private set; } = 500;
         public static string Message { get; private set; } = "در حال دریافت وضعیت اتحاد…";
         public static string LastCreateCode { get; private set; }
         public static int? LastCreateCoinBalance { get; private set; }
@@ -23,6 +27,74 @@ namespace Hokm.Clans
             Message = "در حال دریافت وضعیت اتحاد…";
             LastCreateCode = null;
             LastCreateCoinBalance = LastCreateCashBalance = null;
+            claimedGifts.Clear();
+            claimingGifts.Clear();
+        }
+
+        public static bool IsGiftClaimed(string giftId)
+        {
+            if (string.IsNullOrEmpty(giftId)) return false;
+            if (claimedGifts.Contains(giftId)) return true;
+            try
+            {
+                string list = TetraServer.ClientFlexData["ClanGifts"]["Claimed"].asStringDef(",");
+                int separator = giftId.LastIndexOf('|');
+                string signature = separator >= 0 ? giftId.Substring(separator + 1) : giftId;
+                return !string.IsNullOrEmpty(list) && list.Contains("," + signature + ",");
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static bool IsGiftExpired(string giftId)
+        {
+            if (string.IsNullOrEmpty(giftId)) return false;
+            string[] parts = giftId.Split('|');
+            return parts.Length == 6 &&
+                   long.TryParse(parts[4], System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long expiresTicks) &&
+                   expiresTicks <= DateTime.UtcNow.Ticks;
+        }
+
+        public static bool IsGiftClaiming(string giftId) => !string.IsNullOrEmpty(giftId) && claimingGifts.Contains(giftId);
+
+        public static async Task<ClanResult<int>> ClaimGoldenPassGift(string giftId, CancellationToken cancellation)
+        {
+            if (string.IsNullOrEmpty(giftId))
+                return ClanResult<int>.Fail("شناسهٔ جایزه نامعتبر است.");
+            if (IsGiftClaimed(giftId))
+                return ClanResult<int>.Fail("این جایزه قبلاً دریافت شده است.");
+            if (!claimingGifts.Add(giftId))
+                return ClanResult<int>.Fail("درخواست دریافت جایزه در حال انجام است.");
+
+            try
+            {
+                var input = new JObject { ["GiftId"] = giftId };
+                var result = await Call("ClaimGoldenPassGift", cancellation, Tetra.Data.FlexData.Parse(input.ToString()));
+                if (!result.Success) return ClanResult<int>.Fail(result.Error);
+
+                string status = (string)result.Value["Status"];
+                string code = (string)result.Value["Code"];
+
+                if (status == "Success")
+                {
+                    claimedGifts.Add(giftId);
+                    int rewardCoins = Math.Max(0, (int?)result.Value["RewardCoin"] ?? GoldenPassClanGiftCoin);
+                    return ClanResult<int>.Ok(rewardCoins);
+                }
+
+                if (code == "AlreadyClaimed")
+                {
+                    claimedGifts.Add(giftId);
+                }
+
+                return ClanResult<int>.Fail(ErrorText(code));
+            }
+            finally
+            {
+                claimingGifts.Remove(giftId);
+            }
         }
 
         public static async Task Refresh(CancellationToken cancellation)
@@ -36,6 +108,16 @@ namespace Hokm.Clans
             if ((string)data["Status"] != "Success")
             { Allowed = false; Message = ErrorText((string)data["Code"]); return; }
             CreateCostCoin = Math.Max(0, (int?)data["CreateCostCoin"] ?? 2000);
+            GoldenPassClanGiftCoin = Math.Max(0, (int?)data["GoldenPassClanGiftCoin"] ?? 500);
+            var claimedArray = data["ClaimedGifts"] as JArray;
+            if (claimedArray != null)
+            {
+                foreach (var token in claimedArray)
+                {
+                    string id = (string)token;
+                    if (!string.IsNullOrEmpty(id)) claimedGifts.Add(id);
+                }
+            }
             Allowed = (bool?)data["Allowed"] == true;
             Message = (string)data["Code"] == "LevelRequired"
                 ? "بخش اتحاد از سطح " + ((int?)data["MinLevel"] ?? 2) + " در دسترس قرار می‌گیرد."
@@ -73,6 +155,12 @@ namespace Hokm.Clans
                 case "AlreadyInAlliance": return "ابتدا از اتحاد فعلی خارج شوید.";
                 case "CreatePending": return "نتیجهٔ درخواست ساخت در حال بررسی است؛ درخواست دوباره ارسال نشود.";
                 case "CreateFailed": return "اتحاد ساخته نشد و هزینه بازگردانده شد.";
+                case "AlreadyClaimed": return "این جایزه را قبلاً دریافت کرده‌اید.";
+                case "CannotClaimOwnGift": return "خریدار اشتراک نمی‌تواند هدیهٔ خودش را دریافت کند.";
+                case "GiftNotFound": return "این هدیه دیگر معتبر نیست.";
+                case "GiftExpired": return "مهلت دریافت این هدیه تمام شده است.";
+                case "GiftLimitReached": return "فعلاً نمی‌توانید هدیهٔ بیشتری دریافت کنید؛ بعداً دوباره تلاش کنید.";
+                case "NotInClan": return "برای دریافت این هدیه باید عضو فعال اتحاد باشید.";
                 default: return "درخواست اتحاد انجام نشد. اتصال و تنظیمات سرور بررسی شود.";
             }
         }
