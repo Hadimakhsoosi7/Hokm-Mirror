@@ -219,7 +219,7 @@ public sealed class AccountLoginRecoveryUI : MonoBehaviour
         foreach (var account in found)
         {
             var row = Instantiate(current.AccountRowPrefab, current.AccountsContent, false);
-            row.SetData(account.Name, account.UniqueId, account.Level, account.Trophy, account.Id == TetraServer.AccountId);
+            row.SetData(account.Name, account.UniqueId, account.Id == TetraServer.AccountId);
             row.SelectButton.onClick.AddListener(() => SelectAccount(account));
             row.gameObject.SetActive(true);
         }

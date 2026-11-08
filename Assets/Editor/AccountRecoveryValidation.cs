@@ -104,7 +104,7 @@ public static class AccountRecoveryValidation
             var row = UnityEngine.Object.Instantiate(accounts.AccountRowPrefab, accounts.AccountsContent);
             float max = row.PlayerName.fontSizeMax;
             var anchors = row.PlayerName.rectTransform.anchorMin;
-            row.SetData("بازیکن آزمایشی", "TEST123", 5, 500, false);
+            row.SetData("بازیکن آزمایشی", "TEST123", false);
             if (row.PlayerName.fontSizeMax != max || row.PlayerName.rectTransform.anchorMin != anchors)
                 throw new Exception("Data binding changed row typography or layout.");
             UnityEngine.Object.DestroyImmediate(row.gameObject);
