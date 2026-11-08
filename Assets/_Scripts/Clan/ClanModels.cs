@@ -23,9 +23,12 @@ namespace Hokm.Clans
     public sealed class ClanMessage
     {
         public string Id, SenderId, SenderName, Body, Type, ClientId, Avatar;
+        public string GiftId, GiftBuyerId;
+        public int GiftCoins;
         public DateTime SentAt;
         public bool System;
         public ClanDelivery Delivery = ClanDelivery.Confirmed;
+        public bool HasGoldenPassGift => !string.IsNullOrEmpty(GiftId) && GiftCoins > 0;
     }
 
     [Serializable]
@@ -91,6 +94,11 @@ namespace Hokm.Clans
     {
         long Load(string accountId, string clanId);
         void Save(string accountId, string clanId, long ticks);
+    }
+
+    public interface IClanGiftFeed
+    {
+        string GoldenPassGiftData { get; }
     }
 
     public interface IClanLocalMessageAppearance
