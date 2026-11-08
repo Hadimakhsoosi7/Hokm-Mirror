@@ -11,8 +11,10 @@ using SdkClan = Tetra.TetraServer.Clan;
 
 namespace Hokm.Clans
 {
-    public sealed class TetraClanGateway : IClanGateway, IClanLocalMessageAppearance
+    public sealed class TetraClanGateway : IClanGateway, IClanLocalMessageAppearance, IClanGiftFeed
     {
+        public string GoldenPassGiftData => SdkClan.ClientFlexData?["GoldenPassGifts"]["Items"].asStringDef("") ?? "";
+
         private const int RetainedMessages = 300;
         private readonly Dictionary<string, string> memberAppearance = new Dictionary<string, string>();
         private readonly Dictionary<string, (DateTime Time, double Trophy)> trophyCache = new Dictionary<string, (DateTime, double)>();
@@ -136,20 +138,64 @@ namespace Hokm.Clans
                         Trophy = trophyCache.TryGetValue(member.AccountId, out var trophy) ? trophy.Trophy : (double?)member.Avatar?.ToJObject()["Stats"]?["Trophy"] ?? 0 });
             snapshot.Clan.TotalScore = snapshot.Members.Where(x => (int)x.Role <= 2).Sum(x => x.Trophy);
             if (SdkClan.Messages != null) snapshot.Messages.AddRange(SdkClan.Messages.Where(x => x != null).Select(MapMessage));
+            snapshot.Messages.AddRange(ReadGoldenPassGifts());
             return snapshot;
         }
 
-        private static ClanMessage MapMessage(SdkClan.MessageInClan message) => new ClanMessage
+        private List<ClanMessage> ReadGoldenPassGifts()
         {
-            Id = message.Id, SenderId = message.FromAccountId, SenderName = message.Nickname, Avatar = message.Avatar?.ToJObject().ToString(),
-            Body = message.SysMessageType == SdkClan.SysMessageType.Chat
+            string data = GoldenPassGiftData;
+            if (string.IsNullOrEmpty(data)) return new List<ClanMessage>();
+            try { return JArray.Parse(data).OfType<JObject>().Select(MapGoldenPassGift).Where(x => x != null).ToList(); }
+            catch (Exception) { return new List<ClanMessage>(); }
+        }
+
+        private static ClanMessage MapGoldenPassGift(JObject item)
+        {
+            string giftId = (string)item["GiftId"];
+            int coins = (int?)item["Coins"] ?? 0;
+            long sentTicks = (long?)item["SentTicks"] ?? 0;
+            if (string.IsNullOrEmpty(giftId) || coins <= 0 || sentTicks <= 0 || sentTicks > DateTime.MaxValue.Ticks) return null;
+            string buyerId = (string)item["BuyerId"] ?? "";
+            return new ClanMessage
+            {
+                Id = "goldenpass:" + giftId,
+                SenderId = buyerId,
+                SenderName = (string)item["BuyerName"],
+                Body = "اشتراک طلایی گرفت!",
+                Type = "golden",
+                GiftId = giftId,
+                GiftBuyerId = buyerId,
+                GiftCoins = coins,
+                SentAt = LocalMessageTime(new DateTime(sentTicks, DateTimeKind.Utc))
+            };
+        }
+
+        private static ClanMessage MapMessage(SdkClan.MessageInClan message)
+        {
+            string body = message.SysMessageType == SdkClan.SysMessageType.Chat
                 ? message.FlexData?["HokmMessageBody"].asStringDef(message.Message ?? "") ?? message.Message ?? ""
-                : message.Message ?? "",
-            Type = message.FlexData?["HokmMessageStyle"].asStringDef(message.Type ?? "") ?? message.Type ?? "",
-            SentAt = LocalMessageTime(message.DateTime),
-            ClientId = message.FlexData?["HokmClientMessageId"].asStringDef("") ?? "",
-            System = message.SysMessageType != SdkClan.SysMessageType.Chat
-        };
+                : message.Message ?? "";
+            string giftId = message.FlexData?["HokmGiftId"].asStringDef("") ?? "";
+            string giftBuyerId = message.FlexData?["HokmGiftBuyerId"].asStringDef(message.FromAccountId ?? "") ?? "";
+            int giftCoins = message.FlexData?["HokmGiftCoins"].asIntDef(0) ?? 0;
+
+            return new ClanMessage
+            {
+                Id = message.Id,
+                SenderId = message.FromAccountId,
+                SenderName = message.Nickname,
+                Avatar = message.Avatar?.ToJObject().ToString(),
+                Body = body,
+                Type = message.FlexData?["HokmMessageStyle"].asStringDef(message.Type ?? "") ?? message.Type ?? "",
+                GiftId = giftId,
+                GiftBuyerId = giftBuyerId,
+                GiftCoins = giftCoins,
+                SentAt = LocalMessageTime(message.DateTime),
+                ClientId = message.FlexData?["HokmClientMessageId"].asStringDef("") ?? "",
+                System = message.SysMessageType != SdkClan.SysMessageType.Chat
+            };
+        }
 
         private static DateTime LocalMessageTime(DateTime timestamp)
         {
