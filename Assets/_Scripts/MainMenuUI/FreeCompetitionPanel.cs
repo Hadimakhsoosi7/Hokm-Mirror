@@ -1,3 +1,4 @@
+using Tetra;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -24,17 +25,63 @@ public class FreeCompetitionPanel : MonoBehaviour
     private Vector2 sheetRestPosition;
     private bool isInitialized;
     private bool isClosing;
+    private bool isWaitingForConfig;
 
     // Called by the free competition button in the main menu.
+    // Access rules come from the server entity Manager > FreeCompetition (see FreeCompetitionConfig).
     public void OpenFromMenu()
     {
-        if (ProgressManager.CurrentLevel < requiredLevel)
+        if (isWaitingForConfig) return;
+
+        FreeCompetitionConfig cached = FreeCompetitionConfig.Cached;
+        if (cached != null)
         {
-            if (lockedNotice != null) lockedNotice.CheckFeatureAccess(requiredLevel);
+            HandleAccess(cached);
+            FreeCompetitionConfig.Fetch(null); // refresh for the next click
+            return;
+        }
+
+        isWaitingForConfig = true;
+        FreeCompetitionConfig.Fetch(config =>
+        {
+            isWaitingForConfig = false;
+            HandleAccess(config);
+        });
+    }
+
+    private void HandleAccess(FreeCompetitionConfig config)
+    {
+        int level = config != null && config.requiredLevel > 0 ? config.requiredLevel : requiredLevel;
+
+        if (config != null && !config.isActive && !config.IsAllowedUser(TetraServer.UniqueId))
+        {
+            ShowNotice(config.disabledTitle, config.disabledMessage, level, () => lockedNotice.ShowComingSoon());
+            return;
+        }
+
+        if (ProgressManager.CurrentLevel < level)
+        {
+            ShowNotice(config?.lockedTitle, config?.lockedMessage, level, () => lockedNotice.CheckFeatureAccess(level));
             return;
         }
 
         Open();
+    }
+
+    // Uses server texts when given ({level} is replaced), otherwise the default notice.
+    private void ShowNotice(string title, string message, int level, System.Action fallback)
+    {
+        if (lockedNotice == null) return;
+
+        if (string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(message))
+        {
+            fallback();
+            return;
+        }
+
+        lockedNotice.ShowMessage(
+            (title ?? string.Empty).Replace("{level}", level.ToString()),
+            (message ?? string.Empty).Replace("{level}", level.ToString()));
     }
 
     public void Open()
