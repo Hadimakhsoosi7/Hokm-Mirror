@@ -69,31 +69,43 @@ public static class ShopManager
 
         if (TetraServer.Market.ShopProducts != null)
         {
-            Products.Clear();
-            foreach (var tetraProduct in TetraServer.Market.ShopProducts)
-            {
-                double priceInHezarToman = tetraProduct.IRR_Price / 10000;
-
-                Products.Add(new ShopProduct
+            WebStoreBridge.RequestPrices(
+                prices => ApplyProducts(prices, onComplete),
+                error =>
                 {
-                    productId = tetraProduct.ProductId,
-                    isPurchased = false,
-                    localizedPrice = priceInHezarToman.ToString("0.##") + " هزار تومان"
+                    LogToFile($"ERROR: Could not load Webshop prices: {error}");
+                    onComplete?.Invoke(false, error);
                 });
-            }
-
-            IsInitialized = true;
-            OnProductsLoaded?.Invoke(Products);
-            LogToFile($"SUCCESS: Loaded {Products.Count} products from TetraServer.Market");
-            onComplete?.Invoke(true, null);
-
-            RecoverPendingPurchases();
         }
         else
         {
             LogToFile("ERROR: TetraServer.Market.ProductsShop is null. Make sure user is logged in properly.");
             onComplete?.Invoke(false, "Products not found on server.");
         }
+    }
+
+    private static void ApplyProducts(Dictionary<string, int> pricesInToman, Action<bool, string> onComplete)
+    {
+        Products.Clear();
+        foreach (var tetraProduct in TetraServer.Market.ShopProducts)
+        {
+            bool hasPrice = pricesInToman.TryGetValue(tetraProduct.ProductId, out int priceInToman);
+            double priceInHezarToman = priceInToman / 1000d;
+
+            Products.Add(new ShopProduct
+            {
+                productId = tetraProduct.ProductId,
+                isPurchased = false,
+                localizedPrice = hasPrice ? priceInHezarToman.ToString("0.##") + " هزار تومان" : "ناموجود"
+            });
+        }
+
+        IsInitialized = true;
+        OnProductsLoaded?.Invoke(Products);
+        LogToFile($"SUCCESS: Loaded {Products.Count} products with Webshop prices");
+        onComplete?.Invoke(true, null);
+
+        RecoverPendingPurchases();
     }
 
     public static void PurchaseProduct(string productId, string specialOfferId, Action<PurchaseResult> onComplete = null)

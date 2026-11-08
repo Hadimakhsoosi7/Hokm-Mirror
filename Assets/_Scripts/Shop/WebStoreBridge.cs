@@ -12,6 +12,8 @@ using Tetra.Data;
 /// </summary>
 public class WebStoreBridge : MonoBehaviour, IStoreBridge
 {
+    private const string StoreEntityName = "DirectStore";
+    private const string StoreEntityGroup = "Manager";
     private const string PendingOrdersKey = "WebStore_PendingOrders";
     private const string ReturnScheme = "hokmbaz://";
     private const string ReturnUrl = "hokmbaz://gamelink";
@@ -83,15 +85,47 @@ public class WebStoreBridge : MonoBehaviour, IStoreBridge
     {
     }
 
-    // The SDK's Market.Parse cannot read Store=Other, so direct orders are read from the raw response.
+    public static void RequestPrices(Action<Dictionary<string, int>> onSuccess, Action<string> onError)
+    {
+        CallStoreRpc("GetPrices", new FlexData(),
+            result => onSuccess?.Invoke(((JObject)result["Prices"]).ToObject<Dictionary<string, int>>()),
+            onError);
+    }
+
+    // Orders go through Manager/DirectStore so the amount comes from the Webshop LiveScript.
     public static void RequestPreOrder(string productId, FlexData productFlexData, Action<WebOrder> onSuccess, Action<string> onError)
     {
-        var input = new JObject
+        var request = new FlexData();
+        request["ProductId"].asString = productId;
+        request["SpecialOfferId"].asString = productFlexData["SpecialOfferId"].asStringDef("");
+
+        CallStoreRpc("PreOrder", request,
+            result => onSuccess?.Invoke(WebOrder.Parse((JObject)result["Order"])),
+            onError);
+    }
+
+    private static void CallStoreRpc(string method, FlexData request, Action<JObject> onSuccess, Action<string> onError)
+    {
+        Entity store = TetraServer.EntityManager.GetEntity(StoreEntityName, StoreEntityGroup) ??
+                       new Entity { name = StoreEntityName, group = StoreEntityGroup, properties = Array.Empty<Property>() };
+
+        store.RPC(method, (Action<RPCCallBack>)(callback =>
         {
-            ["ProductId"] = productId,
-            ["ProductFlexData"] = productFlexData.ToJObject().ToString()
-        };
-        SendOrderRequest("Purchase.PreOrder", input, onSuccess, onError);
+            if (!callback.Success)
+            {
+                onError?.Invoke(callback.Error);
+                return;
+            }
+
+            JObject result = JObject.Parse(callback.Value);
+            if (result["Success"]?.Value<bool>() != true)
+            {
+                onError?.Invoke(result["Error"]?.Value<string>());
+                return;
+            }
+
+            onSuccess?.Invoke(result);
+        }), request);
     }
 
     public static void RequestValidPurchase(string orderId, string marketPurchaseToken, Action<WebOrder> onSuccess, Action<string> onError)
