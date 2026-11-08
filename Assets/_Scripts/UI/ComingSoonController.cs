@@ -84,6 +84,18 @@ public class ComingSoonController : MonoBehaviour
     }
 
     /// <summary>
+    /// Shows the popup with a custom title and body (e.g. texts from the server).
+    /// </summary>
+    public void ShowMessage(string title, string body)
+    {
+        if (comingSoonPanel == null) return;
+        if (panelAnimator != null) panelAnimator.animType = preferredAnimation;
+
+        UpdateUI(title, body);
+        AutoPanelAnimator.OpenPopup(comingSoonPanel);
+    }
+
+    /// <summary>
     /// متد کمکی برای آپدیت همزمان تایتل و توضیحات
     /// </summary>
     private void UpdateUI(string title, string body)
