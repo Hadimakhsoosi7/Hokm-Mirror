@@ -147,6 +147,11 @@ public class AnnouncementManager : MonoBehaviour
 
     public static void FetchAnnouncementConfig(Action<AnnouncementData> onConfigLoaded)
     {
+        AnnouncementV2Catalog.Fetch(onConfigLoaded, () => FetchLegacyAnnouncementConfig(onConfigLoaded));
+    }
+
+    private static void FetchLegacyAnnouncementConfig(Action<AnnouncementData> onConfigLoaded)
+    {
         Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
 
         if (entity == null)
