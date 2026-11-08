@@ -11,6 +11,8 @@ namespace Tetra
 
         public Dictionary<string, int> MyBadges { get; private set; } = new Dictionary<string, int>();
 
+        [SerializeField] private MonthlyPrizePanelUI monthlyPrizePanel;
+
         private void Awake()
         {
             Instance = this;
@@ -29,6 +31,10 @@ namespace Tetra
         {
             Entity entity = TetraServer.EntityManager.GetEntity("Leaderboard", "Manager");
             if (entity == null) return;
+
+            // Without the flag the server pays silently, so a scene without the panel still gets paid.
+            FlexData requestData = new FlexData();
+            requestData["PrizePanel"].asBool = monthlyPrizePanel != null;
 
             entity.RPC("CheckAndClaimBadges", (RPCCallBack cb) =>
             {
@@ -57,9 +63,14 @@ namespace Tetra
                             }
 
                         }
+
+                        if (monthlyPrizePanel != null)
+                        {
+                            monthlyPrizePanel.ShowIfAny(json["MonthlyPrizes"] as JArray);
+                        }
                     }
                 }
-            }, new FlexData());
+            }, requestData);
         }
     }
 }
