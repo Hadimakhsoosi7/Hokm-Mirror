@@ -132,9 +132,22 @@ namespace Hokm.Clans
             if (id == accountId || !CanChat) return;
             typing[name ?? "عضو اتحاد"] = DateTime.UtcNow.AddSeconds(4); Emit();
         }
+        private string lastGiftData = "";
+        private DateTime nextGiftPoll;
         public void Tick(DateTime now)
         {
             if (disposed) return;
+            // The SDK applies clan flex data updates without raising a change event.
+            if (now >= nextGiftPoll && gateway is IClanGiftFeed giftFeed)
+            {
+                nextGiftPoll = now.AddSeconds(1);
+                string giftData = giftFeed.GoldenPassGiftData;
+                if (giftData != lastGiftData)
+                {
+                    lastGiftData = giftData;
+                    Synchronize();
+                }
+            }
             bool changed = false;
             foreach (var name in typing.Where(x => x.Value <= now).Select(x => x.Key).ToArray())
             { typing.Remove(name); changed = true; }

@@ -927,9 +927,24 @@ namespace Hokm.Clans
             }
             for (int i = index; i < searchItems.Count; i++) searchItems[i].gameObject.SetActive(false);
         }
+        private ClanListItemView goldenPassGiftTemplate;
+        private ClanListItemView GoldenPassGiftTemplate
+        {
+            get
+            {
+                if (goldenPassGiftTemplate == null)
+                {
+                    var prefab = Resources.Load<GameObject>(ClanGoldenPassGiftMessageView.ResourceName);
+                    if (prefab != null) goldenPassGiftTemplate = prefab.GetComponent<ClanListItemView>();
+                }
+                return goldenPassGiftTemplate;
+            }
+        }
         private void RenderMessages()
         {
-            string signature = string.Join("|", service.Messages.Concat(service.Outgoing).Select(x => x.Id + ":" + x.Body + ":" + x.SenderName + ":" + x.Type + ":" + x.Avatar + ":" + x.Delivery));
+            string signature = string.Join("|", service.Messages.Concat(service.Outgoing).Select(x =>
+                x.Id + ":" + x.Body + ":" + x.SenderName + ":" + x.Type + ":" + x.Avatar + ":" + x.Delivery + ":" +
+                x.GiftId + ":" + x.GiftCoins + ":" + ClanAccessClient.IsGiftClaimed(x.GiftId) + ":" + ClanAccessClient.IsGiftClaiming(x.GiftId) + ":" + ClanAccessClient.IsGiftExpired(x.GiftId)));
             signature += ":" + service.Role + ":" + service.Online;
             if (signature == messageSignature) return;
             scrollToBottom = messageSignature == null || scrollAfterOwnSend || !IsChatAwayFromLatest();
@@ -939,14 +954,15 @@ namespace Hokm.Clans
             BeginList(messageItems); messageTimes.Clear(); int index = 0;
             foreach (var message in service.Messages.Concat(service.Outgoing))
             {
-                var template = OwnMessageTemplate != null && message.SenderId == service.AccountId ? OwnMessageTemplate : MessageTemplate;
+                var template = message.HasGoldenPassGift && GoldenPassGiftTemplate != null ? GoldenPassGiftTemplate
+                    : OwnMessageTemplate != null && message.SenderId == service.AccountId ? OwnMessageTemplate : MessageTemplate;
                 var row = Item(messageItems, index++, template, MessageRows);
                 row.LayoutChanged = () => adjustChatScroll = true;
                 string author = message.System ? "رویداد اتحاد" : message.SenderName ??
                     (message.SenderId == service.AccountId ? "شما" : "عضو اتحاد");
                 string delivery = message.Delivery == ClanDelivery.Pending ? "در انتظار تأیید" :
                     message.Delivery == ClanDelivery.Unknown ? "وضعیت ارسال نامشخص" : ChatMessageUI.GetRelativeTime(DateTime.UtcNow - message.SentAt.ToUniversalTime());
-                row.Set(author, message.Body ?? "", message.SenderId == service.AccountId, message.Type == "golden");
+                row.Set(author, message.Body ?? "", message.SenderId == service.AccountId, message.Type == "golden" || message.HasGoldenPassGift);
                 if (row.ChatStyle != null) row.ChatStyle.SetClanAvatar(message.Avatar);
                 row.Clicked = item =>
                 {
@@ -956,7 +972,28 @@ namespace Hokm.Clans
                 row.AddAction("نمایش پروفایل", () => ProfileRequested?.Invoke(message.SenderId), !string.IsNullOrEmpty(message.SenderId));
                 messageTimes[row] = message;
                 if (row.Timestamp != null) row.Timestamp.text = delivery;
-                if (message.Body != null && message.Body.StartsWith("[INVITE]:", StringComparison.Ordinal))
+                if (message.HasGoldenPassGift)
+                {
+                    int rewardCoins = message.GiftCoins > 0 ? message.GiftCoins : ClanAccessClient.GoldenPassClanGiftCoin;
+                    bool isBuyer = (!string.IsNullOrEmpty(message.GiftBuyerId) && message.GiftBuyerId == service.AccountId) ||
+                                   message.SenderId == service.AccountId;
+                    bool claimed = ClanAccessClient.IsGiftClaimed(message.GiftId);
+                    bool claiming = ClanAccessClient.IsGiftClaiming(message.GiftId);
+                    bool expired = ClanAccessClient.IsGiftExpired(message.GiftId);
+                    bool canClaim = service.Online && service.CanChat && !isBuyer && !claimed && !claiming && !expired;
+                    string giftLabel = isBuyer ? "هدیهٔ اشتراک طلایی شما"
+                        : claimed ? "دریافت شد"
+                        : claiming ? "در حال دریافت…"
+                        : expired ? "مهلت جایزه تمام شد"
+                        : "دریافت جایزه (" + rewardCoins.ToString("N0", CultureInfo.InvariantCulture) + " سکه)";
+                    var currentMessage = message;
+                    var giftView = row.GetComponent<ClanGoldenPassGiftMessageView>();
+                    if (giftView != null)
+                        giftView.Bind(rewardCoins, giftLabel, canClaim, spawnPos => ClaimGoldenPassGift(currentMessage, spawnPos));
+                    else
+                        row.AddAction(giftLabel, () => ClaimGoldenPassGift(currentMessage, row.transform.position), canClaim);
+                }
+                else if (message.Body != null && message.Body.StartsWith("[INVITE]:", StringComparison.Ordinal))
                 {
                     string code = message.Body.Substring(9).Trim();
                     if (code.Length > 0 && code.Length <= 32 && code.All(x => char.IsLetterOrDigit(x) || x == '-'))
@@ -974,7 +1011,7 @@ namespace Hokm.Clans
                     row.AddAction("بازگردانی متن", () => { SetDraft(message.Body); service.DismissDraft(message.Id); });
                     row.AddAction("بستن", () => service.DismissDraft(message.Id));
                 }
-                else if (message.Delivery == ClanDelivery.Confirmed && service.Online)
+                else if (message.Delivery == ClanDelivery.Confirmed && service.Online && !message.HasGoldenPassGift)
                 {
                     row.AddAction("گزارش", () => RequestReport(ClanOperation.ReportMessage, message.Id));
                     if (message.SenderId == service.AccountId || ClanPermissions.CanManage(service.Role))
@@ -983,6 +1020,40 @@ namespace Hokm.Clans
                 }
             }
             adjustChatScroll = true;
+        }
+        private async void ClaimGoldenPassGift(ClanMessage message, Vector3 spawnPosition)
+        {
+            if (service == null || message == null || !message.HasGoldenPassGift) return;
+            if (!service.Online || !service.CanChat)
+            {
+                ShowNotice("برای دریافت جایزه باید عضو فعال اتحاد و آنلاین باشید.");
+                return;
+            }
+            if (ClanAccessClient.IsGiftClaimed(message.GiftId) || ClanAccessClient.IsGiftClaiming(message.GiftId))
+                return;
+
+            var claimTask = ClanAccessClient.ClaimGoldenPassGift(message.GiftId, System.Threading.CancellationToken.None);
+            messageSignature = null;
+            RenderMessages();
+            var result = await claimTask;
+            if (this == null || service == null) return;
+
+            CurrencyManager.Refresh();
+            if (result.Success)
+            {
+                int rewardCoins = result.Value > 0 ? result.Value : (message.GiftCoins > 0 ? message.GiftCoins : ClanAccessClient.GoldenPassClanGiftCoin);
+                if (CurrencyVFXManager.Instance != null)
+                    CurrencyVFXManager.Instance.PlayCurrencyVFX(spawnPosition, rewardCoins, CurrencyVFXManager.CurrencyType.Coin, CurrencyVFXManager.AnimStyle.Burst);
+                ShowNotice("جایزهٔ " + rewardCoins.ToString("N0", CultureInfo.InvariantCulture) + " سکه دریافت شد!");
+            }
+            else if (!string.IsNullOrWhiteSpace(result.Error))
+            {
+                ShowNotice(result.Error);
+            }
+
+            messageSignature = null;
+            if (page == 1 && service.Snapshot.Exists && ClanPermissions.CanChat(service.Role))
+                RenderMessages();
         }
         private ClanSnapshot CurrentDetails => previewDetails ? (service?.Preview?.Clan?.Id == previewId ? service.Preview : null) : service?.Snapshot;
         public void OpenOwnDetails()
