@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 using Unity.Notifications.Android;
 using UnityEngine.Android;
@@ -8,15 +8,14 @@ public class NotificationManager : MonoBehaviour
 {
     public static NotificationManager Instance { get; private set; }
 
-    [Header("Competitive Texts (Every 8 Hours)")]
+    [Header("Retention Texts (D1, D2, D4, D7, D14)")]
     private readonly string[] competitiveTexts = new string[]
     {
-        "حاکم، میز منتظرته! 🃏 بیا یه دست بزنیم حریفا رو کوت کنیم.",
-        "حریفا دارن پررو میشن! 😠 وقتشه بیای سر میز و پودرشون کنی.",
+        "حاکم، جایزه روزانه‌ات حاضره! 🎁 بیا سر میز یه دست بزنیم.",
+        "حریفا دارن امتیاز جمع می‌کنن! 🏆 وقتشه بیای سر میز و نشون بدی رئیس کیه.",
         "دست‌ها بُر خورده حاکم! ♠️ فقط جای تو سر میز خالیه.",
-        "دلت برای یه حکم آنلاینِ مشتی تنگ نشده؟ بساطش حاضره!",
-        "بچه‌ها سر میز منتظرن! سریع بیا تو بازی که الان وقتشه. 🏃‍♂️",
-        "امتیازت داره جا می‌مونه! یه دست حکم بزن و خودتو بکش بالا. 🏆"
+        "یک هفته گذشت! دلت برای یه حکم آنلاینِ مشتی تنگ نشده؟ بساطش حاضره! 🃏",
+        "حاکم، میزها بدون تو صفایی نداره! 👑 برگرد و حریفا رو کوت کن."
     };
 
     [Header("Weekend Texts")]
@@ -30,15 +29,19 @@ public class NotificationManager : MonoBehaviour
     [Header("Onboarding Texts (First 7 Days)")]
     private readonly string[] onboardingTexts = new string[]
     {
-        "بازی چطور بود؟ آماده‌ای برای یه دست دیگه؟ 🃏", // 4 hours
-        "حاکم، دستگرمیِ دیروز چطور بود؟ بیا امروز یه دست جدی‌تر بزنیم! ⚔️", // 12 hours
-        "میزها شلوغ شده و جای تو خالیه! حریفا دارن امتیاز جمع می‌کنن، جا نمونی. 🏃‍♂️", // 24 hours
-        "روز دوم رقابت‌ها! بیا مهارتت رو به بقیه نشون بده. 👑", // 48 hours
-        "سه روز گذشت! وقتشه بیای سر میز و نشون بده رئیس کیه. 💪", // 72 hours
-        "یک هفته گذشت و هنوز خیلی‌ها حریف تو نمیشن! دوباره بیا سر میز. ♠️" // 168 hours
+        "بازی چطور بود؟ آماده‌ای برای یه دست دیگه؟ 🃏", // 4 hours (Only on Install Day / D0)
+        "حاکم، جایزه روز اولت منتظره! 🎁 بیا امروز یه دست جدی‌تر بزنیم.", // 24 hours (D1)
+        "روز دوم رقابت‌ها! بیا مهارتت رو به بقیه نشون بده. 👑", // 48 hours (D2)
+        "سه روز گذشت! وقتشه بیای سر میز و نشون بدی رئیس کیه. 💪", // 72 hours (D3)
+        "یک هفته گذشت و هنوز خیلی‌ها حریف تو نمیشن! دوباره بیا سر میز. ♠️", // 168 hours (D7)
+        "حاکم، دلت برای حکم تنگ نشده؟ بیا سر میز که جایزه‌ها منتظرن! 🏆" // 336 hours (D14)
     };
 
     private const string CHANNEL_ID = "game_notifications";
+    private const int QUIET_HOUR_START = 23; // 11:00 PM (No notifications after this)
+    private const int QUIET_HOUR_END = 10;   // 10:00 AM (Earliest time to send)
+
+    private DateTime lastScheduleTime = DateTime.MinValue;
 
     private void Awake()
     {
@@ -64,8 +67,9 @@ public class NotificationManager : MonoBehaviour
     private void Start()
     {
         RequestNotificationPermission();
-        // ثبت اولیه نوتیف‌ها در صورت اجرای مجدد بازی بعد از فورس کلوز
-        ScheduleAllNotifications();
+        // Cancel any pending notifications while the player is actively inside the game
+        AndroidNotificationCenter.CancelAllScheduledNotifications();
+        AndroidNotificationCenter.CancelAllDisplayedNotifications();
     }
 
     private void RequestNotificationPermission()
@@ -92,7 +96,7 @@ public class NotificationManager : MonoBehaviour
         {
             Id = CHANNEL_ID,
             Name = "Game Notifications",
-            Importance = Importance.High,
+            Importance = Importance.Default,
             Description = "Game and reward reminders"
         };
         AndroidNotificationCenter.RegisterNotificationChannel(channel);
@@ -109,6 +113,7 @@ public class NotificationManager : MonoBehaviour
         else
         {
             // کاربر به بازی برگشته است
+            lastScheduleTime = DateTime.MinValue;
             AndroidNotificationCenter.CancelAllScheduledNotifications(); // جلوگیری از دریافت نوتیف حین بازی
             AndroidNotificationCenter.CancelAllDisplayedNotifications(); // پاک کردن نوتیف‌های قبلی از استاتوس بار
         }
@@ -121,19 +126,36 @@ public class NotificationManager : MonoBehaviour
         {
             ScheduleAllNotifications();
         }
+        else
+        {
+            lastScheduleTime = DateTime.MinValue;
+            AndroidNotificationCenter.CancelAllScheduledNotifications();
+            AndroidNotificationCenter.CancelAllDisplayedNotifications();
+        }
     }
 
     private void ScheduleAllNotifications()
     {
+        // Prevent duplicate scheduling when both OnApplicationFocus(false) and OnApplicationPause(true) fire together
+        if ((DateTime.Now - lastScheduleTime).TotalSeconds < 5)
+            return;
+
+        lastScheduleTime = DateTime.Now;
+
         // ابتدا تمام زمان‌بندی‌های قبلی را لغو می‌کنیم تا تکراری نشوند
         AndroidNotificationCenter.CancelAllScheduledNotifications();
 
-        DateTime installDate = DateTime.Parse(PlayerPrefs.GetString("InstallDate", DateTime.Now.ToString("o")));
+        DateTime installDate = DateTime.Now;
+        if (DateTime.TryParse(PlayerPrefs.GetString("InstallDate", ""), out DateTime parsedDate))
+        {
+            installDate = parsedDate;
+        }
+
         TimeSpan timeSinceInstall = DateTime.Now - installDate;
 
         if (timeSinceInstall.TotalDays <= 7)
         {
-            ScheduleOnboardingLoop();
+            ScheduleOnboardingLoop(timeSinceInstall);
         }
         else
         {
@@ -143,26 +165,34 @@ public class NotificationManager : MonoBehaviour
         ScheduleWeekendNotification();
     }
 
-    private void ScheduleOnboardingLoop()
+    private void ScheduleOnboardingLoop(TimeSpan timeSinceInstall)
     {
-        int[] hoursDelay = { 4, 12, 24, 48, 72, 168 };
+        // Industry standard retention milestones: +4h (D0 only), D1 (24h), D2 (48h), D3 (72h), D7 (168h), D14 (336h)
+        int[] hoursDelay = { 4, 24, 48, 72, 168, 336 };
 
         for (int i = 0; i < hoursDelay.Length; i++)
         {
-            SendNotification("حکم باز", onboardingTexts[i % onboardingTexts.Length], DateTime.Now.AddHours(hoursDelay[i]));
+            // Only send the +4h nudge on the very first day of install (D0)
+            if (hoursDelay[i] == 4 && timeSinceInstall.TotalHours >= 18)
+                continue;
+
+            DateTime fireTime = ApplyQuietHours(DateTime.Now.AddHours(hoursDelay[i]));
+            SendNotification("حکم باز", onboardingTexts[i % onboardingTexts.Length], fireTime);
         }
     }
 
     private void ScheduleCompetitiveLoop()
     {
-        int totalNotifications = 15;
+        // Industry standard re-engagement milestones after last session:
+        // D1 (24h), D2 (48h), D4 (96h), D7 (168h), D14 (336h) — never more than once per day, tapering off
+        int[] hoursDelay = { 24, 48, 96, 168, 336 };
 
-        for (int i = 1; i <= totalNotifications; i++)
+        for (int i = 0; i < hoursDelay.Length; i++)
         {
-            int hoursDelay = i * 8;
-            string randomText = competitiveTexts[Random.Range(0, competitiveTexts.Length)];
+            DateTime fireTime = ApplyQuietHours(DateTime.Now.AddHours(hoursDelay[i]));
+            string text = competitiveTexts[i % competitiveTexts.Length];
 
-            SendNotification("حکم باز", randomText, DateTime.Now.AddHours(hoursDelay));
+            SendNotification("حکم باز", text, fireTime);
         }
     }
 
@@ -177,9 +207,36 @@ public class NotificationManager : MonoBehaviour
         }
 
         DateTime nextThursday = new DateTime(now.Year, now.Month, now.Day, 19, 0, 0).AddDays(daysUntilThursday);
-        string randomWeekendText = weekendTexts[Random.Range(0, weekendTexts.Length)];
 
+        // Avoid sending the weekend notification if it's less than 6 hours away from when the player just played
+        if ((nextThursday - now).TotalHours < 6)
+        {
+            nextThursday = nextThursday.AddDays(7);
+        }
+
+        string randomWeekendText = weekendTexts[Random.Range(0, weekendTexts.Length)];
         SendNotification("بساط آخر هفته", randomWeekendText, nextThursday);
+    }
+
+    /// <summary>
+    /// Shifts notifications landing during sleep hours (23:00 to 10:00) to the next day's noon/afternoon window (12:30),
+    /// matching standard mobile game quiet-hours practices.
+    /// </summary>
+    private DateTime ApplyQuietHours(DateTime targetTime)
+    {
+        if (targetTime.Hour >= QUIET_HOUR_START)
+        {
+            // Move from late night (23:00-23:59) to next day at 12:30 PM
+            DateTime nextDay = targetTime.Date.AddDays(1);
+            return new DateTime(nextDay.Year, nextDay.Month, nextDay.Day, 12, 30, 0);
+        }
+        else if (targetTime.Hour < QUIET_HOUR_END)
+        {
+            // Move from early morning (00:00-09:59) to same day at 12:30 PM
+            return new DateTime(targetTime.Year, targetTime.Month, targetTime.Day, 12, 30, 0);
+        }
+
+        return targetTime;
     }
 
     private void SendNotification(string title, string text, DateTime fireTime)
@@ -198,6 +255,7 @@ public class NotificationManager : MonoBehaviour
 
     public void UpdateSchedulesSilently()
     {
+        lastScheduleTime = DateTime.MinValue;
         ScheduleAllNotifications();
     }
 
