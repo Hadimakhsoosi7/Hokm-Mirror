@@ -26,6 +26,9 @@ namespace Tetra.Voice
         public bool IsMuted { get; private set; } = true;
         public string CurrentRoomName { get; private set; }
 
+        /// <summary>Voice during a match: it has no paywall and must not silence the game's sounds.</summary>
+        public bool IsGameplayVoice { get; set; }
+
         private void Awake()
         {
             if (Instance != null && Instance != this)
@@ -206,7 +209,7 @@ namespace Tetra.Voice
             SetState(VoiceConnectionState.Connected);
             ToggleMicrophone(false);
 
-            AudioListener.volume = 0f;
+            if (!IsGameplayVoice) AudioListener.volume = 0f;
         }
 
         private void HandleLiveKitError(string errorMsg)
