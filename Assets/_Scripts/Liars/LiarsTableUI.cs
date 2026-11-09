@@ -23,6 +23,11 @@ public class LiarsTableUI : MonoBehaviour
         public TMP_Text cardCountText;
         [Tooltip("Shown on the avatar when this player is dead, e.g. a bullet hole.")]
         public GameObject deadOverlay;
+        [Tooltip("Your own seat mutes your mic; another seat stops hearing that player.")]
+        public Button muteButton;
+        public Image muteIcon;
+        [Tooltip("Shown while this player is talking.")]
+        public GameObject speakingIndicator;
     }
 
     [Header("Scene")]
@@ -65,12 +70,22 @@ public class LiarsTableUI : MonoBehaviour
     public Sprite devilSprite;
     public Sprite cardBackSprite;
 
+    [Header("Sounds")]
+    public AudioClip tableSlamClip;
+    public AudioClip revolverSpinClip;
+    public AudioClip dryFireClip;
+    public AudioClip gunshotClip;
+
+    [Header("Voice")]
+    public Sprite voiceOnSprite;
+    public Sprite voiceOffSprite;
+
     [Header("Layout")]
     [Tooltip("Gap between cards thrown together, in canvas units.")]
     public float thrownCardSpacing = 45f;
-    public float dealStaggerPerPlayer = 0.12f;
 
     private HokmGameSession session;
+    private LiarsVoice voice;
     private bool modeApplied;
     private bool requestPending;
     private bool dealing;
@@ -83,6 +98,10 @@ public class LiarsTableUI : MonoBehaviour
     private int Me => session.MyPlayerIndex;
 
     private static readonly Color PlaceholderColor = new Color(0.25f, 0.18f, 0.12f);
+
+    // Three flipped cards finish turning after about one second.
+    private const float VerdictDelay = 1.1f;
+    private const float GhostBannerSeconds = 3f;
 
     private void Start()
     {
@@ -100,15 +119,27 @@ public class LiarsTableUI : MonoBehaviour
         session.OnLiarsShot += HandleShot;
         session.OnCatchupCompletedEvent += HandleCatchupCompleted;
 
-        if (playButton != null) playButton.onClick.AddListener(OnPlayClicked);
+        if (playButton != null)
+        {
+            playButton.onClick.AddListener(OnPlayClicked);
+            TMP_Text label = playButton.GetComponentInChildren<TMP_Text>(true);
+            if (label != null) label.text = "پرتاب کارت";
+        }
+
         if (liarButton != null) liarButton.onClick.AddListener(OnLiarClicked);
+
+        TMP_Text ghostLabel = ghostBanner != null ? ghostBanner.GetComponent<TMP_Text>() : null;
+        if (ghostLabel != null) ghostLabel.text = "حذف شدی";
     }
 
     private void Update()
     {
         // Hokm code also writes the shared card gate (turn advance, catch-up end), so the
         // Liars gate is re-applied every frame; hands are only rebuilt when it changes.
-        if (modeApplied) SyncHand(false);
+        if (!modeApplied) return;
+
+        SyncHand(false);
+        voice.Tick();
     }
 
     private void OnDestroy()
@@ -117,7 +148,7 @@ public class LiarsTableUI : MonoBehaviour
         {
             CardView.FaceSpriteOverride = null;
             CardInteraction.MultiSelect = false;
-            if (DealAnimator != null) DealAnimator.OnLiarsCardDropped -= HandleCardDropped;
+            voice.Stop();
         }
 
         if (session == null) return;
@@ -151,14 +182,24 @@ public class LiarsTableUI : MonoBehaviour
         // Hokm's card views draw Liars faces, and several cards can be lifted at once.
         CardView.FaceSpriteOverride = ResolveFace;
         CardInteraction.MultiSelect = true;
-        if (DealAnimator != null) DealAnimator.OnLiarsCardDropped += HandleCardDropped;
+        voice = new LiarsVoice(session, ui, seats, voiceOnSprite, voiceOffSprite);
         return true;
     }
 
     private void HandlePhaseChanged(GamePhase phase)
     {
         if (!ApplyMode()) return;
-        if (phase == GamePhase.MatchOver && shotOverlay != null) shotOverlay.SetActive(false);
+        if (phase == GamePhase.MatchOver)
+        {
+            if (shotOverlay != null) shotOverlay.SetActive(false);
+            voice.Stop();
+
+            // The result screen takes over; nothing of the table may show through it.
+            StopAllCoroutines();
+            if (root != null) root.SetActive(false);
+            if (DealAnimator != null) DealAnimator.ClearAll();
+        }
+
         SyncHand(false);
     }
 
@@ -173,7 +214,10 @@ public class LiarsTableUI : MonoBehaviour
     private void HandleCatchupCompleted()
     {
         if (!ApplyMode()) return;
+        RefreshPlayerIdentities();
+        AimSeatGuns();
         RebuildTable();
+        voice.TryStart();
     }
 
     private void HandleRoundStarted()
@@ -183,11 +227,15 @@ public class LiarsTableUI : MonoBehaviour
         selectionOrder.Clear();
         requestPending = false;
         if (claimText != null) claimText.text = string.Empty;
+        if (messageText != null) messageText.text = string.Empty;
+        RefreshPlayerIdentities();
+        AimSeatGuns();
         RefreshInfo();
 
         if (session.IsCatchingUp) return;
 
-        ShowMessage($"راند {session.Liars.RoundNumber}: کارت هدف {TypeName(session.Liars.Target)}");
+        voice.TryStart();
+
         if (targetCardImage != null)
         {
             targetCardImage.transform.localScale = Vector3.zero;
@@ -204,7 +252,7 @@ public class LiarsTableUI : MonoBehaviour
 
         if (claimText != null)
         {
-            claimText.text = $"{ui.GetPlayerNickname(playerIndex)}: {count} {TypeName(session.Liars.Target)}";
+            claimText.text = $"{count} {TypeName(session.Liars.Target)}";
         }
 
         if (session.IsCatchingUp || DealAnimator == null)
@@ -236,18 +284,22 @@ public class LiarsTableUI : MonoBehaviour
 
         RefreshButtons();
 
-        string caller = ui.GetPlayerNickname(result.ChallengerIndex);
-        string accused = ui.GetPlayerNickname(result.AccusedIndex);
-        string verdict = result.DevilTriggered ? "کارت شیطان! همه شلیک کنند"
-            : result.WasLie ? $"{accused} دروغ گفت!"
-            : $"{accused} راست گفت!";
-
         if (!session.IsCatchingUp)
         {
-            ShowMessage(result.Forced ? $"دوئل! {caller} مجبور به مچ‌گیری شد. {verdict}" : $"{caller}: دروغگو! {verdict}");
+            ShowMessage(result.Forced ? "دوئل!" : "دروغگو!");
+            HokmAudioManager.Instance?.PlayCustomSound(tableSlamClip);
+
+            string verdict = result.DevilTriggered ? "کارت شیطان!" : result.WasLie ? "دروغ بود!" : "راست بود!";
+            StartCoroutine(ShowMessageAfter(VerdictDelay, verdict));
         }
 
         RevealLastPlay(session.IsCatchingUp);
+    }
+
+    private IEnumerator ShowMessageAfter(float delay, string message)
+    {
+        yield return new WaitForSeconds(delay);
+        ShowMessage(message);
     }
 
     private void HandleShot(LiarsShot shot)
@@ -261,22 +313,31 @@ public class LiarsTableUI : MonoBehaviour
         }
 
         shotOverlay.SetActive(true);
+        HokmAudioManager.Instance?.PlayCustomSound(revolverSpinClip);
         GameObject gun = shotGunImage != null ? shotGunImage.gameObject : shotOverlay;
         LeanTween.cancel(gun);
         gun.transform.position = SeatPosition(shot.PlayerIndex);
         gun.transform.localScale = Vector3.zero;
         gun.transform.localRotation = Quaternion.identity;
 
-        if (shotText != null) shotText.text = $"{ui.GetPlayerNickname(shot.PlayerIndex)}…";
+        var facing = new Vector3(GunFacing(gun.transform.position, ui.ToSeatIndex(shot.PlayerIndex)), 1f, 1f);
+        if (shotText != null)
+        {
+            // The text is a child of the gun, so it cancels the gun's mirroring.
+            shotText.transform.localScale = facing;
+            shotText.text = "…";
+        }
+
         if (shotFlash != null) shotFlash.gameObject.SetActive(false);
 
-        LeanTween.scale(gun, Vector3.one, 0.3f).setEase(LeanTweenType.easeOutBack);
+        LeanTween.scale(gun, facing, 0.3f).setEase(LeanTweenType.easeOutBack);
         LeanTween.rotateZ(gun, 15f, 0.12f).setDelay(0.4f).setLoopPingPong(3);
 
         LeanTween.delayedCall(gun, 1.2f, () =>
         {
-            if (shotText != null) shotText.text = shot.Died ? "بنگ!" : "تق… زنده ماند";
-            HokmAudioManager.Instance?.PlayCardPlay();
+            if (shotText != null) shotText.text = shot.Died ? "بنگ!" : "تق!";
+            HokmAudioManager.Instance?.PlayCustomSound(shot.Died ? gunshotClip : dryFireClip);
+            if (shot.Died && shot.PlayerIndex == Me) ShowGhostBannerOnce();
 
             if (shot.Died && shotFlash != null)
             {
@@ -300,6 +361,18 @@ public class LiarsTableUI : MonoBehaviour
         });
     }
 
+    private void ShowGhostBannerOnce()
+    {
+        if (ghostBanner == null) return;
+
+        ghostBanner.SetActive(true);
+        LeanTween.cancel(ghostBanner);
+        LeanTween.delayedCall(ghostBanner, GhostBannerSeconds, () =>
+        {
+            if (ghostBanner != null) ghostBanner.SetActive(false);
+        });
+    }
+
     // ══ Cards On The Table ══
 
     private IEnumerator DealRound()
@@ -320,29 +393,22 @@ public class LiarsTableUI : MonoBehaviour
 
         LiarsGame game = session.Liars;
         int first = game.CurrentTurn >= 0 ? game.CurrentTurn : 0;
-        float longest = 0f;
+        bool dealtAny = false;
         for (int offset = 0; offset < LiarsGame.PlayerCount; offset++)
         {
             int player = (first + offset) % LiarsGame.PlayerCount;
             IReadOnlyList<int> hand = game.GetHand(player);
             if (hand.Count == 0) continue;
 
-            float delay = offset * dealStaggerPerPlayer;
-            longest = Mathf.Max(longest, delay + hand.Count * 0.1f + 0.3f);
-            StartCoroutine(DealAfter(delay, player, ToCards(hand)));
-        }
+            if (dealtAny) yield return new WaitForSeconds(HokmGameSession.LiarsDealGapSeconds);
+            dealtAny = true;
 
-        yield return new WaitForSeconds(longest + 0.1f);
+            yield return animator.DealCardsToPlayer(player, ToCards(hand), ShowFace(player), false);
+        }
 
         animator.FinishDeal();
         dealing = false;
         SyncHand(true);
-    }
-
-    private IEnumerator DealAfter(float delay, int player, List<Card> cards)
-    {
-        if (delay > 0f) yield return new WaitForSeconds(delay);
-        yield return DealAnimator.DealCardsToPlayer(player, cards, ShowFace(player), false);
     }
 
     /// <summary>Shows the current state at once: hands, the last play on its slot and the pile.</summary>
@@ -354,7 +420,7 @@ public class LiarsTableUI : MonoBehaviour
 
         CardDealAnimator animator = DealAnimator;
         LiarsGame game = session.Liars;
-        if (animator != null && Me >= 0 && game.Phase != LiarsPhase.NotStarted)
+        if (animator != null && Me >= 0 && game.Phase != LiarsPhase.NotStarted && session.CurrentPhase != GamePhase.MatchOver)
         {
             for (int player = 0; player < LiarsGame.PlayerCount; player++)
             {
@@ -529,20 +595,6 @@ public class LiarsTableUI : MonoBehaviour
         RefreshButtons();
     }
 
-    /// <summary>A card dragged to the table plays it together with the lifted cards.</summary>
-    private void HandleCardDropped(Card card)
-    {
-        var cards = SelectedIds();
-        if (!cards.Contains(card.Id))
-        {
-            if (IsDevil(card.Id) || cards.Exists(IsDevil)) cards.Clear();
-            cards.Add(card.Id);
-            while (cards.Count > LiarsSettings.MaxCardsPerPlay) cards.RemoveAt(0);
-        }
-
-        if (!TrySend(cards)) RestoreHand();
-    }
-
     private void OnPlayClicked()
     {
         if (!TrySend(SelectedIds())) RefreshButtons();
@@ -558,13 +610,6 @@ public class LiarsTableUI : MonoBehaviour
         session.RequestLiarsPlay(cards);
         RefreshButtons();
         return true;
-    }
-
-    private void RestoreHand()
-    {
-        if (DealAnimator == null || Me < 0) return;
-        DealAnimator.ReorderHand(Me, ToCards(session.Liars.GetHand(Me)), false);
-        SyncHand(true);
     }
 
     private void OnLiarClicked()
@@ -618,6 +663,54 @@ public class LiarsTableUI : MonoBehaviour
 
     // ══ Refresh ══
 
+    /// <summary>Hokm fills names and avatars when trump is chosen, a step this mode does not have.</summary>
+    private void RefreshPlayerIdentities()
+    {
+        if (session.Members == null) return;
+
+        for (int player = 0; player < LiarsGame.PlayerCount && player < session.Members.Count; player++)
+        {
+            int seat = ui.ToSeatIndex(player);
+            string nickname = ui.GetPlayerNickname(player);
+
+            SetSeatText(ui.playerNameTexts, seat, nickname);
+            SetSeatText(ui.playerName_OutlineTexts, seat, nickname);
+            SetSeatText(ui.playerName_GoldTexts, seat, nickname);
+
+            if (ui.playerAvatarImages != null && seat < ui.playerAvatarImages.Length && ui.playerAvatarImages[seat] != null)
+            {
+                ui.playerAvatarImages[seat].sprite = ui.GetAvatarSprite(session.Members[player].Avatar);
+                ui.playerAvatarImages[seat].gameObject.SetActive(true);
+            }
+        }
+    }
+
+    /// <summary>Mirrors each seat's gun so the barrel points at that seat's avatar.</summary>
+    private void AimSeatGuns()
+    {
+        for (int seat = 0; seat < seats.Length; seat++)
+        {
+            Image gun = seats[seat] != null ? seats[seat].gunImage : null;
+            if (gun == null) continue;
+
+            Vector3 scale = gun.transform.localScale;
+            scale.x = GunFacing(gun.transform.position, seat);
+            gun.transform.localScale = scale;
+        }
+    }
+
+    /// <summary>The picture's barrel points left: 1 keeps it, -1 mirrors it towards an avatar on the right.</summary>
+    private float GunFacing(Vector3 gunPosition, int seat)
+    {
+        Image avatar = ui.playerAvatarImages != null && seat < ui.playerAvatarImages.Length ? ui.playerAvatarImages[seat] : null;
+        return avatar != null && avatar.transform.position.x > gunPosition.x ? -1f : 1f;
+    }
+
+    private static void SetSeatText(TextMeshProUGUI[] texts, int seat, string value)
+    {
+        if (texts != null && seat < texts.Length && texts[seat] != null) texts[seat].text = value;
+    }
+
     private void RefreshInfo()
     {
         if (!modeApplied) return;
@@ -635,8 +728,6 @@ public class LiarsTableUI : MonoBehaviour
             SetFace(pileImage, cardBackSprite != null ? cardBackSprite : ui.cardSpriteData != null ? ui.cardSpriteData.Back : null, string.Empty);
             pileImage.gameObject.SetActive(pileCards > 0);
         }
-
-        if (ghostBanner != null) ghostBanner.SetActive(session.IsLiarsGhost(Me));
 
         RefreshSeats();
         RefreshButtons();
@@ -662,7 +753,7 @@ public class LiarsTableUI : MonoBehaviour
             if (widgets.chanceText != null)
             {
                 widgets.chanceText.gameObject.SetActive(alive);
-                widgets.chanceText.text = $"1/{game.ChambersLeft(player)}";
+                widgets.chanceText.text = $"{game.ShotsTaken(player)}/{game.Settings.ChamberCount}";
             }
 
             if (widgets.cardCountText != null)
@@ -679,13 +770,14 @@ public class LiarsTableUI : MonoBehaviour
     {
         if (session == null || !session.IsLiarsMode) return;
 
+        List<int> selected = SelectedIds();
         bool canPlay = !requestPending && session.CanLocalLiarsPlay &&
-                       session.Liars.IsLegalPlay(Me, SelectedIds());
+                       session.Liars.IsLegalPlay(Me, selected);
         bool canCall = !requestPending && session.CanLocalLiarsCall;
 
         if (playButton != null)
         {
-            playButton.gameObject.SetActive(session.CanLocalLiarsPlay);
+            playButton.gameObject.SetActive(session.CanLocalLiarsPlay && selected.Count > 0);
             playButton.interactable = canPlay;
         }
 
@@ -734,7 +826,7 @@ public class LiarsTableUI : MonoBehaviour
 
     private bool IsDevil(int cardId) => session.Liars.GetCardType(cardId) == LiarsCardType.Devil;
 
-    private bool ShowFace(int player) => player == Me || session.IsLiarsGhost(Me);
+    private bool ShowFace(int player) => player == Me;
 
     private static void SetFace(Image image, Sprite sprite, string placeholderLabel)
     {

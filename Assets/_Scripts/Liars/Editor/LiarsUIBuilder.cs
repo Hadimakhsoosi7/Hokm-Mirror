@@ -17,6 +17,8 @@ public static class LiarsUIBuilder
     private const string GameScenePath = "Assets/_Scenes/GameScene - Copy.unity";
     private const int LiarsTableIndex = 11;
     private const string RootName = "LiarsTable";
+    private const string AssetsFolder = "Assets/LiarsAssets";
+    private const string ThrowButtonName = "AddFriendBTN";
 
     private static readonly Vector2 CardSize = new Vector2(130f, 190f);
 
@@ -61,9 +63,11 @@ public static class LiarsUIBuilder
         if (existing != null)
         {
             RemoveLegacyObjects(existing, report);
+            AddVoiceWidgets(existing, ui, report);
+            AssignArtAndSounds(existing, report);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
-            report.Add("LiarsTable already exists; only old objects were removed.");
+            report.Add("LiarsTable already exists; only old objects were removed and missing voice widgets added.");
             return;
         }
 
@@ -106,12 +110,13 @@ public static class LiarsUIBuilder
 
         // ── Buttons (the hand itself is Hokm's CardDealAnimator) ──
 
-        table.playButton = CloneButton(ui.btnBidPass, r, "LiarsPlayButton", "بازی کن", new Vector2(780f, -430f));
-        table.liarButton = CloneButton(ui.btnBidPass, r, "LiarsCallButton", "دروغگو!", new Vector2(780f, -290f));
+        // The game is portrait, so these stay near the centre above the hand.
+        table.playButton = CloneButton(ui.btnBidPass, r, "LiarsPlayButton", "پرتاب کارت", new Vector2(170f, -510f));
+        table.liarButton = CloneButton(ui.btnBidPass, r, "LiarsCallButton", "دروغگو!", new Vector2(-170f, -510f));
 
         // ── Ghost banner ──
         TMP_Text ghost = CreateText(r, "GhostBanner", new Vector2(0f, 520f), new Vector2(1400f, 80f), 46f, textSource);
-        ghost.text = "شما حذف شدید؛ حالا تماشاگر هستید و دست همه را می‌بینید";
+        ghost.text = "حذف شدی";
         ghost.color = new Color(0.8f, 0.85f, 1f);
         table.ghostBanner = ghost.gameObject;
         ghost.gameObject.SetActive(false);
@@ -122,6 +127,8 @@ public static class LiarsUIBuilder
         {
             table.seats[seat] = BuildSeat(r, ui, seat, textSource, panelSprite, circleSprite);
         }
+
+        AddVoiceWidgets(table, ui, report);
 
         // ── Shot overlay ──
         GameObject shot = new GameObject("ShotOverlay", typeof(RectTransform));
@@ -141,6 +148,8 @@ public static class LiarsUIBuilder
 
         // ── King, queen and ace stay empty so they follow the player's card skin ──
         if (ui.cardSpriteData != null) table.cardBackSprite = ui.cardSpriteData.Back;
+
+        AssignArtAndSounds(table, report);
 
         // ── Hokm objects with no meaning here ──
         var hide = new List<GameObject>();
@@ -220,6 +229,212 @@ public static class LiarsUIBuilder
         table.kingSprite = table.queenSprite = table.aceSprite = null;
         EditorUtility.SetDirty(table);
         report.Add($"Removed {legacy.Count} old Liars objects.");
+    }
+
+    private static void AssignArtAndSounds(LiarsTableUI table, List<string> report)
+    {
+        table.tableSlamClip = LoadClip("HitTable.mp3", report);
+        table.revolverSpinClip = LoadClip("RevolverSpin.mp3", report);
+        table.dryFireClip = LoadClip("DryFireGun.mp3", report);
+        table.gunshotClip = LoadClip("Gunshot.mp3", report);
+
+        Sprite revolver = LoadSprite("Revolver.png", report);
+        if (revolver != null)
+        {
+            ApplyRevolver(table.shotGunImage, revolver, 400f);
+            foreach (LiarsTableUI.SeatWidgets widgets in table.seats)
+            {
+                if (widgets != null) ApplyRevolver(widgets.gunImage, revolver, 120f);
+            }
+        }
+
+        EditorUtility.SetDirty(table);
+    }
+
+    private static AudioClip LoadClip(string fileName, List<string> report)
+    {
+        string path = $"{AssetsFolder}/Audio/{fileName}";
+        AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+        if (clip == null) report.Add("Missing sound: " + path);
+        return clip;
+    }
+
+    private static Sprite LoadSprite(string fileName, List<string> report)
+    {
+        string path = $"{AssetsFolder}/Sprites/{fileName}";
+        if (AssetImporter.GetAtPath(path) is TextureImporter importer && importer.textureType != TextureImporterType.Sprite)
+        {
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.SaveAndReimport();
+        }
+
+        Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        if (sprite == null) report.Add("Missing sprite: " + path);
+        return sprite;
+    }
+
+    private static void ApplyRevolver(Image image, Sprite revolver, float size)
+    {
+        if (image == null) return;
+
+        image.sprite = revolver;
+        image.type = Image.Type.Simple;
+        image.preserveAspect = true;
+        image.color = Color.white;
+        image.rectTransform.sizeDelta = Vector2.one * size;
+
+        // The placeholder name label is not needed once the picture is there.
+        Transform label = image.transform.Find("Label");
+        if (label != null) Object.DestroyImmediate(label.gameObject);
+    }
+
+    /// <summary>Adds each avatar's mute button and speaking ring. Seats that have them are skipped.</summary>
+    private static void AddVoiceWidgets(LiarsTableUI table, HokmUIManager ui, List<string> report)
+    {
+        MatchVoiceController matchVoice = ui.matchVoiceController != null
+            ? ui.matchVoiceController
+            : Object.FindFirstObjectByType<MatchVoiceController>(FindObjectsInactive.Include);
+
+        if (matchVoice != null)
+        {
+            var serialized = new SerializedObject(matchVoice);
+            table.voiceOnSprite = serialized.FindProperty("micOnSprite").objectReferenceValue as Sprite;
+            table.voiceOffSprite = serialized.FindProperty("micOffSprite").objectReferenceValue as Sprite;
+        }
+
+        // The local panel has no throw button, so its mic copies another seat's.
+        Button throwButton = null;
+        for (int seat = 0; seat < table.seats.Length && throwButton == null; seat++)
+        {
+            Image avatar = ui.playerAvatarImages != null && seat < ui.playerAvatarImages.Length ? ui.playerAvatarImages[seat] : null;
+            RectTransform panel = avatar != null ? FindPlayerPanel(avatar.transform) : null;
+            if (panel != null) throwButton = FindThrowButton(panel);
+        }
+
+        if (throwButton == null) report.Add($"{ThrowButtonName} was not found; the mute buttons were not rebuilt.");
+
+        int added = 0;
+        for (int seat = 0; seat < table.seats.Length; seat++)
+        {
+            LiarsTableUI.SeatWidgets widgets = table.seats[seat];
+            Image avatar = ui.playerAvatarImages != null && seat < ui.playerAvatarImages.Length ? ui.playerAvatarImages[seat] : null;
+            if (widgets == null || avatar == null) continue;
+
+            if (widgets.speakingIndicator == null)
+            {
+                widgets.speakingIndicator = CreateSpeakingRing(avatar.rectTransform);
+                added++;
+            }
+
+            RectTransform panel = FindPlayerPanel(avatar.transform);
+            if (panel == null || throwButton == null) continue;
+
+            // Earlier versions sat inside the avatar, under the profile button that took their clicks.
+            if (widgets.muteButton == null || widgets.muteButton.transform.parent != panel)
+            {
+                if (widgets.muteButton != null) Object.DestroyImmediate(widgets.muteButton.gameObject);
+                Button source = FindThrowButton(panel) ?? throwButton;
+                widgets.muteButton = CreateMuteButton(panel, source, table.voiceOnSprite, out widgets.muteIcon);
+                added++;
+            }
+        }
+
+        PlaceOwnGunLeftOfPanel(table, ui);
+        EditorUtility.SetDirty(table);
+        report.Add($"Added {added} voice widgets.");
+    }
+
+    private static RectTransform FindPlayerPanel(Transform avatar)
+    {
+        for (Transform current = avatar; current != null; current = current.parent)
+        {
+            if (current.name.StartsWith("PlayerInfoPanel")) return (RectTransform)current;
+        }
+
+        return null;
+    }
+
+    private static Button FindThrowButton(RectTransform panel)
+    {
+        Transform button = panel.Find(ThrowButtonName);
+        return button != null ? button.GetComponent<Button>() : null;
+    }
+
+    /// <summary>The right side of the local player's panel holds the chat button. A moved seat is left alone.</summary>
+    private static void PlaceOwnGunLeftOfPanel(LiarsTableUI table, HokmUIManager ui)
+    {
+        RectTransform seat = table.seats[0] != null ? table.seats[0].root : null;
+        Image avatar = ui.playerAvatarImages != null && ui.playerAvatarImages.Length > 0 ? ui.playerAvatarImages[0] : null;
+        RectTransform panel = avatar != null ? FindPlayerPanel(avatar.transform) : null;
+        if (seat == null || panel == null || seat.anchorMin != new Vector2(0.5f, 0.5f)) return;
+
+        seat.anchorMin = seat.anchorMax = new Vector2(panel.anchorMin.x, (panel.anchorMin.y + panel.anchorMax.y) * 0.5f);
+        seat.anchoredPosition = new Vector2(-70f, 0f);
+    }
+
+    /// <summary>A sibling drawn behind the avatar, slightly larger, so only its border shows.</summary>
+    private static GameObject CreateSpeakingRing(RectTransform avatar)
+    {
+        var go = new GameObject("LiarsSpeakingRing", typeof(RectTransform));
+        var rect = (RectTransform)go.transform;
+        rect.SetParent(avatar.parent, false);
+        rect.SetSiblingIndex(avatar.GetSiblingIndex());
+        rect.anchorMin = avatar.anchorMin;
+        rect.anchorMax = avatar.anchorMax;
+        rect.pivot = avatar.pivot;
+        rect.anchoredPosition = avatar.anchoredPosition;
+        rect.sizeDelta = avatar.sizeDelta + Vector2.one * 28f;
+
+        Image ring = go.AddComponent<Image>();
+        ring.color = new Color(0.25f, 0.95f, 0.4f);
+        ring.raycastTarget = false;
+        go.SetActive(false);
+        return go;
+    }
+
+    /// <summary>A copy of the throw button, last in the panel so it sits above the profile button.</summary>
+    private static Button CreateMuteButton(RectTransform panel, Button source, Sprite micSprite, out Image icon)
+    {
+        Button button = Object.Instantiate(source, panel);
+        button.name = "LiarsMuteButton";
+
+        for (int i = button.onClick.GetPersistentEventCount() - 1; i >= 0; i--)
+        {
+            UnityEventTools.RemovePersistentListener(button.onClick, i);
+        }
+
+        var rect = (RectTransform)button.transform;
+        var sourceRect = (RectTransform)source.transform;
+
+        if (source.transform.parent == panel)
+        {
+            // The opposite top corner of the same panel.
+            rect.anchorMin = new Vector2(1f - sourceRect.anchorMax.x, sourceRect.anchorMin.y);
+            rect.anchorMax = new Vector2(1f - sourceRect.anchorMin.x, sourceRect.anchorMax.y);
+        }
+        else
+        {
+            // Another panel's anchors do not fit this one: keep the size, sit above the avatar's corner.
+            AspectRatioFitter fitter = button.GetComponent<AspectRatioFitter>();
+            if (fitter != null) Object.DestroyImmediate(fitter);
+
+            Vector2 size = sourceRect.rect.size;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.62f, 1f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2(0f, 8f);
+            rect.sizeDelta = size.x > 1f && size.y > 1f ? size : Vector2.one * 90f;
+        }
+
+        rect.SetAsLastSibling();
+
+        icon = button.transform.GetChild(0).GetComponent<Image>();
+        icon.name = "MicIcon";
+        icon.sprite = micSprite;
+        icon.preserveAspect = true;
+
+        button.gameObject.SetActive(false);
+        return button;
     }
 
     // ══ Helpers ══
@@ -307,6 +522,7 @@ public static class LiarsUIBuilder
         var rect = (RectTransform)go.transform;
         rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
         rect.anchoredPosition = position;
+        rect.sizeDelta = new Vector2(300f, 125f);
         rect.localScale = Vector3.one;
 
         Button button = go.GetComponent<Button>();
