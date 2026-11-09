@@ -45,7 +45,7 @@ public class CardInteraction : MonoBehaviour,
 
     private int? _trackedPointerId = null;
     public static bool CanAllCardsInteract = true;
-    /// <summary>Several cards can be lifted at once; a tap toggles and only a drag plays (Liars).</summary>
+    /// <summary>Several cards can be lifted at once; a tap toggles, a button plays and there is no drag (Liars).</summary>
     public static bool MultiSelect;
 
     public CardView CardView => _cardView;
@@ -201,6 +201,7 @@ public class CardInteraction : MonoBehaviour,
 
     public void OnDrag(PointerEventData eventData)
     {
+        if (MultiSelect) return;
         if (!CanInteract()) return;
         if (_trackedPointerId != eventData.pointerId) return;
 

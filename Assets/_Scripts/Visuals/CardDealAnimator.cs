@@ -599,9 +599,6 @@ public class CardDealAnimator : MonoBehaviour
         PlayCardVisualCore(playerIndex, card, false, 0, isCatchingUp, slotOffset);
     }
 
-    /// <summary>Raised instead of RequestPlayCard when a local card is dropped in Liars mode.</summary>
-    public event Action<Card> OnLiarsCardDropped;
-
     /// <summary>Removes the deck pile left after a deal that is not 52 cards.</summary>
     public void FinishDeal() => RemoveDynamicDeckVisual();
 
@@ -776,12 +773,6 @@ public class CardDealAnimator : MonoBehaviour
     {
         if (interaction?.CardView?.Card == null) return;
         Card card = interaction.CardView.Card;
-
-        if (_session != null && _session.IsLiarsMode)
-        {
-            OnLiarsCardDropped?.Invoke(card);
-            return;
-        }
 
         FindObjectOfType<HokmGameSession>()?.RequestPlayCard(card.Id);
 

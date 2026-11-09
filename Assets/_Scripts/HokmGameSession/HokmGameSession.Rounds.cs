@@ -26,6 +26,9 @@ public partial class HokmGameSession
         TurnTimerManager.I.Initialize(this, () => Time);
 
         OnTurnChanged += (nextPlayerIndex) => {
+            // Liars hands are not in Players, so this would mark every card as illegal.
+            if (IsLiarsMode) return;
+
             // Cards stay inspectable while the local player is bidding.
             bool isMyTurn = MyPlayerIndex == nextPlayerIndex && currentPhase != GamePhase.Bidding;
             var playableCards = GetPlayableCardsForPlayer(MyPlayerIndex);
