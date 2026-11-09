@@ -19,6 +19,14 @@ public partial class HokmGameSession
     private const float LiarsForcedCallDelay = 1.4f;
     private const float LiarsBotMaxDelay = 4f;
 
+    // The first turn starts after the deal, at the same moment on every client.
+    // Card and settle times match delayBetweenCards and dealDuration of CardDealAnimator.
+    public const float LiarsDealGapSeconds = 0.5f;
+    private const float LiarsDealCardSeconds = 0.1f;
+    private const float LiarsDealSettleSeconds = 0.3f;
+    private const float LiarsDealCollectSeconds = 0.6f;
+    private const float LiarsDealMarginSeconds = 0.2f;
+
     private LiarsGame liarsGame;
 
     /// <summary>Counts accepted Liars actions, so a late or repeated packet can never be applied twice.</summary>
@@ -29,7 +37,7 @@ public partial class HokmGameSession
     public int LiarsActionSeq => liarsActionSeq;
     public int LiarsWinnerIndex => liarsGame != null ? liarsGame.Winner : -1;
 
-    /// <summary>A shot player stays as a spectator: sees every hand, cannot act or chat.</summary>
+    /// <summary>A shot player stays as a spectator: cannot act or chat, and other hands stay hidden.</summary>
     public bool IsLiarsGhost(int playerIndex)
     {
         return liarsGame != null &&
@@ -91,14 +99,30 @@ public partial class HokmGameSession
         liarsGame.StartRound(seed, starter);
         currentHandInRound = liarsGame.RoundNumber;
 
-        SetPhase(GamePhase.LiarsPlaying);
         InvokeGameEventSafely(OnLiarsRoundStarted, nameof(OnLiarsRoundStarted));
         RunPresentationSafely(() =>
         {
             if (!IsCatchingUp) HokmAudioManager.Instance?.PlayRoundStart();
         }, "LiarsRoundStartAudio");
 
+        IECall(IE_LiarsBeginRoundAfterDeal());
+    }
+
+    private IEnumerator IE_LiarsBeginRoundAfterDeal()
+    {
+        // The phase is not LiarsPlaying yet, so nobody can act or time out during the deal.
+        yield return IEWait(GetLiarsDealSeconds());
+
+        SetPhase(GamePhase.LiarsPlaying);
         BeginLiarsTurn();
+    }
+
+    private float GetLiarsDealSeconds()
+    {
+        int players = liarsGame.AliveCount;
+        float perPlayer = liarsGame.Settings.HandSize * LiarsDealCardSeconds + LiarsDealSettleSeconds;
+        float collect = liarsGame.RoundNumber > 1 ? LiarsDealCollectSeconds : 0f;
+        return collect + players * perPlayer + (players - 1) * LiarsDealGapSeconds + LiarsDealMarginSeconds;
     }
 
     private void BeginLiarsTurn()

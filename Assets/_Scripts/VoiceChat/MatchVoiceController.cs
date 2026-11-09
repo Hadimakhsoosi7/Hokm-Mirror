@@ -190,6 +190,9 @@ public class MatchVoiceController : MonoBehaviour
 
     private void HandleVoiceStateChanged(VoiceConnectionState state)
     {
+        // This controller's timer ends in a paywall and a return to the menu.
+        if (VoiceChatManager.Instance != null && VoiceChatManager.Instance.IsGameplayVoice) return;
+
         isVoiceConnected = (state == VoiceConnectionState.Connected);
 
         SyncVoiceUI();
