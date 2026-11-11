@@ -373,8 +373,20 @@ public class ProfilePanelUI : MonoBehaviour
     {
         // ۱. بستن منوی گزینه‌ها
         if (optionsMenu != null) optionsMenu.SetActive(false);
+        if (isSelfProfile || string.IsNullOrEmpty(targetAccountId)) return;
 
-        // ۲. نمایش پیغام گزارش ثبت شد
+        // ۲. گرفتن دلیل و ارسال گزارش به تترا (Report.AccountReport)
+        string accountId = targetAccountId;
+        ReportReasonPopup.Show("گزارش بازیکن", (reason, done) =>
+        {
+            if (!TetraServer.IsOnline) { done(false); return; }
+            TetraServer.Report.AccountReport(accountId, reason, () => { done(true); ShowReportToast(); });
+        });
+    }
+
+    private void ShowReportToast()
+    {
+        if (this == null) return;
         if (reportToast != null)
         {
             reportToast.SetActive(true);
