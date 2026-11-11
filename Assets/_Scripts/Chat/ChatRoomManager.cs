@@ -319,7 +319,13 @@ public class ChatRoomManager : MonoBehaviour
 
     public void ReportMessage(TetraServer.ChatRoom.Message message, Action onComplete = null)
     {
-        if (message == null) return;
+        ReportMessage(message, "Inappropriate content", onComplete, null);
+    }
+
+    /// <summary>Reports a message with the player's reason; onFailed runs when nothing could be sent.</summary>
+    public void ReportMessage(TetraServer.ChatRoom.Message message, string reason, Action onComplete, Action onFailed)
+    {
+        if (message == null) { onFailed?.Invoke(); return; }
 
         // A local bot/system message is unknown to the server; confirm to the player without a request.
         if (message.Id != null && localOnlyMessageIds.Contains(message.Id))
@@ -333,10 +339,11 @@ public class ChatRoomManager : MonoBehaviour
         if (message.Room == null)
         {
             GameLog.LogWarning("[Chat] Report skipped: not connected to a chat room.");
+            onFailed?.Invoke();
             return;
         }
 
-        message.Report("Inappropriate content", onComplete);
+        message.Report(string.IsNullOrWhiteSpace(reason) ? "Inappropriate content" : reason, onComplete);
     }
 
     private void HandleNewMessage(TetraServer.ChatRoom chatRoom, TetraServer.ChatRoom.Message message)
