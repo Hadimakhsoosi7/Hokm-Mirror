@@ -44,7 +44,7 @@ public class NotEnoughCurrencyManager : MonoBehaviour
     {
         int currentCoins = confirmedCoinBalance ?? CurrencyManager.Coin;
         int shortage = requiredCoins - currentCoins;
-        Debug.Log("[CurrencyPopup] requested=" + requiredCoins + " coin=" + currentCoins +
+        GameLog.Log("[CurrencyPopup] requested=" + requiredCoins + " coin=" + currentCoins +
             " cash=" + (confirmedCashBalance ?? CurrencyManager.Cash) + " shortage=" + shortage);
 
         if (shortage <= 0) return;

@@ -95,13 +95,13 @@ public sealed class MenuChestSlots : MonoBehaviour
             if (receivedSlots != null)
                 foreach (var slot in receivedSlots) if (slot is JObject) occupied++;
             var lastMatch = state["LastMatch"] as JObject;
-            Debug.Log($"[Gacha] Menu state: revision={revision}, chests={occupied}/4, cycle={state["CycleIndex"]}, lastMatchMode={lastMatch?["Mode"]}, winner={lastMatch?["IsWinner"]}, goldenPassHands={state["GoldenPath"]?["HandsWon"]}");
+            GameLog.Log($"[Gacha] Menu state: revision={revision}, chests={occupied}/4, cycle={state["CycleIndex"]}, lastMatchMode={lastMatch?["Mode"]}, winner={lastMatch?["IsWinner"]}, goldenPassHands={state["GoldenPath"]?["HandsWon"]}");
         }, error =>
         {
             refreshing = false;
             if (lastError == error) return;
             lastError = error;
-            Debug.LogWarning($"[Gacha] Menu chest refresh failed: {error}. Check the running server's GachaInventory code and match settlement hooks.");
+            GameLog.LogWarning($"[Gacha] Menu chest refresh failed: {error}. Check the running server's GachaInventory code and match settlement hooks.");
         });
     }
 

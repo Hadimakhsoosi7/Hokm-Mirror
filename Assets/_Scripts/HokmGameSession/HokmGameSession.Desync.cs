@@ -27,12 +27,12 @@ public partial class HokmGameSession
 
             economy.RPC("ReportRoundHash", callback =>
             {
-                if (!callback.Success) Debug.LogWarning("[Desync] Round hash report failed.");
+                if (!callback.Success) GameLog.LogWarning("[Desync] Round hash report failed.");
             }, request);
         }
         catch (System.Exception exception)
         {
-            Debug.LogWarning("[Desync] Could not report round hash: " + exception.Message);
+            GameLog.LogWarning("[Desync] Could not report round hash: " + exception.Message);
         }
     }
 

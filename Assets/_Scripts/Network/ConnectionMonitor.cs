@@ -22,7 +22,7 @@ public class ConnectionMonitor : MonoBehaviour
         // 🟢 بررسی جدید: آیا کاربر رفته پیامک بفرسته؟
         if (PhoneRecoveryBridge.IsRecoveryActive || AccountLoginRecoveryUI.IsOpen)
         {
-            Debug.Log("<color=cyan>[ConnectionMonitor] Ignoring disconnect because SMS Recovery is active. Reconnecting silently...</color>");
+            GameLog.Log("<color=cyan>[ConnectionMonitor] Ignoring disconnect because SMS Recovery is active. Reconnecting silently...</color>");
             // چون سوکت قطع شده، سعی می‌کنیم تو بک‌گراند دوباره وصلش کنیم
             // تا وقتی کاربر برگشت، سرور بازی هم وصل باشه
             StartCoroutine(TryReconnectInGame());
@@ -31,12 +31,12 @@ public class ConnectionMonitor : MonoBehaviour
 
         if (currentScene == gameSceneName)
         {
-            Debug.Log("<color=yellow>[ConnectionMonitor] Disconnected in-game. Attempting background reconnect...</color>");
+            GameLog.Log("<color=yellow>[ConnectionMonitor] Disconnected in-game. Attempting background reconnect...</color>");
             StartCoroutine(TryReconnectInGame());
         }
         else if (currentScene != loginSceneName)
         {
-            Debug.Log("<color=red>[ConnectionMonitor] Connection lost in Menu! Returning to LoginScene...</color>");
+            GameLog.Log("<color=red>[ConnectionMonitor] Connection lost in Menu! Returning to LoginScene...</color>");
             SceneManager.LoadScene(loginSceneName);
         }
     }
@@ -47,13 +47,13 @@ public class ConnectionMonitor : MonoBehaviour
         {
             if (Application.internetReachability != NetworkReachability.NotReachable)
             {
-                Debug.Log("[ConnectionMonitor] Sending reconnect ping...");
+                GameLog.Log("[ConnectionMonitor] Sending reconnect ping...");
                 TetraServer.Connect();
             }
             yield return new WaitForSeconds(3f);
         }
 
-        Debug.Log("<color=green>[ConnectionMonitor] Background reconnect successful!</color>");
+        GameLog.Log("<color=green>[ConnectionMonitor] Background reconnect successful!</color>");
     }
 
     private void OnDestroy()

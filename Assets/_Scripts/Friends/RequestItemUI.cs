@@ -90,7 +90,7 @@ namespace Hokm.UI
             }
             catch (Exception e)
             {
-                Debug.LogWarning($"[RequestItemUI] Could not read XP for level: {e.Message}");
+                GameLog.LogWarning($"[RequestItemUI] Could not read XP for level: {e.Message}");
             }
 
             levelText.text = level.ToString();

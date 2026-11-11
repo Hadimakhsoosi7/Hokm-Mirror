@@ -110,7 +110,7 @@ public class LeaderboardRowUI : MonoBehaviour
             }
             catch (Exception e)
             {
-                Debug.LogWarning($"[Leaderboard] Parse error: {e.Message}");
+                GameLog.LogWarning($"[Leaderboard] Parse error: {e.Message}");
             }
         }
 

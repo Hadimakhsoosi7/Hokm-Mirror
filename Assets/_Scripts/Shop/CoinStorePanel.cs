@@ -32,7 +32,7 @@ public class CoinStorePanel : MonoBehaviour
                 CurrencyManager.BuyCoinPackage(packageId,
                     () =>
                     {
-                        Debug.Log($"[CoinStorePanel] Successfully purchased package {packageId}.");
+                        GameLog.Log($"[CoinStorePanel] Successfully purchased package {packageId}.");
 
                         // 🔥 جادوی انیمیشن اینجا اتفاق می‌افتد 🔥
                         // ما تعداد سکه واقعی رو می‌دیم، خودش می‌دونه چطور گرافیکش رو هندل کنه
@@ -44,7 +44,7 @@ public class CoinStorePanel : MonoBehaviour
                             onAllTokensReached: () =>
                             {
                                 // وقتی همه سکه‌ها رسیدن بالا، عدد کلاینت رو آپدیت کن یا صدای "جیرینگ" نهایی رو پخش کن
-                                Debug.Log("All visual coins reached the UI target!");
+                                GameLog.Log("All visual coins reached the UI target!");
                             }
                         );
                     },
@@ -56,7 +56,7 @@ public class CoinStorePanel : MonoBehaviour
             },
             onGoToStoreClicked: () =>
             {
-                Debug.Log("[CoinStorePanel] Opening IAP Cash Store...");
+                GameLog.Log("[CoinStorePanel] Opening IAP Cash Store...");
             }
         );
     }

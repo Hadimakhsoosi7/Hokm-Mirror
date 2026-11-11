@@ -51,14 +51,14 @@ public class AnnouncementManager : MonoBehaviour
                 var texture = new Texture2D(2, 2);
                 if (texture.LoadImage(task.Result))
                 {
-                    Debug.Log("[PanelImage] Editor managed download succeeded: " + url);
+                    GameLog.Log("[PanelImage] Editor managed download succeeded: " + url);
                     completed(texture);
                     yield break;
                 }
                 Destroy(texture);
-                Debug.LogWarning("[PanelImage] URL did not return a decodable image: " + url);
+                GameLog.LogWarning("[PanelImage] URL did not return a decodable image: " + url);
             }
-            else Debug.LogWarning("[PanelImage] Editor managed transport failed: " +
+            else GameLog.LogWarning("[PanelImage] Editor managed transport failed: " +
                 (task.Exception?.GetBaseException().Message ?? "request canceled") + "; URL=" + url);
         }
 #endif
@@ -121,7 +121,7 @@ public class AnnouncementManager : MonoBehaviour
         // Includes config fetch plus the full image request budget.
         yield return new WaitForSecondsRealtime(90f);
         if (id != loadId || !isLoading) yield break;
-        Debug.LogWarning("[AnnouncementManager] Load timed out; menu can retry.");
+        GameLog.LogWarning("[AnnouncementManager] Load timed out; menu can retry.");
         ++loadId;
         CompleteLoad();
     }

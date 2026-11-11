@@ -283,7 +283,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
 
         if (isSuspended)
         {
-            Debug.Log($"<color=orange>[Network] Player {playerIndex} suspended. Bot taking over.</color>");
+            GameLog.Log($"<color=orange>[Network] Player {playerIndex} suspended. Bot taking over.</color>");
 
             if (enableAfkKick)
             {
@@ -294,7 +294,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         }
         else
         {
-            Debug.Log($"<color=green>[Network] Player {playerIndex} resumed. Bot disabled.</color>");
+            GameLog.Log($"<color=green>[Network] Player {playerIndex} resumed. Bot disabled.</color>");
 
             if (suspendTimers[playerIndex] != null)
             {
@@ -317,7 +317,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
 
         if (MyPlayerIndex == afkPlayerIndex)
         {
-            Debug.Log($"[Timer] My own AFK time ({afkKickTimeout}s) ran out! Kicking myself.");
+            GameLog.Log($"[Timer] My own AFK time ({afkKickTimeout}s) ran out! Kicking myself.");
 
             NetCall("Net_ForceGiveUp", afkPlayerIndex);
 
@@ -325,7 +325,7 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         }
         else if (AmIProxyForPlayer(afkPlayerIndex))
         {
-            Debug.Log($"[Timer] Player {afkPlayerIndex} has been suspended for {afkKickTimeout}s. Forcing Give Up!");
+            GameLog.Log($"[Timer] Player {afkPlayerIndex} has been suspended for {afkKickTimeout}s. Forcing Give Up!");
             NetCall("Net_ForceGiveUp", afkPlayerIndex);
         }
     }

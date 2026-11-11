@@ -505,7 +505,7 @@ namespace Hokm.Clans
             if (Status != null) { Status.text = message; Status.gameObject.SetActive(!string.IsNullOrWhiteSpace(message)); }
             else if (FormPanel.activeSelf && SettingsNotice != null) { SettingsNotice.gameObject.SetActive(false); }
             else if (detailsOpen && DetailsNotice != null) { DetailsNotice.text = message; DetailsNotice.gameObject.SetActive(true); }
-            else Debug.Log(message, this);
+            else GameLog.Log(message, this);
         }
         public void SetForeground(bool value)
         {
@@ -551,12 +551,12 @@ namespace Hokm.Clans
             }
             scrollAfterOwnSend = true;
             if (service.Send(ReadDraft())) SetDraft("");
-            else { scrollAfterOwnSend = false; Debug.LogWarning("Clan send rejected: " + service.Notice, this); }
+            else { scrollAfterOwnSend = false; GameLog.LogWarning("Clan send rejected: " + service.Notice, this); }
         }
         private async void Execute(ClanCommand command)
         {
             bool creating = command.Operation == ClanOperation.Create;
-            if (creating) Debug.Log("[AllianceCreate] Confirmed. fee=" + command.QuotedCost +
+            if (creating) GameLog.Log("[AllianceCreate] Confirmed. fee=" + command.QuotedCost +
                 " coin=" + CurrencyManager.Coin + " cash=" + CurrencyManager.Cash +
                 " busy=" + (service != null && service.Busy), this);
             if (service == null || !allianceAccessAllowed) return;
@@ -576,7 +576,7 @@ namespace Hokm.Clans
             await service.Execute(command);
             if (this == null || service == null || command.Operation != ClanOperation.Create) return;
             if (command.LocalAccountId != service.AccountId) return;
-            Debug.Log("[AllianceCreate] Completed. code=" + (ClanAccessClient.LastCreateCode ?? "none") +
+            GameLog.Log("[AllianceCreate] Completed. code=" + (ClanAccessClient.LastCreateCode ?? "none") +
                 " notice=" + service.Notice, this);
             if (ClanAccessClient.LastCreateCode == "InsufficientCoin")
             {
@@ -606,7 +606,7 @@ namespace Hokm.Clans
         }
         private void ShowCreateCoinShortage(ClanCommand command, int? coins = null, int? cashBalance = null)
         {
-            Debug.Log("[AllianceCreate] Opening currency popup. fee=" + command.QuotedCost +
+            GameLog.Log("[AllianceCreate] Opening currency popup. fee=" + command.QuotedCost +
                 " manager=" + (NotEnoughCurrencyManager.Instance != null), this);
             if (NotEnoughCurrencyManager.Instance == null)
             {

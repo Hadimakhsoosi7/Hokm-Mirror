@@ -109,7 +109,7 @@ public class GoldenPathUI : MonoBehaviour
             }
             else
             {
-                Debug.LogWarning("[GoldenPathUI] buyPassButton does not have a Button component!");
+                GameLog.LogWarning("[GoldenPathUI] buyPassButton does not have a Button component!");
             }
         }
 

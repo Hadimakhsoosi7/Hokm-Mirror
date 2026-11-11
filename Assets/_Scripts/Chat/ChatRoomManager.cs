@@ -116,7 +116,7 @@ public class ChatRoomManager : MonoBehaviour
                     PlayerPrefs.Save();
                 }
 
-                Debug.Log("Connected to Notification Channel.");
+                GameLog.Log("Connected to Notification Channel.");
             }
         });
     }
@@ -126,7 +126,7 @@ public class ChatRoomManager : MonoBehaviour
         if (message.User == null) return;
         if (message.User.AccountId == TetraServer.AccountId) return;
 
-        Debug.Log("[Chat-Notif] Unread private message received.");
+        GameLog.Log("[Chat-Notif] Unread private message received.");
 
         UnreadSenders.Add(message.User.AccountId);
         SaveUnreadSenders(); // <-- ذخیره وضعیت جدید فرستنده‌ها

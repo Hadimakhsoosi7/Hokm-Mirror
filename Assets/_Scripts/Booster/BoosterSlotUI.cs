@@ -117,7 +117,7 @@ public class BoosterSlotUI : MonoBehaviour
             onSuccess: () =>
             {
                 if (this == null) return;
-                Debug.Log($"[Booster] {targetProductId} Purchased Successfully!");
+                GameLog.Log($"[Booster] {targetProductId} Purchased Successfully!");
                 RefreshUI();
             },
             onError: (errorMessage) =>

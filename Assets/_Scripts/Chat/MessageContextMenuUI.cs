@@ -62,7 +62,7 @@ public class MessageContextMenuUI : MonoBehaviour
             new ClanListItemView.ItemAction { Label = "نمایش پروفایل", Enabled = true,
                 Invoke = () => { if (ProfilePanelUI.Instance != null) ProfilePanelUI.Instance.OpenProfileFromNetwork(msg.User.AccountId); } },
             new ClanListItemView.ItemAction { Label = "گزارش تخلف", Enabled = true,
-                Invoke = () => { if (ChatRoomManager.Instance != null) ChatRoomManager.Instance.ReportMessage(msg, () => Debug.Log("گزارش تخلف ثبت شد.")); } }
+                Invoke = () => { if (ChatRoomManager.Instance != null) ChatRoomManager.Instance.ReportMessage(msg, () => GameLog.Log("گزارش تخلف ثبت شد.")); } }
         }, targetRect);
     }
 
@@ -122,7 +122,7 @@ public class MessageContextMenuUI : MonoBehaviour
         {
             ChatRoomManager.Instance.ReportMessage(currentMessage, () =>
             {
-                Debug.Log("گزارش تخلف ثبت شد.");
+                GameLog.Log("گزارش تخلف ثبت شد.");
             });
         }
         CloseMenu();

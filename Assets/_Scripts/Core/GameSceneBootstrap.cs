@@ -37,7 +37,7 @@ namespace HokmOnline
             //
             // Keep this component only as a scene/setup diagnostic. Do not bind,
             // replay packets, or mutate session lifecycle state from here.
-            Debug.Log(
+            GameLog.Log(
                 "<color=green>[HOKM-007][Bootstrap] Session setup validated. " +
                 "Binding is owned exclusively by GameSessionBase.Start().</color>");
         }

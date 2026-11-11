@@ -18,7 +18,7 @@ public static class FileLogger
         try
         {
             File.AppendAllText(logPath, logLine);
-            Debug.Log($"[FileLogger] {message}");
+            GameLog.Log($"[FileLogger] {message}");
         }
         catch (Exception e)
         {

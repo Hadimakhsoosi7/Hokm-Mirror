@@ -37,7 +37,7 @@ public static class PromoManager
                         int coinsAdded = responseJson["CoinsAdded"]?.ToObject<int>() ?? 0;
                         int cashAdded = responseJson["CashAdded"]?.ToObject<int>() ?? 0;
 
-                        Debug.Log($"[PromoManager] Code Redeemed: {coinsAdded} Coins, {cashAdded} Cash");
+                        GameLog.Log($"[PromoManager] Code Redeemed: {coinsAdded} Coins, {cashAdded} Cash");
 
                         // رفرش کردن موجودی در CurrencyManager تا بالای صفحه آپدیت شود
                         CurrencyManager.Refresh(() => onSuccess?.Invoke(coinsAdded, cashAdded));

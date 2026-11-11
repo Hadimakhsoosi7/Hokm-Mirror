@@ -126,7 +126,7 @@ public class StickerDatabase : ScriptableObject
             }
         }
 
-        Debug.LogWarning($"[StickerDatabase] Static Sticker with ID {stickerId} not found!");
+        GameLog.LogWarning($"[StickerDatabase] Static Sticker with ID {stickerId} not found!");
         return false;
     }
 }

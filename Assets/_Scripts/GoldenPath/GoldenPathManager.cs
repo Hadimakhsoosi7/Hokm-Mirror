@@ -66,7 +66,7 @@ public class GoldenPathManager : MonoBehaviour
         TetraServer.ProfileFlexData[CATEGORY].OnChange += OnFlexDataChanged;
 
         OnDataUpdated?.Invoke();
-        Debug.Log($"[GoldenPath] Initialized. Season: {CurrentSeason}, Hands Won: {HandsWon}, Level: {CurrentLevel}, Premium: {IsPremium}");
+        GameLog.Log($"[GoldenPath] Initialized. Season: {CurrentSeason}, Hands Won: {HandsWon}, Level: {CurrentLevel}, Premium: {IsPremium}");
     }
 
     private void OnFlexDataChanged(string key, object value, FlexData fd)
@@ -83,11 +83,11 @@ public class GoldenPathManager : MonoBehaviour
     // اضافه کردن اکشن‌های موفقیت و خطا
     public void ClaimReward(int level, bool isPremium, Action onSuccess = null, Action onError = null)
     {
-        Debug.Log($"<color=cyan>[STEP 1]</color> Clicked Level: {level}, isPremium: {isPremium}");
+        GameLog.Log($"<color=cyan>[STEP 1]</color> Clicked Level: {level}, isPremium: {isPremium}");
 
         if (_isProcessing)
         {
-            Debug.LogWarning("<color=yellow>[STOP]</color> Already processing another request!");
+            GameLog.LogWarning("<color=yellow>[STOP]</color> Already processing another request!");
             return;
         }
 
@@ -118,7 +118,7 @@ public class GoldenPathManager : MonoBehaviour
                 _isProcessing = false;
                 if (cb.Success && cb.Value == "Success")
                 {
-                    Debug.Log("<color=lime>[SUCCESS]</color> Reward claimed successfully!");
+                    GameLog.Log("<color=lime>[SUCCESS]</color> Reward claimed successfully!");
 
                     // سرور تایید کرد! حالا به UI خبر بده انیمیشن رو پخش کنه
                     onSuccess?.Invoke();
@@ -154,7 +154,7 @@ public class GoldenPathManager : MonoBehaviour
             _isProcessing = false;
             if (cb.Success && cb.Value == "Success")
             {
-                Debug.Log("[GoldenPath] Golden Pass Activated Successfully!");
+                GameLog.Log("[GoldenPath] Golden Pass Activated Successfully!");
             }
             else
             {

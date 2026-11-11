@@ -73,7 +73,7 @@ public class CurrencyVFXManager : MonoBehaviour
         Vector3 centerPos = new Vector3(Screen.width / 2f, Screen.height / 2f, 0);
         PlayCurrencyVFX(centerPos, 1500, CurrencyType.Coin, AnimStyle.Burst, () =>
         {
-            Debug.Log("✅ [TEST] All Coin tokens reached the target!");
+            GameLog.Log("✅ [TEST] All Coin tokens reached the target!");
         });
     }
 
@@ -83,7 +83,7 @@ public class CurrencyVFXManager : MonoBehaviour
         Vector3 centerPos = new Vector3(Screen.width / 2f, Screen.height / 2f, 0);
         PlayCurrencyVFX(centerPos, 20, CurrencyType.Cash, AnimStyle.Fountain, () =>
         {
-            Debug.Log("✅ [TEST] All Cash tokens reached the target!");
+            GameLog.Log("✅ [TEST] All Cash tokens reached the target!");
         });
     }
 
@@ -93,7 +93,7 @@ public class CurrencyVFXManager : MonoBehaviour
         Vector3 centerPos = new Vector3(Screen.width / 2f, Screen.height / 2f, 0);
         PlayCurrencyVFX(centerPos, 50, CurrencyType.XP, AnimStyle.Fountain, () =>
         {
-            Debug.Log("✅ [TEST] All XP tokens reached the target!");
+            GameLog.Log("✅ [TEST] All XP tokens reached the target!");
         });
     }
 
@@ -103,7 +103,7 @@ public class CurrencyVFXManager : MonoBehaviour
         Vector3 centerPos = new Vector3(Screen.width / 2f, Screen.height / 2f, 0);
         PlayCurrencyVFX(centerPos, 30, CurrencyType.Trophy, AnimStyle.Burst, () =>
         {
-            Debug.Log("✅ [TEST] All Trophy tokens reached the target!");
+            GameLog.Log("✅ [TEST] All Trophy tokens reached the target!");
         });
     }
 
@@ -152,7 +152,7 @@ public class CurrencyVFXManager : MonoBehaviour
         // اگر تارگت یا اسپرایت تنظیم نشده بود، خطا بده و خارج شو تا ارور NullReference نگیریم
         if (targetRect == null || selectedSprite == null)
         {
-            Debug.LogWarning($"[CurrencyVFXManager] Target RectTransform or Sprite for {type} is not assigned in the inspector!");
+            GameLog.LogWarning($"[CurrencyVFXManager] Target RectTransform or Sprite for {type} is not assigned in the inspector!");
             onProgress?.Invoke(1f);
             onAllTokensReached?.Invoke();
             return;

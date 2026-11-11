@@ -24,14 +24,14 @@ public class RateManager : MonoBehaviour
 
     private void Start()
     {
-        Debug.Log("[RateManager] Start: Initializing...");
+        GameLog.Log("[RateManager] Start: Initializing...");
         if (submitButton != null)
         {
             submitButton.interactable = false;
         }
         else
         {
-            Debug.LogWarning("[RateManager] Submit Button is not assigned in the Inspector!");
+            GameLog.LogWarning("[RateManager] Submit Button is not assigned in the Inspector!");
         }
 
         CheckAndShowRatePanel();

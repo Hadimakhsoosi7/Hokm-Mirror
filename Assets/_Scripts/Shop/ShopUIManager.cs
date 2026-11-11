@@ -283,6 +283,6 @@ public class ShopUIManager : MonoBehaviour
         {
             statusText.text = message;
         }
-        Debug.Log($"[ShopUI] {message}");
+        GameLog.Log($"[ShopUI] {message}");
     }
 }

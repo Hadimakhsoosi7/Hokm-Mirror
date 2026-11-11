@@ -205,5 +205,5 @@ public sealed class PalaceInventoryView : MonoBehaviour
         if (code == "InsufficientCoin" && quote != null && NotEnoughCurrencyManager.Instance)
             NotEnoughCurrencyManager.Instance.HandleCoinShortage((int)quote["CoinCost"], cash => CurrencyManager.ExchangeCashForCoin(cash, RefreshQuote, Error), () => panel.SetActive(false));
     }
-    private void LogError(string code) { Debug.LogWarning("[Gacha] Palace refresh: " + code); }
+    private void LogError(string code) { GameLog.LogWarning("[Gacha] Palace refresh: " + code); }
 }

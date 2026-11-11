@@ -6,7 +6,7 @@ public class LinkOpener : MonoBehaviour
     {
         if (string.IsNullOrEmpty(url))
         {
-            Debug.LogWarning("Link not found");
+            GameLog.LogWarning("Link not found");
             return;
         }
 

@@ -176,7 +176,7 @@ public partial class HokmGameSession
         {
             if (missedTurnCount >= Mathf.Max(1, maxMissedTurnsBeforeAfk))
             {
-                Debug.Log($"[Kitty] Local player timed out {missedTurnCount} consecutive times. Suspending!");
+                GameLog.Log($"[Kitty] Local player timed out {missedTurnCount} consecutive times. Suspending!");
                 SendSuspendState(true);
             }
             else

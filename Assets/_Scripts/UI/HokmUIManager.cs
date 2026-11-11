@@ -619,7 +619,7 @@ public class HokmUIManager : MonoBehaviour
             // اضافه کردن itemData.hitSound به ورودی‌ها
             throwableAnimator.PlayThrowAnimation(senderSeat, targetSeat, itemData.flyPrefab, itemData.hitSound, () =>
             {
-                Debug.Log($"Item {itemId} hit the target!");
+                GameLog.Log($"Item {itemId} hit the target!");
             });
         }
     }

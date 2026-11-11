@@ -73,7 +73,7 @@ public class DailyRewardManager : MonoBehaviour
             Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
             if (entity == null)
             {
-                Debug.LogWarning("[DailyReward] Entity not found; keeping current reward values.");
+                GameLog.LogWarning("[DailyReward] Entity not found; keeping current reward values.");
                 return;
             }
 
@@ -86,13 +86,13 @@ public class DailyRewardManager : MonoBehaviour
                 }
                 else
                 {
-                    Debug.LogWarning("[DailyReward] Reward config unavailable; keeping current reward values.");
+                    GameLog.LogWarning("[DailyReward] Reward config unavailable; keeping current reward values.");
                 }
             });
         }
         catch (Exception exception)
         {
-            Debug.LogWarning("[DailyReward] Reward config request failed: " + exception.Message);
+            GameLog.LogWarning("[DailyReward] Reward config request failed: " + exception.Message);
         }
     }
 

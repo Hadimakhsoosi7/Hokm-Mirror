@@ -91,7 +91,7 @@ public class LeaderboardTopRankUI : MonoBehaviour
             }
             catch (Exception e)
             {
-                Debug.LogWarning($"[Leaderboard] Parse error for data '{avatarDataStr}': {e.Message}");
+                GameLog.LogWarning($"[Leaderboard] Parse error for data '{avatarDataStr}': {e.Message}");
             }
         }
 
@@ -124,7 +124,7 @@ public class LeaderboardTopRankUI : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning($"[LeaderboardTopRankUI] Avatar key '{avatarKey}' not found in database.");
+            GameLog.LogWarning($"[LeaderboardTopRankUI] Avatar key '{avatarKey}' not found in database.");
         }
     }
 }

@@ -84,7 +84,7 @@ public sealed class SpecialOfferUI : MonoBehaviour
             {
                 SpecialOfferManager.CancelPendingCampaignPreload();
                 if (buyButton != null) buyButton.interactable = SpecialOfferManager.CanPurchase;
-                Debug.LogWarning("[SpecialOffersV2] Refresh timed out; will retry.");
+                GameLog.LogWarning("[SpecialOffersV2] Refresh timed out; will retry.");
                 yield return refreshDelay;
                 continue;
             }
@@ -111,7 +111,7 @@ public sealed class SpecialOfferUI : MonoBehaviour
                     buyButton.interactable = true;
                     offerPanel.SetActive(true);
                     hasShownThisSession = true;
-                    Debug.Log("[SpecialOffersV2] Showing " + data.offerId + "; activeInHierarchy=" + offerPanel.activeInHierarchy);
+                    GameLog.Log("[SpecialOffersV2] Showing " + data.offerId + "; activeInHierarchy=" + offerPanel.activeInHierarchy);
                     countdownCoroutine = StartCoroutine(UpdateCountdown());
                     shownWindow = window;
                 }
@@ -222,7 +222,7 @@ public sealed class SpecialOfferUI : MonoBehaviour
         if (result != null && result.success)
         {
             SpecialOfferManager.MarkPurchasedLocally(offerId);
-            Debug.Log($"[SpecialOfferUI] Purchase completed: {result.productId}, offer: {offerId}");
+            GameLog.Log($"[SpecialOfferUI] Purchase completed: {result.productId}, offer: {offerId}");
             ClosePanel();
             return;
         }
