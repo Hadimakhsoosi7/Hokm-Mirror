@@ -34,22 +34,15 @@ public static class InputSurrogateGuard
         field.onValidateInput = (text, index, added) => Validate(field.characterLimit, text, index, added);
     }
 
-    // Written to work whether TMP passes the caret position or the end of the text as index.
     private static char Validate(int characterLimit, string text, int index, char added)
     {
-        text = text ?? string.Empty;
-
-        // A high surrogate needs room for its low half too, or the limit would cut the emoji.
+        // A high surrogate needs room for its low half, or the limit would cut the emoji.
         if (char.IsHighSurrogate(added))
-            return characterLimit > 0 && text.Length + 2 > characterLimit ? '\0' : added;
+            return characterLimit > 0 && index >= characterLimit - 1 ? '\0' : added;
 
-        // Drop a low surrogate only when no high surrogate is waiting for it (its first half was dropped).
+        // A low surrogate is valid only right after a high one (its first half was not dropped).
         if (char.IsLowSurrogate(added))
-        {
-            bool afterHigh = index > 0 && index <= text.Length && char.IsHighSurrogate(text[index - 1]);
-            bool textEndsWithHigh = text.Length > 0 && char.IsHighSurrogate(text[text.Length - 1]);
-            return afterHigh || textEndsWithHigh ? added : '\0';
-        }
+            return index > 0 && index <= text.Length && char.IsHighSurrogate(text[index - 1]) ? added : '\0';
 
         return added;
     }
