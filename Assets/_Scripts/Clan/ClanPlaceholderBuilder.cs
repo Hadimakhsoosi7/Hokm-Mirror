@@ -371,7 +371,6 @@ namespace Hokm.Clans
             field.placeholder = placeholder; field.characterLimit = limit;
             field.richText = false; field.lineType = TMP_InputField.LineType.SingleLine;
             root.gameObject.AddComponent<MobileInputField>();
-            InputSurrogateGuard.Protect(field); // Built after scene load, so the automatic pass misses it.
             return field;
         }
         private static ScrollRect Scroll(RectTransform parent, string name, Vector2 min, Vector2 max, out RectTransform content)
