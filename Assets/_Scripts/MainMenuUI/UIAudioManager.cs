@@ -175,8 +175,8 @@ public class UIAudioManager : MonoBehaviour
 
     public void LoadAudioSettings()
     {
-        isSfxOn = PlayerPrefs.GetInt("SFXSetting", 1) == 1;
-        isMusicOn = PlayerPrefs.GetInt("MusicSetting", 1) == 1;
+        isSfxOn = PlayerPrefs.GetInt(PrefsKeys.SfxSetting, 1) == 1;
+        isMusicOn = PlayerPrefs.GetInt(PrefsKeys.MusicSetting, 1) == 1;
 
         UpdateMusicState();
     }

@@ -6,14 +6,14 @@ public class FirstTimeAvatarPopup : MonoBehaviour
 
     void Start()
     {
-        if (PlayerPrefs.GetInt("HasShownFirstAvatar_Simple", 0) == 0)
+        if (PlayerPrefs.GetInt(PrefsKeys.HasShownFirstAvatar, 0) == 0)
         {
             if (avatarPanel != null)
             {
                 AutoPanelAnimator.OpenPopup(avatarPanel);
             }
 
-            PlayerPrefs.SetInt("HasShownFirstAvatar_Simple", 1);
+            PlayerPrefs.SetInt(PrefsKeys.HasShownFirstAvatar, 1);
             PlayerPrefs.Save();
         }
     }

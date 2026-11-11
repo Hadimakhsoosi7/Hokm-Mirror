@@ -619,7 +619,7 @@ public partial class HokmGameSession
         else
         {
             // برای اطمینان، اگر احیاناً در Editor تست می‌کردی و نال بود از PlayerPrefs بخون
-            currentModeName = PlayerPrefs.GetString("ActiveTableModeName", "Table_1");
+            currentModeName = PlayerPrefs.GetString(Hokm.HokmMatchConfig.ActiveModePrefKey, "Table_1");
         }
 
         reDealPending = true;

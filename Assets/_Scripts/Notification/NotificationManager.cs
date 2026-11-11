@@ -50,9 +50,9 @@ public class NotificationManager : MonoBehaviour
             Instance = this;
             DontDestroyOnLoad(gameObject);
 
-            if (!PlayerPrefs.HasKey("InstallDate"))
+            if (!PlayerPrefs.HasKey(PrefsKeys.InstallDate))
             {
-                PlayerPrefs.SetString("InstallDate", DateTime.Now.ToString("o"));
+                PlayerPrefs.SetString(PrefsKeys.InstallDate, DateTime.Now.ToString("o"));
                 PlayerPrefs.Save();
             }
 
@@ -146,7 +146,7 @@ public class NotificationManager : MonoBehaviour
         AndroidNotificationCenter.CancelAllScheduledNotifications();
 
         DateTime installDate = DateTime.Now;
-        if (DateTime.TryParse(PlayerPrefs.GetString("InstallDate", ""), out DateTime parsedDate))
+        if (DateTime.TryParse(PlayerPrefs.GetString(PrefsKeys.InstallDate, ""), out DateTime parsedDate))
         {
             installDate = parsedDate;
         }

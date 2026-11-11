@@ -358,7 +358,7 @@ public class HokmUIManager : MonoBehaviour
             rawName = session.Players[playerIndex].DisplayName ?? rawName;
         }
 
-        bool isFriendlyMatch = PlayerPrefs.GetString("ActiveTableModeName", "") == "Friendly";
+        bool isFriendlyMatch = PlayerPrefs.GetString(Hokm.HokmMatchConfig.ActiveModePrefKey, "") == "Friendly";
 
         if (isFriendlyMatch && rawName.ToLower().StartsWith("player"))
         {

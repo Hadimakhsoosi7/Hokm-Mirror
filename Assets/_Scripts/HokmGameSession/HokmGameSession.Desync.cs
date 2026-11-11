@@ -16,7 +16,7 @@ public partial class HokmGameSession
             string sessionId = ClientFlexData["MatchInfo"]["ChatRoomId"].asString;
             if (string.IsNullOrEmpty(sessionId) || !IsDesyncSampled(sessionId)) return;
 
-            Entity economy = TetraServer.EntityManager.GetEntity("Economy", "Manager");
+            Entity economy = TetraServer.EntityManager.GetEntity(ServerEntities.Economy, ServerEntities.Manager);
             if (economy == null) return;
 
             FlexData request = new FlexData();
