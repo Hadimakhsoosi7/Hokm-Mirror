@@ -96,7 +96,7 @@ public class ProfileSocialMedia : MonoBehaviour
             {
                 if (callback.Success)
                 {
-                    Debug.Log($"[{editingPlatform}] ID successfully saved: {newId}");
+                    GameLog.Log($"[{editingPlatform}] ID successfully saved: {newId}");
                     // در صورت نیاز می‌توانید در اینجا UI را رفرش کنید یا پیام موفقیت نشان دهید
                 }
                 else

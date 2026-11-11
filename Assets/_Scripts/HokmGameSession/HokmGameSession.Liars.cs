@@ -82,7 +82,7 @@ public partial class HokmGameSession
         liarsActionSeq = 0;
         liarsGame.StartMatch(initialBaseSeed);
 
-        Debug.Log(
+        GameLog.Log(
             $"<color=cyan>[Liars]</color> Devil={liarsGame.Settings.DevilCard}, " +
             $"Jokers={liarsGame.Settings.JokerCount}, Hand={liarsGame.Settings.HandSize}, " +
             $"Chambers={liarsGame.Settings.ChamberCount}, Turn={liarsGame.Settings.TurnSeconds}s");
@@ -230,7 +230,7 @@ public partial class HokmGameSession
         AdvanceTurnToken();
         SetPhase(GamePhase.LiarsShowdown);
 
-        Debug.Log(
+        GameLog.Log(
             $"[Liars] P{challenger} called P{result.AccusedIndex}: " +
             $"{(result.DevilTriggered ? "DEVIL" : result.WasLie ? "lie" : "truth")}, " +
             $"shots={result.Shots.Count}, forced={result.Forced}");
@@ -275,7 +275,7 @@ public partial class HokmGameSession
         {
             if (missedTurnCount >= Mathf.Max(1, maxMissedTurnsBeforeAfk))
             {
-                Debug.Log($"[Liars] Local player timed out {missedTurnCount} times. Suspending!");
+                GameLog.Log($"[Liars] Local player timed out {missedTurnCount} times. Suspending!");
                 SendSuspendState(true);
             }
             else

@@ -139,7 +139,7 @@ public class EconomyTester : MonoBehaviour
 
         if (string.IsNullOrEmpty(cb.Value))
         {
-            Debug.LogWarning($"[EconomyTester] {action} empty response.");
+            GameLog.LogWarning($"[EconomyTester] {action} empty response.");
             if (resultText != null) resultText.text = "Empty response.";
             return;
         }
@@ -151,7 +151,7 @@ public class EconomyTester : MonoBehaviour
             int cash = (int)json["Cash"];
 
             string message = $"Coin: {coin}, Cash: {cash}";
-            Debug.Log($"[EconomyTester] {action} success. {message}");
+            GameLog.Log($"[EconomyTester] {action} success. {message}");
             if (resultText != null) resultText.text = message;
         }
         catch (Exception e)

@@ -96,7 +96,7 @@ public class DonationPanelUI : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning("LevelLockController is not assigned in DonationPanelUI!");
+            GameLog.LogWarning("LevelLockController is not assigned in DonationPanelUI!");
         }
 
         currentTargetId = targetAccountId;

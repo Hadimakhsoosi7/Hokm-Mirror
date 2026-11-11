@@ -133,7 +133,7 @@ public class ProfilePanelUI : MonoBehaviour
             var clan = profile.ClanInfo;
             SetClan(clan?.Name, clan?.TotalResourceValue ?? 0,
                 clan != null && !string.IsNullOrEmpty(clan.ClanId));
-        }, error => Debug.LogWarning("[ProfilePanelUI] Failed to load clan: " + error), gameObject);
+        }, error => GameLog.LogWarning("[ProfilePanelUI] Failed to load clan: " + error), gameObject);
     }
 
     private void Start()
@@ -239,7 +239,7 @@ public class ProfilePanelUI : MonoBehaviour
             }
             else
             {
-                Debug.LogWarning("[ProfilePanelUI] Failed to load profile from network.");
+                GameLog.LogWarning("[ProfilePanelUI] Failed to load profile from network.");
                 Close();
             }
         });

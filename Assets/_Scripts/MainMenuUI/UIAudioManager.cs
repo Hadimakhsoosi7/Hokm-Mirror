@@ -239,7 +239,7 @@ public class UIAudioManager : MonoBehaviour
         }
         else if (s == null)
         {
-            Debug.LogWarning($"[UIAudio] Sound '{soundName}' not found!");
+            GameLog.LogWarning($"[UIAudio] Sound '{soundName}' not found!");
         }
     }
 
@@ -284,7 +284,7 @@ public class UIAudioManager : MonoBehaviour
 
         if (sound == null || sound.clip == null)
         {
-            Debug.LogWarning($"[UIAudio] Looping sound '{requestedLoopSoundName}' not found!");
+            GameLog.LogWarning($"[UIAudio] Looping sound '{requestedLoopSoundName}' not found!");
             loopingSfxSource.Stop();
             loopingSfxSource.clip = null;
             return;

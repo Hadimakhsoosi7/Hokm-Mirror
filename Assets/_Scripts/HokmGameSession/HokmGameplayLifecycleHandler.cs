@@ -64,7 +64,7 @@ public class HokmGameplayLifecycleHandler : MonoBehaviour
 
             if (kickEnabled && timeDelta > timeout)
             {
-                Debug.Log($"<color=red>[Lifecycle] User was AFK for {timeDelta:F1}s (> {timeout}s). Routing to Login.</color>");
+                GameLog.Log($"<color=red>[Lifecycle] User was AFK for {timeDelta:F1}s (> {timeout}s). Routing to Login.</color>");
 
                 if (gameSession != null)
                 {
@@ -76,7 +76,7 @@ public class HokmGameplayLifecycleHandler : MonoBehaviour
                 return;
             }
 
-            Debug.Log($"<color=cyan>[Lifecycle] Detected Resume via Time Trick! Time jumped by {timeDelta:F2} seconds.</color>");
+            GameLog.Log($"<color=cyan>[Lifecycle] Detected Resume via Time Trick! Time jumped by {timeDelta:F2} seconds.</color>");
             HandleResume();
         }
 

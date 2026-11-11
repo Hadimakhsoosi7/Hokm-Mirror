@@ -179,7 +179,7 @@ public static class GachaService
             cancellations.Remove(cancel);
             if (!callback.Success)
             {
-                Debug.LogWarning("[Gacha] RPC " + method + " failed: " + callback.Error);
+                GameLog.LogWarning("[Gacha] RPC " + method + " failed: " + callback.Error);
                 error?.Invoke("GachaTransportError"); return;
             }
             JObject result;

@@ -32,7 +32,7 @@ public class UIReflectionSweeper : MonoBehaviour
     {
         if (reflectionObject == null)
         {
-            Debug.LogWarning("Reflection Object is not assigned!");
+            GameLog.LogWarning("Reflection Object is not assigned!");
             enabled = false;
             return;
         }

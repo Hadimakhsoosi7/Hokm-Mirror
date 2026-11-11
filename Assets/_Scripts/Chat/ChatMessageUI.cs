@@ -371,7 +371,7 @@ public class ChatMessageUI : EnhancedScrollerCellView
             }
             catch (Exception e)
             {
-                Debug.LogWarning($"[ChatMessageUI] Failed to parse avatar data: {e.Message}");
+                GameLog.LogWarning($"[ChatMessageUI] Failed to parse avatar data: {e.Message}");
             }
         }
 

@@ -263,6 +263,6 @@ public class NotificationManager : MonoBehaviour
     {
         string testText = competitiveTexts[Random.Range(0, competitiveTexts.Length)];
         SendNotification("System Test", testText, DateTime.Now.AddSeconds(10));
-        Debug.Log("Test notification scheduled for 10 seconds from now. Minimized the game to see it.");
+        GameLog.Log("Test notification scheduled for 10 seconds from now. Minimized the game to see it.");
     }
 }

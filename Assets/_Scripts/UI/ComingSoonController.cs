@@ -38,7 +38,7 @@ public class ComingSoonController : MonoBehaviour
     {
         if (comingSoonPanel == null)
         {
-            Debug.LogWarning("Coming Soon Panel is not assigned in the inspector!");
+            GameLog.LogWarning("Coming Soon Panel is not assigned in the inspector!");
             return;
         }
 

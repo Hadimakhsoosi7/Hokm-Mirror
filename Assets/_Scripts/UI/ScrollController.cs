@@ -14,7 +14,7 @@ public class ScrollController : MonoBehaviour
         }
         else
         {
-            //Debug.LogWarning("لطفاً ScrollRect را در اسکریپت ScrollController تنظیم کنید.");
+            //GameLog.LogWarning("لطفاً ScrollRect را در اسکریپت ScrollController تنظیم کنید.");
         }
     }
 

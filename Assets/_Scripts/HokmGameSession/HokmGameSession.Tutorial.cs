@@ -72,7 +72,7 @@ public partial class HokmGameSession
         }
 
         InitSandBox(setup);
-        Debug.Log($"<color=cyan>[ModeTutorial] Offline sandbox started for {modeName}.</color>");
+        GameLog.Log($"<color=cyan>[ModeTutorial] Offline sandbox started for {modeName}.</color>");
     }
 
     private static string GetOwnNickname()

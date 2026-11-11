@@ -22,7 +22,7 @@ namespace AvrinGames.Palace
             try { return JsonUtility.FromJson<PalaceSaveData>(json); }
             catch (System.Exception e)
             {
-                Debug.LogWarning($"[Palace] Ignoring unreadable save: {e.Message}");
+                GameLog.LogWarning($"[Palace] Ignoring unreadable save: {e.Message}");
                 return null;
             }
         }

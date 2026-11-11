@@ -44,7 +44,7 @@ public class FreeCompetitionConfig
         Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
         if (entity == null)
         {
-            Debug.LogWarning("[FreeCompetitionConfig] Manager > FreeCompetition entity not found; using local defaults.");
+            GameLog.LogWarning("[FreeCompetitionConfig] Manager > FreeCompetition entity not found; using local defaults.");
             Complete(null);
             return;
         }

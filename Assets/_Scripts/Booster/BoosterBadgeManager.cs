@@ -59,7 +59,7 @@ public class BoosterBadgeManager : MonoBehaviour
         }
         catch (Exception e)
         {
-            Debug.LogWarning($"[BoosterBadge] Error updating badges, hiding them: {e.Message}");
+            GameLog.LogWarning($"[BoosterBadge] Error updating badges, hiding them: {e.Message}");
 
             foreach (var badge in badges)
             {

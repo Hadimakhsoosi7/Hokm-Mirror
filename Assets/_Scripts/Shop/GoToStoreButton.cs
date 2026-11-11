@@ -23,7 +23,7 @@ public class GoToStoreButton : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning("[GoToStoreButton] FooterMenu.Instance is null!");
+            GameLog.LogWarning("[GoToStoreButton] FooterMenu.Instance is null!");
         }
 
         // ۲. بستن پنل فعلی با انیمیشن (اگر تنظیم شده باشد)

@@ -76,7 +76,7 @@ public static class CurrencyManager
 
         IsInitialized = true;
         WebPurchaseClaimer.Ensure();
-        Debug.Log("[CurrencyManager] Initialized and listening to Resource changes.");
+        GameLog.Log("[CurrencyManager] Initialized and listening to Resource changes.");
 
         CallLoginOrRegisterRPC();
     }
@@ -101,7 +101,7 @@ public static class CurrencyManager
         {
             if (cb.Success)
             {
-                Debug.Log("[CurrencyManager] LoginOrRegister RPC successful.");
+                GameLog.Log("[CurrencyManager] LoginOrRegister RPC successful.");
                 Refresh();
                 WebPurchaseClaimer.ClaimAfterLogin();
             }
@@ -174,7 +174,7 @@ public static class CurrencyManager
                 int coinsAdded = json["CoinsAdded"]?.ToObject<int>() ?? 0;
                 if (cashAdded > 0 || coinsAdded > 0)
                 {
-                    Debug.Log($"[CurrencyManager] Web purchases claimed. Cash +{cashAdded}, Coin +{coinsAdded}");
+                    GameLog.Log($"[CurrencyManager] Web purchases claimed. Cash +{cashAdded}, Coin +{coinsAdded}");
                     Refresh(() =>
                     {
                         WebPurchaseClaimer.PlayReward(cashAdded, coinsAdded);
@@ -184,7 +184,7 @@ public static class CurrencyManager
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[CurrencyManager] ClaimWebPurchases parse error: {ex.Message}");
+                GameLog.LogWarning($"[CurrencyManager] ClaimWebPurchases parse error: {ex.Message}");
             }
         });
     }
@@ -218,7 +218,7 @@ public static class CurrencyManager
                     if (status == "Success")
                     {
                         int coinsAdded = responseJson["CoinsAdded"]?.ToObject<int>() ?? 0;
-                        Debug.Log($"[CurrencyManager] Exchange successful. Coins received: {coinsAdded}");
+                        GameLog.Log($"[CurrencyManager] Exchange successful. Coins received: {coinsAdded}");
 
                         Refresh(() => onSuccess?.Invoke());
                     }
@@ -269,7 +269,7 @@ public static class CurrencyManager
                     if (status == "Success")
                     {
                         int coinsAdded = responseJson["CoinsAdded"]?.ToObject<int>() ?? 0;
-                        Debug.Log($"[CurrencyManager] Package bought successfully. Coins received: {coinsAdded}");
+                        GameLog.Log($"[CurrencyManager] Package bought successfully. Coins received: {coinsAdded}");
 
                         Refresh(() => onSuccess?.Invoke());
                     }

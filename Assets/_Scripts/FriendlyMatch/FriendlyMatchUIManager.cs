@@ -164,7 +164,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning("ChatRoomUI Instance is null! مطمئن شوید سیستم چت در صحنه وجود دارد.");
+            GameLog.LogWarning("ChatRoomUI Instance is null! مطمئن شوید سیستم چت در صحنه وجود دارد.");
         }
     }
 
@@ -294,7 +294,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
     public void ShowChatActionNotice(string message)
     {
-        if (lockedWarningPanel == null) { Debug.LogWarning(message, this); return; }
+        if (lockedWarningPanel == null) { GameLog.LogWarning(message, this); return; }
         if (lockedTitleText != null) lockedTitleText.text = "بازی دوستانه";
         if (lockedStatusText != null) lockedStatusText.text = message;
         AutoPanelAnimator.OpenPopup(lockedWarningPanel);
@@ -401,7 +401,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
         string code = joinCodeInput.text.Trim();
         if (string.IsNullOrEmpty(code) || code.Length != 4)
         {
-            Debug.LogWarning("شماره میز باید ۴ رقم باشد!");
+            GameLog.LogWarning("شماره میز باید ۴ رقم باشد!");
             return;
         }
 
@@ -449,7 +449,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
                 }
                 else
                 {
-                    Debug.LogWarning("کد وارد شده معتبر نیست یا سازنده میز را لغو کرده است!");
+                    GameLog.LogWarning("کد وارد شده معتبر نیست یا سازنده میز را لغو کرده است!");
                 }
             }
         }, code);
@@ -495,7 +495,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
                 }
                 else
                 {
-                    Debug.LogWarning("میز قبلی شما دیگر معتبر نیست.");
+                    GameLog.LogWarning("میز قبلی شما دیگر معتبر نیست.");
                     ClearActiveRoom();
                 }
             }
@@ -518,7 +518,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
         }
         catch (System.Exception e)
         {
-            Debug.LogWarning("Network cancel skipped: " + e.Message);
+            GameLog.LogWarning("Network cancel skipped: " + e.Message);
         }
 
         ClearActiveRoom();
@@ -533,7 +533,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
         {
             friendlyMatchEntity.RPC("DestroyRoom", (callback) =>
             {
-                Debug.Log("میز با موفقیت در سرور از بین رفت.");
+                GameLog.Log("میز با موفقیت در سرور از بین رفت.");
             }, lastActiveRoomCode);
         }
 
@@ -556,7 +556,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
     private void OnStartGameClicked()
     {
-        Debug.Log("درخواست شروع بازی ارسال شد...");
+        GameLog.Log("درخواست شروع بازی ارسال شد...");
 
         if (networkManager != null)
         {
@@ -600,7 +600,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
         }
         catch (System.Exception e)
         {
-            Debug.LogWarning("خطا در خواندن اطلاعات پریمیوم/میز: " + e.Message);
+            GameLog.LogWarning("خطا در خواندن اطلاعات پریمیوم/میز: " + e.Message);
             freeRoomsCountText.text = "";
         }
     }
@@ -639,7 +639,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
             }
             catch (System.Exception ex)
             {
-                Debug.LogWarning("خطا در خواندن جایگاه صندلی بازیکن: " + ex.Message);
+                GameLog.LogWarning("خطا در خواندن جایگاه صندلی بازیکن: " + ex.Message);
                 seat = i;
             }
 
@@ -679,7 +679,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
                         JObject json = JObject.Parse(callback.Value);
                         if (!(bool)json["success"])
                         {
-                            Debug.LogWarning("سازنده از میز خارج شد. لابی متلاشی گردید.");
+                            GameLog.LogWarning("سازنده از میز خارج شد. لابی متلاشی گردید.");
                             OnLeaveClicked();
                         }
                     }

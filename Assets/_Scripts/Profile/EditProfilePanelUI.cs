@@ -226,7 +226,7 @@ public class EditProfilePanelUI : MonoBehaviour
             else
             {
                 btnSubmitUsername.interactable = true;
-                Debug.LogWarning("[EditProfile] Failed to change username.");
+                GameLog.LogWarning("[EditProfile] Failed to change username.");
             }
         });
     }
@@ -245,7 +245,7 @@ public class EditProfilePanelUI : MonoBehaviour
             }
             else
             {
-                Debug.LogWarning("Buy Premium Panel is not assigned in the inspector!");
+                GameLog.LogWarning("Buy Premium Panel is not assigned in the inspector!");
             }
 
             return; // جلوگیری از اجرای کدهای پایین و ارسال ریکوئست
@@ -284,7 +284,7 @@ public class EditProfilePanelUI : MonoBehaviour
                 }
                 else
                 {
-                    Debug.Log($"[{platform}] ID successfully saved: {id}");
+                    GameLog.Log($"[{platform}] ID successfully saved: {id}");
                 }
 
                 // وقتی پاسخ هر ۳ درخواست برگشت

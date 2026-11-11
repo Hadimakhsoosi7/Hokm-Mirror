@@ -102,7 +102,7 @@ namespace Hokm.UI
             // ۲. بررسی اینکه آیا واقعا میزی ساخته شده یا خیر
             if (string.IsNullOrEmpty(roomCode))
             {
-                Debug.LogWarning("برای دعوت کردن این شخص، ابتدا باید یک میز دوستانه بسازید!");
+                GameLog.LogWarning("برای دعوت کردن این شخص، ابتدا باید یک میز دوستانه بسازید!");
                 // اگر سیستم Toast پیام دارید می‌توانید اینجا به کاربر خطا نشان دهید
                 return;
             }
@@ -187,7 +187,7 @@ namespace Hokm.UI
             }
             catch (Exception e)
             {
-                Debug.LogWarning($"[FriendItemUI] Could not read XP for level: {e.Message}");
+                GameLog.LogWarning($"[FriendItemUI] Could not read XP for level: {e.Message}");
             }
 
             levelText.text = level.ToString();

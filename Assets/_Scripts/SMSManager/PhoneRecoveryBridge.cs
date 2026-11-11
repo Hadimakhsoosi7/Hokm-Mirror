@@ -61,7 +61,7 @@ public class PhoneRecoveryBridge : MonoBehaviour
     // متد کمکی برای چاپ لاگ هم در کنسول و هم روی صفحه گوشی
     private void AppLog(string message, string color = "white")
     {
-        Debug.Log(message);
+        GameLog.Log(message);
         if (debugLogText != null)
         {
             debugLogText.text += $"<color={color}>{message}</color>\n";

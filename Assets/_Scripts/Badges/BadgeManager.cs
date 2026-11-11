@@ -22,7 +22,7 @@ namespace Tetra
         {
             if (TetraServer.IsConnected)
             {
-                //Debug.Log("<color=white>[BadgeManager] صحنه منو لود شد. در حال بررسی بج‌های جدید...</color>");
+                //GameLog.Log("<color=white>[BadgeManager] صحنه منو لود شد. در حال بررسی بج‌های جدید...</color>");
                 CheckAndClaimPendingBadges();
             }
         }

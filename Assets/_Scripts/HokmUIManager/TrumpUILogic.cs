@@ -201,7 +201,7 @@ public class TrumpUILogic
 
         if (iAmHakem)
         {
-            Debug.Log("<color=green>[TrumpUILogic] Activating Trump Selection Panel NOW!</color>");
+            GameLog.Log("<color=green>[TrumpUILogic] Activating Trump Selection Panel NOW!</color>");
             if (ui.trumpSelectionPanel != null) ui.trumpSelectionPanel.SetActive(true);
 
             // اگر پنل باز شد ولی دکمه ReDeal ارور داد، لااقل پنل باز بمونه
@@ -210,7 +210,7 @@ public class TrumpUILogic
         }
         else
         {
-            Debug.Log("<color=yellow>[TrumpUILogic] Activating Waiting Panel NOW!</color>");
+            GameLog.Log("<color=yellow>[TrumpUILogic] Activating Waiting Panel NOW!</color>");
             if (ui.waitingForHakemPanel != null) ui.waitingForHakemPanel.SetActive(true);
             if (ui.waitingHakemNameText != null)
             {
