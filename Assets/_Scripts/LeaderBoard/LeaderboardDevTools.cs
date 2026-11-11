@@ -29,6 +29,11 @@ namespace Tetra
 
         private void SendLeaderboardTestRequest(string action, string targetDay)
         {
+#if !UNITY_EDITOR && !DEVELOPMENT_BUILD
+            // Dev-only server request: never sent from a release build.
+            // The Btn_* methods stay so the Menu scene button bindings still resolve.
+            return;
+#else
             Entity entity = TetraServer.EntityManager.GetEntity(ServerEntities.Leaderboard, ServerEntities.Manager);
             if (entity == null)
             {
@@ -70,6 +75,7 @@ namespace Tetra
                     Debug.LogError("RPC Failed: " + cb.Error);
                 }
             }, requestData);
+#endif
         }
     }
 }
