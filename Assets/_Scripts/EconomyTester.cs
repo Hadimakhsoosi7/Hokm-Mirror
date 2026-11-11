@@ -1,4 +1,6 @@
-﻿using System;
+﻿// Dev-only tester: compiled out of release builds (not used in any scene).
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using System;
 using UnityEngine;
 using UnityEngine.UI;
 using Tetra;
@@ -161,3 +163,4 @@ public class EconomyTester : MonoBehaviour
         }
     }
 }
+#endif
