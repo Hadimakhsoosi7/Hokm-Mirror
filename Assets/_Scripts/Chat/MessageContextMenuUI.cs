@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Hokm.Clans;
 using Tetra;
@@ -62,7 +62,7 @@ public class MessageContextMenuUI : MonoBehaviour
             new ClanListItemView.ItemAction { Label = "نمایش پروفایل", Enabled = true,
                 Invoke = () => { if (ProfilePanelUI.Instance != null) ProfilePanelUI.Instance.OpenProfileFromNetwork(msg.User.AccountId); } },
             new ClanListItemView.ItemAction { Label = "گزارش تخلف", Enabled = true,
-                Invoke = () => { if (ChatRoomManager.Instance != null) ChatRoomManager.Instance.ReportMessage(msg, () => GameLog.Log("گزارش تخلف ثبت شد.")); } }
+                Invoke = () => ShowReportPopup(msg) }
         }, targetRect);
     }
 
@@ -117,14 +117,19 @@ public class MessageContextMenuUI : MonoBehaviour
     private void OnReportClicked()
     {
         if (currentMessage == null) return;
-
-        if (ChatRoomManager.Instance != null)
-        {
-            ChatRoomManager.Instance.ReportMessage(currentMessage, () =>
-            {
-                GameLog.Log("گزارش تخلف ثبت شد.");
-            });
-        }
+        var message = currentMessage;
         CloseMenu();
+        ShowReportPopup(message);
+    }
+
+    // Asks for a reason first; the popup shows the result to the player.
+    private static void ShowReportPopup(TetraServer.ChatRoom.Message message)
+    {
+        if (message == null) return;
+        ReportReasonPopup.Show("گزارش پیام " + (message.User?.Nickname ?? ""), (reason, done) =>
+        {
+            if (ChatRoomManager.Instance == null) { done(false); return; }
+            ChatRoomManager.Instance.ReportMessage(message, reason, () => done(true), () => done(false));
+        });
     }
 }
