@@ -28,7 +28,7 @@ $references = Get-ChildItem (Join-Path $pack.FullName 'ref\net9.0\*.dll') |
 $sources = @(Get-ChildItem $root -Filter '*.cs' | ForEach-Object { $_.FullName })
 $sources += Get-ChildItem $core -Filter '*Rules.cs' | ForEach-Object { $_.FullName }
 $sources += Get-ChildItem $core -Filter '*BotPolicy.cs' | ForEach-Object { $_.FullName }
-$sources += @('Card.cs', 'Deck.cs', 'Player.cs', 'TrickManager.cs', 'GameModes.cs', 'RoundSimulator.cs', 'WorldSampler.cs') |
+$sources += @('Card.cs', 'Deck.cs', 'Player.cs', 'TrickManager.cs', 'GameModes.cs', 'RoundSimulator.cs', 'WorldSampler.cs', 'LiarsGame.cs') |
     ForEach-Object { Join-Path $core $_ }
 
 & dotnet $csc -nologo -noconfig -nostdlib -optimize+ -langversion:9.0 -target:exe "-out:$output" @references @sources
