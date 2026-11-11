@@ -266,7 +266,7 @@ public partial class HokmGameSession
                             HokmAudioManager.Instance?.PlayCardPlay();
                         }
 
-                        FindObjectOfType<CardDealAnimator>()?.PlayRemoteCard(
+                        DealAnimator?.PlayRemoteCard(
                             MyPlayerIndex,
                             fallbackCard,
                             false,
