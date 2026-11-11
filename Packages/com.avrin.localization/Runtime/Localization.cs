@@ -28,7 +28,9 @@ namespace Avrin.Localization
         {
             if (!Profile) return;
             LocalizationSettings.SelectedLocaleChanged += Changed;
-            SetLanguage(PlayerPrefs.GetString(Profile.preferenceKey, Profile.defaultLanguage), false);
+            string saved = PlayerPrefs.GetString(Profile.preferenceKey, Profile.defaultLanguage);
+            // A stale/removed saved code must not leave the game without a selected language.
+            SetLanguage(Profile.Find(saved) != null ? saved : Profile.defaultLanguage, false);
         }
 
         public static void SetLanguage(string code) => SetLanguage(code, true);
@@ -58,7 +60,8 @@ namespace Avrin.Localization
             bool tag = false;
             for (int i = 0; i < chars.Length; i++)
             {
-                if (chars[i] == '<') tag = true;
+                // Only a '<' with a closing '>' is a rich-text tag; "5 < 6" must still be converted.
+                if (chars[i] == '<' && Array.IndexOf(chars, '>', i + 1) > i) tag = true;
                 if (!tag)
                 {
                     int n = chars[i] >= '0' && chars[i] <= '9' ? chars[i] - '0' :

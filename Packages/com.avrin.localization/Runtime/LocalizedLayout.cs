@@ -21,14 +21,27 @@ namespace Avrin.Localization
         private void OnDisable() => Localization.LanguageChanged -= Refresh;
         private void Refresh()
         {
-            bool rtl = Localization.Style != null && Localization.Style.rightToLeft;
+            var style = Localization.Style;
+            bool rtl = style != null ? style.rightToLeft : originalIsRightToLeft; // Unknown language: keep authored order.
             bool reverse = rtl != originalIsRightToLeft;
-            if (indices != null)
+            if (indices != null && indices.Length == children.Length)
+            {
+                // Move all to the end first, then insert ascending; sequential SetSiblingIndex
+                // otherwise shifts positions when unrelated siblings sit between the children.
                 for (int i = 0; i < children.Length; i++)
                 {
-                    int source = reverse ? children.Length - 1 - i : i;
-                    if (children[source] && indices[i] >= 0) children[source].SetSiblingIndex(indices[i]);
+                    var child = children[reverse ? children.Length - 1 - i : i];
+                    if (child && indices[i] >= 0) child.SetAsLastSibling();
                 }
+                var slots = new int[children.Length];
+                for (int i = 0; i < slots.Length; i++) slots[i] = i;
+                System.Array.Sort(slots, (a, b) => indices[a].CompareTo(indices[b]));
+                foreach (int i in slots)
+                {
+                    var child = children[reverse ? children.Length - 1 - i : i];
+                    if (child && indices[i] >= 0) child.SetSiblingIndex(indices[i]);
+                }
+            }
             if (directionalIcon) directionalIcon.localScale = new Vector3(scale.x * (reverse ? -1 : 1), scale.y, scale.z);
         }
     }
