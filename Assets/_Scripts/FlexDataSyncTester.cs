@@ -1,4 +1,6 @@
-﻿using UnityEngine;
+﻿// Dev-only tester: compiled out of release builds (not used in any scene).
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using UnityEngine;
 using UnityEngine.UI;
 using Tetra;
 
@@ -125,3 +127,4 @@ public class FlexDataSyncTester : MonoBehaviour
             statusText.text = message;
     }
 }
+#endif
