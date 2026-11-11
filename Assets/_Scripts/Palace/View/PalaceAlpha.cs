@@ -16,7 +16,7 @@ namespace AvrinGames.Palace
             if (!tex.isReadable || (sprite.packed && sprite.packingMode == SpritePackingMode.Tight))
             {
                 if (warned.Add(tex))
-                    Debug.LogWarning($"[Palace] '{sprite.name}' can't be alpha-picked: enable Read/Write and avoid tight atlas packing. Using its full rectangle.");
+                    GameLog.LogWarning($"[Palace] '{sprite.name}' can't be alpha-picked: enable Read/Write and avoid tight atlas packing. Using its full rectangle.");
                 return 1f;
             }
             Rect r = sprite.textureRect;

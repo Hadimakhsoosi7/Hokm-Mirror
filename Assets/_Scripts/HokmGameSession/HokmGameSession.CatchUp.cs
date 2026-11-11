@@ -72,7 +72,7 @@ public partial class HokmGameSession
             UnityEngine.Time.realtimeSinceStartup >= nextBudgetWarningRealtime)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            Debug.LogWarning(
+            GameLog.LogWarning(
                 $"[HOKM-002][CatchUp] Simulation budget exceeded: " +
                 $"processed={LastCatchUpProcessedTicks}, " +
                 $"limit={maxSimulationTicksPerFrame}.");
@@ -93,7 +93,7 @@ public partial class HokmGameSession
             float updateMilliseconds =
                 (UnityEngine.Time.realtimeSinceStartup - updateStartedRealtime) * 1000f;
 
-            Debug.Log(
+            GameLog.Log(
                 $"[HOKM-002][CatchUp] Remaining={CatchUpBacklogSeconds:F2}s, " +
                 $"ProcessedTicks={LastCatchUpProcessedTicks}, " +
                 $"UpdateCost={updateMilliseconds:F2}ms.");
@@ -156,7 +156,7 @@ public partial class HokmGameSession
 
         budgetCatchUpActive = false;
 
-        Debug.Log(
+        GameLog.Log(
             $"[HOKM-002][CatchUp] Completed in " +
             $"{UnityEngine.Time.realtimeSinceStartup - catchUpStartedRealtime:F2}s. " +
             $"PeakBacklog={peakCatchUpBacklogSeconds:F2}s.");

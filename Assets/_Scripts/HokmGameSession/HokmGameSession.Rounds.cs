@@ -87,7 +87,7 @@ public partial class HokmGameSession
         IsCatchingUp = true;
         CardInteraction.CanAllCardsInteract = false;
 
-        Debug.Log($"<color=magenta>[HOKM-002][CatchUp] Entered: {reason}</color>");
+        GameLog.Log($"<color=magenta>[HOKM-002][CatchUp] Entered: {reason}</color>");
     }
 
     private void ExitCatchUpMode()
@@ -106,7 +106,7 @@ public partial class HokmGameSession
         // committed or must be restored. Never keep a pre-reconnect pending lock.
         ReconcilePendingLocalCardAfterCatchUp();
 
-        Debug.Log(
+        GameLog.Log(
             $"<color=magenta>[HOKM-009][CatchUp] Done. " +
             $"Phase={currentPhase}, Turn={currentTurnIndex}, " +
             $"TimerRunning={timer.IsRunning}, Remaining={timer.Remaining:F2}s. " +
@@ -130,7 +130,7 @@ public partial class HokmGameSession
     {
         if (hasSessionStarted)
         {
-            Debug.Log("<color=red>Prevented double Session Start!</color>");
+            GameLog.Log("<color=red>Prevented double Session Start!</color>");
             return;
         }
 
@@ -290,7 +290,7 @@ public partial class HokmGameSession
 
                 if (winsNeeded > 0 && winsNeeded != resolvedWins)
                 {
-                    Debug.LogWarning(
+                    GameLog.LogWarning(
                         $"[HOKM-004][Rules] Ignored WinsNeeded={winsNeeded} for " +
                         $"{modeName}; expected {resolvedWins}.");
                 }
@@ -342,7 +342,7 @@ public partial class HokmGameSession
                     $"Using deterministic authority PlayerId={authorityPlayerId}.");
             }
 
-            Debug.Log(
+            GameLog.Log(
                 $"<color=cyan>[HOKM-004][Rules]</color> " +
                 $"Mode={modeName}, WinsNeeded={winsNeeded}, " +
                 $"Source={source}, AuthorityPlayerId={authorityPlayerId}");
@@ -496,7 +496,7 @@ public partial class HokmGameSession
 
         ReportRoundHashForDesyncCheck();
 
-        Debug.Log($"[ROUND] Score: T0={team0MatchScore} T1={team1MatchScore}, Need={HokmMatchConfig.I.WinsNeeded} wins");
+        GameLog.Log($"[ROUND] Score: T0={team0MatchScore} T1={team1MatchScore}, Need={HokmMatchConfig.I.WinsNeeded} wins");
 
         SetPhase(GamePhase.RoundOver);
         RunPresentationSafely(() =>
@@ -562,7 +562,7 @@ public partial class HokmGameSession
 
                     if (hasSessionStarted)
                     {
-                        Debug.Log($"<color=green>[Network] Player {pIdx} reconnected! Bot disabled.</color>");
+                        GameLog.Log($"<color=green>[Network] Player {pIdx} reconnected! Bot disabled.</color>");
                     }
                 }
             }
@@ -579,7 +579,7 @@ public partial class HokmGameSession
         if (pIdx != -1 && hasGivenUp != null && !hasGivenUp[pIdx])
         {
             EnableHardBotTakeover(pIdx);
-            Debug.Log($"<color=red>[Network] Player {pIdx} disconnected. Bot taking over.</color>");
+            GameLog.Log($"<color=red>[Network] Player {pIdx} disconnected. Bot taking over.</color>");
             TryBotAction();
         }
     }
@@ -593,14 +593,14 @@ public partial class HokmGameSession
         {
             EnableHardBotTakeover(pIdx);
             if (hasGivenUp != null) hasGivenUp[pIdx] = true;
-            Debug.Log($"<color=red>[Network] Player {pIdx} GAVE UP. Bot permanently takes over.</color>");
+            GameLog.Log($"<color=red>[Network] Player {pIdx} GAVE UP. Bot permanently takes over.</color>");
             TryBotAction();
         }
     }
 
     private void EndMatch(int winnerTeam)
     {
-        Debug.Log($"[MATCH] 🏆 Team {winnerTeam} wins! Final: T0={team0MatchScore} T1={team1MatchScore}");
+        GameLog.Log($"[MATCH] 🏆 Team {winnerTeam} wins! Final: T0={team0MatchScore} T1={team1MatchScore}");
         SetPhase(GamePhase.MatchOver);
         StopAllSuspendTimers();
 
@@ -640,7 +640,7 @@ public partial class HokmGameSession
         }
         else if (isFriendlyMatch)
         {
-            Debug.Log("[MATCH] بازی دوستانه به پایان رسید. بدون تخصیص پاداش یا کسر سکه/کاپ.");
+            GameLog.Log("[MATCH] بازی دوستانه به پایان رسید. بدون تخصیص پاداش یا کسر سکه/کاپ.");
         }
         else
         {
@@ -667,7 +667,7 @@ public partial class HokmGameSession
                 }
                 else
                 {
-                    Debug.Log("[Chat] Not enough real players to open match chat.");
+                    GameLog.Log("[Chat] Not enough real players to open match chat.");
                 }
             }
         }, "MatchEndChat");

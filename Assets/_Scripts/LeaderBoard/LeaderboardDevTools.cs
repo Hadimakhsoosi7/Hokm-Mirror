@@ -40,7 +40,7 @@ namespace Tetra
             requestData["Action"].asString = action;
             requestData["TargetDay"].asString = targetDay;
 
-            Debug.Log($"Sending Dev Request: {action} for {targetDay}...");
+            GameLog.Log($"Sending Dev Request: {action} for {targetDay}...");
 
             entity.RPC("Dev_TestLeaderboard", (RPCCallBack cb) =>
             {
@@ -52,11 +52,11 @@ namespace Tetra
                         // بررسی اینکه آیا سرور پیغام اختصاصی دارد (مثل حالت مایگریشن)
                         if (json["Message"] != null)
                         {
-                            Debug.Log($"<color=green>SUCCESS:</color> {json["Message"]}");
+                            GameLog.Log($"<color=green>SUCCESS:</color> {json["Message"]}");
                         }
                         else
                         {
-                            Debug.Log($"<color=green>SUCCESS:</color> {action} applied to {json["TargetLeaderboard"]}");
+                            GameLog.Log($"<color=green>SUCCESS:</color> {action} applied to {json["TargetLeaderboard"]}");
                         }
 
                     }

@@ -26,7 +26,7 @@ public static class StoreRateHelper
             AndroidJavaObject currentActivity = unity.GetStatic<AndroidJavaObject>("currentActivity");
             currentActivity.Call("startActivity", intentObject);
             
-            Debug.Log($"[StoreRateHelper-Bazaar] Intent sent successfully for {packageName}");
+            GameLog.Log($"[StoreRateHelper-Bazaar] Intent sent successfully for {packageName}");
         }
         catch (System.Exception e)
         {

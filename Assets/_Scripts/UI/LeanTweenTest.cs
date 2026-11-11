@@ -58,7 +58,7 @@ public class TrumpAnimatorController : MonoBehaviour
     {
         if (testTrumpSprite == null && trumpImage.sprite == null)
         {
-            Debug.LogWarning("[TrumpAnimator] لطفا یک عکس خال برای تست در فیلد Test Trump Sprite قرار دهید!");
+            GameLog.LogWarning("[TrumpAnimator] لطفا یک عکس خال برای تست در فیلد Test Trump Sprite قرار دهید!");
             return;
         }
 

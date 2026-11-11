@@ -26,7 +26,7 @@ public static class ShopManager
     {
         string line = $"[{DateTime.Now:HH:mm:ss}] {message}\n";
         File.AppendAllText(logPath, line);
-        Debug.Log($"[ShopManager] {message}");
+        GameLog.Log($"[ShopManager] {message}");
     }
 
     public class ShopProduct
@@ -273,7 +273,7 @@ public static class ShopManager
         }
         catch (Exception exception)
         {
-            Debug.LogWarning("[ShopManager] Could not verify bundle2 ownership; blocking purchase: " + exception.Message);
+            GameLog.LogWarning("[ShopManager] Could not verify bundle2 ownership; blocking purchase: " + exception.Message);
             return true;
         }
     }

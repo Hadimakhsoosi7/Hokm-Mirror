@@ -51,7 +51,7 @@ public static class ChatEmojiCatalog
             // never reuse the original dynamic font's packing state/textures.
             if (original.sourceFontFile == null)
             {
-                Debug.LogWarning("Chat input font has no source font; keeping the authored font.", input);
+                GameLog.LogWarning("Chat input font has no source font; keeping the authored font.", input);
                 return;
             }
             copy = TMP_FontAsset.CreateFontAsset(original.sourceFontFile,

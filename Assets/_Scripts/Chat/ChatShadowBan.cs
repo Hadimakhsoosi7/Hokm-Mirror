@@ -83,7 +83,7 @@ public static class ChatShadowBan
             data[roomKey] = list;
             Save(data);
         }
-        catch (Exception e) { Debug.LogWarning("[Chat] local store failed: " + e.Message); }
+        catch (Exception e) { GameLog.LogWarning("[Chat] local store failed: " + e.Message); }
         return entry;
     }
 

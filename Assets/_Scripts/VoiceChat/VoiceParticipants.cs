@@ -32,7 +32,7 @@ namespace Tetra.Voice
         {
             if (warned) return;
             warned = true;
-            Debug.LogWarning("[Voice] Reading the native room failed: " + error.Message);
+            GameLog.LogWarning("[Voice] Reading the native room failed: " + error.Message);
         }
 #endif
 

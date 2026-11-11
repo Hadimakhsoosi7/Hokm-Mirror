@@ -52,7 +52,7 @@ public static class ProgressManager
         TetraServer.OnLoginToServer += HandleLogin;
 
         IsInitialized = true;
-        Debug.Log("[ProgressManager] Initialized and listening to Progress changes.");
+        GameLog.Log("[ProgressManager] Initialized and listening to Progress changes.");
     }
 
     private static void HandleLogin() { BindProgress(); Refresh(); }

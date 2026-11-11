@@ -38,7 +38,7 @@ public static class ProfileManager
 
             if (string.IsNullOrEmpty(savedAvatar))
             {
-                Debug.Log("[ProfileManager] No saved avatar found, setting default.");
+                GameLog.Log("[ProfileManager] No saved avatar found, setting default.");
                 TetraServer.ClientFlexData[AVATAR_CATEGORY][SELECTED_AVATAR_KEY].asString = defaultAvatarKey;
             }
 
@@ -56,7 +56,7 @@ public static class ProfileManager
             ProgressManager.OnTrophyChanged -= HandleProgressChanged;
             ProgressManager.OnTrophyChanged += HandleProgressChanged;
 
-            Debug.Log($"[ProfileManager] Initialized successfully. Current Avatar: {CurrentAvatarKey}");
+            GameLog.Log($"[ProfileManager] Initialized successfully. Current Avatar: {CurrentAvatarKey}");
         });
     }
 
@@ -82,7 +82,7 @@ public static class ProfileManager
 
         if (!HasAvatar(avatarKey))
         {
-            Debug.LogWarning($"[ProfileManager] User does not own {avatarKey}");
+            GameLog.LogWarning($"[ProfileManager] User does not own {avatarKey}");
             return;
         }
 
@@ -92,7 +92,7 @@ public static class ProfileManager
 
         TetraServer.CheckSyncClientFlexData(() =>
         {
-            Debug.Log($"[ProfileManager] Avatar Synced and Saved: {avatarKey}");
+            GameLog.Log($"[ProfileManager] Avatar Synced and Saved: {avatarKey}");
         });
     }
 
@@ -114,14 +114,14 @@ public static class ProfileManager
     {
         TetraServer.ClientFlexData[AVATAR_CATEGORY][avatarKey].asBool = true;
         SyncClientData();
-        Debug.Log($"[ProfileManager] Unlocked → {avatarKey}");
+        GameLog.Log($"[ProfileManager] Unlocked → {avatarKey}");
     }
 
     private static void SyncClientData()
     {
         TetraServer.CheckSyncClientFlexData(() =>
         {
-            Debug.Log("[ProfileManager] ClientFlexData Synced");
+            GameLog.Log("[ProfileManager] ClientFlexData Synced");
         });
     }
 
@@ -141,7 +141,7 @@ public static class ProfileManager
         }
         catch (Exception e)
         {
-            Debug.Log($"Tetra SetAvatar internal call failed: {e.Message}");
+            GameLog.Log($"Tetra SetAvatar internal call failed: {e.Message}");
         }
     }
 
@@ -171,7 +171,7 @@ public static class ProfileManager
                     }
                     else
                     {
-                        Debug.LogWarning("[ProfileManager] Failed to fetch profile.");
+                        GameLog.LogWarning("[ProfileManager] Failed to fetch profile.");
                         onComplete?.Invoke(null);
                     }
                 }

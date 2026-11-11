@@ -102,7 +102,7 @@ namespace Tetra.Voice.UI
                 if (!string.IsNullOrEmpty(VoiceChatManager.Instance.LastRoomName) &&
                     VoiceChatManager.Instance.LastRoomName.StartsWith("voice_match_"))
                 {
-                    Debug.Log("Cleaning up leftover match voice chat in menu...");
+                    GameLog.Log("Cleaning up leftover match voice chat in menu...");
                     VoiceChatManager.Instance.ForceHardReset();
                 }
             }

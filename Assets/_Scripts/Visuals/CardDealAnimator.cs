@@ -1398,7 +1398,7 @@ public class CardDealAnimator : MonoBehaviour
             yield return new WaitForSeconds(dealDuration + (fakeCards.Count * delayBetweenCards));
         }
 
-        Debug.Log("<color=cyan>[CardDealAnimator] Test Deal Complete with 13 Cards!</color>");
+        GameLog.Log("<color=cyan>[CardDealAnimator] Test Deal Complete with 13 Cards!</color>");
     }
 
     #endregion

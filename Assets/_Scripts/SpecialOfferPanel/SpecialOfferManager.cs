@@ -84,7 +84,7 @@ public static class SpecialOfferManager
             }
             catch (Exception exception)
             {
-                Debug.LogWarning("[SpecialOfferManager] Could not read offer purchase history: " + exception.Message);
+                GameLog.LogWarning("[SpecialOfferManager] Could not read offer purchase history: " + exception.Message);
                 return true;
             }
         }
@@ -107,7 +107,7 @@ public static class SpecialOfferManager
         }
         catch (Exception e)
         {
-            Debug.LogWarning("[SpecialOffersV2] Golden Pass ownership unavailable; hiding offer: " + e.Message);
+            GameLog.LogWarning("[SpecialOffersV2] Golden Pass ownership unavailable; hiding offer: " + e.Message);
             return true;
         }
     }
@@ -132,7 +132,7 @@ public static class SpecialOfferManager
             TetraServer.ClientFlexData["SpecialOffer"][PurchasedOffersKey][offerId].asInt = 1;
             TetraServer.CheckSyncClientFlexData(() =>
             {
-                Debug.Log("[SpecialOfferManager] Purchase history synced for offer: " + offerId);
+                GameLog.Log("[SpecialOfferManager] Purchase history synced for offer: " + offerId);
             });
         }
         catch (Exception exception)
@@ -182,7 +182,7 @@ public static class SpecialOfferManager
         var entity = TetraServer.EntityManager.GetEntity("SpecialOffersV2", EntityGroup);
         if (entity == null)
         {
-            Debug.LogWarning("[SpecialOffersV2] Catalog absent from login snapshot; requesting Manager/SpecialOffersV2 directly.");
+            GameLog.LogWarning("[SpecialOffersV2] Catalog absent from login snapshot; requesting Manager/SpecialOffersV2 directly.");
             entity = new Entity { name = "SpecialOffersV2", group = EntityGroup, properties = Array.Empty<Property>() };
         }
         entity.Update(() =>
@@ -191,7 +191,7 @@ public static class SpecialOfferManager
             {
                 if (!entity["IsPanelActive"].AsBoolDef(false))
                 {
-                    Debug.Log("[SpecialOffersV2] Catalog disabled or unavailable on server.");
+                    GameLog.Log("[SpecialOffersV2] Catalog disabled or unavailable on server.");
                     onConfigLoaded?.Invoke(null); return;
                 }
                 var names = entity["OfferEntities"].AsString.Split(new[] { ',', ';', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
@@ -206,14 +206,14 @@ public static class SpecialOfferManager
                     var offerEntity = TetraServer.EntityManager.GetEntity(name, "SpecialOffersV2");
                     if (offerEntity == null)
                     {
-                        Debug.LogWarning("[SpecialOffersV2] Fetching offer absent from login snapshot: " + name);
+                        GameLog.LogWarning("[SpecialOffersV2] Fetching offer absent from login snapshot: " + name);
                         offerEntity = new Entity { name = name, group = "SpecialOffersV2", properties = Array.Empty<Property>() };
                     }
                     entities.Add(offerEntity);
                 }
                 if (entities.Count == 0)
                 {
-                    Debug.LogWarning("[SpecialOffersV2] OfferEntities contains no offer names.");
+                    GameLog.LogWarning("[SpecialOffersV2] OfferEntities contains no offer names.");
                     onConfigLoaded?.Invoke(null); return;
                 }
                 int pending = entities.Count;
@@ -238,7 +238,7 @@ public static class SpecialOfferManager
                             onConfigLoaded?.Invoke(SpecialOfferCampaign.Select(offers, ServerUtcNow,
                                 HasPurchasedOffer, IsOfferProductOwned,
                                 sku => TetraServer.Market.ShopProducts?.Exists(p => p.ProductId == sku) == true,
-                                reason => Debug.Log("[SpecialOffersV2] " + reason)));
+                                reason => GameLog.Log("[SpecialOffersV2] " + reason)));
                         }
                     });
                 }
@@ -331,7 +331,7 @@ public static class SpecialOfferManager
             }
             catch (Exception exception)
             {
-                Debug.LogWarning($"[SpecialOfferManager] Invalid integer in {propertyName}: {exception.Message}");
+                GameLog.LogWarning($"[SpecialOfferManager] Invalid integer in {propertyName}: {exception.Message}");
                 return fallback;
             }
         }
@@ -352,7 +352,7 @@ public static class SpecialOfferManager
             }
             catch (Exception exception)
             {
-                Debug.LogWarning($"[SpecialOfferManager] Invalid boolean in {propertyName}: {exception.Message}");
+                GameLog.LogWarning($"[SpecialOfferManager] Invalid boolean in {propertyName}: {exception.Message}");
                 return fallback;
             }
         }

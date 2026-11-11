@@ -136,7 +136,7 @@ public class LoginManager : MonoBehaviour
     {
         if (!isConnecting) return;
 
-        Debug.Log("<color=yellow>[LoginManager] Socket Connected. Waiting for Login...</color>");
+        GameLog.Log("<color=yellow>[LoginManager] Socket Connected. Waiting for Login...</color>");
         progressBar.value = 0.3f;
     }
 
@@ -149,7 +149,7 @@ public class LoginManager : MonoBehaviour
             connectionTimeoutCoroutine = null;
         }
 
-        Debug.Log("<color=green>[LoginManager] Login Successful!</color>");
+        GameLog.Log("<color=green>[LoginManager] Login Successful!</color>");
         progressBar.value = 0.7f;
 
         try
@@ -173,7 +173,7 @@ public class LoginManager : MonoBehaviour
 
                     if (secondsAway > 60)
                     {
-                        Debug.Log($"<color=red>[LoginManager] User was away for {secondsAway:F1}s! Sending Giveup packet from Login...</color>");
+                        GameLog.Log($"<color=red>[LoginManager] User was away for {secondsAway:F1}s! Sending Giveup packet from Login...</color>");
 
                         ForceGiveUpFromLogin();
 
@@ -191,7 +191,7 @@ public class LoginManager : MonoBehaviour
             PlayerPrefs.DeleteKey("LastActiveTime");
             PlayerPrefs.Save();
 
-            Debug.Log("<color=green>[LoginManager] Active session found! Loading Game Scene...</color>");
+            GameLog.Log("<color=green>[LoginManager] Active session found! Loading Game Scene...</color>");
             StartCoroutine(LoadSceneAsync(gameSceneName));
         }
         else
@@ -201,11 +201,11 @@ public class LoginManager : MonoBehaviour
 
             if (updateManager != null && updateManager.optionalUpdatePanel.activeSelf)
             {
-                Debug.Log("[LoginManager] Optional update panel is open. Waiting for user choice.");
+                GameLog.Log("[LoginManager] Optional update panel is open. Waiting for user choice.");
                 return;
             }
 
-            Debug.Log("<color=green>[LoginManager] No active session. Loading Menu...</color>");
+            GameLog.Log("<color=green>[LoginManager] No active session. Loading Menu...</color>");
             StartCoroutine(PreloadAndLoadMenu());
         }
     }
@@ -272,7 +272,7 @@ public class LoginManager : MonoBehaviour
                 banMessageText.text = FormatBanMessage(reason);
             JObject safeResult = (JObject)result.DeepClone();
             RedactSensitiveFields(safeResult);
-            Debug.Log($"[LoginManager] LimitedAccount response: {safeResult}");
+            GameLog.Log($"[LoginManager] LimitedAccount response: {safeResult}");
             RefreshBanTime();
         }
         catch (Newtonsoft.Json.JsonException)
@@ -517,7 +517,7 @@ public class LoginManager : MonoBehaviour
                 }
             }
 
-            Debug.Log("<color=magenta>[LoginManager] Successfully forged and sent Giveup packet directly to Tetra server!</color>");
+            GameLog.Log("<color=magenta>[LoginManager] Successfully forged and sent Giveup packet directly to Tetra server!</color>");
         }
         catch (System.Exception e)
         {
@@ -544,7 +544,7 @@ public class LoginManager : MonoBehaviour
             connectionTimeoutCoroutine = null;
         }
 
-        Debug.Log("<color=red>[LoginManager] Connection or Login Failed! Showing Retry Panel.</color>");
+        GameLog.Log("<color=red>[LoginManager] Connection or Login Failed! Showing Retry Panel.</color>");
 
         progressBar.value = 0f;
         if (retryPanel != null) retryPanel.SetActive(true);
@@ -553,7 +553,7 @@ public class LoginManager : MonoBehaviour
     public void OnRetryButtonClicked()
     {
         if (isBanned) return;
-        Debug.Log("<color=cyan>[LoginManager] Retrying Connection...</color>");
+        GameLog.Log("<color=cyan>[LoginManager] Retrying Connection...</color>");
         StartConnectionProcess();
     }
 

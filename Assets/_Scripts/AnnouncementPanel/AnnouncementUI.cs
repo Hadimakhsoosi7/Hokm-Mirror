@@ -62,7 +62,7 @@ public class AnnouncementUI : MonoBehaviour
 
         if (cachedSprite == null)
         {
-            Debug.LogWarning("[AnnouncementUI] Sprite is null. Panel will not be shown.");
+            GameLog.LogWarning("[AnnouncementUI] Sprite is null. Panel will not be shown.");
             return false;
         }
 
@@ -119,7 +119,7 @@ public class AnnouncementUI : MonoBehaviour
     private void ShowPanel()
     {
         AutoPanelAnimator.OpenPopup(newsPanel);
-        Debug.Log("[AnnouncementUI] Showing panel; activeInHierarchy=" + newsPanel.activeInHierarchy);
+        GameLog.Log("[AnnouncementUI] Showing panel; activeInHierarchy=" + newsPanel.activeInHierarchy);
     }
 
     public void ClosePanel()

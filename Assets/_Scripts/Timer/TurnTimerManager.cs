@@ -21,7 +21,7 @@ public class TurnTimerManager : MonoBehaviour
                 {
                     GameObject go = new GameObject("[Auto] TurnTimerManager");
                     _i = go.AddComponent<TurnTimerManager>();
-                    Debug.LogWarning("[TurnTimerManager] Was missing in scene! Auto-created.");
+                    GameLog.LogWarning("[TurnTimerManager] Was missing in scene! Auto-created.");
                 }
             }
             return _i;

@@ -21,7 +21,7 @@ public class SessionDebugger : MonoBehaviour
         }
         instance = this;
         DontDestroyOnLoad(gameObject);
-        Debug.LogWarning("[SessionDebugger] 🛡️ INITIALIZED — DontDestroyOnLoad set");
+        GameLog.LogWarning("[SessionDebugger] 🛡️ INITIALIZED — DontDestroyOnLoad set");
     }
 
     private void OnEnable()
@@ -29,7 +29,7 @@ public class SessionDebugger : MonoBehaviour
         TetraServer.OnDisconnect += OnDisconnected;
         TetraServer.OnLoginToServer += OnLogin;
         TetraServer.OnConnectToServer += OnConnected;
-        Debug.LogWarning("[SessionDebugger] 📡 Events SUBSCRIBED");
+        GameLog.LogWarning("[SessionDebugger] 📡 Events SUBSCRIBED");
     }
 
     private void OnDisable()
@@ -54,12 +54,12 @@ public class SessionDebugger : MonoBehaviour
 
     private void OnConnected()
     {
-        Debug.Log("[SessionDebugger] 🔌 Connected to server");
+        GameLog.Log("[SessionDebugger] 🔌 Connected to server");
     }
 
     private void OnLogin()
     {
-        Debug.Log($"[SessionDebugger] ✅ Logged in | HasGameSession: {TetraServer.HasGameSession}");
+        GameLog.Log($"[SessionDebugger] ✅ Logged in | HasGameSession: {TetraServer.HasGameSession}");
     }
 
     private void OnDisconnected(DisconnectReason reason)
@@ -81,7 +81,7 @@ public class SessionDebugger : MonoBehaviour
             if (currentSession)
             {
                 sessionStartTime = Time.time;
-                Debug.Log($"[SessionDebugger] 🟢 Session STARTED | Frame: {Time.frameCount}");
+                GameLog.Log($"[SessionDebugger] 🟢 Session STARTED | Frame: {Time.frameCount}");
             }
             else
             {
@@ -106,9 +106,9 @@ public class SessionDebugger : MonoBehaviour
         if (currentOnline != lastOnlineState)
         {
             if (currentOnline)
-                Debug.Log("[SessionDebugger] 🌐 Now ONLINE");
+                GameLog.Log("[SessionDebugger] 🌐 Now ONLINE");
             else
-                Debug.LogWarning("[SessionDebugger] 📴 Now OFFLINE");
+                GameLog.LogWarning("[SessionDebugger] 📴 Now OFFLINE");
             lastOnlineState = currentOnline;
         }
 
@@ -117,9 +117,9 @@ public class SessionDebugger : MonoBehaviour
         if (currentConnected != lastConnectedState)
         {
             if (currentConnected)
-                Debug.Log("[SessionDebugger] 🔗 Socket CONNECTED");
+                GameLog.Log("[SessionDebugger] 🔗 Socket CONNECTED");
             else
-                Debug.LogWarning("[SessionDebugger] 🔗 Socket DISCONNECTED");
+                GameLog.LogWarning("[SessionDebugger] 🔗 Socket DISCONNECTED");
             lastConnectedState = currentConnected;
         }
     }
