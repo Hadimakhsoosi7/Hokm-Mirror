@@ -14,19 +14,40 @@ public static class ShopManager
     public static bool IsInitialized { get; private set; }
     public static List<ShopProduct> Products { get; private set; } = new List<ShopProduct>();
 
+    // Null when file logging is off (release builds) or the file could not be written.
     private static string logPath;
 
     static ShopManager()
     {
-        logPath = Path.Combine(Application.persistentDataPath, "shop_debug.txt");
-        File.WriteAllText(logPath, $"=== ShopManager Log Started {DateTime.Now} ===\n");
+#if !HOKMBAZ_DIAGNOSTICS
+        if (!Debug.isDebugBuild) return;
+#endif
+        try
+        {
+            logPath = Path.Combine(Application.persistentDataPath, "shop_debug.txt");
+            File.WriteAllText(logPath, $"=== ShopManager Log Started {DateTime.Now} ===\n");
+        }
+        catch (Exception e)
+        {
+            // A throwing static constructor would break every ShopManager call for the whole session.
+            logPath = null;
+            Debug.LogWarning("[ShopManager] File log disabled: " + e.Message);
+        }
     }
 
     private static void LogToFile(string message)
     {
-        string line = $"[{DateTime.Now:HH:mm:ss}] {message}\n";
-        File.AppendAllText(logPath, line);
         GameLog.Log($"[ShopManager] {message}");
+        if (logPath == null) return;
+        try
+        {
+            File.AppendAllText(logPath, $"[{DateTime.Now:HH:mm:ss}] {message}\n");
+        }
+        catch (Exception e)
+        {
+            logPath = null;
+            Debug.LogWarning("[ShopManager] File log disabled: " + e.Message);
+        }
     }
 
     public class ShopProduct
