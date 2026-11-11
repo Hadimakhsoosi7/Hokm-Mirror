@@ -37,6 +37,6 @@ public static class FileLogger
         {
             File.WriteAllText(logPath, "=== Shop Debug Log ===\n");
         }
-        catch { }
+        catch (Exception e) { GameLog.LogWarning("[FileLogger] clear failed: " + e.Message); }
     }
 }

@@ -917,7 +917,7 @@ public class CardDealAnimator : MonoBehaviour
         // ۴. پرواز سریع و بدون وقفه به سمت برنده
         // =========================================================================
 
-        try { HokmAudioManager.Instance?.PlayTrickEnd(); } catch { }
+        try { HokmAudioManager.Instance?.PlayTrickEnd(); } catch (System.Exception e) { GameLog.LogWarning("[CardDealAnimator] trick-end sound failed: " + e.Message); }
 
         float flyDuration = 0.25f;
 

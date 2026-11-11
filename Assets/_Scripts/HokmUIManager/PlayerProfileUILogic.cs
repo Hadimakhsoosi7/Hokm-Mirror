@@ -70,7 +70,7 @@ public class PlayerProfileUILogic
                         int xp = member.Avatar["Stats"]["XP"].asIntDef(0);
                         if (xp > 0) level = ProgressManager.GetLevelFromTotalXP(xp);
                     }
-                    catch { }
+                    catch (System.Exception e) { GameLog.LogWarning("[PlayerProfile] avatar XP read failed: " + e.Message); }
                 }
 
                 // ست کردن عدد لول در UI
