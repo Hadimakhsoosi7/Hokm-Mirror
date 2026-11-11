@@ -75,6 +75,7 @@ public static class CurrencyManager
         TetraServer.OnLoginToServer += HandleLogin;
 
         IsInitialized = true;
+        WebPurchaseClaimer.Ensure();
         Debug.Log("[CurrencyManager] Initialized and listening to Resource changes.");
 
         CallLoginOrRegisterRPC();
@@ -102,6 +103,7 @@ public static class CurrencyManager
             {
                 Debug.Log("[CurrencyManager] LoginOrRegister RPC successful.");
                 Refresh();
+                WebPurchaseClaimer.ClaimAfterLogin();
             }
             else
             {
@@ -146,6 +148,44 @@ public static class CurrencyManager
             OnCoinChanged?.Invoke(Coin);
             OnCashChanged?.Invoke(Cash);
             onComplete?.Invoke();
+        });
+    }
+
+    private const float WEB_CLAIM_COOLDOWN = 5f;
+    private static float _lastWebClaimTime = -999f;
+
+    // Delivers website (webshop) purchases queued on the server in Shop.ToClaim.
+    // LoginOrRegister also claims them; this covers returning to the app after paying in the browser.
+    public static void ClaimWebPurchases(Action<int> onCashAdded = null, bool force = false)
+    {
+        if (!force && Time.realtimeSinceStartup - _lastWebClaimTime < WEB_CLAIM_COOLDOWN) return;
+
+        Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
+        if (entity == null) return;
+
+        _lastWebClaimTime = Time.realtimeSinceStartup;
+        entity.RPC("ClaimWebPurchases", (RPCCallBack cb) =>
+        {
+            if (!cb.Success) return;
+            try
+            {
+                JObject json = JObject.Parse(cb.Value);
+                int cashAdded = json["CashAdded"]?.ToObject<int>() ?? 0;
+                int coinsAdded = json["CoinsAdded"]?.ToObject<int>() ?? 0;
+                if (cashAdded > 0 || coinsAdded > 0)
+                {
+                    Debug.Log($"[CurrencyManager] Web purchases claimed. Cash +{cashAdded}, Coin +{coinsAdded}");
+                    Refresh(() =>
+                    {
+                        WebPurchaseClaimer.PlayReward(cashAdded, coinsAdded);
+                        onCashAdded?.Invoke(cashAdded);
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[CurrencyManager] ClaimWebPurchases parse error: {ex.Message}");
+            }
         });
     }
 
