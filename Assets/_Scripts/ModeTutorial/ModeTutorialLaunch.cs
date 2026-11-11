@@ -24,7 +24,7 @@ public static class ModeTutorialLaunch
     {
         if (!HasTutorial(modeName))
         {
-            Debug.LogWarning($"[ModeTutorial] No tutorial for mode '{modeName}'.");
+            GameLog.LogWarning($"[ModeTutorial] No tutorial for mode '{modeName}'.");
             return;
         }
 

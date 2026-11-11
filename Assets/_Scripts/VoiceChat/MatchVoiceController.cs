@@ -335,7 +335,7 @@ public class MatchVoiceController : MonoBehaviour
 
     private void HandlePaymentFailure(string errorMsg)
     {
-        Debug.LogWarning("Payment Failed: " + errorMsg);
+        GameLog.LogWarning("Payment Failed: " + errorMsg);
         AutoPanelAnimator.ClosePopup(paywallPanel);
 
         NotEnoughCurrencyManager.Instance.HandleCoinShortage(

@@ -234,7 +234,7 @@ namespace Tetra.Voice
 
         private void LogToUI(string msg)
         {
-            Debug.Log(msg);
+            GameLog.Log(msg);
             OnSystemLog?.Invoke(msg);
         }
 

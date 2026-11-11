@@ -56,7 +56,7 @@ public class MainMenuRewardHandler : MonoBehaviour
 
         if (vfx == null)
         {
-            Debug.LogWarning("[MainMenuRewardHandler] CurrencyVFXManager was not found.");
+            GameLog.LogWarning("[MainMenuRewardHandler] CurrencyVFXManager was not found.");
             currencyUI?.SetMatchCoinRewardProgress(1f);
             progressUI?.SetMatchXpRewardProgress(1f);
             progressUI?.SetMatchTrophyRewardProgress(1f);

@@ -32,13 +32,13 @@ namespace HokmOnline
             // ---------- Bind Session ----------
             try
             {
-                Debug.Log("<color=green>[Bootstrap] Binding HokmGameSession to TetraServer...</color>");
+                GameLog.Log("<color=green>[Bootstrap] Binding HokmGameSession to TetraServer...</color>");
 
                 bool success = TetraServer.BindSession(hokmSession);
 
                 if (success)
                 {
-                    Debug.Log("<color=green>[Bootstrap] Session bound successfully! Game will start via NetStart.</color>");
+                    GameLog.Log("<color=green>[Bootstrap] Session bound successfully! Game will start via NetStart.</color>");
                 }
                 else
                 {

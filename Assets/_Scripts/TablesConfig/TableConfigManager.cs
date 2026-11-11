@@ -70,7 +70,7 @@ public static class TableConfigManager
             }
             catch (Exception ex)
             {
-                Debug.LogWarning("[TableConfig] Invalid saved match reward config: " + ex.Message);
+                GameLog.LogWarning("[TableConfig] Invalid saved match reward config: " + ex.Message);
             }
         }
 
@@ -97,7 +97,7 @@ public static class TableConfigManager
                 if (!string.IsNullOrWhiteSpace(jsonArray))
                 {
                     LoadedModes = JsonConvert.DeserializeObject<List<GameModeConfig>>(jsonArray);
-                    Debug.Log($"[TableConfig] Successfully loaded {LoadedModes.Count} tables.");
+                    GameLog.Log($"[TableConfig] Successfully loaded {LoadedModes.Count} tables.");
                     onComplete?.Invoke(true);
                 }
                 else

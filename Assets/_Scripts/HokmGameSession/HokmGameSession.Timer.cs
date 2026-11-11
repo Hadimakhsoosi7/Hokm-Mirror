@@ -57,7 +57,7 @@ public partial class HokmGameSession
         // Every gameplay timer is started with BoundTurnTimerCallback. Ignoring
         // an unbound callback is safer than applying it to a mutable
         // currentTurnIndex and accidentally suspending the next player.
-        Debug.LogWarning(
+        GameLog.LogWarning(
             $"[HOKM-003][Timer] Ignored unbound expiry callback. Type={timerType}.");
     }
 
@@ -139,7 +139,7 @@ public partial class HokmGameSession
 
         if (!contextMatches || !stateMatches)
         {
-            Debug.LogWarning(
+            GameLog.LogWarning(
                 $"[HOKM-003][Timer] Ignored stale expiry. " +
                 $"Type={timerType}, ExpectedPlayer={expectedPlayerIndex}, " +
                 $"CurrentPlayer={currentTurnIndex}, Context={contextId}, " +
@@ -218,7 +218,7 @@ public partial class HokmGameSession
         {
             if (HandlePendingLocalCardAtTurnTimeout())
             {
-                Debug.LogWarning(
+                GameLog.LogWarning(
                     "[HOKM-006][Timer] Turn expired while the played card echo was pending; " +
                     $"the exact same card was retried. Missed={missedTurnCount}/" +
                     $"{Mathf.Max(1, maxMissedTurnsBeforeAfk)}.");
@@ -228,12 +228,12 @@ public partial class HokmGameSession
             if (missedTurnCount >= Mathf.Max(1, maxMissedTurnsBeforeAfk))
             {
                 CardInteraction.CanAllCardsInteract = false;
-                Debug.Log($"[Timer] Local Player timed out {missedTurnCount} consecutive times. Suspending!");
+                GameLog.Log($"[Timer] Local Player timed out {missedTurnCount} consecutive times. Suspending!");
                 SendSuspendState(true);
             }
             else
             {
-                Debug.Log($"[Timer] Local Player missed turn ({missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}). Auto-playing without AFK suspend.");
+                GameLog.Log($"[Timer] Local Player missed turn ({missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}). Auto-playing without AFK suspend.");
 
                 var playable = gameRules.GetPlayableCards(players[MyPlayerIndex], currentTrick);
                 if (playable.Count > 0)
@@ -300,12 +300,12 @@ public partial class HokmGameSession
         {
             if (missedTurnCount >= Mathf.Max(1, maxMissedTurnsBeforeAfk))
             {
-                Debug.Log($"[Timer] Local Hakem timed out {missedTurnCount} consecutive times. Suspending!");
+                GameLog.Log($"[Timer] Local Hakem timed out {missedTurnCount} consecutive times. Suspending!");
                 SendSuspendState(true);
             }
             else
             {
-                Debug.Log($"[Timer] Local Hakem missed turn ({missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}). Auto-choosing without AFK suspend.");
+                GameLog.Log($"[Timer] Local Hakem missed turn ({missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}). Auto-choosing without AFK suspend.");
                 int fallbackSuit = GetDeterministicFallbackTrump(afkPlayer);
                 NetCall("Net_ChooseTrump", fallbackSuit);
             }
@@ -370,7 +370,7 @@ public partial class HokmGameSession
         int afkThreshold = Mathf.Max(1, maxMissedTurnsBeforeAfk);
         if (missedTurnCount >= afkThreshold)
         {
-            Debug.LogWarning(
+            GameLog.LogWarning(
                 $"[HOKM-003][AFK] Player {afkPlayerIndex} missed " +
                 $"{missedTurnCount} consecutive turns; proxy bot takeover requested.");
             NetCall("Net_PlayerSuspended", afkPlayerIndex, true);
@@ -475,7 +475,7 @@ public partial class HokmGameSession
                 if (playable.Count == 0) return;
 
                 Card fallbackCard = playable[0];
-                Debug.LogWarning(
+                GameLog.LogWarning(
                     $"[HOKM-003][AFK] Proxy auto-playing for P{playerIndex} " +
                     $"without suspend. Missed={missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}, " +
                     $"Card={fallbackCard.Id}.");
@@ -486,7 +486,7 @@ public partial class HokmGameSession
             if (timerType == TimerType.ChoosingTrump)
             {
                 int fallbackSuit = GetDeterministicFallbackTrump(playerIndex);
-                Debug.LogWarning(
+                GameLog.LogWarning(
                     $"[HOKM-003][AFK] Proxy choosing trump for P{playerIndex} " +
                     $"without suspend. Missed={missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}, " +
                     $"Suit={fallbackSuit}.");
@@ -497,7 +497,7 @@ public partial class HokmGameSession
             if (timerType == TimerType.Bidding)
             {
                 int fallbackBid = GetFallbackBid();
-                Debug.LogWarning(
+                GameLog.LogWarning(
                     $"[Bidding] Proxy bidding for P{playerIndex} without suspend. " +
                     $"Missed={missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}, Bid={fallbackBid}.");
                 NetCall("Net_PlaceBid", playerIndex, fallbackBid);
@@ -506,7 +506,7 @@ public partial class HokmGameSession
 
             if (timerType == TimerType.LiarsTurn)
             {
-                Debug.LogWarning(
+                GameLog.LogWarning(
                     $"[Liars] Proxy playing for P{playerIndex} without suspend. " +
                     $"Missed={missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}.");
                 SendLiarsFallback(playerIndex);
@@ -515,7 +515,7 @@ public partial class HokmGameSession
 
             if (timerType == TimerType.ExchangingKitty)
             {
-                Debug.LogWarning(
+                GameLog.LogWarning(
                     $"[Kitty] Proxy setting cards aside for P{playerIndex} without suspend. " +
                     $"Missed={missedTurnCount}/{Mathf.Max(1, maxMissedTurnsBeforeAfk)}.");
                 NetCall("Net_DiscardKitty", playerIndex, GetFallbackDiscards(playerIndex));

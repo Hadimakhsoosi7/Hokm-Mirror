@@ -252,7 +252,7 @@ public partial class HokmGameSession
         if (searchFailureLogged) return;
         searchFailureLogged = true;
 
-        Debug.LogWarning("[SearchBot] Search could not start; the old bot decides instead.");
+        GameLog.LogWarning("[SearchBot] Search could not start; the old bot decides instead.");
         Debug.LogException(exception);
     }
 

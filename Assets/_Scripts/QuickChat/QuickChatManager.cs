@@ -124,7 +124,7 @@ public static class QuickChatManager
                                 pendingPurchases.Remove(purchaseKey);
                                 if (account != TetraServer.AccountId)
                                 { onError?.Invoke("حساب کاربری تغییر کرده است؛ خرید را در حساب قبلی بررسی کنید."); return; }
-                                Debug.Log("<color=lime>[SUCCESS]</color> Chat Pack bought successfully!");
+                                GameLog.Log("<color=lime>[SUCCESS]</color> Chat Pack bought successfully!");
                                 if (CurrencyManager.IsInitialized) CurrencyManager.Refresh();
                                 onSuccess?.Invoke();
                             });

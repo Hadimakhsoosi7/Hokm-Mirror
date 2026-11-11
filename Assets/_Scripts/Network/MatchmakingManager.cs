@@ -298,7 +298,7 @@ public class MatchmakingManager : MonoBehaviour
             if (!int.TryParse(handsText, out int hands) ||
                 (hands != 1 && hands != 3 && hands != 5 && hands != 7))
             {
-                Debug.LogWarning($"[Matchmaking] Ignored invalid hands message: {message}");
+                GameLog.LogWarning($"[Matchmaking] Ignored invalid hands message: {message}");
                 return;
             }
 
@@ -314,7 +314,7 @@ public class MatchmakingManager : MonoBehaviour
             if (!int.TryParse(swapText, out int swapType) ||
                 (swapType != 1 && swapType != 2))
             {
-                Debug.LogWarning($"[Matchmaking] Ignored invalid swap message: {message}");
+                GameLog.LogWarning($"[Matchmaking] Ignored invalid swap message: {message}");
                 return;
             }
 
@@ -445,7 +445,7 @@ public class MatchmakingManager : MonoBehaviour
         {
             TetraServer.Match.Cancel((result) =>
             {
-                Debug.Log("[Matchmaking] Match cancelled");
+                GameLog.Log("[Matchmaking] Match cancelled");
                 CurrencyManager.Refresh();
             });
         }
@@ -514,11 +514,11 @@ public class MatchmakingManager : MonoBehaviour
         {
             currentLobby.SendMessage(message);
 
-            Debug.Log($"[Matchmaking] Lobby message sent: {message}");
+            GameLog.Log($"[Matchmaking] Lobby message sent: {message}");
         }
         else
         {
-            Debug.LogWarning("[Matchmaking] Cannot send message: No active lobby found!");
+            GameLog.LogWarning("[Matchmaking] Cannot send message: No active lobby found!");
         }
     }
 

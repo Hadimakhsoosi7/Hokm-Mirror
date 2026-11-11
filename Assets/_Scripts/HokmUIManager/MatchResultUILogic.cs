@@ -141,7 +141,7 @@ public class MatchResultUILogic
                 }
                 catch (Exception e)
                 {
-                    Debug.LogWarning("Failed to parse booster data on match result: " + e.Message);
+                    GameLog.LogWarning("Failed to parse booster data on match result: " + e.Message);
                 }
 
                 actualCoinChange = (int)(baseCoin * multiplier);
@@ -251,7 +251,7 @@ public class MatchResultUILogic
     {
         if (isReturningToMenu) return;
         isReturningToMenu = true;
-        Debug.Log("[ExitTrace] Result exit pressed; target=" + ui.mainMenuSceneName);
+        GameLog.Log("[ExitTrace] Result exit pressed; target=" + ui.mainMenuSceneName);
 
         bool didIWin = ui.winPanel != null && ui.winPanel.activeSelf;
 
@@ -264,6 +264,6 @@ public class MatchResultUILogic
         RewardTransitionData.Trophies = actualTrophyChange;
 
         UnityEngine.SceneManagement.SceneManager.LoadScene(ui.mainMenuSceneName);
-        Debug.Log("[ExitTrace] Result LoadScene returned");
+        GameLog.Log("[ExitTrace] Result LoadScene returned");
     }
 }

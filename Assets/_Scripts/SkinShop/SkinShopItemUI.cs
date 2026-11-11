@@ -110,7 +110,7 @@ public class SkinShopItemUI : MonoBehaviour
                             },
                             onError: (errorMsg) =>
                             {
-                                Debug.LogWarning($"[SkinShop] Exchange Failed: {errorMsg}");
+                                GameLog.LogWarning($"[SkinShop] Exchange Failed: {errorMsg}");
                                 if (buyButton != null) buyButton.interactable = true;
                             }
                         );
@@ -132,7 +132,7 @@ public class SkinShopItemUI : MonoBehaviour
             },
             onError: (errorMsg) =>
             {
-                Debug.LogWarning($"[SkinShop] Buy Error: {errorMsg}");
+                GameLog.LogWarning($"[SkinShop] Buy Error: {errorMsg}");
                 if (buyButton != null) buyButton.interactable = true;
             });
     }
@@ -148,7 +148,7 @@ public class SkinShopItemUI : MonoBehaviour
             },
             onError: (errorMsg) =>
             {
-                Debug.LogWarning($"[SkinShop] Select Error: {errorMsg}");
+                GameLog.LogWarning($"[SkinShop] Select Error: {errorMsg}");
                 if (chooseButton != null) chooseButton.interactable = true;
             });
     }
@@ -165,6 +165,6 @@ public class SkinShopItemUI : MonoBehaviour
 
     private void OnGoToStoreClicked()
     {
-        Debug.Log("[SkinShop] Player redirected to currency shop.");
+        GameLog.Log("[SkinShop] Player redirected to currency shop.");
     }
 }

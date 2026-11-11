@@ -99,8 +99,8 @@ public static class AnnouncementV2Catalog
             {
                 items[index] = ReadItem(entity);
                 if (--pending != 0) return;
-                var selected = Select(items, SpecialOfferManager.ServerUtcNow, reason => Debug.Log("[AnnouncementsV2] " + reason));
-                Debug.Log("[AnnouncementsV2] Selected: " + (selected != null ? selected.Name : "none"));
+                var selected = Select(items, SpecialOfferManager.ServerUtcNow, reason => GameLog.Log("[AnnouncementsV2] " + reason));
+                GameLog.Log("[AnnouncementsV2] Selected: " + (selected != null ? selected.Name : "none"));
                 onLoaded?.Invoke(selected != null ? selected.Data : Nothing());
             });
         }
@@ -116,7 +116,7 @@ public static class AnnouncementV2Catalog
             if (name.Length == 0 || !seen.Add(name)) continue;
             if (names.Count == MaxItems)
             {
-                Debug.LogWarning("[AnnouncementsV2] Only the first " + MaxItems + " announcements are used.");
+                GameLog.LogWarning("[AnnouncementsV2] Only the first " + MaxItems + " announcements are used.");
                 break;
             }
             names.Add(name);
@@ -130,7 +130,7 @@ public static class AnnouncementV2Catalog
         {
             if (!entity.HasProperty("isPanelActive"))
             {
-                Debug.LogWarning("[AnnouncementsV2] Missing entity or isPanelActive: " + entity.name);
+                GameLog.LogWarning("[AnnouncementsV2] Missing entity or isPanelActive: " + entity.name);
                 return null;
             }
             bool isActive = entity["isPanelActive"].AsBool;

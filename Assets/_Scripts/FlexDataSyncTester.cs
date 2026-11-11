@@ -116,7 +116,7 @@ public class FlexDataSyncTester : MonoBehaviour
 
     private void Log(string message)
     {
-        Debug.Log(message);
+        GameLog.Log(message);
     }
 
     private void SetStatus(string message)

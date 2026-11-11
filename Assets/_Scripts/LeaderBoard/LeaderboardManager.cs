@@ -78,7 +78,7 @@ namespace Tetra
             Entity entity = TetraServer.EntityManager.GetEntity("Leaderboard", "Manager");
             if (entity == null)
             {
-                Debug.LogWarning("[LeaderboardManager] Entity 'Leaderboard/Manager' not found!");
+                GameLog.LogWarning("[LeaderboardManager] Entity 'Leaderboard/Manager' not found!");
                 return;
             }
 
@@ -94,7 +94,7 @@ namespace Tetra
 
                 if (!cb.Success || string.IsNullOrEmpty(cb.Value))
                 {
-                    Debug.LogWarning($"[LeaderboardManager] RPC Failed or empty value for type: {requestType}");
+                    GameLog.LogWarning($"[LeaderboardManager] RPC Failed or empty value for type: {requestType}");
                     onCompleteEvent?.Invoke();
                     return;
                 }

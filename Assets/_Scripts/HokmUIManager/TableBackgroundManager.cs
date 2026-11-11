@@ -34,7 +34,7 @@ public class TableBackgroundManager : MonoBehaviour
         else if (PlayerPrefs.HasKey("ActiveTableModeName"))
         {
             targetModeName = PlayerPrefs.GetString("ActiveTableModeName");
-            Debug.Log($"[TableReconnect] Reconnected to an active game. Restoring table: {targetModeName}");
+            GameLog.Log($"[TableReconnect] Reconnected to an active game. Restoring table: {targetModeName}");
         }
 
         // پیدا کردن تصویر بر اساس نام مِدی که لود شده است

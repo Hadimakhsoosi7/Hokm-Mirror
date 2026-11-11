@@ -83,6 +83,6 @@ public class CardSpriteData : ScriptableObject
         _back = Resources.Load<Sprite>($"{folder}/Back");
         _loadedSkin = currentSkin;
 
-        Debug.Log($"[CardSpriteData] Loaded skin: {currentSkin} ({_map.Count} cards)");
+        GameLog.Log($"[CardSpriteData] Loaded skin: {currentSkin} ({_map.Count} cards)");
     }
 }

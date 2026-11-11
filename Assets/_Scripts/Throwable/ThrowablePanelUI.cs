@@ -200,7 +200,7 @@ public class ThrowablePanelUI : MonoBehaviour
             },
             onError: (errorMsg) =>
             {
-                Debug.LogWarning($"Throw Failed: {errorMsg}");
+                GameLog.LogWarning($"Throw Failed: {errorMsg}");
             });
     }
 

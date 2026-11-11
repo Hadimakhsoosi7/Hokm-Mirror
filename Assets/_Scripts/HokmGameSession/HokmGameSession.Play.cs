@@ -450,7 +450,7 @@ public partial class HokmGameSession
             // the first accepted echo advances the turn, so a late duplicate is
             // rejected by the existing currentTurnIndex/HasCard guards.
             NetCall("Net_PlayCard", MyPlayerIndex, pendingPlayCardId);
-            Debug.LogWarning(
+            GameLog.LogWarning(
                 $"[HOKM-006][PlayCard] Retrying pending action. " +
                 $"Action={pendingPlayActionId}, Turn={pendingPlayTurnToken}, " +
                 $"Card={pendingPlayCardId}, Attempt={pendingPlaySendAttempts}, Reason={reason}.");
@@ -529,7 +529,7 @@ public partial class HokmGameSession
 
             CardInteraction.CanAllCardsInteract = CanUseLocalCardInteractions();
 
-            Debug.LogWarning(
+            GameLog.LogWarning(
                 $"[HOKM-006][PlayCard] Prediction rolled back. " +
                 $"Action={actionId}, Turn={turnToken}, Card={cardId}, Reason={reason}.");
         }
@@ -605,7 +605,7 @@ public partial class HokmGameSession
         // 🟢 ۱. محدودیت ۳ بار در کلاینت
         if (redealCountInCurrentHand >= 3)
         {
-            Debug.LogWarning("[REDEAL] You have reached the maximum of 3 redeals.");
+            GameLog.LogWarning("[REDEAL] You have reached the maximum of 3 redeals.");
             // به UI اخطار بده که دکمه رو غیرفعال کنه
             return;
         }
@@ -631,7 +631,7 @@ public partial class HokmGameSession
             {
                 if (this == null) return;
 
-                Debug.Log($"<color=green>[ECONOMY]</color> Paid for ReDeal on {currentModeName}!");
+                GameLog.Log($"<color=green>[ECONOMY]</color> Paid for ReDeal on {currentModeName}!");
                 // Stay pending until the new deal asks for trump again.
                 reDealPendingUntil = UnityEngine.Time.realtimeSinceStartup + reDealPendingTimeoutSeconds;
                 // پیام شبکه رو برای همه کلاینت‌ها (و خودش) بفرست تا کارت‌ها جمع و دوباره پخش بشن

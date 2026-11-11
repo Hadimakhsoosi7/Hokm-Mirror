@@ -97,7 +97,7 @@ public class AvatarItem : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning("[AvatarItem] NotEnoughCurrencyManager is missing from the scene!");
+            GameLog.LogWarning("[AvatarItem] NotEnoughCurrencyManager is missing from the scene!");
         }
     }
 
