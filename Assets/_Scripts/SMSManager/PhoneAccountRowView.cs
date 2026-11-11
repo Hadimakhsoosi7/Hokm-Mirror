@@ -11,9 +11,10 @@ public sealed class PhoneAccountRowView : MonoBehaviour
 
     public void SetData(string playerName, string uniqueId, bool current)
     {
-        PlayerName.text = playerName;
-        UniqueId.text = "#" + uniqueId;
+        // A row prefab with a missing reference must not abort the whole account list.
+        if (PlayerName != null) PlayerName.text = playerName;
+        if (UniqueId != null) UniqueId.text = "#" + uniqueId;
         if (CurrentAccountBadge != null) CurrentAccountBadge.SetActive(current);
-        SelectButton.interactable = !current;
+        if (SelectButton != null) SelectButton.interactable = !current;
     }
 }
