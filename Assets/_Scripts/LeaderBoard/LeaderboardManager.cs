@@ -75,7 +75,7 @@ namespace Tetra
         private void SendLeaderboardRequest(string requestType, List<LeaderboardRow> targetList, Action onCompleteEvent, int maxRows)
         {
             // دریافت انتیتی لیدربرد از سمت کلاینت SDK
-            Entity entity = TetraServer.EntityManager.GetEntity("Leaderboard", "Manager");
+            Entity entity = TetraServer.EntityManager.GetEntity(ServerEntities.Leaderboard, ServerEntities.Manager);
             if (entity == null)
             {
                 GameLog.LogWarning("[LeaderboardManager] Entity 'Leaderboard/Manager' not found!");

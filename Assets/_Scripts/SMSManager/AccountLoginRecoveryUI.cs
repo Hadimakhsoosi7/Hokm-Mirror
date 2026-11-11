@@ -255,8 +255,8 @@ public sealed class AccountLoginRecoveryUI : MonoBehaviour
         TetraServer.Disconnect(true);
         TetraServer.LoginToken = token;
         TetraServer.HasGameSession = false;
-        PlayerPrefs.DeleteKey("LastActiveTime");
-        PlayerPrefs.DeleteKey("LastSessionIdHash");
+        PlayerPrefs.DeleteKey(PrefsKeys.LastActiveTime);
+        PlayerPrefs.DeleteKey(PrefsKeys.LastSessionIdHash);
         PlayerPrefs.Save();
         client.Cancel();
         SceneManager.LoadScene("LoginScene");

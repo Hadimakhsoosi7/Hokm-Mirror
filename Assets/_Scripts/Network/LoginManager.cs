@@ -52,7 +52,7 @@ public class LoginManager : MonoBehaviour
         if (bannedPanel != null) bannedPanel.SetActive(false);
         progressBar.value = 0f;
 
-        if (PlayerPrefs.GetInt("TermsAccepted", 0) == 0)
+        if (PlayerPrefs.GetInt(PrefsKeys.TermsAccepted, 0) == 0)
         {
             ShowTermsPanel();
         }
@@ -71,7 +71,7 @@ public class LoginManager : MonoBehaviour
 
     private void OnAcceptTerms()
     {
-        PlayerPrefs.SetInt("TermsAccepted", 1);
+        PlayerPrefs.SetInt(PrefsKeys.TermsAccepted, 1);
         PlayerPrefs.Save();
 
         termsPanel.SetActive(false);
@@ -163,7 +163,7 @@ public class LoginManager : MonoBehaviour
 
         if (TetraServer.HasGameSession)
         {
-            string lastActiveStr = PlayerPrefs.GetString("LastActiveTime", "");
+            string lastActiveStr = PlayerPrefs.GetString(PrefsKeys.LastActiveTime, "");
             if (!string.IsNullOrEmpty(lastActiveStr))
             {
                 System.DateTime lastActive;
@@ -177,7 +177,7 @@ public class LoginManager : MonoBehaviour
 
                         ForceGiveUpFromLogin();
 
-                        PlayerPrefs.DeleteKey("LastActiveTime");
+                        PlayerPrefs.DeleteKey(PrefsKeys.LastActiveTime);
                         PlayerPrefs.Save();
 
                         TetraServer.HasGameSession = false;
@@ -188,7 +188,7 @@ public class LoginManager : MonoBehaviour
                 }
             }
 
-            PlayerPrefs.DeleteKey("LastActiveTime");
+            PlayerPrefs.DeleteKey(PrefsKeys.LastActiveTime);
             PlayerPrefs.Save();
 
             GameLog.Log("<color=green>[LoginManager] Active session found! Loading Game Scene...</color>");
@@ -196,7 +196,7 @@ public class LoginManager : MonoBehaviour
         }
         else
         {
-            PlayerPrefs.DeleteKey("LastActiveTime");
+            PlayerPrefs.DeleteKey(PrefsKeys.LastActiveTime);
             PlayerPrefs.Save();
 
             if (updateManager != null && updateManager.optionalUpdatePanel.activeSelf)
@@ -484,7 +484,7 @@ public class LoginManager : MonoBehaviour
 
     private void ForceGiveUpFromLogin()
     {
-        int idHash = PlayerPrefs.GetInt("LastSessionIdHash", 0);
+        int idHash = PlayerPrefs.GetInt(PrefsKeys.LastSessionIdHash, 0);
         if (idHash == 0) return;
 
         try

@@ -109,7 +109,7 @@ public sealed class ChatPhoneAccess : MonoBehaviour
             nextRefresh = Time.realtimeSinceStartup + 5f;
         }
         if (pending || Time.realtimeSinceStartup < nextRefresh) return;
-        var entity = TetraServer.EntityManager.GetEntity("Settings", "ChatAccess");
+        var entity = TetraServer.EntityManager.GetEntity(ServerEntities.Settings, ServerEntities.ChatAccess);
         if (entity == null)
         {
             SetState(false, false, false);

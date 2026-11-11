@@ -147,7 +147,7 @@ public static class ProfileManager
 
     public static void FetchUserProfileNetwork(string targetAccountId, Action<FlexData> onComplete)
     {
-        Entity profileEntity = TetraServer.EntityManager.GetEntity("Profile", "Manager");
+        Entity profileEntity = TetraServer.EntityManager.GetEntity(ServerEntities.Profile, ServerEntities.Manager);
 
         if (profileEntity == null)
         {

@@ -41,7 +41,7 @@ public class PhoneRecoveryBridge : MonoBehaviour
 
     private static Entity pageEntity
     {
-        get { return TetraServer.EntityManager.GetEntity("Global", "GameSetup"); }
+        get { return TetraServer.EntityManager.GetEntity(ServerEntities.Global, ServerEntities.GameSetup); }
     }
 
     public static bool HaveVerifyPhoneNumber

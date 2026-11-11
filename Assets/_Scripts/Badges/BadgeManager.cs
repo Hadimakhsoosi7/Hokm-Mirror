@@ -29,7 +29,7 @@ namespace Tetra
 
         public void CheckAndClaimPendingBadges()
         {
-            Entity entity = TetraServer.EntityManager.GetEntity("Leaderboard", "Manager");
+            Entity entity = TetraServer.EntityManager.GetEntity(ServerEntities.Leaderboard, ServerEntities.Manager);
             if (entity == null) return;
 
             // Without the flag the server pays silently, so a scene without the panel still gets paid.

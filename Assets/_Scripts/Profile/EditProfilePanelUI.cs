@@ -257,7 +257,7 @@ public class EditProfilePanelUI : MonoBehaviour
         string rubikaId = rubikaInput != null ? rubikaInput.text.Trim() : "";
 
         // ۳. گرفتن انتیتی منیجر
-        Entity socialMediaEntity = TetraServer.EntityManager.GetEntity("SocialMedia", "Manager");
+        Entity socialMediaEntity = TetraServer.EntityManager.GetEntity(ServerEntities.SocialMedia, ServerEntities.Manager);
         if (socialMediaEntity == null)
         {
             Debug.LogError("SocialMedia Entity not found in Manager group!");

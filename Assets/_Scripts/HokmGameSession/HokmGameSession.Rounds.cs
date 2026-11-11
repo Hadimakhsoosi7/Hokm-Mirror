@@ -685,10 +685,10 @@ public partial class HokmGameSession
             finishInfo.SetTeamScore(team.TeamId, Mathf.Max(0, finishScore));
         }
 
-        if (PlayerPrefs.GetInt("IsFirstMatchEverPlayed", 0) == 0)
+        if (PlayerPrefs.GetInt(PrefsKeys.IsFirstMatchEverPlayed, 0) == 0)
         {
-            PlayerPrefs.SetInt("IsFirstMatchEverPlayed", 1);
-            PlayerPrefs.SetInt("HasCompletedFirstGame", 1);
+            PlayerPrefs.SetInt(PrefsKeys.IsFirstMatchEverPlayed, 1);
+            PlayerPrefs.SetInt(PrefsKeys.HasCompletedFirstGame, 1);
             PlayerPrefs.Save();
         }
 
@@ -712,7 +712,7 @@ public partial class HokmGameSession
         // Match money, trophies and GoldenPath stay owned by the original
         // Economy RPC, including on servers with the additive gacha system.
 
-        Entity economy = TetraServer.EntityManager.GetEntity("Economy", "Manager");
+        Entity economy = TetraServer.EntityManager.GetEntity(ServerEntities.Economy, ServerEntities.Manager);
         if (economy == null) return;
         FlexData request = new FlexData();
         request["ModeName"].asString = modeName;

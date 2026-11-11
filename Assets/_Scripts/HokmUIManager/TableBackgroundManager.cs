@@ -31,9 +31,9 @@ public class TableBackgroundManager : MonoBehaviour
             targetModeName = MatchmakingManager.CurrentMode.modeName;
         }
         // حالت دوم (ریکانکت): کلاینت مستقیم از لاگین آمده، پس نام میز را از حافظه می‌خوانیم
-        else if (PlayerPrefs.HasKey("ActiveTableModeName"))
+        else if (PlayerPrefs.HasKey(Hokm.HokmMatchConfig.ActiveModePrefKey))
         {
-            targetModeName = PlayerPrefs.GetString("ActiveTableModeName");
+            targetModeName = PlayerPrefs.GetString(Hokm.HokmMatchConfig.ActiveModePrefKey);
             GameLog.Log($"[TableReconnect] Reconnected to an active game. Restoring table: {targetModeName}");
         }
 

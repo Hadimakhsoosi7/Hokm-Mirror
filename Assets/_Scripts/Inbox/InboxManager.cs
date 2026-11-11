@@ -53,9 +53,9 @@ public class InboxManager : MonoBehaviour
 
             foreach (var msg in CachedMessages)
             {
-                if (PlayerPrefs.GetInt("MsgRead_" + msg.id, 0) == 0)
+                if (PlayerPrefs.GetInt(PrefsKeys.InboxMessageReadPrefix + msg.id, 0) == 0)
                 {
-                    PlayerPrefs.SetInt("MsgRead_" + msg.id, 1);
+                    PlayerPrefs.SetInt(PrefsKeys.InboxMessageReadPrefix + msg.id, 1);
                 }
             }
 
@@ -81,7 +81,7 @@ public class InboxManager : MonoBehaviour
 
             foreach (var msg in messages)
             {
-                if (PlayerPrefs.GetInt("MsgRead_" + msg.id, 0) == 0)
+                if (PlayerPrefs.GetInt(PrefsKeys.InboxMessageReadPrefix + msg.id, 0) == 0)
                 {
                     realUnreadCount++;
                 }
@@ -99,7 +99,7 @@ public class InboxManager : MonoBehaviour
             {
                 CachedMessages.RemoveAll(m => m.id == messageId);
 
-                PlayerPrefs.DeleteKey("MsgRead_" + messageId);
+                PlayerPrefs.DeleteKey(PrefsKeys.InboxMessageReadPrefix + messageId);
 
                 OnMessagesLoaded?.Invoke(CachedMessages);
             }

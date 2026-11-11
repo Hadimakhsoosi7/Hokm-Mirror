@@ -237,7 +237,7 @@ public class TrumpUILogic
             {
                 if (ui == null || ui.btnReDeal == null) return;
 
-                string modeName = PlayerPrefs.GetString("ActiveTableModeName", "Table_1");
+                string modeName = PlayerPrefs.GetString(Hokm.HokmMatchConfig.ActiveModePrefKey, "Table_1");
                 int costCoin = 0, costCash = 0;
 
                 if (prices.ContainsKey(modeName))
