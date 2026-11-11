@@ -290,7 +290,7 @@ public class LoginManager : MonoBehaviour
         if (!string.IsNullOrWhiteSpace(raw) && raw.TrimStart().StartsWith("{"))
         {
             try { return JObject.Parse(raw); }
-            catch (Newtonsoft.Json.JsonException) { }
+            catch (Newtonsoft.Json.JsonException e) { GameLog.LogWarning("[Login] limited-account reason is not valid JSON: " + e.Message); }
         }
 
         return result;
