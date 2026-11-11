@@ -774,7 +774,8 @@ public class CardDealAnimator : MonoBehaviour
         if (interaction?.CardView?.Card == null) return;
         Card card = interaction.CardView.Card;
 
-        FindObjectOfType<HokmGameSession>()?.RequestPlayCard(card.Id);
+        HokmGameSession session = _session != null ? _session : FindObjectOfType<HokmGameSession>();
+        session?.RequestPlayCard(card.Id);
 
         UpdatePlayableState(_localPlayerIndex, null, false);
     }

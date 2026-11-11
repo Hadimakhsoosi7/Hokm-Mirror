@@ -20,6 +20,18 @@ public partial class HokmGameSession
     private int pendingPlaySendAttempts = 0;
     private Coroutine pendingPlayEchoCoroutine;
 
+    private CardDealAnimator cachedDealAnimator;
+
+    /// <summary>Scene lookup done once; searches again only if the animator was destroyed.</summary>
+    private CardDealAnimator DealAnimator
+    {
+        get
+        {
+            if (cachedDealAnimator == null) cachedDealAnimator = FindObjectOfType<CardDealAnimator>();
+            return cachedDealAnimator;
+        }
+    }
+
     private bool CanUseLocalCardInteractions()
     {
         return (currentPhase == GamePhase.Playing ||
@@ -105,7 +117,7 @@ public partial class HokmGameSession
                 HokmAudioManager.Instance?.PlayCardPlay();
             }
 
-            FindObjectOfType<CardDealAnimator>()?.PlayRemoteCard(
+            DealAnimator?.PlayRemoteCard(
                 MyPlayerIndex,
                 card,
                 false,
