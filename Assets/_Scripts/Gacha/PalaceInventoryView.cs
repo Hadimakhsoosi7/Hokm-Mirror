@@ -29,6 +29,15 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     private void Awake()
     {
+        // The Menu scene has items with no image/badge/label assigned. Without them every
+        // Awake and state change threw, and the throw also broke other GachaService listeners.
+        if (items == null || items.Any(i => i == null || !i.image || !i.badge || !i.levelLabel))
+        {
+            Debug.LogWarning("[Gacha] PalaceInventoryView disabled: items have unassigned references.", this);
+            enabled = false; // OnEnable never runs, so it never subscribes to GachaService.
+            return;
+        }
+
         foreach (var item in items)
         {
             BindClick(item.image.gameObject, item.itemId);
