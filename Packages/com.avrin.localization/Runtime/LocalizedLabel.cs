@@ -34,8 +34,12 @@ namespace Avrin.Localization
             SourceTextIndex.Ready += ResolveWrittenSource;
             Localization.LanguageChanged += ResolveWrittenSource;
             SourceTextIndex.Initialize();
-            if (scriptDriven && !HasExternalWrite()) ResolveWrittenSource();
-            else if (autoTranslateWrittenText && (reference.IsEmpty || ReadSource() != sourceText)) RefreshWrittenText();
+            // After the first render, compare with the last rendered display instead of the authored
+            // Persian source; otherwise a label re-enabled in another language stays unsubscribed.
+            bool written = autoTranslateWrittenText &&
+                (hasObserved ? HasExternalWrite() : reference.IsEmpty || ReadSource() != sourceText);
+            if (written) RefreshWrittenText();
+            else if (scriptDriven && autoTranslateWrittenText) ResolveWrittenSource();
             else { RememberDisplay(); Subscribe(); }
         }
         private void OnDisable()
