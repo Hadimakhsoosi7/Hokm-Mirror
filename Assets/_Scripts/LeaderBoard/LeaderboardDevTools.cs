@@ -29,7 +29,7 @@ namespace Tetra
 
         private void SendLeaderboardTestRequest(string action, string targetDay)
         {
-            Entity entity = TetraServer.EntityManager.GetEntity("Leaderboard", "Manager");
+            Entity entity = TetraServer.EntityManager.GetEntity(ServerEntities.Leaderboard, ServerEntities.Manager);
             if (entity == null)
             {
                 Debug.LogError("Leaderboard Entity Not Found!");

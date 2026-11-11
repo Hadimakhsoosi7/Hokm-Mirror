@@ -48,7 +48,7 @@ public class EconomyTester : MonoBehaviour
             return null;
         }
 
-        Entity economy = TetraServer.EntityManager.GetEntity("Economy", "Manager");
+        Entity economy = TetraServer.EntityManager.GetEntity(ServerEntities.Economy, ServerEntities.Manager);
         if (economy == null)
         {
             Debug.LogError("[EconomyTester] Entity Economy>Manager not found.");

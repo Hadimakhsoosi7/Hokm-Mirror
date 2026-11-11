@@ -169,7 +169,7 @@ namespace Hokm.Clans
         {
             if (!TetraServer.IsOnline) return ClanResult<JObject>.Fail("اتصال به سرور برقرار نیست.");
             string requestedAccount = TetraServer.AccountId;
-            var entity = TetraServer.EntityManager.GetEntity("ClanAccess", "Manager");
+            var entity = TetraServer.EntityManager.GetEntity(ServerEntities.ClanAccess, ServerEntities.Manager);
             if (entity == null) return ClanResult<JObject>.Fail("سرویس اتحاد در سرور نصب نشده است.");
             var completion = new TaskCompletionSource<ClanResult<JObject>>();
             using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation))

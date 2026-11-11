@@ -59,17 +59,17 @@ public class SettingsPopup : MonoBehaviour
         if (musicButton != null) musicButton.onClick.AddListener(ToggleMusic);
         if (sfxButton != null) sfxButton.onClick.AddListener(ToggleSFX);
 
-        if (PlayerPrefs.GetInt("HasCompletedFirstGame", 0) == 1)
+        if (PlayerPrefs.GetInt(PrefsKeys.HasCompletedFirstGame, 0) == 1)
         {
-            PlayerPrefs.SetInt("HasCompletedFirstGame", 0);
+            PlayerPrefs.SetInt(PrefsKeys.HasCompletedFirstGame, 0);
             PlayerPrefs.Save();
         }
     }
 
     private void LoadAudioSettings()
     {
-        isMusicOn = PlayerPrefs.GetInt("MusicSetting", 1) == 1;
-        isSfxOn = PlayerPrefs.GetInt("SFXSetting", 1) == 1;
+        isMusicOn = PlayerPrefs.GetInt(PrefsKeys.MusicSetting, 1) == 1;
+        isSfxOn = PlayerPrefs.GetInt(PrefsKeys.SfxSetting, 1) == 1;
 
         UpdateAudioUI();
         ApplyAudioSettings();
@@ -78,7 +78,7 @@ public class SettingsPopup : MonoBehaviour
     private void ToggleMusic()
     {
         isMusicOn = !isMusicOn;
-        PlayerPrefs.SetInt("MusicSetting", isMusicOn ? 1 : 0);
+        PlayerPrefs.SetInt(PrefsKeys.MusicSetting, isMusicOn ? 1 : 0);
         PlayerPrefs.Save();
 
         UpdateAudioUI();
@@ -88,7 +88,7 @@ public class SettingsPopup : MonoBehaviour
     private void ToggleSFX()
     {
         isSfxOn = !isSfxOn;
-        PlayerPrefs.SetInt("SFXSetting", isSfxOn ? 1 : 0);
+        PlayerPrefs.SetInt(PrefsKeys.SfxSetting, isSfxOn ? 1 : 0);
         PlayerPrefs.Save();
 
         UpdateAudioUI();

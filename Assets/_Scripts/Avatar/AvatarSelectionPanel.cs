@@ -35,7 +35,7 @@ public class AvatarSelectionPanel : MonoBehaviour
 
     private void LoadPricesAndPrepare()
     {
-        Entity avatarEntity = TetraServer.EntityManager.GetEntity("Avatar", "Manager");
+        Entity avatarEntity = TetraServer.EntityManager.GetEntity(ServerEntities.Avatar, ServerEntities.Manager);
 
         if (avatarEntity == null)
         {
