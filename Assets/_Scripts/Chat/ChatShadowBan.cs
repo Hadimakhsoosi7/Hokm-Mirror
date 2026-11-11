@@ -103,7 +103,7 @@ public static class ChatShadowBan
                     SentUtc = DateTimeOffset.FromUnixTimeMilliseconds(t).UtcDateTime });
             }
         }
-        catch (Exception) { }
+        catch (Exception e) { GameLog.LogWarning("[Chat] shadow-ban store parse failed: " + e.Message); }
         return result;
     }
 
