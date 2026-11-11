@@ -87,7 +87,7 @@ public class ProfileSocialMedia : MonoBehaviour
         editPanel.SetActive(false);
 
         // گرفتن Entity مربوط به سوشال مدیا از منیجر
-        Entity socialMediaEntity = TetraServer.EntityManager.GetEntity("SocialMedia", "Manager");
+        Entity socialMediaEntity = TetraServer.EntityManager.GetEntity(ServerEntities.SocialMedia, ServerEntities.Manager);
 
         if (socialMediaEntity != null)
         {

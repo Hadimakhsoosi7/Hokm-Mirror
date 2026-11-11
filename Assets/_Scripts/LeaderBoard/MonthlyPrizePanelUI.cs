@@ -75,7 +75,7 @@ public class MonthlyPrizePanelUI : MonoBehaviour
     {
         if (claiming) return;
 
-        Entity entity = TetraServer.EntityManager.GetEntity("Leaderboard", "Manager");
+        Entity entity = TetraServer.EntityManager.GetEntity(ServerEntities.Leaderboard, ServerEntities.Manager);
         if (entity == null)
         {
             SetClaimState(RetryText, true);

@@ -160,7 +160,7 @@ public static class GachaService
     private static void Send(string method, Action<JObject> success, Action<string> error, params object[] args)
     {
         if (!TetraServer.IsOnline) { error?.Invoke("GachaOffline"); return; }
-        var entity = TetraServer.EntityManager.GetEntity("GachaInventory", "Manager");
+        var entity = TetraServer.EntityManager.GetEntity(ServerEntities.GachaInventory, ServerEntities.Manager);
         if (entity == null) { error?.Invoke("GachaUnavailable"); return; }
         int generation = epoch;
         bool completed = false;

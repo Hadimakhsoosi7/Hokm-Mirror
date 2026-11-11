@@ -111,7 +111,7 @@ public static class DonationManager
 
     public static void ClaimGift(string giftId, Action<int> onSuccess, Action<string> onError)
     {
-        Entity entity = TetraServer.EntityManager.GetEntity("Donation", "Manager");
+        Entity entity = TetraServer.EntityManager.GetEntity(ServerEntities.Donation, ServerEntities.Manager);
         if (entity == null) return;
 
         FlexData req = new FlexData();

@@ -352,7 +352,7 @@ namespace Hokm.Clans
         private async Task<ClanResult<bool>> PrepareClanScore(CancellationToken cancellation)
         {
             cancellation.ThrowIfCancellationRequested();
-            var entity = TetraServer.EntityManager.GetEntity("ClanAccess", "Manager");
+            var entity = TetraServer.EntityManager.GetEntity(ServerEntities.ClanAccess, ServerEntities.Manager);
             if (entity == null)
                 return ClanResult<bool>.Fail("سرویس اتحاد آماده نیست؛ Manager > ClanAccess را در سرور نصب کنید.");
             var completion = new TaskCompletionSource<ClanResult<bool>>();

@@ -106,12 +106,12 @@ public class SystemAndChatUILogic
         GameLog.Log("[ExitTrace] Give-up confirmed");
         if (ui.giveUpConfirmPanel != null) ui.giveUpConfirmPanel.SetActive(false);
 
-        bool isFriendlyMatch = PlayerPrefs.GetString("ActiveTableModeName", "") == "Friendly";
+        bool isFriendlyMatch = PlayerPrefs.GetString(Hokm.HokmMatchConfig.ActiveModePrefKey, "") == "Friendly";
 
         if (isFriendlyMatch)
         {
             // --- منطق تسلیم در بازی دوستانه ---
-            var friendlyMatchEntity = TetraServer.EntityManager.GetEntity("FriendlyMatch", "Manager");
+            var friendlyMatchEntity = TetraServer.EntityManager.GetEntity(ServerEntities.FriendlyMatch, ServerEntities.Manager);
             if (friendlyMatchEntity != null)
             {
                 // 🟢 اسم دقیق متد سرور شما اینجا قرار گرفت

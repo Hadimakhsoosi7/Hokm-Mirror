@@ -78,7 +78,7 @@ public sealed class ChatEmojiKeyboard : MonoBehaviour
         StickerPicker.Initialize(owner, SectionTitle);
         for (int i = 0; i < Categories.Length; i++)
         { int category = i; Categories[i].onClick.AddListener(() => ShowCategory(category)); }
-        foreach (var value in PlayerPrefs.GetString("ChatRecentEmoji", "").Split('|'))
+        foreach (var value in PlayerPrefs.GetString(PrefsKeys.ChatRecentEmoji, "").Split('|'))
             if (!string.IsNullOrEmpty(value) && IsSupported(value) && recent.Count < 36) recent.Add(value);
         EmojiTemplate.gameObject.SetActive(false);
         EmojiTab.GetComponentInChildren<TMP_Text>(true).text = "ایموجی";
@@ -281,7 +281,7 @@ public sealed class ChatEmojiKeyboard : MonoBehaviour
         owner.Input.SetCaret(start + emoji.Length);
         recent.Remove(emoji); recent.Insert(0, emoji);
         if (recent.Count > 36) recent.RemoveAt(recent.Count - 1);
-        PlayerPrefs.SetString("ChatRecentEmoji", string.Join("|", recent));
+        PlayerPrefs.SetString(PrefsKeys.ChatRecentEmoji, string.Join("|", recent));
         var position = EmojiSections.Capture();
         PopulateSection(0, recent.ToArray());
         EmojiSections.Rebuild();

@@ -98,7 +98,7 @@ public class ChatRoomManager : MonoBehaviour
 
                 if (notifRoom.messages != null)
                 {
-                    int lastProcessedCount = PlayerPrefs.GetInt("Chat_NotifProcessedCount", 0);
+                    int lastProcessedCount = PlayerPrefs.GetInt(PrefsKeys.ChatNotifProcessedCount, 0);
                     int currentMessageCount = notifRoom.messages.Count;
 
                     if (currentMessageCount < lastProcessedCount)
@@ -112,7 +112,7 @@ public class ChatRoomManager : MonoBehaviour
                         HandleNotifMessage(notifRoom, msg);
                     }
 
-                    PlayerPrefs.SetInt("Chat_NotifProcessedCount", currentMessageCount);
+                    PlayerPrefs.SetInt(PrefsKeys.ChatNotifProcessedCount, currentMessageCount);
                     PlayerPrefs.Save();
                 }
 
@@ -339,14 +339,14 @@ public class ChatRoomManager : MonoBehaviour
     private void SaveUnreadSenders()
     {
         string data = string.Join(",", UnreadSenders);
-        PlayerPrefs.SetString("Chat_UnreadSenders", data);
+        PlayerPrefs.SetString(PrefsKeys.ChatUnreadSenders, data);
         PlayerPrefs.Save();
     }
 
     private void LoadUnreadSenders()
     {
         UnreadSenders.Clear();
-        string data = PlayerPrefs.GetString("Chat_UnreadSenders", "");
+        string data = PlayerPrefs.GetString(PrefsKeys.ChatUnreadSenders, "");
         if (!string.IsNullOrEmpty(data))
         {
             string[] accounts = data.Split(',');

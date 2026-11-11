@@ -39,11 +39,11 @@ public class HokmGameplayLifecycleHandler : MonoBehaviour
 
     private void WriteHeartbeat(bool flushToDisk)
     {
-        PlayerPrefs.SetString("LastActiveTime", System.DateTime.UtcNow.ToString("o"));
+        PlayerPrefs.SetString(PrefsKeys.LastActiveTime, System.DateTime.UtcNow.ToString("o"));
 
         if (gameSession != null)
         {
-            PlayerPrefs.SetInt("LastSessionIdHash", gameSession.IdHash);
+            PlayerPrefs.SetInt(PrefsKeys.LastSessionIdHash, gameSession.IdHash);
         }
 
         if (!flushToDisk) return;

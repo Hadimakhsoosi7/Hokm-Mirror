@@ -22,7 +22,7 @@ public static class GachaInventoryClient
 
     private static void Call(string method, Action<JObject> success, Action<string> error, params object[] args)
     {
-        Entity entity = TetraServer.EntityManager.GetEntity("GachaInventory", "Manager");
+        Entity entity = TetraServer.EntityManager.GetEntity(ServerEntities.GachaInventory, ServerEntities.Manager);
         if (entity == null) { if (error != null) error("GachaInventoryUnavailable"); return; }
         entity.RPC(method, callback =>
         {

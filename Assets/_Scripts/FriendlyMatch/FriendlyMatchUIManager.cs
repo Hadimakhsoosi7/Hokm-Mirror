@@ -199,7 +199,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
     {
         if (friendlyMatchEntity == null)
         {
-            friendlyMatchEntity = TetraServer.EntityManager.GetEntity("FriendlyMatch", "Manager");
+            friendlyMatchEntity = TetraServer.EntityManager.GetEntity(ServerEntities.FriendlyMatch, ServerEntities.Manager);
         }
     }
 
