@@ -25,6 +25,10 @@ public class ChatRoomManager : MonoBehaviour
     private TetraServer.ChatRoom notifRoom;
 
     public List<TetraServer.ChatRoom.Message> Messages { get; private set; } = new List<TetraServer.ChatRoom.Message>();
+
+    // Ids of injected bot/system messages: they exist only on this device, not on the server.
+    private readonly HashSet<string> localOnlyMessageIds = new HashSet<string>();
+
     public int OnlineCount { get; private set; }
     public bool IsConnected => CurrentRoom != null;
     public bool IsPrivateChat => CurrentRoom != null && CurrentRoom.Id != globalRoomId && !CurrentRoom.Id.StartsWith("match_");
@@ -172,6 +176,7 @@ public class ChatRoomManager : MonoBehaviour
             {
                 CurrentRoom = result.Item;
                 Messages.Clear();
+                localOnlyMessageIds.Clear();
                 Messages.AddRange(CurrentRoom.messages);
                 MergeShadowMessages(CurrentRoom.Id);
                 OnlineCount = CurrentRoom.Onlines;
@@ -314,6 +319,23 @@ public class ChatRoomManager : MonoBehaviour
 
     public void ReportMessage(TetraServer.ChatRoom.Message message, Action onComplete = null)
     {
+        if (message == null) return;
+
+        // A local bot/system message is unknown to the server; confirm to the player without a request.
+        if (message.Id != null && localOnlyMessageIds.Contains(message.Id))
+        {
+            onComplete?.Invoke();
+            return;
+        }
+
+        // The Tetra SDK never sets Message.Room, but Message.Report reads Room.Id.
+        if (message.Room == null) message.Room = CurrentRoom;
+        if (message.Room == null)
+        {
+            GameLog.LogWarning("[Chat] Report skipped: not connected to a chat room.");
+            return;
+        }
+
         message.Report("Inappropriate content", onComplete);
     }
 
@@ -433,6 +455,7 @@ public class ChatRoomManager : MonoBehaviour
         fakeMsgJson["user"] = fakeUserJson;
 
         TetraServer.ChatRoom.Message botMsg = TetraServer.ChatRoom.Message.Parse(fakeMsgJson);
+        localOnlyMessageIds.Add(botMsg.Id);
 
         Messages.Add(botMsg);
         if (Messages.Count > maxMessages)
@@ -457,6 +480,7 @@ public class ChatRoomManager : MonoBehaviour
         fakeMsgJson["user"] = fakeUserJson;
 
         TetraServer.ChatRoom.Message sysMsg = TetraServer.ChatRoom.Message.Parse(fakeMsgJson);
+        localOnlyMessageIds.Add(sysMsg.Id);
 
         Messages.Add(sysMsg);
         if (Messages.Count > maxMessages) Messages.RemoveAt(0);
