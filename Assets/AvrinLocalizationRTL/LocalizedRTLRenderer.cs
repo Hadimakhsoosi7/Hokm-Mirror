@@ -16,7 +16,8 @@ namespace Avrin.Localization.RTL
                 foreach (char c in text) if (c >= '\u0600' && c <= '\u06ff') { rtl = true; language = "fa"; break; }
             if (target is RTLTextMeshPro native)
             {
-                native.Farsi = language == "fa" || language == "ckb";
+                // Only Arabic disables Persian shaping; English labels may still receive Persian script text.
+                native.Farsi = language != "ar";
                 native.ForceFix = rtl;
                 native.PreserveNumbers = true;
                 native.text = text;
