@@ -14,7 +14,7 @@
 - Core game logic: `Assets/_Scripts/Core/` (Card, Deck, GamePhase, GameModeConfig)
 - Networking with Tetra: `Assets/_Scripts/Network/`, `Assets/_Scripts/Client/`
 - Feature docs: `docs/`, server feature notes: `HokmbazServer/*/README-fa.md`
-- Persian text uses RTLTMPro + `Assets/AvrinLocalizationRTL`.
+- Persian text uses RTLTMPro + `Packages/com.hadimakhsoosi7.rtl-localization-studio` (RTL bridge in its `RTL/` folder).
 
 ## Working style
 - Keep changes minimal and local to the feature; don't refactor unrelated code.
