@@ -862,7 +862,7 @@ namespace RTLLocalizationStudio.Editor
             var existing = new HashSet<string>(LocalizationWorkspace.Table("fa").Values.Select(x => x.Value).Where(x => x != null));
             phrases = AssetDatabase.FindAssets("t:MonoScript", new[] { scriptFolder })
                 .Select(AssetDatabase.GUIDToAssetPath).SelectMany(path => ScriptSourceExtractor.Extract(File.ReadAllText(path)))
-                .Where(value => value.Any(c => c >= '؀' && c <= 'ۿ')).Distinct()
+                .Where(value => value.Any(c => c >= '\u0600' && c <= '\u06ff')).Distinct()
                 .Select(x => new Phrase { text = x, registered = existing.Contains(x), selected = !existing.Contains(x) })
                 .OrderBy(x => x.registered).ToList();
             SetNotice(phrases.Count + " Persian strings found, " + phrases.Count(x => !x.registered) + " new. Untick anything that should not be translated.", MessageType.Info);
@@ -910,7 +910,11 @@ namespace RTLLocalizationStudio.Editor
                     { LocalizationWorkspace.Setup(); statsDirty = true; SetNotice("Workspace is ready.", MessageType.Info); }
                     if (GUILayout.Button("Run validation", GUILayout.Height(28), GUILayout.Width(130))) RunValidation();
                     if (GUILayout.Button("Open README", GUILayout.Height(28), GUILayout.Width(110)))
-                        EditorUtility.RevealInFinder(Path.GetFullPath("Packages/com.hadimakhsoosi7.rtl-localization-studio/README.md"));
+                    {
+                        // Works for embedded, git/tarball (Library/PackageCache) and Assets installs.
+                        string editorDir = Path.GetDirectoryName(AssetDatabase.GetAssetPath(MonoScript.FromScriptableObject(this)));
+                        EditorUtility.RevealInFinder(Path.GetFullPath(FileUtil.GetPhysicalPath(Path.Combine(Path.GetDirectoryName(editorDir), "README.md"))));
+                    }
                 }
             }
             if (LocalizationWorkspace.Profile)
