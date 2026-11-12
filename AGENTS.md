@@ -37,7 +37,7 @@ All client gameplay and feature code lives under `Assets/_Scripts/` (organized b
 - **Economy & Profile:** `Client/` (`CurrencyManager.cs`, `DailyRewardManager.cs`, `ProfileManager.cs`), `Shop/`, `SkinShop/`, `Gacha/`, `Chest/`, `Booster/`, `GoldenPath/`, `SpecialOfferPanel/`, `TablesConfig/`
 - **Social & Competitive:** `Clan/`, `Friends/`, `FriendlyMatch/`, `LeaderBoard/`, `Chat/`, `QuickChat/`, `Stickers/`, `VoiceChat/`, `Throwable/`, `Inbox/`, `Donation/`
 - **Mode-Specific Folders:** `Shelem/`, `Liars/`, `Palace/`, `ModeTutorial/`, `ReDeal/`
-- **Localization & RTL:** Persian text uses `RTLTMPro` + `Assets/AvrinLocalizationRTL`.
+- **Localization & RTL:** Persian text uses `RTLTMPro` + `Packages/com.hadimakhsoosi7.rtl-localization-studio` (RTL bridge in its `RTL/` folder).
 - **Docs & Checklists:** Feature docs in `docs/*-fa.md` (e.g., `AddGameMode-fa.md`, `NewModes-Checklist-fa.md`, `LiarsMode-fa.md`, `Palace-fa.md`, `SearchBots-fa.md`) and `GameplayTasks-fa.md`.
 
 ## 3. Working Style & Token Efficiency
