@@ -307,7 +307,7 @@ namespace Hokm.Clans
                 case ClanOperation.Block: method = "Clan.AddToBlocklist"; input["TargetAccountId"] = command.TargetId; break;
                 case ClanOperation.Unblock: method = "Clan.RemoveFromBlocklist"; input["TargetAccountId"] = command.TargetId; break;
                 case ClanOperation.DeleteMessage: method = "Clan.RemoveMessage"; input["Id"] = command.TargetId; break;
-                case ClanOperation.ReportClan: method = "Report.ClanReport";
+                case ClanOperation.ReportClan: method = "Report.Clan";
                     input["ClanId"] = command.TargetId; input["Reason"] = command.Reason; break;
                 case ClanOperation.ReportMessage: method = "Report.Clan.Message";
                     input["Id"] = command.TargetId; input["Reason"] = command.Reason; break;

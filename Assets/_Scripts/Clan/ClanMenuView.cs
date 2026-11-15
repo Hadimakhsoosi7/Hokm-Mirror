@@ -241,7 +241,11 @@ namespace Hokm.Clans
         private void LateUpdate()
         {
             if (detailsLayoutFrames > 0 && MembersPanel != null && MembersPanel.activeInHierarchy)
-            { detailsLayoutFrames--; RebuildDetailsLayout(); }
+            {
+                detailsLayoutFrames--; RebuildDetailsLayout();
+                // Keep the top in view until the loaded clan has finished its layout passes.
+                if (detailsLayoutFrames == 0 && CurrentDetails?.Clan != null) detailsScrollToTop = false;
+            }
             if (AllianceAccessPanel != null && AllianceAccessPanel.activeSelf)
             {
                 HideAllianceContent();
@@ -1061,7 +1065,7 @@ namespace Hokm.Clans
         public void OpenOwnDetails()
         {
             if (service == null || !service.Snapshot.Exists) return;
-            previewDetails = false; detailsOpen = true; blacklist = false;
+            previewDetails = false; detailsOpen = true; blacklist = false; detailsScrollToTop = true;
             pendingPreviewId = null;
             memberSignature = null;
             AutoPanelAnimator.OpenPopup(MembersPanel); MembersPanel.transform.SetAsLastSibling(); RenderDetails();
@@ -1071,7 +1075,7 @@ namespace Hokm.Clans
         {
             if (service == null) return;
             if (service.Snapshot.Clan?.Id == id) { OpenOwnDetails(); return; }
-            previewDetails = true; previewId = id; detailsOpen = true; blacklist = false;
+            previewDetails = true; previewId = id; detailsOpen = true; blacklist = false; detailsScrollToTop = true;
             pendingPreviewId = id;
             AutoPanelAnimator.OpenPopup(MembersPanel); MembersPanel.transform.SetAsLastSibling();
             DetailText.text = "در حال دریافت اطلاعات…";
@@ -1163,6 +1167,7 @@ namespace Hokm.Clans
             detailsLayoutFrames = 2; // again after enable/aspect fitters settle
         }
         private int detailsLayoutFrames;
+        private bool detailsScrollToTop;
         // The member list has its own ContentSizeFitter inside the details content's layout group.
         // Unity lays out the parent before the nested list resizes, so new rows overlap the sections above
         // and the scroll is too short until a later pass. Rebuild inner first, then outer.
@@ -1175,6 +1180,7 @@ namespace Hokm.Clans
             LayoutRebuilder.ForceRebuildLayoutImmediate(content);
             if (MemberRows != null) LayoutRebuilder.ForceRebuildLayoutImmediate(MemberRows);
             LayoutRebuilder.ForceRebuildLayoutImmediate(content);
+            if (detailsScrollToTop) { DetailsMemberScroll.StopMovement(); DetailsMemberScroll.verticalNormalizedPosition = 1; }
         }
         private bool CanJoinPreview()
         {
@@ -1343,18 +1349,18 @@ namespace Hokm.Clans
                 Invoke = () => RequestReport(ClanOperation.ReportClan, clan.Id) });
             ShowContext("امکانات", actions, (RectTransform)MoreButton.transform);
         }
+        // Uses the shared report panel (ReportPlayerPanel / ReportReasonPopup) for clans and clan messages.
         private void RequestReport(ClanOperation operation, string target)
         {
-            if (!ScenePanels)
+            string title = operation == ClanOperation.ReportClan ? "گزارش اتحاد" : "گزارش پیام";
+            ReportReasonPopup.Show(title, async (reason, done) =>
             {
-                Confirm("دلیل گزارش را وارد کنید.", () => Execute(new ClanCommand { Operation = operation, TargetId = target, Reason = ReportReason.text }), true);
-                return;
-            }
-            var reasons = new[] { "محتوای نامناسب", "توهین و آزار", "تبلیغات و هرزنامه" };
-            ShowContext("دلیل گزارش", reasons.Select(reason => new ClanListItemView.ItemAction {
-                Label = reason, Enabled = service.Online,
-                Invoke = () => Confirm("با دلیل «" + reason + "» گزارش شود؟", () => Execute(new ClanCommand { Operation = operation, TargetId = target, Reason = reason }))
-            }), (RectTransform)MoreButton.transform);
+                if (this == null || service == null || !allianceAccessAllowed || service.Busy) { done(false); return; }
+                await service.Execute(new ClanCommand { Operation = operation, TargetId = target, Reason = reason });
+                done(service != null && service.Notice == "گزارش ثبت شد.");
+            },
+            operation == ClanOperation.ReportClan ? "لطفا توضیحات خود در مورد گزارش اتحاد مورد نظر را بنویسید." : null,
+            operation == ClanOperation.ReportClan ? "توضیحات ..." : null);
         }
         private void ShowItemMenu(ClanListItemView row)
         {

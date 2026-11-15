@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using System.Collections.Generic;
+using System.Linq;
 using Tetra;
 using Newtonsoft.Json;
 
@@ -74,15 +75,23 @@ public class AvatarSelectionPanel : MonoBehaviour
         foreach (Transform child in avatarsContainer) Destroy(child.gameObject);
         avatarItems.Clear();
 
+        // Order: free avatars -> new avatars -> the rest (database order kept inside each group)
+        var ordered = new List<(AvatarDatabase.AvatarEntry avatar, int price, int group)>();
         foreach (var avatar in avatarDatabase.Avatars)
         {
-            AvatarItem item = Instantiate(avatarItemPrefab, avatarsContainer);
-
             int price = 1000;
             if (prices != null && prices.ContainsKey(avatar.key))
-            {
                 price = prices[avatar.key];
-            }
+
+            int group = price <= 0 ? 0 : (avatar.isNew ? 1 : 2);
+            ordered.Add((avatar, price, group));
+        }
+
+        foreach (var entry in ordered.OrderBy(e => e.group)) // OrderBy is stable
+        {
+            var avatar = entry.avatar;
+            int price = entry.price;
+            AvatarItem item = Instantiate(avatarItemPrefab, avatarsContainer);
 
             item.Setup(avatar.key, avatar.sprite, price, OnAvatarSelected);
             avatarItems.Add(item);
