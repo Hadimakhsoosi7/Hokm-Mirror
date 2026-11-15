@@ -22,8 +22,51 @@ public class LeaderboardTopRankUI : MonoBehaviour
     [Header("References")]
     [SerializeField] private ProfileButton profileButton;
 
+    // Clan mode hides the avatar frame and centers the cup bar under the name.
+    private RectTransform avatarFrame, cupBar;
+    private Vector2 cupBarMin, cupBarMax;
+    private string clanId;
+
+    private bool initialized;
+
+    private void Awake() { Init(); }
+
+    // Lazy: Setup can run before Awake when the holder is still inactive.
+    private void Init()
+    {
+        if (initialized) return;
+        initialized = true;
+        avatarFrame = avatarImage != null ? DirectChild(avatarImage.transform) : null;
+        cupBar = scoreText != null ? DirectChild(scoreText.transform) : null;
+        if (cupBar != null) { cupBarMin = cupBar.anchorMin; cupBarMax = cupBar.anchorMax; }
+        if (profileButton != null) ClanPreviewOpener.Hook(profileButton, () => clanId);
+    }
+
+    // The ancestor of t that is a direct child of this holder.
+    private RectTransform DirectChild(Transform t)
+    {
+        while (t != null && t.parent != transform) t = t.parent;
+        return t as RectTransform;
+    }
+
+    private void SetClanLayout(bool clan)
+    {
+        Init();
+        if (avatarFrame != null) avatarFrame.gameObject.SetActive(!clan);
+        if (cupBar == null) return;
+        cupBar.anchorMin = cupBarMin;
+        cupBar.anchorMax = cupBarMax;
+        var nameRect = nicknameText != null ? DirectChild(nicknameText.transform) : null;
+        if (!clan || nameRect == null) return;
+        float shift = (nameRect.anchorMin.x + nameRect.anchorMax.x - cupBarMin.x - cupBarMax.x) * 0.5f;
+        cupBar.anchorMin = new Vector2(cupBarMin.x + shift, cupBarMin.y);
+        cupBar.anchorMax = new Vector2(cupBarMax.x + shift, cupBarMax.y);
+    }
+
     public void Setup(Tetra.LeaderboardRow row)
     {
+        clanId = null;
+        SetClanLayout(false);
         if (nicknameText != null && nicknameText_Gold != null && nicknameText_Outline != null)
             nicknameText.text = string.IsNullOrEmpty(row.Nickname) ? "کاربر ناشناس" : row.Nickname;
             nicknameText_Outline.text = string.IsNullOrEmpty(row.Nickname) ? "کاربر ناشناس" : row.Nickname;
@@ -48,6 +91,20 @@ public class LeaderboardTopRankUI : MonoBehaviour
         {
             profileButton.SetLeaderboardRow(row);
         }
+    }
+
+    public void SetupClan(ClanLeaderboardRow row)
+    {
+        string clanName = string.IsNullOrEmpty(row.Name) ? "اتحاد ناشناس" : row.Name;
+        if (nicknameText != null) { nicknameText.text = clanName; nicknameText.gameObject.SetActive(true); }
+        if (nicknameText_Outline != null) { nicknameText_Outline.text = clanName; nicknameText_Outline.gameObject.SetActive(false); }
+        if (nicknameText_Gold != null) { nicknameText_Gold.text = clanName; nicknameText_Gold.gameObject.SetActive(false); }
+        if (scoreText != null) scoreText.text = row.Score.ToString("N0");
+
+        SetClanLayout(true);
+
+        if (profileButton != null) profileButton.Clear();
+        clanId = row.ClanId;
     }
 
     private bool SetAvatarAndLevelFromData(string avatarDataStr)
