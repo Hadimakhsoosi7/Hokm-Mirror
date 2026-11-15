@@ -12,7 +12,7 @@ using UnityEngine.UI;
 public sealed class ReportReasonPopup : MonoBehaviour
 {
     public const string ResourcePath = "ReportReasonPopup";
-    public const int MinReasonLength = 3;
+    public const string NoReasonText = "بدون توضیح";
     public const int MaxReasonLength = 200;
     private const float SendTimeoutSeconds = 10f;
     private const float CloseAfterSuccessSeconds = 1.2f;
@@ -39,17 +39,27 @@ public sealed class ReportReasonPopup : MonoBehaviour
     private bool sending;
 
     /// <summary>Opens the popup. <paramref name="send"/> gets the reason and must call its callback once.</summary>
-    public static void Show(string title, Action<string, Action<bool>> send)
+    /// <param name="hint">Overrides the hint/status line; null keeps the panel's own text.</param>
+    /// <param name="placeholder">Overrides the input placeholder; null keeps the panel's own text.</param>
+    public static void Show(string title, Action<string, Action<bool>> send, string hint = null, string placeholder = null)
     {
         if (send == null) return;
         var popup = GetOrCreate();
         if (popup == null) { Debug.LogError("[Report] Popup could not be created."); return; }
-        popup.Open(title, send);
+        popup.Open(title, send, hint, placeholder);
     }
 
     private static ReportReasonPopup GetOrCreate()
     {
         if (instance != null) return instance;
+        // The designed panel (ReportPlayerPanel) placed in the scene wins over the fallbacks.
+        var placed = FindFirstObjectByType<ReportReasonPopup>(FindObjectsInactive.Include);
+        if (placed != null)
+        {
+            instance = placed;
+            if (!placed.awoken) { placed.gameObject.SetActive(true); placed.Init(); }
+            return instance;
+        }
         var prefab = Resources.Load<ReportReasonPopup>(ResourcePath);
         var popup = prefab != null ? Instantiate(prefab) : ReportPopupBuilder.Build(null);
         popup.name = "ReportReasonPopup";
@@ -58,10 +68,35 @@ public sealed class ReportReasonPopup : MonoBehaviour
         return instance;
     }
 
+    private bool awoken;
+    private string defaultStatus = "";
+    private string panelStatus = "";
+    private string panelPlaceholder;
+
     private void Awake()
     {
         if (instance != null && instance != this) { Destroy(gameObject); return; }
         instance = this;
+        Init();
+    }
+
+    // Runs once; also called directly when the scene panel sits under an inactive parent.
+    private void Init()
+    {
+        if (awoken) return;
+        awoken = true;
+        // A hint text used as the status line comes back when the status is cleared.
+        if (StatusText != null) panelStatus = defaultStatus = LabelText(StatusText);
+        if (ReasonInput != null && ReasonInput.placeholder is TMP_Text ph) panelPlaceholder = LabelText(ph);
+        // Nested in a menu canvas: draw above profile/chat panels like the standalone popup.
+        var parentCanvas = transform.parent != null ? transform.parent.GetComponentInParent<Canvas>(true) : null;
+        if (parentCanvas != null && GetComponent<Canvas>() == null)
+        {
+            var canvas = gameObject.AddComponent<Canvas>();
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = 600;
+            gameObject.AddComponent<GraphicRaycaster>();
+        }
         // No characterLimit: it can cut an emoji in half, which RTLTMPro cannot render.
         // The length is enforced on submit instead.
         if (ReasonInput != null) { ReasonInput.characterLimit = 0; ReasonInput.shouldHideMobileInput = false; }
@@ -87,13 +122,15 @@ public sealed class ReportReasonPopup : MonoBehaviour
 
     private void OnDestroy() { if (instance == this) instance = null; }
 
-    private void Open(string title, Action<string, Action<bool>> sendReport)
+    private void Open(string title, Action<string, Action<bool>> sendReport, string hint, string placeholder)
     {
         send = sendReport;
         requestVersion++;
         sending = false;
         if (pending != null) { StopCoroutine(pending); pending = null; }
         if (TitleText != null) TitleText.text = string.IsNullOrEmpty(title) ? "گزارش تخلف" : title;
+        defaultStatus = hint ?? panelStatus;
+        if (panelPlaceholder != null && ReasonInput.placeholder is TMP_Text ph) ph.text = placeholder ?? panelPlaceholder;
         WriteReason("");
         SetStatus("");
         SetInteractable(true);
@@ -105,7 +142,8 @@ public sealed class ReportReasonPopup : MonoBehaviour
     {
         if (sending || send == null) return;
         string reason = (ReadReason() ?? "").Trim();
-        if (reason.Length < MinReasonLength) { SetStatus("لطفاً دلیل گزارش را بنویسید."); return; }
+        // A reason is optional; the server and clan validation still need some text.
+        if (reason.Length == 0) reason = NoReasonText;
         if (reason.Length > MaxReasonLength)
         {
             int cut = char.IsHighSurrogate(reason[MaxReasonLength - 1]) ? MaxReasonLength - 1 : MaxReasonLength;
@@ -163,6 +201,7 @@ public sealed class ReportReasonPopup : MonoBehaviour
     private void SetStatus(string text)
     {
         if (StatusText == null) return;
+        if (string.IsNullOrEmpty(text)) text = defaultStatus;
         StatusText.text = text;
         StatusText.gameObject.SetActive(!string.IsNullOrEmpty(text));
     }

@@ -10,6 +10,8 @@ public class AvatarDatabase : ScriptableObject
     {
         public string key;
         public Sprite sprite;
+        [Tooltip("Shown right after free avatars in the selection panel.")]
+        public bool isNew;
     }
 
     public List<AvatarEntry> Avatars = new List<AvatarEntry>();

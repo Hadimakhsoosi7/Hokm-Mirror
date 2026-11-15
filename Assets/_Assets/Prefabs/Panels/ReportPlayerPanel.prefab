@@ -1210,6 +1210,7 @@ GameObject:
   - component: {fileID: 5680340121333944513}
   - component: {fileID: 3389608536262670932}
   - component: {fileID: 5860941746961086916}
+  - component: {fileID: 4719382650193847261}
   m_Layer: 5
   m_Name: ReportPlayerPanel
   m_TagString: Untagged
@@ -1556,3 +1557,23 @@ MonoBehaviour:
   originalText: "\u200B"
   fixTags: 0
   forceFix: 0
+--- !u!114 &4719382650193847261
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8113256739001329419}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c285ac31f8c04e242bd5572d5c7fb56b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ReportReasonPopup
+  Window: {fileID: 8113256739001329419}
+  ReasonInput: {fileID: 8117552007059007768}
+  SubmitButton: {fileID: 7270247687598196203}
+  TitleText: {fileID: 1532624521060245247}
+  StatusText: {fileID: 7501001020794713876}
+  CancelButton: {fileID: 6553069286155267769}
+  BackgroundButton: {fileID: 0}
+  PresetReasonButtons: []

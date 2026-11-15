@@ -334,16 +334,19 @@ public class ChatRoomManager : MonoBehaviour
             return;
         }
 
-        // The Tetra SDK never sets Message.Room, but Message.Report reads Room.Id.
-        if (message.Room == null) message.Room = CurrentRoom;
-        if (message.Room == null)
+        // The server has no "Report.ChatRoom.Message" handler (Message.Report goes nowhere),
+        // so the sender's account is reported with the message text in the reason.
+        string senderId = message.User?.AccountId;
+        if (string.IsNullOrEmpty(senderId))
         {
-            GameLog.LogWarning("[Chat] Report skipped: not connected to a chat room.");
+            GameLog.LogWarning("[Chat] Report skipped: message has no sender.");
             onFailed?.Invoke();
             return;
         }
 
-        message.Report(string.IsNullOrWhiteSpace(reason) ? "Inappropriate content" : reason, onComplete);
+        ReportService.ReportChatMessage(senderId, message.Body,
+            string.IsNullOrWhiteSpace(reason) ? "Inappropriate content" : reason,
+            ok => { if (ok) onComplete?.Invoke(); else onFailed?.Invoke(); });
     }
 
     private void HandleNewMessage(TetraServer.ChatRoom chatRoom, TetraServer.ChatRoom.Message message)
