@@ -33,6 +33,7 @@ public class DailyRewardManager : MonoBehaviour
     public bool IsRewardAvailable { get; private set; }
     private bool _isProcessing;
     private bool _isInitializing;
+    public bool IsInitializing => _isInitializing;
 
     public int CurrentDay => TetraServer.ClientFlexData[CATEGORY]["CurrentDay"].asIntDef(1);
     public bool IsCompleted => TetraServer.ClientFlexData[CATEGORY]["Completed"].asInt == 1;

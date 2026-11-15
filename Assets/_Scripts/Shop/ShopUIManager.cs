@@ -120,6 +120,30 @@ public class ShopUIManager : MonoBehaviour
                 }
             }
 
+            // Cash/coin packs: show the purchase panel; its claim button flies the reward to the header.
+            else if (GetCashRewardAmount(result.productId) > 0 || GetCoinRewardAmount(result.productId) > 0)
+            {
+                int cash = GetCashRewardAmount(result.productId);
+                int coin = GetCoinRewardAmount(result.productId);
+
+                // The header hides the reward from the refreshed balance, so wait for that balance first.
+                CurrencyManager.Refresh(() =>
+                {
+                    bool shown = PurchaseRewardPanelUI.EnqueueLocal(cash, coin);
+                    if (this == null) return;
+                    if (shown) RefreshShop();
+                    else PlayPurchaseVfx(result);
+                });
+                return;
+            }
+
+            PlayPurchaseVfx(result);
+        }
+    }
+
+    private void PlayPurchaseVfx(ShopManager.PurchaseResult result)
+    {
+        {
             var clickedSlot = productSlots?.Find(slot => slot != null && slot.TargetProductId == result.productId);
             Vector3 spawnPosition = clickedSlot != null ? clickedSlot.transform.position : new Vector3(Screen.width / 2f, Screen.height / 2f, 0);
 

@@ -10,21 +10,66 @@ public class Webshop : LiveScript
 
     bool sandbox      = false;
     string merchantId = "87fdebf4-e42c-4c36-9c6a-ac11f5551ddf";
-    public void WritePurchaseInventory(User toUser,User fromUser,string type, ShopItem item, string sku)
+
+    // Gift message shown in the game panel. Plain text only, short.
+    const int MaxGiftMessageLength = 120;
+    const int MaxOrderNotes        = 20;
+
+    public static string CleanGiftMessage(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return "";
+        message = message.Replace("<", "").Replace(">", "").Replace("\r", " ").Replace("\n", " ").Trim();
+        if (message.Length > MaxGiftMessageLength) message = message.Substring(0, MaxGiftMessageLength);
+        return message;
+    }
+
+    // Keeps { Gift, Message } per orderId on the receiver until the order is delivered.
+    // Economy_Manager (Zarinpal recovery) reads the same key, so keep the shape in sync.
+    public static void SaveOrderNote(User user, string orderId, bool isGift, string message)
+    {
+        JObject notes;
+        try { notes = JObject.Parse(user.ServerFlexData["WebShop"]["OrderNotes"].asStringDef("{}")); }
+        catch { notes = new JObject(); }
+
+        // C# 5 only (live scripts compile with the .NET 4 csc): no index initializers.
+        var note = new JObject();
+        note["Gift"]    = isGift;
+        note["Message"] = message ?? "";
+        notes[orderId]  = note;
+        while (notes.Count > MaxOrderNotes)
+            notes.Remove(notes.Properties().First().Name);
+
+        user.ServerFlexData["WebShop"]["OrderNotes"].asString = notes.ToString(Newtonsoft.Json.Formatting.None);
+    }
+
+    public static void TakeOrderNote(User user, string orderId, out bool isGift, out string message)
+    {
+        isGift  = false;
+        message = "";
+        try
+        {
+            var notes = JObject.Parse(user.ServerFlexData["WebShop"]["OrderNotes"].asStringDef("{}"));
+            var note  = notes[orderId] as JObject;
+            if (note == null) return;
+            isGift  = note["Gift"] != null && note["Gift"].Type == JTokenType.Boolean && (bool)note["Gift"];
+            message = note["Message"] != null ? note["Message"].ToString() : "";
+            notes.Remove(orderId);
+            user.ServerFlexData["WebShop"]["OrderNotes"].asString = notes.ToString(Newtonsoft.Json.Formatting.None);
+        }
+        catch (Exception e) { Debug.Log("Webshop order note read failed " + orderId + " / " + e.Message); }
+    }
+
+    public void WritePurchaseInventory(User toUser, bool isGift, string message, string type, ShopItem item, string sku)
     {
 
         var current           = toUser.ClientFlexData["Shop"]["ToClaim"].asStringDef("[]");
         JArray array          = JArray.Parse(current);
         FlexData purchaseFlex = new FlexData();
 
-        if(fromUser!=null){
-            purchaseFlex["IsGift"].asBool = true;
-            purchaseFlex["From"]["AccountId"].asString = fromUser.Id;
-            purchaseFlex["From"]["NickName"].asString = fromUser.Nickname;
-            //purchaseFlex["From"]["Avatar"].asString = TetraServer.Avatar.ToString();
-        }else{
-            purchaseFlex["IsGift"].asBool = false;
-        }
+        // Old entries had IsGift=true for every purchase; the game reads "Gift" to tell them apart.
+        purchaseFlex["IsGift"].asBool  = isGift;
+        purchaseFlex["Gift"].asBool    = isGift;
+        purchaseFlex["Message"].asString = message ?? "";
         purchaseFlex["Type"].asString = type;
         purchaseFlex["SKU"].asString = sku;
 
@@ -99,12 +144,12 @@ public class Webshop : LiveScript
 
                    pipeline.item.response.data   = Newtonsoft.Json.Linq.JObject.FromObject(
                    new {
-                   name = "bezanbahador",
+                       name = "hokmbaz",
                    banner="https://hokmbaz.ir/downloads/banner.jpg",
-                   lastVersion = 1.7,
+                   lastVersion = 1.77,
                    iconLink = "https://google.com/icon.png",
                    screenshots = new List<string>(){"https://hokmbaz.ir/downloads/11.jpg","https://hokmbaz.ir/downloads/12.jpg","https://hokmbaz.ir/downloads/13.jpg","https://hokmbaz.ir/downloads/14.jpg","https://hokmbaz.ir/downloads/15.jpg"},
-                   description = "بازی بزن بهادر",
+                   description = "بازی حکم باز ",
                    gems        = shopItems }).ToString();
 
                    pipeline.item.response.status = WebhookResponseStatus.Ok;
@@ -138,6 +183,8 @@ public class Webshop : LiveScript
                    var sku      = pipeline.item.GetQueryParam("sku");
                    var callback = pipeline.item.GetQueryParam("callback");
                    var message  = pipeline.item.GetQueryParam("message");
+                   // Optional: the website may send gift=1 for a gift without a message.
+                   var giftParam = pipeline.item.GetQueryParam("gift");
 
                     uniqueId = uniqueId.Trim().TrimStart('#').ToUpper();
                    // return;
@@ -158,14 +205,18 @@ public class Webshop : LiveScript
                                  Debug.Log("222 " +uniqueId);
                                try
                                {
-                                       if( message == null )
-                                           message = "";
+                                       message = CleanGiftMessage(message);
+                                       bool isGift = message.Length > 0 || giftParam == "1" || string.Equals(giftParam, "true", StringComparison.OrdinalIgnoreCase);
 
                                        var fd = new FlexData();
                                        fd["message"].asString = message;
                                        fd["from"].asString = user.Id;
 
-                                       var p                   = await Purchase.BeginPurchase(user.Id,skuItem.sku,fd,skuItem.price,1,"web-site");
+                                       var p                   = await Purchase.BeginPurchase(user.Id,skuItem.sku,fd,skuItem.price*10,1,"web-site");
+                                       // The note only changes the in-game panel text; it must never block a payment.
+                                       try { SaveOrderNote(user, p.OrderId, isGift, message); }
+                                       catch (Exception noteError) { Debug.Log("Webshop order note save failed " + p.OrderId + " / " + noteError.Message); }
+
                                        var zarinPalService     = new ZarinpalService();
                                        zarinPalService.Sandbox = sandbox;
                                    zarinPalService.MerchantID = merchantId;
@@ -242,7 +293,11 @@ public class Webshop : LiveScript
                              try { await purchase.Save(); }
                              catch (Exception saveError) { Debug.Log("Webshop purchase save failed " + orderId + " / " + saveError.Message); }
 
-                             WritePurchaseInventory(user,user,"Gem",skuItem,sku);
+                             bool isGift;
+                             string giftMessage;
+                             TakeOrderNote(user, orderId, out isGift, out giftMessage);
+
+                             WritePurchaseInventory(user,isGift,giftMessage,"Gem",skuItem,sku);
                              Debug.Log("Valid purchase");
                              Debug.Log("Do event");
                              pipeline.item.response.status = WebhookResponseStatus.Ok;

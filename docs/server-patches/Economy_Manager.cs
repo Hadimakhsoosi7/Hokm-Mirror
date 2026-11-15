@@ -96,13 +96,56 @@ public class EntityCode
 
     private static readonly object WebClaimGate = new object();
 
+    // Older clients: they animate the returned totals, so the in-game reward list is cleared here.
     [RPC]
     public void ClaimWebPurchases(RPCResponse response, User user)
     {
-        ClaimWebPurchasesAsync(response, user);
+        ClaimWebPurchasesAsync(response, user, true);
     }
 
-    private async void ClaimWebPurchasesAsync(RPCResponse response, User user)
+    // Newer clients: same delivery, but rewards stay in ClientFlexData.Shop.Rewards until AckWebReward.
+    [RPC]
+    public void SyncWebPurchases(RPCResponse response, User user)
+    {
+        ClaimWebPurchasesAsync(response, user, false);
+    }
+
+    // The player pressed the claim button of the in-game reward panel. Display only: the cash was granted earlier.
+    [RPC]
+    public void AckWebReward(RPCResponse response, User user, FlexData request)
+    {
+        var result = new Newtonsoft.Json.Linq.JObject();
+        result["Status"] = "Success";
+        try
+        {
+            string id = request["Id"].asStringDef("");
+            lock (WebClaimGate)
+            {
+                var list = ReadWebRewardDisplay(user);
+                for (int i = list.Count - 1; i >= 0; i--)
+                {
+                    var idToken = list[i]["Id"];
+                    if (idToken != null && idToken.ToString() == id)
+                        list.RemoveAt(i);
+                }
+                user.ClientFlexData["Shop"]["Rewards"].asString = list.ToString(Newtonsoft.Json.Formatting.None);
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.Log("WebShop ack failed: " + user.Id + " / " + e.Message);
+            result["Status"] = "Error";
+        }
+        response.Echo(result);
+    }
+
+    private Newtonsoft.Json.Linq.JArray ReadWebRewardDisplay(User user)
+    {
+        try { return Newtonsoft.Json.Linq.JArray.Parse(user.ClientFlexData["Shop"]["Rewards"].asStringDef("[]")); }
+        catch { return new Newtonsoft.Json.Linq.JArray(); }
+    }
+
+    private async void ClaimWebPurchasesAsync(RPCResponse response, User user, bool legacyClient)
     {
         var result = new Newtonsoft.Json.Linq.JObject();
         result["Status"] = "Success";
@@ -120,33 +163,113 @@ public class EntityCode
             result["Message"] = e.Message;
         }
 
-        // Everything delivered since the client last asked (including on login), for the reward animation.
-        int[] announce = TakeWebAnnounce(user);
-        result["CashAdded"]  = announce[0];
-        result["CoinsAdded"] = announce[1];
+        // Everything delivered since the client last asked (including on login), for the reward panel.
+        // CashAdded/CoinsAdded are totals for older clients; Rewards has one entry per purchase.
+        int announceCash, announceCoin;
+        result["Rewards"]    = TakeWebAnnounce(user, out announceCash, out announceCoin);
+        result["CashAdded"]  = announceCash;
+        result["CoinsAdded"] = announceCoin;
+
+        if (legacyClient)
+        {
+            try
+            {
+                lock (WebClaimGate)
+                {
+                    if (user.ClientFlexData["Shop"]["Rewards"].asStringDef("[]") != "[]")
+                        user.ClientFlexData["Shop"]["Rewards"].asString = "[]";
+                }
+            }
+            catch (Exception e) { Debug.Log("WebShop reward list clear failed: " + user.Id + " / " + e.Message); }
+        }
+
         response.Echo(result);
     }
 
-    // Delivered-but-not-yet-shown website rewards. Delivery never depends on this; it only drives the client VFX.
-    private void AddWebAnnounce(User user, int cash, int coin)
+    // Delivered-but-not-yet-shown website rewards, one entry per purchase: { Cash, Coin, Gift, Message }.
+    // Delivery never depends on this; it only drives the client reward panel.
+    private const int MaxWebAnnounce = 20;
+
+    private void AddWebAnnounce(User user, int cash, int coin, bool gift, string message)
     {
+        if (cash <= 0 && coin <= 0) return;
         lock (WebClaimGate)
         {
-            if (cash > 0) user.ServerFlexData["WebShop"]["AnnounceCash"].asInt = user.ServerFlexData["WebShop"]["AnnounceCash"].asIntDef(0) + cash;
-            if (coin > 0) user.ServerFlexData["WebShop"]["AnnounceCoin"].asInt = user.ServerFlexData["WebShop"]["AnnounceCoin"].asIntDef(0) + coin;
+            Newtonsoft.Json.Linq.JArray list;
+            try { list = Newtonsoft.Json.Linq.JArray.Parse(user.ServerFlexData["WebShop"]["AnnounceList"].asStringDef("[]")); }
+            catch { list = new Newtonsoft.Json.Linq.JArray(); }
+
+            list.Add(MakeWebAnnounce(cash, coin, gift, message));
+            while (list.Count > MaxWebAnnounce) list.RemoveAt(0);
+
+            user.ServerFlexData["WebShop"]["AnnounceList"].asString = list.ToString(Newtonsoft.Json.Formatting.None);
+
+            // Same reward for the newer client's panel; it stays until AckWebReward.
+            var display = ReadWebRewardDisplay(user);
+            var shown   = MakeWebAnnounce(cash, coin, gift, message);
+            shown["Id"] = Guid.NewGuid().ToString("N");
+            display.Add(shown);
+            while (display.Count > MaxWebAnnounce) display.RemoveAt(0);
+            user.ClientFlexData["Shop"]["Rewards"].asString = display.ToString(Newtonsoft.Json.Formatting.None);
         }
     }
 
-    private int[] TakeWebAnnounce(User user)
+    // C# 5 only (server compiles with the .NET 4 csc): no index initializers.
+    private static Newtonsoft.Json.Linq.JObject MakeWebAnnounce(int cash, int coin, bool gift, string message)
     {
+        var o = new Newtonsoft.Json.Linq.JObject();
+        o["Cash"]    = Math.Max(0, cash);
+        o["Coin"]    = Math.Max(0, coin);
+        o["Gift"]    = gift;
+        o["Message"] = message ?? "";
+        return o;
+    }
+
+    private Newtonsoft.Json.Linq.JArray TakeWebAnnounce(User user, out int totalCash, out int totalCoin)
+    {
+        totalCash = 0;
+        totalCoin = 0;
         lock (WebClaimGate)
         {
-            int cash = user.ServerFlexData["WebShop"]["AnnounceCash"].asIntDef(0);
-            int coin = user.ServerFlexData["WebShop"]["AnnounceCoin"].asIntDef(0);
-            if (cash != 0) user.ServerFlexData["WebShop"]["AnnounceCash"].asInt = 0;
-            if (coin != 0) user.ServerFlexData["WebShop"]["AnnounceCoin"].asInt = 0;
-            return new int[] { Math.Max(0, cash), Math.Max(0, coin) };
+            Newtonsoft.Json.Linq.JArray list;
+            try { list = Newtonsoft.Json.Linq.JArray.Parse(user.ServerFlexData["WebShop"]["AnnounceList"].asStringDef("[]")); }
+            catch { list = new Newtonsoft.Json.Linq.JArray(); }
+            if (list.Count > 0) user.ServerFlexData["WebShop"]["AnnounceList"].asString = "[]";
+
+            // Counters left by the previous version of this script.
+            int legacyCash = user.ServerFlexData["WebShop"]["AnnounceCash"].asIntDef(0);
+            int legacyCoin = user.ServerFlexData["WebShop"]["AnnounceCoin"].asIntDef(0);
+            if (legacyCash != 0) user.ServerFlexData["WebShop"]["AnnounceCash"].asInt = 0;
+            if (legacyCoin != 0) user.ServerFlexData["WebShop"]["AnnounceCoin"].asInt = 0;
+            if (legacyCash > 0 || legacyCoin > 0)
+                list.Add(MakeWebAnnounce(legacyCash, legacyCoin, false, ""));
+
+            foreach (var t in list)
+            {
+                int c;
+                if (t["Cash"] != null && int.TryParse(t["Cash"].ToString(), out c)) totalCash += Math.Max(0, c);
+                if (t["Coin"] != null && int.TryParse(t["Coin"].ToString(), out c)) totalCoin += Math.Max(0, c);
+            }
+            return list;
         }
+    }
+
+    // Gift flag and message saved by the Webshop live script at webshop-begin (same key and shape).
+    private void TakeWebOrderNote(User user, string orderId, out bool gift, out string message)
+    {
+        gift = false;
+        message = "";
+        try
+        {
+            var notes = Newtonsoft.Json.Linq.JObject.Parse(user.ServerFlexData["WebShop"]["OrderNotes"].asStringDef("{}"));
+            var note  = notes[orderId] as Newtonsoft.Json.Linq.JObject;
+            if (note == null) return;
+            gift    = note["Gift"] != null && note["Gift"].Type == Newtonsoft.Json.Linq.JTokenType.Boolean && (bool)note["Gift"];
+            message = note["Message"] != null ? note["Message"].ToString() : "";
+            notes.Remove(orderId);
+            user.ServerFlexData["WebShop"]["OrderNotes"].asString = notes.ToString(Newtonsoft.Json.Formatting.None);
+        }
+        catch (Exception e) { Debug.Log("[WebShop] Order note read failed " + orderId + " / " + e.Message); }
     }
 
     // ===================== WebShop Zarinpal recovery =====================
@@ -298,7 +421,10 @@ public class EntityCode
                 if (code == 100)
                 {
                     AddCashInternal(user, cash, "WebShop_" + purchase.ProductId);
-                    AddWebAnnounce(user, cash, 0);
+                    bool noteGift;
+                    string noteMessage;
+                    TakeWebOrderNote(user, orderId, out noteGift, out noteMessage);
+                    AddWebAnnounce(user, cash, 0, noteGift, noteMessage);
                     totalCash += cash;
                     Debug.Log("[WebShop] Recovered " + purchase.ProductId + " for " + user.Id + " cash=" + cash);
 
@@ -328,6 +454,7 @@ public class EntityCode
     private int[] ClaimWebPurchasesInternal(User user)
     {
         int totalCash = 0, totalCoin = 0, claimed = 0;
+        var announces = new System.Collections.Generic.List<object[]>();
 
         lock (WebClaimGate)
         {
@@ -363,6 +490,11 @@ public class EntityCode
                 totalCash += cash;
                 totalCoin += coin;
                 claimed++;
+
+                // "Gift" is written only by the new Webshop; old entries had IsGift=true for every purchase.
+                bool gift = entry["Gift"] != null && entry["Gift"].Type == Newtonsoft.Json.Linq.JTokenType.Boolean && (bool)entry["Gift"];
+                string message = gift && entry["Message"] != null ? entry["Message"].ToString() : "";
+                announces.Add(new object[] { cash, coin, gift, message });
                 Debug.Log("[WebShop] Claimed " + sku + " for " + user.Id + " cash=" + cash + " coin=" + coin);
             }
 
@@ -385,7 +517,8 @@ public class EntityCode
             user.ClientFlexData["Shop"]["ToClaim"].asString = keep.ToString(Newtonsoft.Json.Formatting.None);
         }
 
-        AddWebAnnounce(user, totalCash, totalCoin);
+        foreach (var a in announces)
+            AddWebAnnounce(user, (int)a[0], (int)a[1], (bool)a[2], (string)a[3]);
 
         return new int[] { totalCash, totalCoin, claimed };
     }

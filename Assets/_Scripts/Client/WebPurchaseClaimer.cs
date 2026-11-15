@@ -1,14 +1,22 @@
 using System.Collections;
 using UnityEngine;
 
-// Delivers website (webshop) purchases and plays the cash fly animation for them.
-// The server grants the cash itself; this only asks for what was delivered and shows it.
+// Delivers website (webshop) purchases and opens the reward panel for them in the main menu.
+// The server grants the cash itself and lists the delivered rewards in ClientFlexData.Shop.Rewards
+// until the player claims them in the panel, so a reward shows on every menu visit until claimed.
 public class WebPurchaseClaimer : MonoBehaviour
 {
     // The server verifies Zarinpal payments in the background on login; give it time before asking.
     private const float LOGIN_CLAIM_DELAY = 4f;
+    private const float POLL_INTERVAL = 0.25f;
+    // The menu must be quiet this long (no startup panel loading or open) before a website reward opens.
+    private const float MENU_QUIET_SECONDS = 2.5f;
 
     private static WebPurchaseClaimer instance;
+
+    private float nextPoll;
+    private float quietSince = -1f;
+    private string lastRewardsRaw;
 
     public static void Ensure()
     {
@@ -25,7 +33,7 @@ public class WebPurchaseClaimer : MonoBehaviour
         instance.StartCoroutine(instance.ClaimDelayed(LOGIN_CLAIM_DELAY));
     }
 
-    // Only claim where the reward can be shown (main menu currency bar). Otherwise the server keeps it for later.
+    // Only claim in the main menu (currency bar up), as before.
     public static bool CanShowReward()
     {
         CurrencyUI ui = FindFirstObjectByType<CurrencyUI>();
@@ -48,34 +56,52 @@ public class WebPurchaseClaimer : MonoBehaviour
         if (hasFocus && CanShowReward()) CurrencyManager.ClaimWebPurchases();
     }
 
-    public static void PlayReward(int cashAdded, int coinsAdded)
+    private void Update()
     {
-        CurrencyUI currencyUI = FindFirstObjectByType<CurrencyUI>();
-        CurrencyVFXManager vfx = CurrencyVFXManager.Instance;
-        if (currencyUI == null || vfx == null) return; // Values are already refreshed; just no animation.
+        if (Time.unscaledTime < nextPoll) return;
+        nextPoll = Time.unscaledTime + POLL_INTERVAL;
 
-        Vector3 startPos = new Vector3(Screen.width / 2f, Screen.height / 2f, 0f);
-
-        if (cashAdded > 0)
+        // The reward list changed (new delivery or server ack): the header must hide/show it at once.
+        string raw = PurchaseRewardPanelUI.ReadServerRaw();
+        if (raw != lastRewardsRaw)
         {
-            currencyUI.PrepareCashReward(CurrencyManager.Cash, cashAdded);
-            vfx.PlayCurrencyVFX(
-                startPos,
-                cashAdded,
-                CurrencyVFXManager.CurrencyType.Cash,
-                CurrencyVFXManager.AnimStyle.Fountain,
-                onProgress: progress => currencyUI.SetCashRewardProgress(progress));
+            lastRewardsRaw = raw;
+            CurrencyManager.NotifyDisplayChanged();
         }
 
-        if (coinsAdded > 0)
+        if (PurchaseRewardPanelUI.IsShowing || !PurchaseRewardPanelUI.HasServerPending)
         {
-            currencyUI.PrepareMatchCoinReward(CurrencyManager.Coin, coinsAdded);
-            vfx.PlayCurrencyVFX(
-                startPos,
-                coinsAdded,
-                CurrencyVFXManager.CurrencyType.Coin,
-                CurrencyVFXManager.AnimStyle.Burst,
-                onProgress: progress => currencyUI.SetMatchCoinRewardProgress(progress));
+            quietSince = -1f;
+            return;
         }
+
+        if (!CanShowReward() || StartupPanelsBusy())
+        {
+            quietSince = -1f;
+            return;
+        }
+
+        if (quietSince < 0f) quietSince = Time.unscaledTime;
+        if (Time.unscaledTime - quietSince < MENU_QUIET_SECONDS) return;
+
+        PurchaseRewardPanelUI.TryShowNext(true);
+    }
+
+    // Notice, special offer and daily reward open on their own when the menu starts; the reward panel waits for them.
+    private static bool StartupPanelsBusy()
+    {
+        AnnouncementUI announcement = FindFirstObjectByType<AnnouncementUI>();
+        if (announcement != null && (announcement.IsLoadingPanel || announcement.IsPanelVisible)) return true;
+
+        SpecialOfferUI offer = FindFirstObjectByType<SpecialOfferUI>();
+        if (offer != null && (offer.IsLoadingPanel || offer.IsPanelVisible)) return true;
+
+        DailyRewardUI daily = FindFirstObjectByType<DailyRewardUI>();
+        if (daily != null && daily.IsPanelVisible) return true;
+
+        DailyRewardManager dailyManager = DailyRewardManager.Instance;
+        if (dailyManager != null && dailyManager.IsInitializing) return true;
+
+        return false;
     }
 }

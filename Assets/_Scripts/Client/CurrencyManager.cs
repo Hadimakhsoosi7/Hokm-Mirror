@@ -156,7 +156,8 @@ public static class CurrencyManager
 
     // Delivers website (webshop) purchases queued on the server in Shop.ToClaim.
     // LoginOrRegister also claims them; this covers returning to the app after paying in the browser.
-    public static void ClaimWebPurchases(Action<int> onCashAdded = null, bool force = false)
+    // Delivered rewards appear in ClientFlexData.Shop.Rewards; WebPurchaseClaimer shows them in the reward panel.
+    public static void ClaimWebPurchases(bool force = false)
     {
         if (!force && Time.realtimeSinceStartup - _lastWebClaimTime < WEB_CLAIM_COOLDOWN) return;
 
@@ -164,29 +165,22 @@ public static class CurrencyManager
         if (entity == null) return;
 
         _lastWebClaimTime = Time.realtimeSinceStartup;
-        entity.RPC("ClaimWebPurchases", (RPCCallBack cb) =>
+        entity.RPC("SyncWebPurchases", (RPCCallBack cb) =>
         {
-            if (!cb.Success) return;
-            try
+            if (!cb.Success)
             {
-                JObject json = JObject.Parse(cb.Value);
-                int cashAdded = json["CashAdded"]?.ToObject<int>() ?? 0;
-                int coinsAdded = json["CoinsAdded"]?.ToObject<int>() ?? 0;
-                if (cashAdded > 0 || coinsAdded > 0)
-                {
-                    GameLog.Log($"[CurrencyManager] Web purchases claimed. Cash +{cashAdded}, Coin +{coinsAdded}");
-                    Refresh(() =>
-                    {
-                        WebPurchaseClaimer.PlayReward(cashAdded, coinsAdded);
-                        onCashAdded?.Invoke(cashAdded);
-                    });
-                }
+                GameLog.LogWarning("[CurrencyManager] SyncWebPurchases failed.");
+                return;
             }
-            catch (Exception ex)
-            {
-                GameLog.LogWarning($"[CurrencyManager] ClaimWebPurchases parse error: {ex.Message}");
-            }
+            Refresh();
         });
+    }
+
+    // Re-renders the header, e.g. when rewards waiting in the reward panel change.
+    public static void NotifyDisplayChanged()
+    {
+        OnCoinChanged?.Invoke(Coin);
+        OnCashChanged?.Invoke(Cash);
     }
 
     public static bool HasEnoughCoin(int amount) => Coin >= amount;

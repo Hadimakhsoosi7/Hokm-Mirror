@@ -17,6 +17,8 @@ public class DailyRewardUI : MonoBehaviour
     [SerializeField] private Button closeButton;
 
     private DailyRewardManager manager;
+
+    public bool IsPanelVisible => rewardPanel != null && rewardPanel.activeInHierarchy;
     private bool isTimerRunning = false;
 
     private void Start()

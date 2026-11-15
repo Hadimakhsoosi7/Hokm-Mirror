@@ -7746,13 +7746,17 @@ MonoBehaviour:
   m_GameObject: {fileID: 77291850}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9078bf0cfb4dd0a4e8f7bdffdb4575b1, type: 3}
+  m_Script: {fileID: 11500000, guid: 67d58b5a2a9a48ed933a4ae7102186b6, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::MonthlyPrizePanelUI
+  m_EditorClassIdentifier: Assembly-CSharp::PurchaseRewardPanelUI
+  titleTexts:
+  - {fileID: 112144100}
+  - {fileID: 1269227211}
   messageText: {fileID: 255514311}
   amountText: {fileID: 352333527}
   claimButton: {fileID: 66145704}
   claimButtonText: {fileID: 645372670}
+  vfxStartPoint: {fileID: 2053563467}
 --- !u!114 &77291853
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -17732,8 +17736,8 @@ MonoBehaviour:
   m_fontSizeMin: 18
   m_fontSizeMax: 53.7
   m_fontStyle: 0
-  m_HorizontalAlignment: 4
-  m_VerticalAlignment: 256
+  m_HorizontalAlignment: 2
+  m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_characterHorizontalScale: 1

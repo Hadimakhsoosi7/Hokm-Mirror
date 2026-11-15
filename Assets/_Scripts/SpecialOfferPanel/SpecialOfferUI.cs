@@ -31,6 +31,8 @@ public sealed class SpecialOfferUI : MonoBehaviour
     private bool isPurchaseInProgress;
     private static bool hasShownThisSession;
     public bool IsPanelVisible => offerPanel != null && offerPanel.activeInHierarchy;
+    // True until the first startup decision (shown, no offer, or timed out). Other startup popups wait for it.
+    public bool IsLoadingPanel { get; private set; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetSession()
@@ -46,6 +48,8 @@ public sealed class SpecialOfferUI : MonoBehaviour
         // Scene changes must not restart the startup offer sequence.
         if (hasShownThisSession)
             yield break;
+
+        IsLoadingPanel = true;
 
         // Let every scene component finish Start first, especially AnnouncementUI.
         yield return null;
@@ -85,12 +89,14 @@ public sealed class SpecialOfferUI : MonoBehaviour
                 SpecialOfferManager.CancelPendingCampaignPreload();
                 if (buyButton != null) buyButton.interactable = SpecialOfferManager.CanPurchase;
                 GameLog.LogWarning("[SpecialOffersV2] Refresh timed out; will retry.");
+                IsLoadingPanel = false;
                 yield return refreshDelay;
                 continue;
             }
             if (!SpecialOfferManager.CanPurchase)
             {
                 ClosePanel();
+                IsLoadingPanel = false;
                 yield return refreshDelay;
                 continue;
             }
@@ -123,6 +129,7 @@ public sealed class SpecialOfferUI : MonoBehaviour
                 ApplyContent(data);
                 if (buyButton != null) buyButton.interactable = true;
             }
+            IsLoadingPanel = false;
             yield return refreshDelay;
         }
     }

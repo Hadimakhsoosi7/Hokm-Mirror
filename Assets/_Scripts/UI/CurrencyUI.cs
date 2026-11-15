@@ -72,6 +72,9 @@ public class CurrencyUI : MonoBehaviour
     {
         if (coinText == null) return;
 
+        // Purchases/gifts waiting in the reward panel are shown only when the player claims them.
+        amount = Mathf.Max(0, amount - PurchaseRewardPanelUI.HeldCoin);
+
         // While the post-match tokens are flying, server refreshes may update the
         // target but must not reveal it before the tokens reach the counter.
         if (isMatchCoinRewardAnimating)
@@ -90,7 +93,12 @@ public class CurrencyUI : MonoBehaviour
             return;
         }
 
-        if (amount == currentDisplayedCoins) return;
+        if (amount == currentDisplayedCoins)
+        {
+            // A delayed count-up may still be scheduled for a value that is now held back.
+            LeanTween.cancel(coinText.gameObject);
+            return;
+        }
 
         // ذخیره عدد فعلی برای شروع انیمیشن
         int startAmount = currentDisplayedCoins;
@@ -115,7 +123,7 @@ public class CurrencyUI : MonoBehaviour
         if (coinText == null || rewardAmount <= 0) return;
 
         LeanTween.cancel(coinText.gameObject);
-        matchCoinAnimationTarget = Mathf.Max(0, finalAmount);
+        matchCoinAnimationTarget = Mathf.Max(0, finalAmount - PurchaseRewardPanelUI.HeldCoin);
         matchCoinAnimationStart = Mathf.Max(0, matchCoinAnimationTarget - rewardAmount);
         currentDisplayedCoins = matchCoinAnimationStart;
         coinText.text = FormatNumber(currentDisplayedCoins);
@@ -146,7 +154,7 @@ public class CurrencyUI : MonoBehaviour
         if (cashText == null || rewardAmount <= 0) return;
 
         LeanTween.cancel(cashText.gameObject);
-        cashAnimationTarget = Mathf.Max(0, finalAmount);
+        cashAnimationTarget = Mathf.Max(0, finalAmount - PurchaseRewardPanelUI.HeldCash);
         cashAnimationStart = Mathf.Max(0, cashAnimationTarget - rewardAmount);
         currentDisplayedCash = cashAnimationStart;
         cashText.text = FormatNumber(currentDisplayedCash);
@@ -173,6 +181,9 @@ public class CurrencyUI : MonoBehaviour
     {
         if (cashText == null) return;
 
+        // Purchases/gifts waiting in the reward panel are shown only when the player claims them.
+        amount = Mathf.Max(0, amount - PurchaseRewardPanelUI.HeldCash);
+
         // Server refreshes must not reveal the reward before the tokens reach the counter.
         if (isCashRewardAnimating)
         {
@@ -190,7 +201,12 @@ public class CurrencyUI : MonoBehaviour
             return;
         }
 
-        if (amount == currentDisplayedCash) return;
+        if (amount == currentDisplayedCash)
+        {
+            // A delayed count-up may still be scheduled for a value that is now held back.
+            LeanTween.cancel(cashText.gameObject);
+            return;
+        }
 
         int startAmount = currentDisplayedCash;
         LeanTween.cancel(cashText.gameObject);
