@@ -57,7 +57,7 @@ public class MonthlyPrizePanelUI : MonoBehaviour
     private static string BuildMessage(JArray prizes)
     {
         if (prizes.Count > 1)
-            return "جوایز شما در لیدربرد ماهانه آماده است!";
+            return "جوایز رقابت ماهانه شما آماده است!";
 
         int rank = prizes[0]["Rank"]?.Value<int>() ?? 0;
         string board = prizes[0]["Board"]?.ToString() ?? "";
@@ -68,7 +68,7 @@ public class MonthlyPrizePanelUI : MonoBehaviour
         if (dash >= 0 && int.TryParse(board.Substring(dash + 1), out int month) && month >= 1 && month <= 12)
             monthName = MonthNames[month - 1];
 
-        return $"شما نفر {rankName} لیدربرد {monthName} شدید!";
+        return $"شما نفر {rankName} رقابت ماه {monthName} شدید!";
     }
 
     private void OnClaimClicked()
