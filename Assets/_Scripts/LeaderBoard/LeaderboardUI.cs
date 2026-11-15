@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -10,6 +10,7 @@ public class LeaderboardUI : MonoBehaviour
     [SerializeField] private GameObject panel;
     [SerializeField] private Transform content;
     [SerializeField] private GameObject rowPrefab;
+    [SerializeField] private GameObject clanRowPrefab; // ClanLeaderbordListItem
     [SerializeField] private GameObject emptyMessage;
     [SerializeField] private Button openButton;
     [SerializeField] private Button closeButton;
@@ -18,6 +19,7 @@ public class LeaderboardUI : MonoBehaviour
     [SerializeField] private Button monthlyTabBtn;
     [SerializeField] private Button weeklyTabBtn;
     [SerializeField] private Button dailyTabBtn;
+    [SerializeField] private Button clanTabBtn;
 
     [Header("Tab Banners")]
     [SerializeField] private Image tabBannerImage;
@@ -29,6 +31,11 @@ public class LeaderboardUI : MonoBehaviour
     [SerializeField] private GameObject monthlyBanner;
     [SerializeField] private ScrollRect leaderboardScrollRect;
     private Coroutine resetScrollCoroutine;
+
+    [Header("Info Popup")]
+    [SerializeField] private Button infoButton;     // fallback: "InfoBTN"
+    [SerializeField] private GameObject infoPopup;  // fallback: "Info" (has AutoPanelAnimator)
+    [SerializeField] private TextMeshProUGUI infoText;
 
     [Header("Timer")]
     [SerializeField] private TextMeshProUGUI timerText;
@@ -42,6 +49,7 @@ public class LeaderboardUI : MonoBehaviour
     private bool _needsRefresh = false;
     private bool _needsPodiumRefresh = false;
     private string _currentTab = "monthly";
+    private const string ClanTab = "clan_weekly";
 
     private System.Globalization.PersianCalendar pc = new System.Globalization.PersianCalendar();
 
@@ -54,8 +62,60 @@ public class LeaderboardUI : MonoBehaviour
         if (monthlyTabBtn != null) monthlyTabBtn.onClick.AddListener(() => SwitchTab("monthly", 0));
         if (weeklyTabBtn != null) weeklyTabBtn.onClick.AddListener(() => SwitchTab("weekly", 1));
         if (dailyTabBtn != null) dailyTabBtn.onClick.AddListener(() => SwitchTab("daily", 2));
+        if (clanTabBtn != null) clanTabBtn.onClick.AddListener(() => SwitchTab(ClanTab, 3));
+
+        if (infoButton != null) infoButton.onClick.AddListener(OpenInfo);
+        SetupInfoPopup();
 
         if (panel != null) panel.SetActive(false);
+    }
+
+    // A transparent full-screen layer under the popup content: any tap closes the popup.
+    private void SetupInfoPopup()
+    {
+        if (infoPopup == null) return;
+        if (infoText == null) infoText = infoPopup.GetComponentInChildren<TextMeshProUGUI>(true);
+        foreach (var graphic in infoPopup.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
+
+        var blocker = new GameObject("TapToClose", typeof(RectTransform), typeof(Image), typeof(Button));
+        var rect = (RectTransform)blocker.transform;
+        rect.SetParent(infoPopup.transform, false);
+        rect.SetAsFirstSibling();
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = new Vector2(10000f, 10000f);
+        var image = blocker.GetComponent<Image>();
+        image.color = Color.clear;
+        image.raycastTarget = true;
+        var button = blocker.GetComponent<Button>();
+        button.transition = Selectable.Transition.None;
+        button.onClick.AddListener(CloseInfo);
+    }
+
+    private void OpenInfo()
+    {
+        if (infoPopup == null) return;
+        if (infoText != null) infoText.text = InfoTextFor(_currentTab);
+        AutoPanelAnimator.OpenPopup(infoPopup);
+    }
+
+    private void CloseInfo()
+    {
+        if (infoPopup != null) AutoPanelAnimator.ClosePopup(infoPopup);
+    }
+
+    private static string InfoTextFor(string tab)
+    {
+        switch (tab)
+        {
+            case "daily":
+                return "مجموع کاپ‌های دریافتی در طول امروز";
+            case "weekly":
+                return "مجموع کاپ‌های دریافتی در طول هفته";
+            case ClanTab:
+                return "مجموع کاپ‌های دریافتی اعضای اتحاد در طول هفته";
+            default:
+                return "در انتهای هر ماه کاپ‌های بالای 8000 به صورت نسبی به بازه بین 8000 تا 10000 تبدیل خواهند شد.\nجوایز: نفر اول 900 اسکناس، نفر دوم 500 اسکناس، نفر سوم 300 اسکناس و نفرات چهارم تا دهم 100 اسکناس";
+        }
     }
 
     private void ResolveTabReferences()
@@ -68,6 +128,11 @@ public class LeaderboardUI : MonoBehaviour
             if (dailyBanner == null && child.name == "LeaderboardBanner_01") dailyBanner = child.gameObject;
             if (weeklyBanner == null && child.name == "LeaderboardBanner_02") weeklyBanner = child.gameObject;
             if (monthlyBanner == null && child.name == "LeaderboardBanner_03") monthlyBanner = child.gameObject;
+            // Like the other tabs, the Button lives on the "DarkOverlay" child, which is hidden on the active tab.
+            if (infoButton == null && child.name == "InfoBTN") infoButton = child.GetComponent<Button>();
+            if (infoPopup == null && child.name == "Info" && child.parent == panel.transform) infoPopup = child.gameObject;
+            if (podiumTitleText == null && child.name == "EftekharAfarinanTXT") podiumTitleText = child.GetComponent<TextMeshProUGUI>();
+            if (clanTabBtn == null && child.name == "ClanTabBTN") clanTabBtn = child.GetComponentInChildren<Button>(true);
         }
     }
 
@@ -103,6 +168,8 @@ public class LeaderboardUI : MonoBehaviour
         {
             LeaderboardManager.Instance.OnLeaderboardUpdated += MarkForRefresh;
             LeaderboardManager.Instance.OnPreviousTop3Updated += MarkForPodiumRefresh;
+            LeaderboardManager.Instance.OnClanLeaderboardUpdated += MarkForRefresh;
+            LeaderboardManager.Instance.OnPreviousClanTop3Updated += MarkForPodiumRefresh;
         }
     }
 
@@ -114,11 +181,14 @@ public class LeaderboardUI : MonoBehaviour
         {
             LeaderboardManager.Instance.OnLeaderboardUpdated -= MarkForRefresh;
             LeaderboardManager.Instance.OnPreviousTop3Updated -= MarkForPodiumRefresh;
+            LeaderboardManager.Instance.OnClanLeaderboardUpdated -= MarkForRefresh;
+            LeaderboardManager.Instance.OnPreviousClanTop3Updated -= MarkForPodiumRefresh;
         }
     }
 
     public void OpenPanel()
     {
+        if (infoPopup != null) infoPopup.SetActive(false);
         if (panel != null) AutoPanelAnimator.OpenPopup(panel);
         SwitchTab("monthly", 0);
     }
@@ -139,18 +209,19 @@ public class LeaderboardUI : MonoBehaviour
         if (tabBannerImage != null)
         {
             Sprite banner = boardType == "daily" ? dailyBannerSprite :
-                boardType == "weekly" ? weeklyBannerSprite : monthlyBannerSprite;
+                boardType == "weekly" || boardType == ClanTab ? weeklyBannerSprite : monthlyBannerSprite;
             if (banner != null) tabBannerImage.sprite = banner;
         }
         ResolveTabReferences();
         if (dailyBanner != null) dailyBanner.SetActive(boardType == "daily");
-        if (weeklyBanner != null) weeklyBanner.SetActive(boardType == "weekly");
+        if (weeklyBanner != null) weeklyBanner.SetActive(boardType == "weekly" || boardType == ClanTab);
         if (monthlyBanner != null) monthlyBanner.SetActive(boardType == "monthly");
         ResetScrollToTop();
 
         if (monthlyTabBtn != null) monthlyTabBtn.gameObject.SetActive(index != 0);
         if (weeklyTabBtn != null) weeklyTabBtn.gameObject.SetActive(index != 1);
         if (dailyTabBtn != null) dailyTabBtn.gameObject.SetActive(index != 2);
+        if (clanTabBtn != null) clanTabBtn.gameObject.SetActive(index != 3);
 
         // <--- بخش جدید برای تنظیم متن تیتر سکو بر اساس نوع لیدربرد --->
         if (podiumTitleText != null)
@@ -166,11 +237,21 @@ public class LeaderboardUI : MonoBehaviour
                 case "monthly":
                     podiumTitleText.text = "سلاطین ماه گذشته";
                     break;
+                case ClanTab:
+                    podiumTitleText.text = "اتحاد های برتر";
+                    break;
             }
         }
         // <----------------------------------------------------------->
 
         ResetPodiumAndList();
+
+        if (boardType == ClanTab)
+        {
+            LeaderboardManager.Instance.FetchClanLeaderboard();
+            LeaderboardManager.Instance.FetchPreviousClanTop3();
+            return;
+        }
 
         // درخواست همزمان لیدربرد الان و لیدربرد دوره گذشته
         LeaderboardManager.Instance.FetchLeaderboard(boardType);
@@ -193,6 +274,12 @@ public class LeaderboardUI : MonoBehaviour
     {
         foreach (Transform child in content) Destroy(child.gameObject);
 
+        if (_currentTab == ClanTab)
+        {
+            RefreshClanList();
+            return;
+        }
+
         var rows = LeaderboardManager.Instance.Rows;
         if (emptyMessage != null) emptyMessage.SetActive(rows.Count == 0);
 
@@ -204,12 +291,54 @@ public class LeaderboardUI : MonoBehaviour
         ResetScrollToTop();
     }
 
+    private void RefreshClanList()
+    {
+        var manager = LeaderboardManager.Instance;
+        var rows = manager.ClanRows;
+        var mine = manager.MyClanRow;
+        string myClanId = mine != null ? mine.ClanId : null;
+        bool mineListed = false;
+
+        if (emptyMessage != null) emptyMessage.SetActive(rows.Count == 0 && mine == null);
+
+        GameObject prefab = clanRowPrefab != null ? clanRowPrefab : rowPrefab;
+        foreach (var row in rows)
+        {
+            bool isMine = !string.IsNullOrEmpty(myClanId) && row.ClanId == myClanId;
+            mineListed |= isMine;
+            AddClanRow(prefab, row, isMine);
+        }
+
+        // The player's clan outside the top list is shown last.
+        if (mine != null && !mineListed) AddClanRow(prefab, mine, true);
+        ResetScrollToTop();
+    }
+
+    private void AddClanRow(GameObject prefab, ClanLeaderboardRow row, bool isMine)
+    {
+        var obj = Instantiate(prefab, content);
+        var ui = obj.GetComponent<LeaderboardRowUI>();
+        if (ui != null) ui.SetupClan(row, isMine);
+    }
+
     // آپدیت سکوی افتخار: نمایش 3 نفر برتر دوره گذشته
     private void RefreshPodium()
     {
         if (rank1Holder != null) rank1Holder.gameObject.SetActive(false);
         if (rank2Holder != null) rank2Holder.gameObject.SetActive(false);
         if (rank3Holder != null) rank3Holder.gameObject.SetActive(false);
+
+        if (_currentTab == ClanTab)
+        {
+            foreach (var row in LeaderboardManager.Instance.PreviousClanTop3Rows)
+            {
+                LeaderboardTopRankUI holder = row.Rank == 1 ? rank1Holder : row.Rank == 2 ? rank2Holder : row.Rank == 3 ? rank3Holder : null;
+                if (holder == null) continue;
+                holder.gameObject.SetActive(true);
+                holder.SetupClan(row);
+            }
+            return;
+        }
 
         var pastTop3 = LeaderboardManager.Instance.PreviousTop3Rows;
 
@@ -269,7 +398,7 @@ public class LeaderboardUI : MonoBehaviour
                 DateTime nextDay = nowIran.Date.AddDays(1);
                 timeLeft = nextDay - nowIran;
             }
-            else if (_currentTab == "weekly")
+            else if (_currentTab == "weekly" || _currentTab == ClanTab)
             {
                 // هفتگی: محاسبه روزهای باقی‌مانده تا بامداد شنبه (Saturday)
                 int daysUntilReset = ((int)DayOfWeek.Saturday - (int)nowIran.DayOfWeek + 7) % 7;

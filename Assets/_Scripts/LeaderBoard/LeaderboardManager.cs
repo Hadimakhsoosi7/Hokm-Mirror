@@ -21,6 +21,18 @@ namespace Tetra
         public string AvatarFlexData;
     }
 
+    [Serializable]
+    public class ClanLeaderboardRow
+    {
+        public int Rank;
+        public int Delta;
+        public int Score;
+        public string ClanId;
+        public string UniqueId;
+        public string Name;
+        public int EmblemIndex;
+    }
+
     public class LeaderboardManager : MonoBehaviour
     {
         public static LeaderboardManager Instance { get; private set; }
@@ -32,6 +44,13 @@ namespace Tetra
         // لیست 3 نفر برتر دوره قبل و رویداد مربوط به آپدیت آن
         public List<LeaderboardRow> PreviousTop3Rows { get; private set; } = new List<LeaderboardRow>();
         public event Action OnPreviousTop3Updated;
+
+        // Weekly clan board (entity Manager>ClanWeeklyLeaderboard)
+        public List<ClanLeaderboardRow> ClanRows { get; private set; } = new List<ClanLeaderboardRow>();
+        public ClanLeaderboardRow MyClanRow { get; private set; }
+        public event Action OnClanLeaderboardUpdated;
+        public List<ClanLeaderboardRow> PreviousClanTop3Rows { get; private set; } = new List<ClanLeaderboardRow>();
+        public event Action OnPreviousClanTop3Updated;
 
         private void Awake()
         {
@@ -63,6 +82,84 @@ namespace Tetra
             string requestType = "previous_" + period;
             // ارسال درخواست با محدودیت خواندن نهایتاً 3 ردیف
             SendLeaderboardRequest(requestType, PreviousTop3Rows, OnPreviousTop3Updated, 3);
+        }
+
+        public void FetchClanLeaderboard()
+        {
+            SendClanRequest("clan_weekly", ClanRows, true, OnClanLeaderboardUpdated, -1);
+        }
+
+        public void FetchPreviousClanTop3()
+        {
+            SendClanRequest("previous_clan_weekly", PreviousClanTop3Rows, false, OnPreviousClanTop3Updated, 3);
+        }
+
+        private void SendClanRequest(string requestType, List<ClanLeaderboardRow> targetList, bool readMyClan, Action onComplete, int maxRows)
+        {
+            Entity entity = TetraServer.EntityManager.GetEntity(ServerEntities.ClanWeeklyLeaderboard, ServerEntities.Manager);
+            if (entity == null)
+            {
+                GameLog.LogWarning("[LeaderboardManager] Entity 'ClanWeeklyLeaderboard/Manager' not found!");
+                targetList.Clear();
+                if (readMyClan) MyClanRow = null;
+                onComplete?.Invoke();
+                return;
+            }
+
+            FlexData requestData = new FlexData();
+            requestData["Type"].asString = requestType;
+
+            entity.RPC("Global", (RPCCallBack cb) =>
+            {
+                targetList.Clear();
+                if (readMyClan) MyClanRow = null;
+
+                if (!cb.Success || string.IsNullOrEmpty(cb.Value))
+                {
+                    GameLog.LogWarning($"[LeaderboardManager] Clan RPC failed or empty for type: {requestType}");
+                    onComplete?.Invoke();
+                    return;
+                }
+
+                try
+                {
+                    JObject json = JObject.Parse(cb.Value);
+                    if (json["rows"] is JArray rowsArray)
+                    {
+                        int count = maxRows == -1 ? rowsArray.Count : Mathf.Min(rowsArray.Count, maxRows);
+                        for (int i = 0; i < count; i++)
+                        {
+                            var parsed = ParseClanRow(rowsArray[i] as JObject);
+                            if (parsed != null) targetList.Add(parsed);
+                        }
+                    }
+                    if (readMyClan) MyClanRow = ParseClanRow(json["MyClan"] as JObject);
+                }
+                catch (Exception e)
+                {
+                    Debug.LogError($"[LeaderboardManager] Clan JSON Parse Error: {e.Message}");
+                }
+                finally
+                {
+                    onComplete?.Invoke();
+                }
+            }, requestData);
+        }
+
+        private static ClanLeaderboardRow ParseClanRow(JObject row)
+        {
+            JObject info = row?["ClanInfo"] as JObject;
+            if (info == null) return null;
+            return new ClanLeaderboardRow
+            {
+                Rank = row["Rank"]?.Value<int>() ?? 0,
+                Delta = row["Delta"]?.Value<int>() ?? 0,
+                Score = row["Score"]?.Value<int>() ?? 0,
+                ClanId = info["ClanId"]?.ToString() ?? "",
+                UniqueId = info["UniqueId"]?.ToString() ?? "",
+                Name = info["Name"]?.ToString() ?? "",
+                EmblemIndex = info["EmblemIndex"]?.Value<int>() ?? 0
+            };
         }
 
         /// <summary>

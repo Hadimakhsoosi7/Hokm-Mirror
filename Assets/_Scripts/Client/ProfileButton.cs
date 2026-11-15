@@ -57,6 +57,12 @@ public class ProfileButton : MonoBehaviour
         isReady = true;
     }
 
+    public void Clear()
+    {
+        targetAccountId = null;
+        isReady = false;
+    }
+
     private void OnClick()
     {
         if (!isReady || string.IsNullOrEmpty(targetAccountId)) return;
