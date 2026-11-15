@@ -240,6 +240,8 @@ namespace Hokm.Clans
         }
         private void LateUpdate()
         {
+            if (detailsLayoutFrames > 0 && MembersPanel != null && MembersPanel.activeInHierarchy)
+            { detailsLayoutFrames--; RebuildDetailsLayout(); }
             if (AllianceAccessPanel != null && AllianceAccessPanel.activeSelf)
             {
                 HideAllianceContent();
@@ -1157,6 +1159,22 @@ namespace Hokm.Clans
             JoinButton.interactable = service.Online && !service.Busy && (CanJoinPreview() || PreviewBlocksMe() || PreviewNeedsMoreTrophies());
             RenderMemberLists(snapshot, own);
             if (DetailsEmptyLabel != null) DetailsEmptyLabel.gameObject.SetActive(!snapshot.Members.Any(x => ClanPermissions.CanChat(x.Role)));
+            RebuildDetailsLayout();
+            detailsLayoutFrames = 2; // again after enable/aspect fitters settle
+        }
+        private int detailsLayoutFrames;
+        // The member list has its own ContentSizeFitter inside the details content's layout group.
+        // Unity lays out the parent before the nested list resizes, so new rows overlap the sections above
+        // and the scroll is too short until a later pass. Rebuild inner first, then outer.
+        private void RebuildDetailsLayout()
+        {
+            var content = DetailsMemberScroll != null ? DetailsMemberScroll.content : null;
+            if (content == null || !content.gameObject.activeInHierarchy) return;
+            Canvas.ForceUpdateCanvases();
+            if (MemberRows != null) LayoutRebuilder.ForceRebuildLayoutImmediate(MemberRows);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(content);
+            if (MemberRows != null) LayoutRebuilder.ForceRebuildLayoutImmediate(MemberRows);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(content);
         }
         private bool CanJoinPreview()
         {

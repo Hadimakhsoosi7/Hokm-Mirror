@@ -30,8 +30,17 @@ public class LeaderboardRowUI : MonoBehaviour
     [SerializeField] private ProfileButton profileButton;
     [SerializeField] private AvatarDatabase avatarDatabase;
 
+    private string clanId;
+
+    private void Awake()
+    {
+        // Clan rows open the clan panel; player rows keep using ProfileButton (clanId is null there).
+        ClanPreviewOpener.Hook(profileButton != null ? (Component)profileButton : this, () => clanId);
+    }
+
     public void Setup(LeaderboardRow row)
     {
+        clanId = null;
         rankText.text = row.Rank.ToString();
         nicknameText.text = string.IsNullOrEmpty(row.Nickname) ? "کاربر ناشناس" : row.Nickname;
         nicknameText_outline.text = string.IsNullOrEmpty(row.Nickname) ? "کاربر ناشناس" : row.Nickname;
@@ -76,6 +85,32 @@ public class LeaderboardRowUI : MonoBehaviour
         {
             profileButton.SetLeaderboardRow(row);
         }
+    }
+
+    // Clan rows reuse this component (ClanLeaderbordListItem); its unused player fields may be null.
+    public void SetupClan(ClanLeaderboardRow row, bool isMyClan)
+    {
+        string clanName = string.IsNullOrEmpty(row.Name) ? "اتحاد ناشناس" : row.Name;
+        if (rankText != null) rankText.text = row.Rank.ToString();
+        if (nicknameText != null) nicknameText.text = clanName;
+        if (nicknameText_outline != null) nicknameText_outline.text = clanName;
+        if (nicknameText_Gold != null) nicknameText_Gold.text = clanName;
+        if (scoreText != null) scoreText.text = row.Score.ToString("N0");
+
+        if (deltaText != null)
+        {
+            deltaText.text = row.Delta > 0 ? $"▲{row.Delta}" : row.Delta < 0 ? $"▼{Mathf.Abs(row.Delta)}" : "";
+            deltaText.color = row.Delta > 0 ? Color.green : row.Delta < 0 ? Color.red : Color.gray;
+        }
+
+        if (backgroundImage != null) backgroundImage.color = isMyClan ? selfColor : normalColor;
+
+        if (GoldenPattern != null) GoldenPattern.gameObject.SetActive(false);
+        if (GoldenNameAssets != null) GoldenNameAssets.gameObject.SetActive(false);
+        if (NormalNameAssets != null) NormalNameAssets.gameObject.SetActive(true);
+
+        if (profileButton != null) profileButton.Clear();
+        clanId = row.ClanId;
     }
 
     private bool SetAvatarAndLevelFromData(string avatarDataStr)
