@@ -375,13 +375,10 @@ public class ProfilePanelUI : MonoBehaviour
         if (optionsMenu != null) optionsMenu.SetActive(false);
         if (isSelfProfile || string.IsNullOrEmpty(targetAccountId)) return;
 
-        // ۲. گرفتن دلیل و ارسال گزارش به تترا (Report.AccountReport)
+        // ۲. گرفتن دلیل و ارسال گزارش به تترا (Report.Account)
         string accountId = targetAccountId;
         ReportReasonPopup.Show("گزارش بازیکن", (reason, done) =>
-        {
-            if (!TetraServer.IsOnline) { done(false); return; }
-            TetraServer.Report.AccountReport(accountId, reason, () => { done(true); ShowReportToast(); });
-        });
+            ReportService.ReportAccount(accountId, reason, ok => { done(ok); if (ok) ShowReportToast(); }));
     }
 
     private void ShowReportToast()
