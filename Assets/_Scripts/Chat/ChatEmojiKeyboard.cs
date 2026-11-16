@@ -180,6 +180,11 @@ public sealed class ChatEmojiKeyboard : MonoBehaviour
             UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
     }
 
+    public static void CloseActive()
+    {
+        if (activeKeyboard != null) activeKeyboard.Close();
+    }
+
     public void Close()
     {
         if (activeKeyboard == this) activeKeyboard = null;
