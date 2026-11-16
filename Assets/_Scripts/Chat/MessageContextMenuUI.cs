@@ -45,6 +45,11 @@ public class MessageContextMenuUI : MonoBehaviour
         instance = this;
 
         popupPanel.SetActive(false);
+        if (menuWindow == null)
+        {
+            var panel = popupPanel.transform.Find("Panel");
+            if (panel != null) menuWindow = panel as RectTransform;
+        }
 
         if (closeBackgroundButton != null) closeBackgroundButton.onClick.AddListener(CloseMenu);
         if (viewProfileButton != null) viewProfileButton.onClick.AddListener(OnViewProfileClicked);
@@ -68,6 +73,89 @@ public class MessageContextMenuUI : MonoBehaviour
 
     public void OpenActions(string title, IEnumerable<ClanListItemView.ItemAction> actions, RectTransform targetRect)
     {
+        // Snapshot actions: the source list may change while we wait for the keyboard.
+        var list = new List<ClanListItemView.ItemAction>(actions);
+        bool keyboardOpen = HideKeyboard();
+        if (openRoutine != null) StopCoroutine(openRoutine);
+        openRoutine = null;
+        if (keyboardOpen && isActiveAndEnabled)
+            openRoutine = StartCoroutine(OpenAfterKeyboard(title, list, targetRect));
+        else
+            ShowNow(title, list, targetRect);
+    }
+
+    // ---------------- Keyboard handling ----------------
+    private static bool nativeKeyboardVisible;
+    private Coroutine openRoutine;
+    private RectTransform followTarget;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void TrackKeyboard()
+    {
+        UMI.MobileInput.OnKeyboardAction += (visible, _) => nativeKeyboardVisible = visible;
+    }
+
+    // Closes native keyboard + emoji panel. Returns true if something was open (layout will shift).
+    private static bool HideKeyboard()
+    {
+        bool wasOpen = nativeKeyboardVisible || TouchScreenKeyboard.visible;
+        foreach (var input in FindObjectsByType<UMI.MobileInputField>(FindObjectsSortMode.None))
+        {
+            if (input == null || !input.isActiveAndEnabled) continue;
+            input.SetFocus(false);
+        }
+        var emoji = FindFirstObjectByType<ChatEmojiKeyboard>();
+        if (emoji != null && emoji.IsOpen) wasOpen = true;
+        ChatEmojiKeyboard.CloseActive();
+        if (UnityEngine.EventSystems.EventSystem.current != null)
+            UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
+        return wasOpen;
+    }
+
+    private System.Collections.IEnumerator OpenAfterKeyboard(string title, List<ClanListItemView.ItemAction> actions, RectTransform target)
+    {
+        float start = Time.unscaledTime;
+        // Wait for the OS keyboard to report hidden (with timeout for devices that never report).
+        while ((nativeKeyboardVisible || TouchScreenKeyboard.visible) && Time.unscaledTime - start < 0.6f)
+            yield return null;
+        // Let chat/composer layouts react to the closed keyboard.
+        yield return null;
+        yield return null;
+        yield return new WaitForSecondsRealtime(0.05f);
+        openRoutine = null;
+        ShowNow(title, actions, target);
+    }
+
+    private void LateUpdate()
+    {
+        // Keep the window on the message in case layout settles a frame later.
+        if (followTarget != null && IsOpen) PlaceAtTarget(followTarget);
+    }
+
+    private void PlaceAtTarget(RectTransform target)
+    {
+        if (menuWindow == null || target == null || !target.gameObject.activeInHierarchy) return;
+        var parent = menuWindow.parent as RectTransform;
+        if (parent == null) return;
+
+        Vector3 worldCenter = target.TransformPoint(target.rect.center);
+        Vector2 center = parent.InverseTransformPoint(worldCenter);
+
+        Vector2 size = Vector2.Scale(menuWindow.rect.size, menuWindow.localScale);
+        Rect bounds = parent.rect;
+        const float margin = 20f;
+        float minX = bounds.xMin + size.x * 0.5f + margin, maxX = bounds.xMax - size.x * 0.5f - margin;
+        float minY = bounds.yMin + size.y * 0.5f + margin, maxY = bounds.yMax - size.y * 0.5f - margin;
+        center.x = minX <= maxX ? Mathf.Clamp(center.x, minX, maxX) : bounds.center.x;
+        center.y = minY <= maxY ? Mathf.Clamp(center.y, minY, maxY) : bounds.center.y;
+
+        Vector2 pivotOffset = Vector2.Scale(new Vector2(0.5f, 0.5f) - menuWindow.pivot, size);
+        Vector2 pivotPos = center - pivotOffset;
+        menuWindow.localPosition = new Vector3(pivotPos.x, pivotPos.y, menuWindow.localPosition.z);
+    }
+
+    private void ShowNow(string title, IEnumerable<ClanListItemView.ItemAction> actions, RectTransform targetRect)
+    {
         var canvas = popupPanel.GetComponentInParent<Canvas>(true);
         if (canvas != null) popupPanel.transform.SetParent(canvas.rootCanvas.transform, true);
         usernameTitleText.text = title;
@@ -83,6 +171,9 @@ public class MessageContextMenuUI : MonoBehaviour
         closeBackgroundButton.onClick.AddListener(CloseMenu);
         AutoPanelAnimator.OpenPopup(popupPanel);
         popupPanel.transform.SetAsLastSibling();
+        Canvas.ForceUpdateCanvases();
+        followTarget = targetRect;
+        PlaceAtTarget(targetRect);
     }
 
     private void BindAction(Button button, ClanListItemView.ItemAction action)
@@ -95,6 +186,8 @@ public class MessageContextMenuUI : MonoBehaviour
 
     public void CloseMenu()
     {
+        if (openRoutine != null) { StopCoroutine(openRoutine); openRoutine = null; }
+        followTarget = null;
         AutoPanelAnimator.ClosePopup(popupPanel);
         currentMessage = null;
     }
