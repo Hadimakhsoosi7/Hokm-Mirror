@@ -140,9 +140,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: -3694093833638456122, guid: 6aea1fffe97b03c4e9b65c8afb545e45, type: 3}
+  m_Sprite: {fileID: -1744564656850864025, guid: 6aea1fffe97b03c4e9b65c8afb545e45, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -161,6 +161,7 @@ GameObject:
   - component: {fileID: 4384645091588663920}
   - component: {fileID: 7954588952045721957}
   - component: {fileID: 4277598274237011784}
+  - component: {fileID: 4603167993833378922}
   m_Layer: 5
   m_Name: BookShelf_Prefab
   m_TagString: Untagged
@@ -212,6 +213,39 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 2
   m_AspectRatio: 1
+--- !u!114 &4603167993833378922
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8383600449788367900}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8cdd7d2bd6a9b6946a5693546a797cde, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PalaceUpgradeItem
+  itemId: 11
+  itemImage: {fileID: 1561572363258667939}
+  upgradeBadge: {fileID: 6305297843509167091}
+  levelLabel: {fileID: 0}
+  levelSprites:
+  - {fileID: -1744564656850864025, guid: 6aea1fffe97b03c4e9b65c8afb545e45, type: 3}
+  - {fileID: -5116012360796219532, guid: 6aea1fffe97b03c4e9b65c8afb545e45, type: 3}
+  - {fileID: 4466084417792671340, guid: 6aea1fffe97b03c4e9b65c8afb545e45, type: 3}
+  - {fileID: -3375053775459378992, guid: 6aea1fffe97b03c4e9b65c8afb545e45, type: 3}
+  - {fileID: -3843780430435192997, guid: 6aea1fffe97b03c4e9b65c8afb545e45, type: 3}
+  - {fileID: -4497524963424710931, guid: 6aea1fffe97b03c4e9b65c8afb545e45, type: 3}
+  - {fileID: 3357434753570992543, guid: 6aea1fffe97b03c4e9b65c8afb545e45, type: 3}
+  - {fileID: 71379725223397458, guid: 6aea1fffe97b03c4e9b65c8afb545e45, type: 3}
+  - {fileID: -7766522881392235695, guid: 6aea1fffe97b03c4e9b65c8afb545e45, type: 3}
+  - {fileID: 4866663780909789101, guid: 6aea1fffe97b03c4e9b65c8afb545e45, type: 3}
+  - {fileID: 7127631723840846816, guid: 6aea1fffe97b03c4e9b65c8afb545e45, type: 3}
+  - {fileID: -503957438544152057, guid: 6aea1fffe97b03c4e9b65c8afb545e45, type: 3}
+  - {fileID: 8352789299374442266, guid: 6aea1fffe97b03c4e9b65c8afb545e45, type: 3}
+  - {fileID: -4240551696943222934, guid: 6aea1fffe97b03c4e9b65c8afb545e45, type: 3}
+  - {fileID: -3694093833638456122, guid: 6aea1fffe97b03c4e9b65c8afb545e45, type: 3}
+  hideWhenNotOwned: 1
 --- !u!1001 &4771414424047760890
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -309,6 +343,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: b6aeae5f7f99d684ca07623b3c183481, type: 3}
+--- !u!1 &6305297843509167091 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1564880852631696905, guid: b6aeae5f7f99d684ca07623b3c183481, type: 3}
+  m_PrefabInstance: {fileID: 4771414424047760890}
+  m_PrefabAsset: {fileID: 0}
 --- !u!224 &8576323063341800079 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 3833196878496853877, guid: b6aeae5f7f99d684ca07623b3c183481, type: 3}

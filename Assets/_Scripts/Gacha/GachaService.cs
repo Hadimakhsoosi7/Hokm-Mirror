@@ -18,6 +18,8 @@ public static class GachaService
     public static bool IsReady { get { return state != null; } }
     public static bool HasPendingOperation { get { return pending != null; } }
     public static bool IsBusy { get { return inFlight; } }
+    /// <summary>Server release gate: gacha is not open for this account yet.</summary>
+    public static bool IsLocked { get; private set; }
     public static JObject StateSnapshot { get { return state == null ? null : (JObject)state.DeepClone(); } }
     public static JObject CatalogSnapshot { get { return catalog == null ? null : (JObject)catalog.DeepClone(); } }
     public static long Revision { get { return state == null ? -1 : (long)state["Revision"]; } }
@@ -185,7 +187,13 @@ public static class GachaService
             JObject result;
             try { result = JObject.Parse(callback.Value); }
             catch { error?.Invoke("InvalidGachaResponse"); return; }
-            if ((string)result["Status"] != "Success") { error?.Invoke((string)result["Code"] ?? "GachaRequestFailed"); return; }
+            if ((string)result["Status"] != "Success")
+            {
+                string code = (string)result["Code"] ?? "GachaRequestFailed";
+                if (code == "GachaLocked" && !IsLocked) { IsLocked = true; StateChanged?.Invoke(); }
+                error?.Invoke(code); return;
+            }
+            if (IsLocked) { IsLocked = false; StateChanged?.Invoke(); }
             success?.Invoke(result);
         }, args);
     }

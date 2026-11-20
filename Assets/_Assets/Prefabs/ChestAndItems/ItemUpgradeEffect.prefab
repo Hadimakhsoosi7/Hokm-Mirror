@@ -2279,7 +2279,7 @@ MonoBehaviour:
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 0
-  m_FillAmount: 0
+  m_FillAmount: 1
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
@@ -7246,8 +7246,9 @@ GameObject:
   - component: {fileID: 4128055652577674437}
   - component: {fileID: 6336430592058787165}
   - component: {fileID: 47745174981456480}
+  - component: {fileID: 2974146473562069555}
   m_Layer: 5
-  m_Name: ItemUpgradePrefab
+  m_Name: ItemUpgradeEffect
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -7342,6 +7343,30 @@ MonoBehaviour:
   maxCardCollectionClicks: 3
   cardThrowTimeOffset: 0
   cardFinishTimeOffset: 0
+--- !u!114 &2974146473562069555
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8722476447018410018}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 642186ffdfcb5b0439bbac07acc6aa90, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ItemUpgradeEffect
+  animator: {fileID: 3088185814937318287}
+  stateName: ItemUpgradeAnimation
+  itemImage: {fileID: 1845933288112599342}
+  hiddenSubjects:
+  - {fileID: 1644300052385626981}
+  - {fileID: 5734340231163691777}
+  itemNameLabel: {fileID: 7571399081979374740}
+  previousLevelLabel: {fileID: 4396922425272284288}
+  newLevelLabel: {fileID: 7771820939208072513}
+  cardsLabel: {fileID: 310370897792353683}
+  cardsSlider: {fileID: 338297062497729911}
+  closeButton: {fileID: 3375771257925522385}
 --- !u!1 &8764521810866004486
 GameObject:
   m_ObjectHideFlags: 0
