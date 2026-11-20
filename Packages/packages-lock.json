@@ -1,14 +1,5 @@
 {
   "dependencies": {
-    "com.hadimakhsoosi7.rtl-localization-studio": {
-      "version": "file:com.hadimakhsoosi7.rtl-localization-studio",
-      "depth": 0,
-      "source": "embedded",
-      "dependencies": {
-        "com.unity.localization": "1.5.13",
-        "com.unity.ugui": "2.0.0"
-      }
-    },
     "com.gameanalytics.sdk": {
       "version": "file:../GA-SDK-UNITY-master/GA-SDK-UNITY-master",
       "depth": 0,
@@ -29,6 +20,15 @@
       "depth": 0,
       "source": "local-tarball",
       "dependencies": {}
+    },
+    "com.hadimakhsoosi7.rtl-localization-studio": {
+      "version": "file:com.hadimakhsoosi7.rtl-localization-studio",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.unity.localization": "1.5.13",
+        "com.unity.ugui": "2.0.0"
+      }
     },
     "com.mopsicus.umi": {
       "version": "file:com.mopsicus.umi",
@@ -238,7 +238,7 @@
     },
     "com.unity.nuget.mono-cecil": {
       "version": "1.11.6",
-      "depth": 2,
+      "depth": 1,
       "source": "registry",
       "dependencies": {},
       "url": "https://packages.unity.com"
@@ -248,6 +248,20 @@
       "depth": 0,
       "source": "registry",
       "dependencies": {},
+      "url": "https://packages.unity.com"
+    },
+    "com.unity.pipeline": {
+      "version": "1.0.0",
+      "depth": 0,
+      "source": "registry",
+      "dependencies": {
+        "com.unity.test-framework": "1.1.33",
+        "com.unity.nuget.mono-cecil": "1.11.6",
+        "com.unity.modules.uielements": "1.0.0",
+        "com.unity.modules.jsonserialize": "1.0.0",
+        "com.unity.modules.screencapture": "1.0.0",
+        "com.unity.nuget.newtonsoft-json": "3.0.2"
+      },
       "url": "https://packages.unity.com"
     },
     "com.unity.profiling.core": {
