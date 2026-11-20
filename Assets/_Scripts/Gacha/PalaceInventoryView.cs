@@ -1,92 +1,52 @@
-using System;
+using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>Renders the palace from server ownership and upgrades through GachaService.</summary>
+/// <summary>
+/// Lives on CosmeticsPanel. Renders every PalaceUpgradeItem from server ownership, shows Upgrade_BTN
+/// when the player has enough cards, and opens ItemUpgradePanel / ItemUpgradeEffect.
+/// </summary>
 public sealed class PalaceInventoryView : MonoBehaviour
 {
-    [Serializable] private sealed class ItemView
-    {
-        public int itemId;
-        public Image image;
-        public GameObject badge;
-        public TMP_Text levelLabel;
-        public Sprite[] levels;
-    }
+    [SerializeField] private ItemUpgradePanel upgradePanel;
+    [SerializeField] private ItemUpgradeEffect upgradeEffect;
+    [Tooltip("Footer palace button badge (Cosmetics_ICO/Badge); shown with the number of upgradable items.")]
+    [SerializeField] private GameObject footerBadge;
+    [SerializeField] private TMPro.TMP_Text footerBadgeCount;
 
-    [SerializeField] private ItemView[] items;
-    private GameObject panel;
-    private TMP_Text nameLabel, rarityLabel, currentLevel, nextLevel, cardsLabel, costLabel, upgradeLabel, status;
-    private Image currentImage, nextImage;
-    private Slider cardsSlider;
-    private Button upgrade, close;
-    private JObject quote;
-    private int selected, quoteGeneration;
-    private bool busy, retryUpgrade;
+    private PalaceUpgradeItem[] items = new PalaceUpgradeItem[0];
+    // Cards needed per (itemId, level), from GetUpgradeQuote. -1 = max level.
+    private readonly Dictionary<long, int> cardsCost = new Dictionary<long, int>();
+    private readonly HashSet<long> quoting = new HashSet<long>();
 
     private void Awake()
     {
-        // The Menu scene has items with no image/badge/label assigned. Without them every
-        // Awake and state change threw, and the throw also broke other GachaService listeners.
-        if (items == null || items.Any(i => i == null || !i.image || !i.badge || !i.levelLabel))
-        {
-            Debug.LogWarning("[Gacha] PalaceInventoryView disabled: items have unassigned references.", this);
-            enabled = false; // OnEnable never runs, so it never subscribes to GachaService.
-            return;
-        }
-
+        items = GetComponentsInChildren<PalaceUpgradeItem>(true);
+        if (!upgradePanel) Debug.LogError("[Gacha] PalaceInventoryView: upgradePanel is not assigned. Run Tools > Gacha > Setup Menu Scene.", this);
+        if (items.Length == 0) Debug.LogWarning("[Gacha] PalaceInventoryView: no PalaceUpgradeItem found under " + name, this);
         foreach (var item in items)
         {
-            BindClick(item.image.gameObject, item.itemId);
-            BindClick(item.badge, item.itemId);
-            item.image.sprite = item.levels.FirstOrDefault();
-            item.image.gameObject.SetActive(false);
-            item.badge.SetActive(false);
+            var captured = item;
+            if (item.itemImage) BindClick(item.itemImage.gameObject, () => Open(captured));
+            if (item.upgradeBadge) { BindClick(item.upgradeBadge, () => Open(captured)); item.upgradeBadge.SetActive(false); }
         }
-        var canvas = GetComponentInParent<Canvas>();
-        var root = canvas.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "ItemInfoAndUpgradePanel");
-        if (!root) { Debug.LogError("[Gacha] ItemInfoAndUpgradePanel not found."); return; }
-        panel = root.gameObject;
-        nameLabel = Text("ItemName"); rarityLabel = Text("RarityTXT");
-        currentImage = Find("CurrentLevelImage").Find("Image").GetComponent<Image>();
-        nextImage = Find("NextLevelImage").Find("Image").GetComponent<Image>();
-        currentLevel = Find("CurrentLevelImage").GetComponentInChildren<TMP_Text>(true);
-        nextLevel = Find("NextLevelImage").GetComponentInChildren<TMP_Text>(true);
-        cardsLabel = Text("HowManyHandsTXT");
-        cardsSlider = Find("HandSlider").GetComponent<Slider>();
-        var buttonObject = Find("UpgradeBTN").gameObject;
-        upgrade = buttonObject.GetComponent<Button>() ?? buttonObject.AddComponent<Button>();
-        upgrade.targetGraphic = buttonObject.GetComponent<Image>();
-        upgradeLabel = buttonObject.transform.Find("Text - RTLTMP").GetComponent<TMP_Text>();
-        costLabel = buttonObject.transform.Find("Text - RTLTMP (1)").GetComponent<TMP_Text>();
-        upgrade.onClick = new Button.ButtonClickedEvent(); upgrade.onClick.AddListener(Upgrade);
-        close = Find("CloseBTN").GetComponent<Button>();
-        close.onClick = new Button.ButtonClickedEvent(); close.onClick.AddListener(() => { if (!busy) { AutoPanelAnimator.ClosePopup(panel); quoteGeneration++; } });
-        // Existing RTL text components keep their shaping; static localization bindings must not overwrite data.
-        foreach (var label in new[] { nameLabel, rarityLabel, currentLevel, nextLevel, cardsLabel, costLabel, upgradeLabel })
-            foreach (var component in label.GetComponents<MonoBehaviour>())
-                if (component != label) component.enabled = false;
-        status = Instantiate(cardsLabel, Find("CollectedCardsPanelBG"));
-        status.name = "UpgradeStatus"; status.text = ""; status.raycastTarget = false;
-        status.rectTransform.anchorMin = new Vector2(.05f, -.3f);
-        status.rectTransform.anchorMax = new Vector2(.95f, 0);
-        status.rectTransform.offsetMin = status.rectTransform.offsetMax = Vector2.zero;
-        status.enableAutoSizing = true; status.fontSizeMin = 20; status.fontSizeMax = 32;
-        panel.SetActive(false);
+        if (upgradePanel) upgradePanel.Upgraded += PlayUpgradeEffect;
+        if (footerBadge && !footerBadgeCount) footerBadgeCount = footerBadge.GetComponentInChildren<TMPro.TMP_Text>(true);
+        SetFooterBadge(0);
     }
 
-    private Transform Find(string name) { return panel.GetComponentsInChildren<Transform>(true).First(t => t.name == name); }
-    private TMP_Text Text(string name) { return Find(name).GetComponent<TMP_Text>(); }
-    private void BindClick(GameObject go, int id)
+    private void OnDestroy() { if (upgradePanel) upgradePanel.Upgraded -= PlayUpgradeEffect; }
+
+    private static void BindClick(GameObject go, System.Action click)
     {
         var button = go.GetComponent<Button>() ?? go.AddComponent<Button>();
         button.targetGraphic = go.GetComponent<Image>();
         if (button.targetGraphic) button.targetGraphic.raycastTarget = true;
-        button.onClick = new Button.ButtonClickedEvent(); button.onClick.AddListener(() => Show(id));
+        button.onClick = new Button.ButtonClickedEvent(); button.onClick.AddListener(() => click());
     }
+
     private void OnEnable()
     {
         GachaService.StateChanged += Changed; GachaService.CatalogChanged += Changed;
@@ -98,121 +58,84 @@ public sealed class PalaceInventoryView : MonoBehaviour
         }
     }
     private void OnDisable() { GachaService.StateChanged -= Changed; GachaService.CatalogChanged -= Changed; }
-    private JObject Item(int id) { return GachaService.StateSnapshot?["Items"]?[id.ToString()] as JObject; }
-    private JObject Catalog(int id) { return (GachaService.CatalogSnapshot?["Items"] as JArray)?.OfType<JObject>().FirstOrDefault(i => (int)i["ItemId"] == id); }
-    private Sprite Appearance(ItemView view, int level)
-    {
-        int start = (int?)Catalog(view.itemId)?["StartLevel"] ?? 1;
-        return view.levels.Length == 0 ? null : view.levels[Mathf.Clamp(level - start, 0, view.levels.Length - 1)];
-    }
+
+    private static JObject State(int id) { return GachaService.StateSnapshot?["Items"]?[id.ToString()] as JObject; }
+    private static JObject Catalog(int id) { return (GachaService.CatalogSnapshot?["Items"] as JArray)?.OfType<JObject>().FirstOrDefault(i => (int)i["ItemId"] == id); }
+    private static long Key(int id, int level) { return ((long)id << 32) | (uint)level; }
+
     private void Changed()
     {
+        if (!GachaService.IsReady) { SetFooterBadge(0); return; }
+        int upgradable = 0;
         foreach (var view in items)
         {
-            var item = Item(view.itemId);
-            bool owned = (bool?)item?["Owned"] ?? false;
-            view.image.gameObject.SetActive(owned); view.badge.SetActive(owned);
+            var state = State(view.itemId);
+            bool owned = (bool?)state?["Owned"] ?? false;
+            if (view.hideWhenNotOwned) view.gameObject.SetActive(owned);
+            if (view.upgradeBadge) view.upgradeBadge.SetActive(false);
             if (!owned) continue;
-            int level = (int)item["Level"];
-            view.image.sprite = Appearance(view, level);
-            view.levelLabel.text = "Lvl." + level;
+            int level = (int)state["Level"];
+            if (view.levelSprites != null && view.levelSprites.Length > 0 && view.itemImage)
+                view.itemImage.sprite = ItemUpgradePanel.Appearance(view, level);
+            if (view.levelLabel) view.levelLabel.text = "سطح " + level;
+            if (UpdateBadge(view, level, (int?)state["Cards"] ?? 0)) upgradable++;
         }
-        if (panel && panel.activeSelf && !busy) RefreshQuote();
+        SetFooterBadge(upgradable);
     }
-    private static string Title(JToken token)
+
+    private void SetFooterBadge(int count)
     {
-        if (token == null) return "آیتم";
-        if (token.Type == JTokenType.String)
+        if (footerBadgeCount) footerBadgeCount.text = count > 99 ? "99+" : count.ToString();
+        if (footerBadge) footerBadge.SetActive(count > 0);
+    }
+
+    /// <summary>Returns true when the item can be upgraded now (enough cards, not max level).</summary>
+    private bool UpdateBadge(PalaceUpgradeItem view, int level, int cards)
+    {
+        var catalog = Catalog(view.itemId);
+        if (catalog != null && level >= ((int?)catalog["MaxLevel"] ?? int.MaxValue)) return false;
+        long key = Key(view.itemId, level);
+        if (cardsCost.TryGetValue(key, out int need))
         {
-            string value = (string)token;
-            if (!value.TrimStart().StartsWith("{")) return value;
-            try { token = JObject.Parse(value); } catch { return "آیتم"; }
+            bool can = need >= 0 && cards >= need;
+            if (view.upgradeBadge) view.upgradeBadge.SetActive(can);
+            return can;
         }
-        return (string)token["Fa"] ?? (string)token["fa"] ?? "آیتم";
-    }
-    private void Show(int id)
-    {
-        if (!panel || busy || !((bool?)Item(id)?["Owned"] ?? false)) return;
-        selected = id; AutoPanelAnimator.OpenPopup(panel); panel.transform.SetAsLastSibling(); RefreshQuote();
-    }
-    private void RefreshQuote()
-    {
-        if (!panel || !panel.activeSelf) return;
-        var item = Item(selected); var catalog = Catalog(selected);
-        if (item == null || !((bool?)item["Owned"] ?? false)) { panel.SetActive(false); return; }
-        var view = items.First(v => v.itemId == selected);
-        int level = (int)item["Level"];
-        nameLabel.text = Title(catalog?["Title"]);
-        string rarity = (string)catalog?["Rarity"] ?? "Common";
-        rarityLabel.text = rarity == "Legendary" ? "افسانه‌ای" : rarity == "Epic" ? "حماسی" : rarity == "Rare" ? "کمیاب" : "معمولی";
-        foreach (var rarityName in new[] { "Common", "Rare", "Epic" }) Find("RarityBG-" + rarityName).gameObject.SetActive(rarityName == (rarity == "Legendary" ? "Epic" : rarity));
-        currentImage.sprite = Appearance(view, level); nextImage.sprite = Appearance(view, level + 1);
-        currentImage.preserveAspect = nextImage.preserveAspect = true;
-        currentLevel.text = "سطح " + level; nextLevel.text = "سطح " + (level + 1);
-        quote = null; upgrade.interactable = false; close.interactable = !busy;
-        costLabel.text = "—"; upgradeLabel.text = "در حال دریافت…"; status.text = "";
-        int generation = ++quoteGeneration;
-        if (catalog != null && level >= (int)catalog["MaxLevel"]) { MaxLevel(); return; }
-        GachaService.GetUpgradeQuote(selected, result =>
+        if (cards <= 0 || !quoting.Add(key)) return false;
+        // Read-only quote; cached per level so the badge does not re-query every state change.
+        GachaService.GetUpgradeQuote(view.itemId, quote =>
         {
-            if (!this || generation != quoteGeneration || !panel.activeSelf) return;
-            quote = result; int need = (int)quote["CardsCost"], count = (int)item["Cards"];
-            cardsLabel.text = count + "/" + need;
-            cardsSlider.minValue = 0; cardsSlider.maxValue = need; cardsSlider.value = Math.Min(count, need);
-            cardsSlider.interactable = false;
-            costLabel.text = ((int)quote["CoinCost"]).ToString("N0");
-            upgradeLabel.text = retryUpgrade ? "بررسی درخواست" : "ارتقا";
-            upgrade.interactable = !busy && !GachaService.IsBusy && (retryUpgrade || count >= need);
-            if (count < need) status.text = "کارت بیشتری نیاز داری";
-        }, code => { if (this && generation == quoteGeneration) { if (code == "MaxLevel") MaxLevel(); else Error(code); } });
-    }
-    private void MaxLevel()
-    {
-        upgrade.interactable = false; upgradeLabel.text = "بالاترین سطح"; costLabel.text = "";
-        nextLevel.text = "بالاترین سطح"; nextImage.sprite = currentImage.sprite;
-        cardsLabel.text = ((int?)Item(selected)?["Cards"] ?? 0).ToString();
-        cardsSlider.minValue = 0; cardsSlider.maxValue = 1; cardsSlider.value = 1;
-    }
-    private void Upgrade()
-    {
-        if (busy || GachaService.IsBusy) return;
-        if (retryUpgrade && GachaService.HasPendingOperation) { busy = true; upgrade.interactable = false; GachaService.RetryPending(Success, Error); return; }
-        if (quote == null || GachaService.HasPendingOperation) return;
-        int cost = (int)quote["CoinCost"];
-        if (CurrencyManager.Coin < cost)
+            quoting.Remove(key);
+            cardsCost[key] = (int?)quote["CardsCost"] ?? int.MaxValue;
+            if (this) Changed();
+        }, code =>
         {
-            if (NotEnoughCurrencyManager.Instance)
-            {
-                panel.SetActive(false);
-                NotEnoughCurrencyManager.Instance.HandleCoinShortage(cost, cash =>
-                {
-                    if (!this || busy) return;
-                    busy = true; upgrade.interactable = false;
-                    CurrencyManager.ExchangeCashForCoin(cash, () =>
-                    {
-                        if (!this) return;
-                        busy = false;
-                        AutoPanelAnimator.OpenPopup(panel); panel.transform.SetAsLastSibling(); RefreshQuote();
-                    }, Error);
-                }, () => { if (panel) panel.SetActive(false); });
-            }
-            return;
-        }
-        busy = true; upgrade.interactable = close.interactable = false;
-        GachaService.UpgradeItem(selected, (int)quote["FromLevel"], Success, Error);
+            quoting.Remove(key);
+            if (code == "MaxLevel") cardsCost[key] = -1;
+            else LogError(code);
+        });
+        return false;
     }
-    private void Success(JObject result) { if (!this) return; busy = false; retryUpgrade = false; Changed(); }
-    private void Error(string code)
+
+    private void Open(PalaceUpgradeItem view)
     {
-        if (!this) return;
-        busy = false; close.interactable = true;
-        retryUpgrade = GachaService.HasPendingOperation;
-        status.text = code == "InsufficientCards" ? "کارت کافی نداری" : code == "InsufficientCoin" ? "سکه کافی نداری" : "ارتقا انجام نشد؛ دوباره تلاش کن";
-        upgradeLabel.text = retryUpgrade ? "بررسی درخواست" : "ارتقا";
-        upgrade.interactable = retryUpgrade || quote != null;
-        if (code == "StaleRevision" || code == "StaleLevel") GachaService.Refresh(_ => RefreshQuote(), LogError);
-        if (code == "InsufficientCoin" && quote != null && NotEnoughCurrencyManager.Instance)
-            NotEnoughCurrencyManager.Instance.HandleCoinShortage((int)quote["CoinCost"], cash => CurrencyManager.ExchangeCashForCoin(cash, RefreshQuote, Error), () => panel.SetActive(false));
+        if (!upgradePanel || !((bool?)State(view.itemId)?["Owned"] ?? false)) return;
+        upgradePanel.Show(view);
     }
-    private void LogError(string code) { GameLog.LogWarning("[Gacha] Palace refresh: " + code); }
+
+    private void PlayUpgradeEffect(int itemId, int fromLevel, int toLevel, int cardsSpent)
+    {
+        var view = items.FirstOrDefault(i => i.itemId == itemId);
+        if (!upgradeEffect || !view) { Changed(); return; }
+        string title = GachaText.ItemTitle(Catalog(itemId)?["Title"]);
+        // State was refreshed before the upgrade callback, so Cards is what is left after spending.
+        int left = (int?)State(itemId)?["Cards"] ?? 0;
+        upgradeEffect.Play(title, ItemUpgradePanel.Icon(view, toLevel), fromLevel, toLevel, cardsSpent, left, Changed);
+        // Next level requirement for the "left/next" text shown after the bar drains.
+        GachaService.GetUpgradeQuote(itemId,
+            quote => { if (upgradeEffect) upgradeEffect.SetNextCost((int?)quote["CardsCost"] ?? 0); },
+            code => { if (upgradeEffect) upgradeEffect.SetNextCost(0); if (code != "MaxLevel") LogError(code); });
+    }
+
+    private void LogError(string code) { GameLog.LogWarning("[Gacha] Palace: " + code); }
 }

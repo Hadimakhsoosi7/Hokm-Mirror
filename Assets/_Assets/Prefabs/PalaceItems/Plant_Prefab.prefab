@@ -161,6 +161,7 @@ GameObject:
   - component: {fileID: 4384645091588663920}
   - component: {fileID: 7954588952045721957}
   - component: {fileID: 4277598274237011784}
+  - component: {fileID: 1804934286493062246}
   m_Layer: 5
   m_Name: Plant_Prefab
   m_TagString: Untagged
@@ -212,6 +213,39 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 2
   m_AspectRatio: 1
+--- !u!114 &1804934286493062246
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8383600449788367900}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8cdd7d2bd6a9b6946a5693546a797cde, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PalaceUpgradeItem
+  itemId: 4
+  itemImage: {fileID: 1561572363258667939}
+  upgradeBadge: {fileID: 6305297843509167091}
+  levelLabel: {fileID: 0}
+  levelSprites:
+  - {fileID: -8135598087354918778, guid: 9fc2ac76ef2898d4baf2fb65578a2c29, type: 3}
+  - {fileID: -4806787393260959608, guid: 9fc2ac76ef2898d4baf2fb65578a2c29, type: 3}
+  - {fileID: -2250798526677049456, guid: 9fc2ac76ef2898d4baf2fb65578a2c29, type: 3}
+  - {fileID: -4926196906394650129, guid: 9fc2ac76ef2898d4baf2fb65578a2c29, type: 3}
+  - {fileID: -8656078978005842175, guid: 9fc2ac76ef2898d4baf2fb65578a2c29, type: 3}
+  - {fileID: 5841665574384017604, guid: 9fc2ac76ef2898d4baf2fb65578a2c29, type: 3}
+  - {fileID: 6914813310900350925, guid: 9fc2ac76ef2898d4baf2fb65578a2c29, type: 3}
+  - {fileID: -6568653471288454507, guid: 9fc2ac76ef2898d4baf2fb65578a2c29, type: 3}
+  - {fileID: 7574472715376769930, guid: 9fc2ac76ef2898d4baf2fb65578a2c29, type: 3}
+  - {fileID: -814635044, guid: 9fc2ac76ef2898d4baf2fb65578a2c29, type: 3}
+  - {fileID: -138712611, guid: 9fc2ac76ef2898d4baf2fb65578a2c29, type: 3}
+  - {fileID: -1141671263, guid: 9fc2ac76ef2898d4baf2fb65578a2c29, type: 3}
+  - {fileID: -1838619563, guid: 9fc2ac76ef2898d4baf2fb65578a2c29, type: 3}
+  - {fileID: 704335438, guid: 9fc2ac76ef2898d4baf2fb65578a2c29, type: 3}
+  - {fileID: -330386355, guid: 9fc2ac76ef2898d4baf2fb65578a2c29, type: 3}
+  hideWhenNotOwned: 1
 --- !u!1001 &4771414424047760890
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -309,6 +343,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: b6aeae5f7f99d684ca07623b3c183481, type: 3}
+--- !u!1 &6305297843509167091 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1564880852631696905, guid: b6aeae5f7f99d684ca07623b3c183481, type: 3}
+  m_PrefabInstance: {fileID: 4771414424047760890}
+  m_PrefabAsset: {fileID: 0}
 --- !u!224 &8576323063341800079 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 3833196878496853877, guid: b6aeae5f7f99d684ca07623b3c183481, type: 3}

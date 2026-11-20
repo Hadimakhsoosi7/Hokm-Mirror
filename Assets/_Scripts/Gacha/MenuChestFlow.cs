@@ -5,27 +5,26 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>Uses the existing menu panel and reward prefab; all grants remain server operations.</summary>
+/// <summary>Drives ChestInfoAndOpenPanel and the chest reward prefab; all grants remain server operations.</summary>
 public sealed class MenuChestFlow : MonoBehaviour
 {
+    [Header("ChestInfoAndOpenPanel")]
     [SerializeField] private GameObject panel;
     [SerializeField] private TMP_Text title, actionLabel, timerLabel;
     [SerializeField] private TMP_Text coinContentsLabel, cardContentsLabel;
-    [SerializeField] private GameObject duplicateChestTitle;
+    [Tooltip("Optional line for errors/status.")]
+    [SerializeField] private TMP_Text statusLabel;
     [SerializeField] private Image chestImage;
-    [SerializeField] private RectTransform detailsArea;
-    [SerializeField] private GameObject actionObject;
-    [SerializeField] private Button closeButton;
+    [SerializeField] private Button actionButton, closeButton;
+
+    [Header("Reward")]
     [SerializeField] private GameObject rewardPrefab;
     [SerializeField] private ChestPaymentConfirmationView paymentConfirmationPrefab;
+    [Tooltip("Card icon per server ItemId (index = ItemId - 1).")]
     [SerializeField] private Sprite[] itemIcons;
     [SerializeField] private Sprite coinRewardIcon;
-    [SerializeField] private Sprite cashIcon;
-    private TMP_Text timerCaption;
-    private TMP_Text priceLabel;
-    private GameObject priceIcon, paymentDialog;
-    private TMP_Text details;
-    private Button action;
+
+    private GameObject paymentDialog;
     private string chestId, chestType, errorMessage;
     private bool busy, confirming, recovering;
     private float nextTick;
@@ -33,22 +32,32 @@ public sealed class MenuChestFlow : MonoBehaviour
 
     private void Awake()
     {
-        action = actionObject.GetComponent<Button>() ?? actionObject.AddComponent<Button>();
-        action.targetGraphic = actionObject.GetComponent<Image>();
-        action.onClick = new Button.ButtonClickedEvent();
-        action.onClick.AddListener(Act);
+        if (!panel || !title || !actionLabel || !timerLabel || !chestImage || !actionButton || !closeButton)
+        {
+            Debug.LogError("[Gacha] MenuChestFlow has unassigned references. Run Tools > Gacha > Setup Menu Scene.", this);
+            enabled = false;
+            return;
+        }
+        actionButton.onClick = new Button.ButtonClickedEvent();
+        actionButton.onClick.AddListener(Act);
         closeButton.onClick = new Button.ButtonClickedEvent();
         closeButton.onClick.AddListener(Close);
-        // Reuse the panel's text styling without its static localization binding.
-        foreach (var component in title.GetComponents<MonoBehaviour>())
-            if (component != title) component.enabled = false;
-        foreach (var label in new[] { coinContentsLabel, cardContentsLabel })
-            if (label)
-                foreach (var component in label.GetComponents<MonoBehaviour>())
-                    if (component != label) component.enabled = false;
-        if (duplicateChestTitle) duplicateChestTitle.SetActive(false);
-        BuildActionLayout();
+        GachaText.DetachLocalization(title, actionLabel, timerLabel, coinContentsLabel, cardContentsLabel, statusLabel);
+        SetStatus("");
         panel.SetActive(false);
+    }
+
+    private void SetStatus(string text) { if (statusLabel) statusLabel.text = text; }
+
+    /// <summary>A ready chest opens immediately, without the info popup. Errors fall back to the popup.</summary>
+    public void OpenReady(string id, Sprite icon)
+    {
+        if (!enabled || busy || rewards || GachaService.IsBusy) return;
+        if (GachaService.HasPendingOperation) { Show(id, icon); return; }
+        CancelPayment();
+        chestId = id; errorMessage = null; recovering = false;
+        chestImage.sprite = icon; chestImage.preserveAspect = true;
+        Run((success, failure) => GachaService.OpenChest(chestId, success, failure));
     }
 
     private void OnEnable() { GachaService.StateChanged += StateChanged; GachaService.CatalogChanged += StateChanged; }
@@ -67,7 +76,7 @@ public sealed class MenuChestFlow : MonoBehaviour
 
     public void Show(string id, Sprite icon)
     {
-        if (busy || rewards) return;
+        if (!enabled || busy || rewards) return;
         CancelPayment();
         chestId = id;
         errorMessage = null;
@@ -119,27 +128,33 @@ public sealed class MenuChestFlow : MonoBehaviour
             .FirstOrDefault(c => (string)c["Name"] == chestType)?["ParallelStartCashCost"] ?? 0;
     }
 
+    private static string Clock(long seconds) { return $"{seconds / 3600:00}:{seconds / 60 % 60:00}:{seconds % 60:00}"; }
+    private static string WithCash(string label, int cost) { return cost >= 0 ? $"{label} ({cost} اسکناس)" : label; }
+
     private void Render()
     {
         if (!panel.activeSelf) return;
-        SetPrice(-1);
         JObject chest = Chest();
         RenderContents(chest);
         closeButton.interactable = !busy;
-        action.interactable = !busy && !GachaService.IsBusy && Tetra.TetraServer.IsOnline;
+        actionButton.interactable = !busy && !GachaService.IsBusy && Tetra.TetraServer.IsOnline;
+        SetStatus(errorMessage ?? "");
         if (chest == null)
         {
-            action.interactable = recovering && !busy && !GachaService.IsBusy;
+            actionButton.interactable = recovering && !busy && !GachaService.IsBusy;
             title.text = "صندوق";
-            details.text = errorMessage ?? "این صندوق دیگر در اسلات نیست.";
+            if (errorMessage == null) SetStatus("این صندوق دیگر در اسلات نیست.");
             actionLabel.text = recovering ? "بررسی درخواست قبلی" : "بستن";
             timerLabel.text = "";
-            timerCaption.gameObject.SetActive(false);
             return;
         }
         chestType = (string)chest["ChestType"];
         title.text = Title(chestType);
         long ready = (long)chest["ReadyUtcTicks"];
+        long seconds = ready == 0 ? (long)(int)chest["UnlockMinutes"] * 60
+            : Math.Max(0, (long)Math.Ceiling((ready - GachaService.EstimatedServerUtcTicks) / (double)TimeSpan.TicksPerSecond));
+        timerLabel.text = ready > 0 && seconds == 0 ? "آماده!" : Clock(seconds);
+
         if (busy) { actionLabel.text = "در حال ارتباط…"; }
         else if (recovering) { actionLabel.text = "بررسی درخواست قبلی"; }
         else if (ready == 0)
@@ -147,53 +162,28 @@ public sealed class MenuChestFlow : MonoBehaviour
             bool needsParallel = NeedsParallel();
             int cost = ParallelCost();
             bool available = ActiveTimers().Length < 2 && cost > 0;
-            action.interactable &= !needsParallel || available;
-            if (!needsParallel)
-            {
-                actionLabel.text = "شروع بازشدن";
-
-            }
-            else if (available)
-            {
-                actionLabel.text = "هم‌زمان باز کن";
-                SetPrice(cost);
-
-
-            }
-            else
-            {
-                actionLabel.text = "منتظر پایان تایمر بمان";
-
-            }
+            actionButton.interactable &= !needsParallel || available;
+            actionLabel.text = !needsParallel ? "شروع بازشدن"
+                : available ? WithCash("هم‌زمان باز کن", cost)
+                : "منتظر پایان تایمر بمان";
         }
         else if (ready <= GachaService.EstimatedServerUtcTicks) { actionLabel.text = "بازش کن!"; }
         else
         {
             int cost = CashCost(chest);
-            action.interactable &= cost >= 0;
-            actionLabel.text = cost < 0 ? "در حال دریافت قیمت…" : "فوری باز کن";
-            SetPrice(cost);
+            actionButton.interactable &= cost >= 0;
+            actionLabel.text = cost < 0 ? "در حال دریافت قیمت…" : WithCash("فوری باز کن", cost);
         }
-        long seconds = ready == 0 ? (long)(int)chest["UnlockMinutes"] * 60
-            : Math.Max(0, (long)Math.Ceiling((ready - GachaService.EstimatedServerUtcTicks) / (double)TimeSpan.TicksPerSecond));
-        bool readyToOpen = ready > 0 && seconds == 0;
-        timerCaption.gameObject.SetActive(!readyToOpen);
-        timerCaption.text = ready == 0 ? "زمان بازشدن" : "زمان باقی‌مانده";
-        Place(timerLabel.rectTransform, new Vector2(.03f, .12f), new Vector2(.57f, readyToOpen ? .88f : .58f));
-        timerLabel.text = ready > 0 && seconds == 0 ? "آماده!" : $"{seconds / 3600:00}:{seconds / 60 % 60:00}:{seconds % 60:00}";
-        details.text = errorMessage ?? "";
     }
 
     private void RenderContents(JObject chest)
     {
         // The server freezes this row using the player's trophies when the chest is earned.
-        // It is the same row used to roll rewards, including the first-chest card allocation.
         var row = chest?["RewardRow"] as JObject;
         if (coinContentsLabel)
             coinContentsLabel.text = row?["maxCoin"] != null ? $"تا سقف {row["maxCoin"]} سکه" : "—";
         if (cardContentsLabel)
             cardContentsLabel.text = row?["totalCards"] != null ? $"{row["totalCards"]} کارت" : "—";
-        if (duplicateChestTitle) duplicateChestTitle.SetActive(false);
     }
 
     private void Act()
@@ -224,82 +214,6 @@ public sealed class MenuChestFlow : MonoBehaviour
         ShowPayment(cost, false);
     }
 
-    private static void Place(RectTransform rect, Vector2 min, Vector2 max)
-    {
-        rect.anchorMin = min; rect.anchorMax = max;
-        rect.offsetMin = rect.offsetMax = Vector2.zero;
-        rect.localScale = Vector3.one;
-    }
-
-    private TMP_Text Label(string name, Transform parent, string text, Vector2 min, Vector2 max)
-    {
-        var label = Instantiate(actionLabel, parent);
-        label.name = name;
-        label.text = text;
-        label.raycastTarget = false;
-        label.enableAutoSizing = true;
-        label.fontSizeMin = 22; label.fontSizeMax = 48;
-        label.alignment = TextAlignmentOptions.Center;
-        Place(label.rectTransform, min, max);
-        return label;
-    }
-
-    private Image CashImage(Transform parent, Vector2 min, Vector2 max)
-    {
-        var go = new GameObject("CashIcon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        go.transform.SetParent(parent, false); go.layer = panel.layer;
-        var image = go.GetComponent<Image>(); image.sprite = cashIcon;
-        image.preserveAspect = true; image.raycastTarget = false;
-        Place((RectTransform)go.transform, min, max);
-        return image;
-    }
-
-    private void BuildActionLayout()
-    {
-        var rect = (RectTransform)actionObject.transform;
-        Transform parent = rect.parent;
-        var bar = new GameObject("ChestUnlockBar", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Outline));
-        bar.layer = panel.layer; bar.transform.SetParent(parent, false);
-        var barRect = (RectTransform)bar.transform;
-        barRect.anchorMin = barRect.anchorMax = new Vector2(.5f,.5f);
-        barRect.sizeDelta = new Vector2(860, 200);
-        barRect.anchoredPosition = new Vector2(0,-205);
-        bar.GetComponent<Image>().color = new Color(.12f,.29f,.13f,.96f);
-        bar.GetComponent<Image>().raycastTarget = false;
-        var outline = bar.GetComponent<Outline>();
-        outline.effectColor = new Color(.85f,.68f,.25f,1);
-        outline.effectDistance = new Vector2(2,-2);
-        timerLabel.transform.SetParent(bar.transform, false);
-        Place(timerLabel.rectTransform, new Vector2(.03f,.12f), new Vector2(.57f,.58f));
-        timerLabel.enableAutoSizing = true;
-        timerLabel.fontSizeMin = 42; timerLabel.fontSizeMax = 56;
-        timerLabel.alignment = TextAlignmentOptions.Center;
-        timerLabel.raycastTarget = false;
-        timerCaption = Label("UnlockTimeCaption", bar.transform, "زمان بازشدن", new Vector2(.03f,.6f), new Vector2(.57f,.92f));
-        timerCaption.fontSizeMin = 32; timerCaption.fontSizeMax = 42;
-        rect.SetParent(bar.transform, false);
-        Place(rect, new Vector2(.60f,.07f), new Vector2(.985f,.93f));
-        details = Label("ChestStatus", parent, "", Vector2.zero, Vector2.one);
-        details.rectTransform.anchorMin = details.rectTransform.anchorMax = new Vector2(.5f, .5f);
-        details.rectTransform.sizeDelta = new Vector2(720, 50);
-        details.rectTransform.anchoredPosition = new Vector2(0, -70);
-        details.fontSizeMax = 36;
-        priceLabel = Label("CashPrice", rect, "", new Vector2(.32f,.06f), new Vector2(.53f,.46f));
-        priceIcon = CashImage(rect, new Vector2(.54f,.09f), new Vector2(.72f,.43f)).gameObject;
-        priceLabel.fontSizeMin = 46; priceLabel.fontSizeMax = 58;
-        SetPrice(-1);
-    }
-
-    private void SetPrice(int cost)
-    {
-        bool paid = cost >= 0;
-        priceLabel.gameObject.SetActive(paid); priceIcon.SetActive(paid);
-        priceLabel.text = paid ? cost.ToString() : "";
-        Place(actionLabel.rectTransform, new Vector2(.06f, paid ? .46f : .12f), new Vector2(.94f,.92f));
-        actionLabel.enableAutoSizing = true;
-        actionLabel.fontSizeMin = 32; actionLabel.fontSizeMax = 46;
-    }
-
     private void CancelPayment()
     {
         confirming = false;
@@ -314,7 +228,9 @@ public sealed class MenuChestFlow : MonoBehaviour
         var view = Instantiate(paymentConfirmationPrefab, panel.transform, false);
         paymentDialog = view.gameObject;
         paymentDialog.name = "ChestPaymentConfirmation";
-        Place((RectTransform)paymentDialog.transform, Vector2.zero, Vector2.one);
+        var rect = (RectTransform)paymentDialog.transform;
+        rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
+        rect.offsetMin = rect.offsetMax = Vector2.zero; rect.localScale = Vector3.one;
         paymentDialog.transform.SetAsLastSibling();
         view.Configure(cost, parallel, () =>
         {
@@ -334,10 +250,11 @@ public sealed class MenuChestFlow : MonoBehaviour
             busy = false; confirming = false; recovering = false;
             JObject result = receipt["Result"] as JObject ?? receipt;
             JObject reward = result["Reward"] as JObject;
-            if (reward != null)
+            if (reward != null && rewardPrefab)
             {
                 panel.SetActive(false);
                 var instance = Instantiate(rewardPrefab, panel.transform.parent);
+                instance.name = "ChestReward";
                 instance.SetActive(false);
                 rewards = instance.AddComponent<GachaRewardView>();
                 rewards.Configure(reward, (string)result["ChestType"] ?? chestType, itemIcons, coinRewardIcon);
@@ -377,10 +294,13 @@ public sealed class MenuChestFlow : MonoBehaviour
                 errorMessage = "ارتباط قطع شد؛ برای بررسی همان درخواست دوباره بزن."; break;
             default: errorMessage = "درخواست انجام نشد: " + code; break;
         }
+        // A direct open (OpenReady) failed: show the popup so the error and retry are visible.
+        if (!panel.activeSelf && code != "InsufficientCash") { AutoPanelAnimator.OpenPopup(panel); panel.transform.SetAsLastSibling(); }
         Render();
     }
 
     private void Close() { if (!busy) { if (confirming) { CancelPayment(); return; } AutoPanelAnimator.ClosePopup(panel); } }
+
     public static string Title(string type)
     {
         switch (type)
