@@ -48,7 +48,11 @@ public sealed class MenuChestSlots : MonoBehaviour
             {
                 int index = Array.IndexOf(slots, captured);
                 var chest = ChestAt(index);
-                if (chest != null) GetComponent<MenuChestFlow>().Show((string)chest["ChestId"], captured.chest.sprite);
+                if (chest == null) return;
+                var flow = GetComponent<MenuChestFlow>();
+                long started = (long?)chest["StartedUtcTicks"] ?? 0, ready = (long?)chest["ReadyUtcTicks"] ?? 0;
+                if (started > 0 && ready <= GachaService.EstimatedServerUtcTicks) flow.OpenReady((string)chest["ChestId"], captured.chest.sprite);
+                else flow.Show((string)chest["ChestId"], captured.chest.sprite);
             });
         }
     }
@@ -107,6 +111,9 @@ public sealed class MenuChestSlots : MonoBehaviour
 
     private void RenderState()
     {
+        // Hide the slot row (not this component's GameObject, so refreshes keep running) until gacha is opened.
+        foreach (var view in slots) view.chest.transform.parent.gameObject.SetActive(!GachaService.IsLocked);
+        if (GachaService.IsLocked) return;
         snapshot = GachaService.StateSnapshot?["Slots"] as JArray;
         for (int i = 0; i < slots.Length; i++)
         {

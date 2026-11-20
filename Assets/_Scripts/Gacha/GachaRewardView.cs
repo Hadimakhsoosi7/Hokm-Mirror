@@ -96,8 +96,8 @@ public sealed class GachaRewardView : MonoBehaviour
         foreach (Transform child in target)
             if (child.name.StartsWith("CardSubjectIMG")) child.gameObject.SetActive(child.name == "CardSubjectIMG");
         Image image = target.Find("CardSubjectIMG").GetComponent<Image>();
-        image.sprite = entry.Id == 0 ? coinIcon :
-            icons != null && entry.Id > 0 && entry.Id <= icons.Length ? icons[entry.Id - 1] : null;
+        image.sprite = entry.Id == 0 ? coinIcon : PalaceUpgradeItem.FindIcon(entry.Id) ??
+            (icons != null && entry.Id > 0 && entry.Id <= icons.Length ? icons[entry.Id - 1] : null);
         image.enabled = image.sprite != null;
         image.preserveAspect = true;
     }
