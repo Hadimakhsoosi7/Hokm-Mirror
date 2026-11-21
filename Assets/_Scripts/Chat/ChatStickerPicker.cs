@@ -118,8 +118,12 @@ public sealed class ChatStickerPicker : MonoBehaviour
                     .Replace("d", " روز").Replace("h", " ساعت").Replace("m", " دقیقه")) : "برای ارسال استیکر، این بسته را فعال کنید.";
             section.PurchaseDescription.text = "فعال‌سازی یک‌ماههٔ بستهٔ «" + pack.packName + "»";
             section.Price.text = pack.costCoins > 0 ? pack.costCoins + " سکه" : pack.costCash + " اسکناس";
-            section.BuyButton.interactable = buying == null && !QuickChatManager.IsPurchasePending(pack.packId) && TetraServer.IsConnected;
+            section.BuyButton.interactable = QuickChatManager.IsLoaded && buying == null &&
+                !QuickChatManager.IsPurchasePending(pack.packId) && TetraServer.IsConnected;
             section.PremiumButton.interactable = buying == null;
+            if (!active && !QuickChatManager.IsLoaded)
+                section.Subtitle.text = QuickChatManager.IsLoading
+                    ? "در حال دریافت وضعیت پک‌ها…" : "وضعیت پک‌ها دریافت نشد. دوباره وارد بازی شوید.";
             var ids = new List<int>();
             foreach (var sticker in pack.stickers)
                 if (ChatStickerCatalog.TryGet(sticker.id, out _, out _, out _)) ids.Add(sticker.id);

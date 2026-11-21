@@ -124,8 +124,13 @@ public class GoldenPathUI : MonoBehaviour
         if (GoldenPathManager.Instance != null)
         {
             GoldenPathManager.Instance.OnDataUpdated += RefreshUI;
-            RefreshUI();
-            GoldenPathManager.Instance.Refresh();
+            if (QuickChatManager.UsesServerSnapshot)
+                GoldenPathManager.Instance.Initialize();
+            else
+            {
+                RefreshUI();
+                GoldenPathManager.Instance.Refresh();
+            }
         }
 
         if (timerCoroutine != null) StopCoroutine(timerCoroutine);
@@ -151,7 +156,7 @@ public class GoldenPathUI : MonoBehaviour
         if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
         if (goldenPathPanel != null) goldenPathPanel.SetActive(true);
 
-        if (GoldenPathManager.Instance != null)
+        if (!QuickChatManager.UsesServerSnapshot && GoldenPathManager.Instance != null)
         {
             GoldenPathManager.Instance.Initialize();
         }
@@ -342,12 +347,22 @@ public class GoldenPathUI : MonoBehaviour
     {
         while (true)
         {
-            DateTime now = DateTime.UtcNow;
-            TimeSpan timeRemaining = GetSeasonTimeRemaining(now);
+            DateTime now;
+            bool hasTime = true;
+            if (QuickChatManager.UsesServerSnapshot)
+                hasTime = ServerClock.TryGetUtcNow(out now);
+            else
+                now = DateTime.UtcNow;
+
+            TimeSpan timeRemaining = hasTime ? GetSeasonTimeRemaining(now) : TimeSpan.Zero;
 
             if (timerText != null)
             {
-                if (timeRemaining.Days > 0)
+                if (!hasTime)
+                {
+                    timerText.text = "--:--:--";
+                }
+                else if (timeRemaining.Days > 0)
                 {
                     timerText.text = $"{timeRemaining.Days}d {timeRemaining.Hours:D2}:{timeRemaining.Minutes:D2}:{timeRemaining.Seconds:D2}";
                 }
