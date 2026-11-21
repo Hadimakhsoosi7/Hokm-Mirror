@@ -86,6 +86,8 @@ public class QuickChatPanelUI : MonoBehaviour
 
     private string _currentSelectedPackId;
     private MainCategory _currentCategory = MainCategory.Messages;
+    private bool showingPaidPack;
+    private double nextClockUpdate;
 
     private const string RECENT_TAB_ID = "RecentMessages";
     private const string PREFS_RECENT_MESSAGES_KEY = "Hokm_RecentQuickChats";
@@ -105,6 +107,31 @@ public class QuickChatPanelUI : MonoBehaviour
             QuickChatSwipeDetector detector = stickersSwipeArea.GetComponent<QuickChatSwipeDetector>() ?? stickersSwipeArea.AddComponent<QuickChatSwipeDetector>();
             detector.mainUI = this;
         }
+    }
+
+    private void OnEnable() { QuickChatManager.OnPacksUpdated += HandlePacksUpdated; }
+    private void OnDisable() { QuickChatManager.OnPacksUpdated -= HandlePacksUpdated; }
+
+    private void Update()
+    {
+        if (!QuickChatManager.UsesServerSnapshot || panelRoot == null || !panelRoot.activeInHierarchy ||
+            Time.realtimeSinceStartupAsDouble < nextClockUpdate)
+            return;
+
+        nextClockUpdate = Time.realtimeSinceStartupAsDouble + 1;
+        if (!showingPaidPack) return;
+
+        if (QuickChatManager.IsPackActive(_currentSelectedPackId, true))
+            ShowRemainingTime(_currentSelectedPackId, true);
+        else
+            OpenTab(_currentSelectedPackId);
+    }
+
+    // Server pack state arrived: redraw the open tab (locked/unlocked may have changed).
+    private void HandlePacksUpdated()
+    {
+        if (this == null || panelRoot == null || !panelRoot.activeInHierarchy) return;
+        if (!string.IsNullOrEmpty(_currentSelectedPackId)) OpenTab(_currentSelectedPackId);
     }
 
     public void OpenPanel()
@@ -141,6 +168,7 @@ public class QuickChatPanelUI : MonoBehaviour
     public void OpenTab(string packId)
     {
         _currentSelectedPackId = packId;
+        showingPaidPack = false;
         UpdateTabVisuals(packId);
         ClearContainers();
 
@@ -274,6 +302,7 @@ public class QuickChatPanelUI : MonoBehaviour
 
     private void ShowRemainingTime(string packId, bool isPremium)
     {
+        showingPaidPack = isPremium;
         // 🟢 انتخاب داینامیک تایمر بر اساس تب فعلی
         GameObject activeContainer = _currentCategory == MainCategory.Messages ? messagesRemainingTimeContainer : stickersRemainingTimeContainer;
         TextMeshProUGUI activeText = _currentCategory == MainCategory.Messages ? messagesRemainingTimeText : stickersRemainingTimeText;
@@ -404,8 +433,11 @@ public class QuickChatPanelUI : MonoBehaviour
                 }
             }
         }
-        PlayerPrefs.SetString(key, string.Join(",", validIds));
-        PlayerPrefs.Save();
+        if (!QuickChatManager.UsesServerSnapshot)
+        {
+            PlayerPrefs.SetString(key, string.Join(",", validIds));
+            PlayerPrefs.Save();
+        }
     }
 
     // 🟢 متد داینامیک Purchase Overlay
@@ -420,7 +452,9 @@ public class QuickChatPanelUI : MonoBehaviour
         if (overlay == null) return;
 
         overlay.SetActive(true);
-        if (desc != null) desc.text = $"فعال سازی 1 ماهه بسته {packName}:";
+        if (desc != null) desc.text = QuickChatManager.IsLoaded
+            ? $"فعال‌سازی یک‌ماههٔ بستهٔ {packName}"
+            : QuickChatManager.IsLoading ? "در حال دریافت وضعیت پک‌ها…" : "وضعیت پک‌ها دریافت نشد. دوباره وارد بازی شوید.";
         if (price != null)
         {
             if (costCoins > 0) price.text = $"{costCoins} سکه";
@@ -429,6 +463,7 @@ public class QuickChatPanelUI : MonoBehaviour
 
         if (buyBtn != null)
         {
+            buyBtn.interactable = QuickChatManager.IsLoaded && !QuickChatManager.IsPurchasePending(packId);
             buyBtn.onClick.RemoveAllListeners();
             buyBtn.onClick.AddListener(() => OnBuyClicked(packId, packName, buyBtn));
         }
@@ -490,6 +525,25 @@ public class QuickChatPanelUI : MonoBehaviour
     private Texture2D GetStickerTextureFromPack(StickerDatabase.StickerPack pack, int sId) { foreach (var s in pack.stickers) if (s.id == sId) return s.texture; return null; }
     private StickerDatabase.StaticStickerPack GetStaticStickerPackById(string id) { foreach (var p in stickerDatabase.staticPacks) if (p.packId == id) return p; return null; }
     private StickerDatabase.StaticStickerPack GetStaticStickerPackByStickerId(int sId) { foreach (var p in stickerDatabase.staticPacks) foreach (var s in p.stickers) if (s.id == sId) return p; return null; }
+    internal bool CanSendItem(int id, bool isSticker)
+    {
+        if (!QuickChatManager.UsesServerSnapshot) return true;
+        if (!isSticker)
+        {
+            var pack = GetChatPackByMessageId(id);
+            return pack != null && QuickChatManager.IsPackActive(pack.packId, pack.isPremium);
+        }
+
+        if (stickerDatabase.IsStaticSticker(id))
+        {
+            var pack = GetStaticStickerPackByStickerId(id);
+            return pack != null && QuickChatManager.IsPackActive(pack.packId, pack.isPremium);
+        }
+
+        var animatedPack = GetStickerPackByStickerId(id);
+        return animatedPack != null && QuickChatManager.IsPackActive(animatedPack.packId, animatedPack.isPremium);
+    }
+
     public void ClosePanel()
     {
         if (panelRoot != null) panelRoot.SetActive(false);
