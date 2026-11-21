@@ -64,6 +64,8 @@ public class StickerItemUI : MonoBehaviour
 
     private void OnStickerClicked()
     {
+        if (_parentPanel != null && !_parentPanel.CanSendItem(_stickerId, isSticker: true)) return;
+
         if (_session != null)
         {
             _session.RequestSendQuickChat(_stickerId);
