@@ -50,11 +50,19 @@ public class GoldenPathManager : MonoBehaviour
         {
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            if (QuickChatManager.UsesServerSnapshot)
+                TetraServer.OnLoginToServer += Initialize;
         }
         else
         {
             Destroy(gameObject);
         }
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this && QuickChatManager.UsesServerSnapshot)
+            TetraServer.OnLoginToServer -= Initialize;
     }
 
     public void Initialize()

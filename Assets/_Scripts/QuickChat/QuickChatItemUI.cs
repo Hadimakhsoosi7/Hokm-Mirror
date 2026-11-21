@@ -25,6 +25,8 @@ public class QuickChatItemUI : MonoBehaviour
 
     private void OnMessageClicked()
     {
+        if (_parentPanel != null && !_parentPanel.CanSendItem(_messageId, isSticker: false)) return;
+
         if (_session != null)
         {
             _session.RequestSendQuickChat(_messageId);
