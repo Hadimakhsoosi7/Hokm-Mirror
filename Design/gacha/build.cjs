@@ -70,9 +70,10 @@ d.shopChests=['غول‌آسا','افسانه‌ای','شاهانه'].map((name,
 d.research.findings.push({topic:'نام صندوق‌های حکم',before:'نام‌های مرجع کلش در رابط نمایش داده می‌شد.',after:'چهار ردهٔ چرخه به ترتیب چوبی، نقره‌ای، طلایی، جادویی نام‌گذاری شدند؛ جایگاه، محتوا و زمان قبلی حفظ شده‌اند. سه صندوق فروشگاهی مستقل غول‌آسا، افسانه‌ای و شاهانه اضافه شدند؛ با صندوق‌های خاص مرجع یکی نیستند.',status:'تأیید کاربر',source:null});
 require('./balance-config.cjs')(d);
 require('./rarity-config.cjs')(d);
+require('./progression-config.cjs')(d);
 fs.writeFileSync(path.join(dir,'design-default.json'),JSON.stringify(d,null,2));
 let html=fs.readFileSync(path.join(dir,'editor.template.html'),'utf8');
-html=html.replace('__UI_CSS__',['ui.css','layout.css'].map(f=>fs.readFileSync(path.join(dir,f),'utf8')).join('\n')).replace('__UI_JS__',['ui.js','balance-core.js','balance-ui.js','curves-ui.js','rarity-ui.js','layout-ui.js'].map(f=>fs.readFileSync(path.join(dir,f),'utf8')).join('\n')).replace('__FONT__',fs.readFileSync(path.join(dir,'Vazir.ttf')).toString('base64')).replace('__DATA__',JSON.stringify(d).replace(/</g,'\\u003c')).replace('__REFERENCE__',JSON.stringify(cycle));
+html=html.replace('__UI_CSS__',['ui.css','layout.css'].map(f=>fs.readFileSync(path.join(dir,f),'utf8')).join('\n')).replace('__UI_JS__',['ui.js','balance-core.js','balance-ui.js','curves-ui.js','rarity-ui.js','account-progression.js','layout-ui.js'].map(f=>fs.readFileSync(path.join(dir,f),'utf8')).join('\n')).replace('__FONT__',fs.readFileSync(path.join(dir,'Vazir.ttf')).toString('base64')).replace('__DATA__',JSON.stringify(d).replace(/</g,'\\u003c')).replace('__REFERENCE__',JSON.stringify(cycle));
 fs.writeFileSync(path.join(dir,'GameDesign-gacha.html'),html);
 console.log('Built standalone HTML');
 

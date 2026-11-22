@@ -8,9 +8,9 @@ const saved=new Map(),ctx=vm.createContext({document:{getElementById:get,addEven
 vm.runInContext(script,ctx);const run=s=>vm.runInContext(s,ctx),json=s=>JSON.parse(run('JSON.stringify('+s+')'));
 const near=(a,b,t=1e-9)=>assert.ok(Math.abs(a-b)<t,`${a} != ${b}`);
 run('validate(d)');
-assert.deepEqual(json('Object.keys(names)'),['items','rarityDesign','chests','shopChests','road','levels','economy','cycle','rules']);
+assert.deepEqual(json('Object.keys(names)'),['accountProgression','items','rarityDesign','chests','shopChests','road','levels','economy','cycle','rules']);
 assert.equal(run('names.unity'),undefined);assert.equal(run('names.review'),undefined);
-assert.equal(run('tab'),'items');
+assert.equal(run('tab'),'accountProgression');
 run('tab="chests";selectMobileReward("silver",5)');
 assert.equal(run('mobileRewardRows.silver'),5);
 assert.ok(run('mobileRewardEditor(d.chests[0],["chests",0])').includes('&quot;rewardRows&quot;,5,&quot;minCoin&quot;'));
@@ -19,12 +19,54 @@ assert.ok(html.includes('font-size:16px'));assert.ok(html.includes('.responsive-
 assert.deepEqual(json('[0,1,179,180,181,480,720,1440].map(instant)'),[0,1,1,1,2,3,4,8]);
 assert.equal(run('d.cycle.length'),240);assert.equal(run('d.cycle.filter(c=>c==="gold").length'),52);
 assert.equal(run('d.cycle[7]'),'magical');assert.equal(run('d.cycle[47]'),'giant');
-for(const name of ['review','items','levels','chests','shopChests','cycle','economy','rules','unity','road','rarityDesign']){
+for(const name of ['review','items','levels','chests','shopChests','cycle','economy','rules','unity','road','rarityDesign','accountProgression']){
  const rendered=run(`${name}()`);assert.ok(rendered.length>100);assert.ok(!/NaN|undefined/.test(rendered),name);
  run(`tab='${name}';render()`);assert.ok(get('view').innerHTML.length>100);
 }
-assert.equal(run('d.rarities.map(r=>d.items.filter(i=>i.rarity===r.id).length).join(",")'),'5,3,1,1');
-assert.equal(run('d.items.find(i=>i.name==="مجسمه سیمرغ").level'),9);
+assert.equal(run('d.rarities.map(r=>d.items.filter(i=>i.rarity===r.id).length).join(",")'),'6,4,2,1');
+assert.equal(run('d.items.find(i=>i.name==="تخت پادشاهی").level'),9);
+assert.deepEqual(json('d.items.filter(i=>i.unlockAccountLevel===3).map(i=>[i.id,i.rarity])'),[[1,'common'],[3,'common'],[7,'rare'],[8,'epic'],[6,'legendary']]);
+assert.ok(run('d.items.every(i=>i.unlockAccountLevel>=3&&!i.owned)'));
+assert.ok(run('Balance.keys.every(r=>Balance.pool(d,0,r,2).length===0)'));
+assert.deepEqual(json('d.progression.roomLevels'),[3,5,7,9,11,13]);
+assert.ok(run('d.items.every(i=>i.id!==2)'));
+assert.deepEqual(json('d.chests.map(c=>accountChestContents(d,c,3).pools.common.map(i=>i.id))'),Array.from({length:4},()=>[1,3]));
+assert.deepEqual(json('d.chests.map(c=>Balance.keys.map(r=>accountChestContents(d,c,3).pools[r].map(i=>i.id)))'),Array.from({length:4},()=>[[1,3],[7],[8],[6]]));
+assert.equal(run('accountChestContents(d,d.chests[0],13).pools.legendary[0].id'),6);
+assert.equal(run('accountChestContents(d,d.chests[0],4).minCoin'),29);
+assert.equal(run('accountChestContents(d,d.chests[0],15).minCoin'),99);
+assert.equal(run('simulateAccount(d).firstEarned.games'),4);
+assert.equal(run('simulateAccount(d).checkpoints[1].games'),4);
+assert.equal(run('simulateAccount(d,d.progression.tableShares,true).firstEarned.games'),1);
+assert.equal(run('simulateAccount(d,d.progression.tableShares,true).firstFull.games'),8);
+run('const noWins=structuredClone(d);noWins.rules.freeMatchWinRate=0');
+assert.equal(run('simulateAccount(noWins,noWins.progression.tableShares,true).checkpoints[1].games'),1);
+run('const allWins=structuredClone(d);allWins.rules.freeMatchWinRate=100');
+assert.equal(run('simulateAccount(allWins,allWins.progression.tableShares,true).firstFull.games'),5);
+assert.equal(run('simulateAccount(d,d.progression.tableShares,true).checkpoints[240].time'),86400);
+assert.equal(run('simulateAccount(d).rows.at(-1).totalCoins'),400428);
+assert.equal(run('simulateAccount(d).net'),-97.5);
+assert.equal(run('simulateAccount(d).blocked'),false);
+assert.equal(run('accountUpgradePlan(d).some(step=>step.invalid)'),false);
+assert.deepEqual(json('[1,3,1000,1010,30000].map(games=>accountMatchXp(d.progression,games))'),[20,70,1067,1068,3000]);
+assert.deepEqual(json('d.economy.tables.map(table=>table.xp)'),[1,1,1,1,1]);
+assert.ok(run('economy().includes("XP پایه") && economy().includes("XP پایهٔ مشترک")'));
+run('const oldTableXp=structuredClone(d);delete oldTableXp.progression.matchXpPerGame;oldTableXp.economy.tables[0].xp=15;oldTableXp.economy.tables[0].entry=125;migrateUI(oldTableXp);validate(oldTableXp)');
+assert.equal(run('oldTableXp.economy.tables[0].xp'),1);
+assert.equal(run('oldTableXp.economy.tables[0].entry'),125);
+run('mutate(()=>d.progression.tableShares[0]=49)');assert.equal(run('d.progression.tableShares[0]'),50);
+run('const oldCatalog=structuredClone(d);delete oldCatalog.progression;oldCatalog.itemCatalogVersion=2;oldCatalog.items=[...oldCatalog.items.filter(i=>i.id===1||i.id===3),{id:2,name:"اتاق"},{id:6,name:"مبل"}];oldCatalog.items[0].cards=17;migrateUI(oldCatalog);validate(oldCatalog)');
+assert.equal(run('oldCatalog.items.find(i=>i.id===1).cards'),17);
+assert.deepEqual(json('oldCatalog.items.filter(i=>i.unlockAccountLevel===3).map(i=>i.id).sort((a,b)=>a-b)'),[1,3,6,7,8]);
+run('const oldStarter=structuredClone(d);oldStarter.itemCatalogVersion=3;Object.assign(oldStarter.items.find(i=>i.id===6),{owned:true,unlockAccountLevel:1,cards:7});Object.assign(oldStarter.items.find(i=>i.id===4),{owned:false,unlockAccountLevel:5});oldStarter.progression.thresholds[14]=12000;migrateUI(oldStarter);validate(oldStarter)');
+assert.deepEqual(json('oldStarter.items.filter(i=>i.unlockAccountLevel===3).map(i=>i.id).sort((a,b)=>a-b)'),[1,3,6,7,8]);
+assert.deepEqual(json('oldStarter.items.filter(i=>i.id===6).map(i=>[i.unlockAccountLevel,i.owned,i.cards])'),[[3,false,7]]);
+assert.equal(run('oldStarter.progression.thresholds[14]'),12000);
+run('const oldV4Starter=structuredClone(d);oldV4Starter.itemCatalogVersion=4;for(const item of oldV4Starter.items.filter(i=>i.unlockAccountLevel===3)){item.unlockAccountLevel=1;item.owned=true;}migrateUI(oldV4Starter);validate(oldV4Starter)');
+assert.ok(run('oldV4Starter.items.every(i=>i.unlockAccountLevel>=3&&!i.owned)'));
+run('const oldV5Starter=structuredClone(d);oldV5Starter.itemCatalogVersion=5;oldV5Starter.items.find(i=>i.id===4).unlockAccountLevel=3;oldV5Starter.items.find(i=>i.id===6).unlockAccountLevel=13;migrateUI(oldV5Starter);validate(oldV5Starter)');
+assert.deepEqual(json('oldV5Starter.items.filter(i=>i.unlockAccountLevel===3).map(i=>i.id).sort((a,b)=>a-b)'),[1,3,6,7,8]);
+assert.equal(run('oldV5Starter.items.find(i=>i.id===4).unlockAccountLevel'),5);
 assert.ok(html.includes('margin:0 252px 0 0'));assert.ok(!/__UI_|__DATA__|__FONT__/.test(html));
 assert.ok(run('chests()').includes('minCoin'));assert.ok(run('chests()').includes('maxDiffCards'));
 const model=json('d');
@@ -85,7 +127,7 @@ model.shopChests.forEach((c,i)=>{
 for(const c of [...model.chests,...model.shopChests])for(const r of c.rewardRows){assert.ok(!('minGem' in r));assert.ok(!('maxGem' in r));}
 assert.ok(!run('chests()').includes('اسکناس داخل'));assert.ok(!run('shopChests()').includes('اسکناس حداقل'));
 assert.ok(model.items.every(i=>i.unlockTrophies%1000===0&&i.unlockTrophies<=10000));
-const expectedLegendary=[.00038,38/5/5700,.00188,329/5/600];
+const expectedLegendary=[19/6/10000,38/6/5700,94/6/10000,329/6/600];
 model.chests.forEach((c,i)=>near(Balance.contents(model,c,10000).present.legendary,expectedLegendary[i]));
 for(const c of [...model.chests,...model.shopChests]){
  assert.equal(c.rewardRows.length,11);assert.equal(c.gold,undefined);
@@ -99,7 +141,7 @@ for(const c of [...model.chests,...model.shopChests]){
  }
 }
 const wood=model.chests[0];assert.equal(Balance.row(wood,999).trophies,0);assert.equal(Balance.row(wood,1000).trophies,1000);assert.equal(Balance.row(wood,99999).trophies,10000);
-assert.equal(Balance.contents(model,wood,0).mean.legendary,0);assert.ok(Balance.contents(model,wood,0,10000).mean.legendary>0);
+assert.ok(Balance.contents(model,wood,0).mean.legendary>0);assert.ok(Balance.contents(model,wood,0,10000).mean.legendary>0);
 assert.equal(Balance.contents(model,wood,0,10000).minCoin,21);assert.equal(Balance.contents(model,wood,10000).minCoin,99);assert.equal(Balance.contents(model,wood,10000).maxCoin,114);
 const legend=model.shopChests[1];assert.equal(Balance.contents(model,legend,0).locked,true);
 assert.equal(Balance.contents(model,legend,10000).n,258);assert.equal(Balance.contents(model,legend,10000).fixed.legendary,1);assert.equal(Balance.contents(model,legend,10000).present.legendary,1);
@@ -107,8 +149,9 @@ assert.equal(Balance.contents(model,legend,10000).n,258);assert.equal(Balance.co
 const a={pools:{common:[{id:1,owned:true},{id:2,owned:true},{id:3,owned:false}],rare:[],epic:[],legendary:[]},row:{minDiffCards:2,maxDiffCards:2,newCharacters:1},outcomes:[{probability:1,common:6,rare:0,epic:0,legendary:0}]};
 const stats=Balance.itemStats(a);near(stats.items[3].present,1);near(stats.items[3].copies,3);near(stats.items[1].present,.5);near(stats.items[1].copies,1.5);
 const owned=structuredClone(a);owned.pools.common.forEach(i=>i.owned=true);assert.equal(Balance.itemStats(owned).newGuaranteed,0);assert.equal(Balance.itemStats(owned).relaxed,true);
+run('change(["progression","previewLevel"],"15","number")');
 run('change(["chests",0,"rewardRows",0,"minCoin"],"20","number")');assert.equal(run('atPreview(d.chests[0]).minCoin'),99);
-run('change(["balance","previewTrophies"],"0","number")');assert.equal(run('atPreview(d.chests[0]).minCoin'),20);run('undo();undo()');
+run('change(["progression","previewLevel"],"3","number")');assert.equal(run('atPreview(d.chests[0]).minCoin'),20);run('undo();undo();undo()');
 run('change(["chests",0,"rewardRows",0,"minCoin"],"999999","number")');assert.equal(run('d.chests[0].rewardRows[0].minCoin'),21);
 run('change(["chests",0,"rewardRows",1,"trophies"],"0","number")');assert.equal(run('d.chests[0].rewardRows[1].trophies'),1000);
 run('change(["chests",0,"rewardRows",0,"maxGem"],"3","number")');assert.equal(run('d.chests[0].rewardRows[0].maxGem'),undefined);
@@ -129,8 +172,8 @@ run('change(["rules","cashPerMinutes"],"0","number")');assert.equal(run('d.rules
 run('change(["meta","name"],"<img src=x onerror=alert(1)>","text")');assert.ok(run('rules()').includes('&lt;img'));run('undo()');
 run('save();validate(JSON.parse(localStorage.getItem(KEY)))');
 const s=Balance.scenario(model,10000);assert.ok(s.avgGold>0);near(s.net,s.avgGold*3-250+580+7200/7);
-console.log('PASS: 11 views; all four rarity 0..14 curves, 1.5x coins and 600 conversion; 7 editable reward curves; probability/card conservation; diversity/new guarantees; current vs highest trophies; boundaries; migration; invalid edits; cap/undo; save/escaping.');
-console.log('Visual browser QA unavailable: local file URL blocked by browser policy.');
+console.log('PASS: 12 views, account/room progression, timed chest cycle and economy, rarity curves, reward curves, probability conservation, migration and save/undo.');
+
 
 run('const oldV4=structuredClone(d);oldV4.balanceVersion=4;oldV4.chests[0].rewardRows[0].minCoin=24;oldV4.shopChests[0].cashCost=17;migrateUI(oldV4);validate(oldV4)');
 assert.equal(run('oldV4.chests[0].rewardRows[0].minCoin'),21);assert.equal(run('oldV4.shopChests[0].cashCost'),17);assert.equal(run('oldV4.balanceVersion'),5);

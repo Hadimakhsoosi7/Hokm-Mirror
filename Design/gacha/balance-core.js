@@ -2,10 +2,12 @@
 const Balance = (()=>{
  const keys=['common','rare','epic','legendary'];
  function stage(x,t){return x.balance.stages.filter(s=>t>=s.trophies).at(-1)||x.balance.stages[0];}
- function pool(x,t,k){return x.items.filter(i=>i.rarity===k&&i.unlockTrophies!==null&&i.unlockTrophies<=t);}
+ function pool(x,t,k,accountLevel){return x.items.filter(i=>i.rarity===k&&(accountLevel==null
+  ?i.unlockTrophies!==null&&i.unlockTrophies<=t:i.unlockAccountLevel<=accountLevel))
+  .map(i=>accountLevel==null?i:{...i,owned:true});}
  function row(c,t){return c.rewardRows?.filter(r=>t>=r.trophies).at(-1)||c.rewardRows?.[0];}
- function contents(x,c,t,unlockedTrophies=t){
-  const s=stage(x,t),r=row(c,t),pools=Object.fromEntries(keys.map(k=>[k,pool(x,unlockedTrophies,k)]));
+ function contents(x,c,t,unlockedTrophies=t,accountLevel){
+  const s=stage(x,t),r=row(c,t),pools=Object.fromEntries(keys.map(k=>[k,pool(x,unlockedTrophies,k,accountLevel)]));
   const locked=unlockedTrophies<c.unlockTrophies||(c.pureLegendary&&pools.legendary.length===0);
   const n=r?r.totalCards:c.pureLegendary?1:Math.max(1,Math.round(c.totalCards*s.cardScale));
   const minCoin=r?r.minCoin:Math.round(c.gold*(c.pureLegendary?1:s.goldScale)),maxCoin=r?r.maxCoin:minCoin,gold=(minCoin+maxCoin)/2;
