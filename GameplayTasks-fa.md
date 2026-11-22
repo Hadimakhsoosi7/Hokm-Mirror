@@ -17,10 +17,12 @@
 |---|---|
 | تاریخ بررسی | 2026-11-04 |
 | کد کلاینت | از `Assets/_Scripts` خوانده شد |
-| کد سرور | از کپی `HokmbazServer/Data/Setup.db` خوانده شد؛ بخش‌های پاداش، مچ‌میکینگ، خروج و ReDeal |
+| کد سرور | از کپی `ServerReference/HokmbazServer/Data/Setup.db` خوانده شد؛ بخش‌های پاداش، مچ‌میکینگ، خروج و ReDeal |
 | بررسی نشده | API داخلی موتور سرور (DLL) و لاگ سرور واقعی |
 | اجرا | بازی اجرا نشد؛ این نتیجه‌ها از خواندن کد است |
 | زمان‌ها | تخمین هستند، برای یک برنامه‌نویس آشنا با این کد |
+
+`ServerReference/HokmbazServer/` کپی محلی برای بررسی است و `ServerReference/BezanBahadorServer/` فقط مرجع و فقط‌خواندنی است. هر دو پوشه باید بیرون از `Assets/` بمانند تا Unity فایل‌های سرور، از جمله DLLهای موقت، را وارد نکند. فایل‌ها و یادداشت‌های تغییرات سمت سرور در `ServerUpdates/` قرار می‌گیرند و صاحب پروژه آن‌ها را دستی روی سرور اصلی اعمال می‌کند.
 
 ---
 
@@ -63,7 +65,7 @@
 
 ## ۳. جای کد هر تسک
 
-| # | کلاینت | سرور (داخل `Setup.db`) |
+| # | کلاینت | سرور (داخل `ServerReference/HokmbazServer/Data/Setup.db`) |
 |---|---|---|
 | 1 | ندارد | Entity با نام `Economy`، متد `ClaimMatchReward` |
 | 2 | `HokmGameSession.Rounds.cs` (`EndMatch`) | `ClaimMatchReward` و `OnFinishedGame` |
