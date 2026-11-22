@@ -24,9 +24,10 @@
 | قانون | چرا |
 |---|---|
 | هرگز چیزی زیر `Assets/TetraSDK/` تغییر نده | SDK شخص ثالث است؛ فقط بخوان |
-| `Assets/_SampleForCodex/HokmbazServer/` فقط **کپی محلی** سرور است | تغییر آن روی سرور واقعی اثر ندارد |
-| فایل‌های `HokmbazServer/Data/*.db` و بکاپ‌ها را بدون اجازه دست نزن | داده واقعی سرور در آن است |
-| `Assets/_SampleForCodex/BezanBahadorServer/` مال بازی دیگری است | فقط مرجع |
+| `ServerReference/HokmbazServer/` کپی محلی سرور حکم‌باز است | برای بررسی |
+| فایل‌های `ServerReference/HokmbazServer/Data/*.db` و بکاپ‌ها را بدون اجازه دست نزن | داده واقعی سرور در آن است |
+| `ServerReference/BezanBahadorServer/` کپی سرور بازی بزن‌بهادر است | فقط مرجع و فقط‌خواندنی |
+| هر دو کپی سرور باید بیرون از `Assets/` بمانند | تا Unity فایل‌های سرور، از جمله DLLهای موقت، را وارد نکند و خطای بارگذاری اسمبلی رخ ندهد |
 | `GachaDevelopment/.../GachaRuntime` منسوخ است | کد فعلی گاچا: `GachaAdditive` |
 | پوشه‌های third-party (TextMesh Pro، RTLTMPro، LeanTween، EnhancedScroller، UI Kitها، Plugins، GooglePackages، GA-SDK) را تغییر نده | آپدیت پکیج خرابشان می‌کند |
 | منطق `Net_*` را در آپدیت عادی عوض نکن | نسخه قدیم و جدید در یک میز desync می‌شوند |
@@ -102,7 +103,7 @@ e.RPC("LoginOrRegister", (RPCCallBack cb) => { if (cb.Success) ... });
 ```
 
 - داده بازیکن (سکه، XP، ...) در `TetraServer.ClientFlexData` است و با event تغییر می‌کند.
-- کد Entityها روی سرور است (در کپی محلی، داخل `Setup.db` ذخیره شده). سرور ~۳۰ Entity، ۱۳ Match config و ۷ Leaderboard دارد.
+- کد Entityها روی سرور است (در کپی محلی، داخل `ServerReference/HokmbazServer/Data/Setup.db` ذخیره شده). سرور ~۳۰ Entity، ۱۳ Match config و ۷ Leaderboard دارد.
 - Entityهایی که کلاینت صدا می‌زند: `Economy`، `MatchEconomy`، `DailyReward`، `Profile`، `Avatar`، `SocialMedia`، `Leaderboard`، `ClanAccess`، `GachaInventory`، `GoldenPath`، `Booster`، `Donation`، `Promo`، `QuickChat`، `ThrowableManager`، `SkinShop`، `TablesConfig`، `FreeCompetition`، `FriendlyMatch`، `LiveKit`، `Announcement`، `SpecialOffersV2`، `Settings/ChatAccess`، `Global/GameSetup`.
 - **قانون انتشار:** تغییر سرور فوری روی همه اثر دارد، تغییر کلاینت فقط بعد از آپدیت. پس برای مود یا قابلیت جدید **اول سرور** منتشر شود (مثلاً `ClaimMatchReward` مود ناشناخته را `IsCheater` می‌کند).
 
@@ -181,7 +182,7 @@ e.RPC("LoginOrRegister", (RPCCallBack cb) => { if (cb.Success) ... });
 |---|---|---|
 | کلن | `Clan/` (`ClanService`، `TetraClanGateway`، `ClanMenuView`) | سرور: `ClanAccess`؛ هدیه Golden Pass و لیدربرد هفتگی کلن جدیدند |
 | چت عمومی و کلن | `Chat/` | اموجی، استیکر، کیبورد، Shadow-ban، دسترسی با شماره تلفن |
-| چت سریع و استیکر داخل بازی | `QuickChat/`، `Stickers/`، `Throwable/` | |
+| چت سریع و استیکر داخل بازی | `QuickChat/`، `Stickers/`، `Throwable/` | در بررسی قبلی، هر دو فراخوانی `GetEntity` در `QuickChatManager.cs` با تعریف `static` در Tetra SDK تطبیق داشتند. کامپایل Unity پس از انتقال کپی‌های سرور هنوز تأیید نشده است. |
 | دوستان، صندوق پیام | `Friends/`، `Inbox/` | API خود Tetra |
 | لیدربرد و جایزه ماهانه | `LeaderBoard/`، `Badges/` | `Leaderboard` |
 | چت صوتی | `VoiceChat/`، `Assets/SRLivekit` | LiveKit |
@@ -196,10 +197,10 @@ e.RPC("LoginOrRegister", (RPCCallBack cb) => { if (cb.Success) ... });
 | مورد | توضیح |
 |---|---|
 | کد زنده | روی سرور Tetra؛ از پنل Tetra ویرایش می‌شود |
-| کپی محلی | `Assets/_SampleForCodex/HokmbazServer/Data/Setup.db` (LiteDB) — فقط برای خواندن |
-| تغییرات آماده نصب | `ServerUpdates/<قابلیت>/` هر کدام با `README-fa.md` و مراحل نصب |
-| ابزار تعمیر | `ServerChanges/TrophyRepair/` |
-| روش کار | تغییر را به‌صورت فایل + README بنویس، صاحب پروژه دستی نصب می‌کند، بعد لاگ سرور را چک کنید |
+| دیتابیس تنظیمات کپی حکم‌باز | `ServerReference/HokmbazServer/Data/Setup.db` (LiteDB)، برای بررسی |
+| دیتابیس‌های کپی بزن‌بهادر | `ServerReference/BezanBahadorServer/Data/*.db`، فقط برای مراجعه |
+| فایل‌ها و یادداشت‌های تغییرات سرور | `ServerUpdates/<قابلیت>/` همراه با `README-fa.md` و مراحل اعمال |
+| روش اعمال | صاحب پروژه تغییرات را دستی روی سرور اصلی اعمال می‌کند. پس از اعمال، لاگ سرور بررسی می‌شود. |
 | تاریخ پنل | فرمت `MM/DD/YYYY` است؛ اشتباه خواندنش شبیه باگ «پک غیرفعال» می‌شود |
 
 تغییرهای فعلی `ServerUpdates`: `ClanGoldenPassGift`، `ClanWeeklyLeaderboard`، `MonthlyLeaderboardPrize`، `SwearWordDetector`، `SwearWordSync`. وضعیت نصب هرکدام را از صاحب پروژه بپرس.

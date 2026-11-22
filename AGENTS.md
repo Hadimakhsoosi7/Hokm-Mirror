@@ -2,9 +2,10 @@
 
 ## 1. Hard Rules & Boundaries
 - **NEVER modify** `Assets/TetraSDK/` or `Assets/TetraSDK.zip` (third-party Tetra SDK; read-only when strictly needed).
-- **NEVER modify** `Assets/_SampleForCodex/BezanBahadorServer/` (another game's server; reference only).
-- **Local Server Copy:** `Assets/_SampleForCodex/HokmbazServer/` is a local copy of the Tetra server; changes there do NOT go live automatically. Deliver server changes as files/instructions (or in `ServerChanges/` / `ServerUpdates/`) for manual deployment.
-- **Database & Backups:** Never edit `HokmbazServer/Data/*.db` or delete backups (`*.bak`, `Archive/`) without explicit permission.
+- **Server References:** Keep both copies under `ServerReference/`, outside `Assets/`, to prevent Unity from importing server files such as temporary DLLs that can cause assembly load errors.
+- **Hokmbaz:** Use `ServerReference/HokmbazServer/` as a local copy for inspection. Place server change files and instructions in `ServerUpdates/`. The project owner applies them manually to the live server.
+- **BezanBahador:** `ServerReference/BezanBahadorServer/` is a read-only reference. Never modify it.
+- **Database & Backups:** Never edit `ServerReference/HokmbazServer/Data/*.db` or delete backups (`*.bak`, `Archive/`) without explicit permission.
 - **Gacha:** `GachaDevelopment/ServerScripts/GachaRuntime` is obsolete. Active gacha system is `GachaAdditive` (`Assets/_Scripts/Gacha/`, `HokmGameSession.Gacha.cs`).
 - **Third-Party Assets:** Do not touch `TextMesh Pro`, `RTLTMPro`, `LeanTween`, `EnhancedScroller`, UI kits, `Plugins`, `GooglePackages`, `GA-SDK-UNITY-master`.
 - **Context Hygiene (Token Saving):** Do NOT read or scan `Library/`, `obj/`, `Logs/`, `Builds/`, `UserSettings/`, `.utmp/`, `RecoveryPreview/`, `*.csproj`, `*.zip`, or `*.bak`.
