@@ -356,7 +356,9 @@ public void Net_DiscardKitty(int playerIndex, int card0, int card1, int card2, i
 
 ## ۷. کارهای سرور
 
-`HokmbazServer` فقط کپی محلی است. این تغییرها را روی سرور واقعی در پنل انجام بده، **قبل از** انتشار کلاینت.
+`ServerReference/HokmbazServer/` کپی محلی برای بررسی است و تنظیمات مچ و کد Entityها در `ServerReference/HokmbazServer/Data/Setup.db` قرار دارند. `ServerReference/BezanBahadorServer/` فقط مرجع و فقط‌خواندنی است. هر دو پوشه باید بیرون از `Assets/` بمانند تا Unity فایل‌های سرور، از جمله DLLهای موقت، را وارد نکند.
+
+فایل‌ها و یادداشت‌های تغییرات مود را در `ServerUpdates/<نام مود>/` بگذار. صاحب پروژه این تغییرها را دستی از پنل روی سرور اصلی اعمال می‌کند، **پیش از** انتشار کلاینت.
 
 | # | کار | جا |
 |---|---|---|
