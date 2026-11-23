@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
+using RTLTMPro;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -15,6 +17,10 @@ public sealed class PalaceInventoryView : MonoBehaviour
     [Tooltip("Footer palace button badge (Cosmetics_ICO/Badge); shown with the number of upgradable items.")]
     [SerializeField] private GameObject footerBadge;
     [SerializeField] private TMPro.TMP_Text footerBadgeCount;
+
+    private RectTransform roomBars;
+    private RectTransform playFill, itemFill;
+    private RTLTextMeshPro playLabel, itemLabel;
 
     private const int RoomViewId = 2;
     private PalaceUpgradeItem[] items = new PalaceUpgradeItem[0];
@@ -69,11 +75,13 @@ public sealed class PalaceInventoryView : MonoBehaviour
         if (!GachaService.IsReady)
         {
             foreach (var view in items) if (view.hideWhenNotOwned) view.gameObject.SetActive(false);
+            if (roomBars) roomBars.gameObject.SetActive(false);
             SetFooterBadge(0);
             return;
         }
         int upgradable = 0;
         var snapshot = GachaService.StateSnapshot;
+        UpdateRoomProgress(snapshot);
         foreach (var view in items)
         {
             if (view.itemId == RoomViewId)
@@ -99,6 +107,81 @@ public sealed class PalaceInventoryView : MonoBehaviour
             if (UpdateBadge(view, level, (int?)state["Cards"] ?? 0)) upgradable++;
         }
         SetFooterBadge(upgradable);
+    }
+
+    private void UpdateRoomProgress(JObject snapshot)
+    {
+        if (!(snapshot?["RoomProgress"] is JObject room)) return;
+
+        if (!roomBars)
+        {
+            roomBars = CreateRect(transform, "RoomProgress", new Vector2(.16f, .78f), new Vector2(.84f, .94f));
+            var backing = roomBars.gameObject.AddComponent<Image>();
+            backing.color = new Color(.07f, .11f, .17f, .94f);
+            backing.raycastTarget = false;
+            playFill = CreateRoomBar(.53f, new Color(.22f, .65f, .96f), out playLabel);
+            itemFill = CreateRoomBar(.05f, new Color(.96f, .67f, .28f), out itemLabel);
+        }
+        roomBars.gameObject.SetActive(true);
+
+        int stage = (int)room["Stage"];
+        if (room["NextAccountLevel"] == null)
+        {
+            SetRoomBar(playFill, playLabel, 1, $"اتاق سطح {stage} · سقف سطح اتاق");
+            SetRoomBar(itemFill, itemLabel, 1, $"پیشرفت آیتم‌ها · {(double)room["ItemPercent"]:0.##}٪");
+            return;
+        }
+
+        int nextLevel = (int)room["NextAccountLevel"];
+        int startXp = (int)room["PreviousRoomXp"];
+        int requiredXp = (int)room["NextAccountXp"] - startXp;
+        int xp = Mathf.Clamp(((int?)snapshot["Wallet"]?["XP"] ?? 0) - startXp, 0, requiredXp);
+        float percent = (float)room["ItemPercent"];
+        int requiredPercent = (int)room["NextItemPercent"];
+        SetRoomBar(playFill, playLabel, xp / (float)requiredXp,
+            $"اتاق {stage + 1} · سطح {nextLevel} حساب · {xp} از {requiredXp} دست");
+        SetRoomBar(itemFill, itemLabel, requiredPercent == 0 ? 1 : percent / requiredPercent,
+            $"ارتقای آیتم‌ها · {percent:0.##}٪ از {requiredPercent}٪");
+    }
+
+    private RectTransform CreateRoomBar(float bottom, Color color, out RTLTextMeshPro label)
+    {
+        var track = CreateRect(roomBars, "Track", new Vector2(.04f, bottom), new Vector2(.96f, bottom + .12f));
+        var trackImage = track.gameObject.AddComponent<Image>();
+        trackImage.color = new Color(.19f, .24f, .31f);
+        trackImage.raycastTarget = false;
+        var fill = CreateRect(track, "Fill", Vector2.zero, Vector2.one);
+        var fillImage = fill.gameObject.AddComponent<Image>();
+        fillImage.color = color;
+        fillImage.raycastTarget = false;
+
+        label = CreateRect(roomBars, "Label", new Vector2(.04f, bottom + .12f),
+            new Vector2(.96f, bottom + .42f)).gameObject.AddComponent<RTLTextMeshPro>();
+        var fontSource = items.Select(item => item.levelLabel).FirstOrDefault(text => text && text.font);
+        if (fontSource) label.font = fontSource.font;
+        else if (footerBadgeCount) label.font = footerBadgeCount.font;
+        label.alignment = TextAlignmentOptions.Right;
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 12;
+        label.fontSizeMax = 36;
+        label.raycastTarget = false;
+        return fill;
+    }
+
+    private static RectTransform CreateRect(Transform parent, string name, Vector2 min, Vector2 max)
+    {
+        var rect = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+        rect.SetParent(parent, false);
+        rect.anchorMin = min;
+        rect.anchorMax = max;
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+        return rect;
+    }
+
+    private static void SetRoomBar(RectTransform fill, RTLTextMeshPro label, float fraction, string text)
+    {
+        fill.anchorMin = new Vector2(1 - Mathf.Clamp01(fraction), 0);
+        label.text = text;
     }
 
     private void SetFooterBadge(int count)

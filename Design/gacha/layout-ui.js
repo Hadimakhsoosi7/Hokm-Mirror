@@ -1,5 +1,5 @@
 // Keep daily design tasks first; reference data remains in exported JSON.
-const orderedTabs={accountProgression:'لول حساب و اتاق',items:'آیتم‌ها',rarityDesign:'کمیابی و ارتقا',chests:'صندوق‌های اصلی',shopChests:'صندوق‌های فروشگاه',levels:'جمع هزینه‌ها',economy:'اقتصاد',cycle:'چرخهٔ صندوق',rules:'تنظیمات عمومی'};
+const orderedTabs={accountProgression:'لول حساب و اتاق',progressionSimulator:'شبیه‌ساز پیشرفت',items:'آیتم‌ها',rarityDesign:'کمیابی و ارتقا',chests:'صندوق‌های اصلی',shopChests:'صندوق‌های فروشگاه',levels:'جمع هزینه‌ها',economy:'اقتصاد',cycle:'چرخهٔ صندوق',rules:'تنظیمات عمومی'};
 for(const key of Object.keys(names))delete names[key];
 Object.assign(names,orderedTabs);
 const mobileRewardRows={};

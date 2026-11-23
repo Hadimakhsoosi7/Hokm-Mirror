@@ -52,9 +52,19 @@ public class TableUIItem : MonoBehaviour
 
         titleText.text = config.titleFa;
         handsCountText.text = config.handsPerRound.ToString();
-        trophyText.text = config.winTrophy.ToString();
-        xpText.text = config.xpReward.ToString();
-        rewardText.text = config.rewardAmount.ToString();
+        if (ProgressManager.UsesAccountProgression)
+        {
+            int xp = ProgressManager.GetMatchAccountXp(config.modeName);
+            trophyText.text = (xp > 0 ? config.winTrophy : 0).ToString();
+            xpText.text = xp.ToString();
+            rewardText.text = (xp > 0 ? config.rewardAmount : 0).ToString();
+        }
+        else
+        {
+            trophyText.text = config.winTrophy.ToString();
+            xpText.text = config.xpReward.ToString();
+            rewardText.text = config.rewardAmount.ToString();
+        }
         entryCostText.text = config.entryCost.ToString();
 
         playButton.onClick.RemoveAllListeners();

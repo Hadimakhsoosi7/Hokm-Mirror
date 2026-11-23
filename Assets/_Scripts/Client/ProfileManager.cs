@@ -133,7 +133,8 @@ public static class ProfileManager
 
             publicData["Appearance"]["Selected"].asString = CurrentAvatarKey;
             publicData["Stats"]["Trophy"].asInt = ProgressManager.Trophy;
-            publicData["Stats"]["XP"].asInt = ProgressManager.XP;
+            publicData["Stats"]["XP"].asInt = TetraServer.ProfileFlexData["Progress"]["XP"].asIntDef(0);
+            publicData["Stats"]["AccountXP"].asInt = TetraServer.ProfileFlexData["Progress"]["AccountXP"].asIntDef(0);
             publicData["Stats"]["TotalGames"].asInt = TetraServer.ProfileFlexData["Stats"]["TotalGames"].asIntDef(0);
             publicData["Stats"]["TotalWins"].asInt = TetraServer.ProfileFlexData["Stats"]["TotalWins"].asIntDef(0);
 

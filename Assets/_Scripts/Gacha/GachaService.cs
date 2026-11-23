@@ -68,7 +68,7 @@ public static class GachaService
         int level = ProgressManager.GetLevelFromTotalXP(xp);
         if (level == lastProgressLevel) return;
         lastProgressLevel = level;
-        if (level < 3 || !TetraServer.IsOnline) return;
+        if (level < ProgressManager.PalaceLevel || !TetraServer.IsOnline) return;
         Refresh(null, NotifyError);
         if (catalog == null) LoadCatalog(null, NotifyError);
     }
