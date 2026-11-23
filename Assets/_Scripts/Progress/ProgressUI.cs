@@ -54,6 +54,7 @@ public class ProgressUI : MonoBehaviour
         int xpStartOfCurrentLevel = ProgressManager.GetTotalXpRequiredForLevel(currentLevel);
         int xpStartOfNextLevel = ProgressManager.GetTotalXpRequiredForLevel(currentLevel + 1);
 
+        bool atMaxLevel = ProgressManager.UsesAccountProgression && currentLevel == ProgressManager.MaxLevel;
         int currentXpProgress = totalXP - xpStartOfCurrentLevel;
         int xpNeededForLevelUp = xpStartOfNextLevel - xpStartOfCurrentLevel;
 
@@ -61,12 +62,12 @@ public class ProgressUI : MonoBehaviour
             levelText.text = currentLevel.ToString();
 
         if (xpText != null)
-            xpText.text = $"{currentXpProgress} / {xpNeededForLevelUp}";
+            xpText.text = atMaxLevel ? totalXP.ToString() : $"{currentXpProgress} / {xpNeededForLevelUp}";
 
         if (xpSlider != null)
         {
-            xpSlider.maxValue = xpNeededForLevelUp;
-            xpSlider.value = currentXpProgress;
+            xpSlider.maxValue = atMaxLevel ? 1 : xpNeededForLevelUp;
+            xpSlider.value = atMaxLevel ? 1 : currentXpProgress;
         }
     }
 

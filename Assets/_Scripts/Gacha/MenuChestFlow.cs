@@ -178,7 +178,7 @@ public sealed class MenuChestFlow : MonoBehaviour
 
     private void RenderContents(JObject chest)
     {
-        // The server freezes this row using the player's trophies when the chest is earned.
+        // The server freezes this row using the account level when the chest is earned.
         var row = chest?["RewardRow"] as JObject;
         if (coinContentsLabel)
             coinContentsLabel.text = row?["maxCoin"] != null ? $"تا سقف {row["maxCoin"]} سکه" : "—";
@@ -253,16 +253,23 @@ public sealed class MenuChestFlow : MonoBehaviour
             if (reward != null && rewardPrefab)
             {
                 panel.SetActive(false);
-                var instance = Instantiate(rewardPrefab, panel.transform.parent);
-                instance.name = "ChestReward";
-                instance.SetActive(false);
-                rewards = instance.AddComponent<GachaRewardView>();
-                rewards.Configure(reward, (string)result["ChestType"] ?? chestType, itemIcons, coinRewardIcon);
-                instance.SetActive(true);
-                instance.transform.SetAsLastSibling();
+                ShowPurchasedReward(reward, (string)result["ChestType"] ?? chestType);
             }
             else Render();
         }, Error);
+    }
+
+    public void ShowPurchasedReward(JObject reward, string type)
+    {
+        if (!rewardPrefab || reward == null) return;
+        if (rewards) Destroy(rewards.gameObject);
+        var instance = Instantiate(rewardPrefab, panel.transform.parent);
+        instance.name = "ChestReward";
+        instance.SetActive(false);
+        rewards = instance.AddComponent<GachaRewardView>();
+        rewards.Configure(reward, type, itemIcons, coinRewardIcon);
+        instance.SetActive(true);
+        instance.transform.SetAsLastSibling();
     }
 
     private void Error(string code)
@@ -309,6 +316,9 @@ public sealed class MenuChestFlow : MonoBehaviour
             case "Silver": return "صندوق نقره‌ای";
             case "Golden": return "صندوق طلایی";
             case "Magical": return "صندوق جادویی";
+            case "ShopGiant": return "صندوق غول‌آسا";
+            case "ShopLegendary": return "صندوق افسانه‌ای";
+            case "ShopRoyal": return "صندوق شاهانه";
             default: return "صندوق";
         }
     }
