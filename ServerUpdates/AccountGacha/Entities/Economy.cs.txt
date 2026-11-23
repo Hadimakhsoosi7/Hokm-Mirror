@@ -718,15 +718,32 @@ public class EntityCode
     [RPC]
     public void ClaimMatchReward(RPCResponse response, User user, FlexData request)
     {
-        // Gacha addition: capture identity; the original reward code below is unchanged.
-        string gachaRewardSessionId = "";
-        try { var activeGachaSession = user.CurrentGameSession(); if(activeGachaSession != null) gachaRewardSessionId = activeGachaSession.Id; } catch(Exception e) { Debug.Log("Gacha identity: "+e.Message); }
+        // Resolve the current server session before checking match reward eligibility.
+        GameSession activeSession = null;
+        try { activeSession = user.CurrentGameSession(); }
+        catch (Exception e) { Debug.Log("Match reward session: " + e.Message); }
+        string gachaRewardSessionId = activeSession == null ? "" : activeSession.Id;
 
         string modeName = request["ModeName"].asString;
+        bool modern = user.Version >= 1.81;
+        if (modern)
+        {
+            var config = user.GetEntity("Main", "GachaConfig");
+            var tables = config == null ? null : JObject.Parse(config["RewardTableProfiles"].AsString);
+            var member = activeSession == null || activeSession.Memebers == null ? null :
+                activeSession.Memebers.FirstOrDefault(entry => entry.User != null && entry.User.Id == user.Id);
+            string actualMode = member == null ? "" : member.MatchMakeInputFlexData["ModeName"].asStringDef("");
+            if (string.IsNullOrEmpty(gachaRewardSessionId) || tables == null ||
+                string.IsNullOrEmpty(actualMode) || (string)tables[actualMode] != activeSession.Name || modeName != actualMode)
+            {
+                response.Echo(new JObject { {"Status","Success"},{"XpGiven",0},{"CoinsGiven",0},{"TrophyChange",0},{"NoRewards",true} });
+                return;
+            }
+        }
         bool isWinner = request["IsWinner"].asBool;
 
         int myPoints = request["MyPoints"].asInt;
-        int rewardType = request["RewardType"].asInt;
+        int rewardType = modern ? 0 : request["RewardType"].asInt;
 
         int baseRewardAmount = 0;
         int baseXpReward = 0;
@@ -911,7 +928,7 @@ public class EntityCode
         }
 
         // Supported clients receive account XP exclusively from MatchConfig.OnFinishedGame.
-        if (user.Version >= 1.81) finalXpReward = 0;
+        if (modern) finalXpReward = 0;
         else AddXpInternal(user, finalXpReward);
 
         int currentGames = user.ProfileFlexData["Stats"]["TotalGames"].asIntDef(0);
@@ -1293,6 +1310,7 @@ public class EntityCode
 
         Newtonsoft.Json.Linq.JObject statsNode = new Newtonsoft.Json.Linq.JObject();
         statsNode["XP"] = userXP;
+        statsNode["AccountXP"] = user.ProfileFlexData["Progress"]["AccountXP"].asIntDef(0);
         statsNode["TotalGames"] = user.ProfileFlexData["Stats"]["TotalGames"].asIntDef(0);
         statsNode["TotalWins"] = user.ProfileFlexData["Stats"]["TotalWins"].asIntDef(0);
         profileNode["Stats"] = statsNode;

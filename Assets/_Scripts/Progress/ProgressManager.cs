@@ -35,7 +35,7 @@ public static class ProgressManager
 
     public static int XP
     {
-        get { int value = BindProgress()["XP"].asIntDef(-1); if (value >= 0) cachedXp = value; return cachedXp; }
+        get { int value = BindProgress()[XpField].asIntDef(-1); if (value >= 0) cachedXp = value; return cachedXp; }
     }
     public static int Trophy
     {
@@ -59,7 +59,7 @@ public static class ProgressManager
 
     private static void HandleProgressChange(string key, object value, FlexData fd)
     {
-        if (key == "XP" && TetraServer.ProfileFlexData["Progress"]["XP"].asIntDef(-1) >= 0)
+        if (key == XpField && TetraServer.ProfileFlexData["Progress"][XpField].asIntDef(-1) >= 0)
         {
             OnXpChanged?.Invoke(XP);
         }
@@ -81,13 +81,33 @@ public static class ProgressManager
         });
     }
 
-    public const int MaxLevel = 15;
+    public const int MaxLevel = 20;
+    public const int PalaceLevel = 4;
+    public const int ClanCreateLevel = 5;
+    public const int CoinDonationLevel = 7;
+
+    public static string XpField => UsesAccountProgression ? "AccountXP" : "XP";
+
+    public static bool IsRewardTable(string mode) => GetMatchAccountXp(mode) > 0;
+
+    public static int GetMatchAccountXp(string mode)
+    {
+        switch (mode)
+        {
+            case "Table_1_v2": return 1;
+            case "Table_2_v2":
+            case "Table_2": return 3;
+            case "Table_3": return 5;
+            case "Table_4": return 7;
+            default: return 0;
+        }
+    }
     private static readonly Version MinimumAccountProgressionVersion = new Version(1, 81);
     public static bool UsesAccountProgression =>
         Version.TryParse(Application.version, out var version) && version >= MinimumAccountProgressionVersion;
 
     private static readonly int[] AccountXpThresholds =
-        { 0, 1, 3, 100, 125, 240, 400, 620, 970, 1490, 2700, 3510, 5120, 6970, 11560 };
+        { 3, 8, 15, 24, 38, 54, 74, 98, 128, 164, 209, 264, 333, 416, 519, 644, 798, 986, 1217, 1500 };
 
     public static int GetTotalXpRequiredForLevel(int targetLevel)
     {
@@ -96,17 +116,19 @@ public static class ProgressManager
             long completedLevels = Math.Max(0L, (long)targetLevel - 1L);
             return (int)Math.Min(int.MaxValue, 50d * completedLevels * (completedLevels + 1L));
         }
-        return AccountXpThresholds[Math.Min(MaxLevel, Math.Max(1, targetLevel)) - 1];
+        return targetLevel <= 0 ? 0 : AccountXpThresholds[Math.Min(MaxLevel, targetLevel) - 1];
     }
 
     public static int GetLevelFromTotalXP(int totalXP)
     {
-        if (!UsesAccountProgression)
-        {
-            double completedLevels = (Math.Sqrt(1d + Math.Max(0, totalXP) / 12.5d) - 1d) / 2d;
-            return (int)Math.Floor(completedLevels) + 1;
-        }
+        if (!UsesAccountProgression) return GetLegacyLevelFromTotalXP(totalXP);
         int exact = Array.BinarySearch(AccountXpThresholds, Math.Max(0, totalXP));
         return exact >= 0 ? exact + 1 : ~exact;
+    }
+
+    public static int GetLegacyLevelFromTotalXP(int totalXP)
+    {
+        double completedLevels = (Math.Sqrt(1d + Math.Max(0, totalXP) / 12.5d) - 1d) / 2d;
+        return (int)Math.Floor(completedLevels) + 1;
     }
 }

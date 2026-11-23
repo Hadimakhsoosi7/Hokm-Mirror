@@ -8,13 +8,14 @@ public class EntityCode
     private Entity Settings(User user) { return user.GetEntity("ClanAccess", "Manager"); }
     private int Level(User user)
     {
-        int xp = user.ProfileFlexData["Progress"]["XP"].asIntDef(0);
-        if (!(user.Version >= 1.81))
+        bool modern = user.Version >= 1.81;
+        int xp = user.ProfileFlexData["Progress"][modern ? "AccountXP" : "XP"].asIntDef(0);
+        if (!modern)
             return Math.Max(1, (int)Math.Floor((Math.Sqrt(1d + Math.Max(0, xp) / 12.5d) - 1d) / 2d) + 1);
 
         var config = user.GetEntity("Main", "GachaConfig");
         var thresholds = config["AccountXpThresholds"].AsString.Split(',').Select(int.Parse).ToArray();
-        return Math.Max(1, Array.FindLastIndex(thresholds, minimum => xp >= minimum) + 1);
+        return Array.FindLastIndex(thresholds, minimum => xp >= minimum) + 1;
     }
     private int Cost(User user) { int cost = Settings(user)["CreateCostCoin"].AsIntDef(2000); if (cost < 0) throw new InvalidOperationException("InvalidConfig"); return cost; }
     private int GoldenPassGiftCoin(User user)
@@ -27,10 +28,11 @@ public class EntityCode
         int hours = Settings(user)["GoldenPassGiftExpiryHours"].AsIntDef(72);
         return hours > 0 ? Math.Min(hours, 720) : 72;
     }
+    private int JoinLevel(User user) { return user.Version >= 1.81 ? 3 : Math.Max(1, Settings(user)["MinLevel"].AsIntDef(2)); }
     private string Access(User user)
     {
         if (!Settings(user)["Enabled"].AsBoolDef(true)) return "AllianceDisabled";
-        if (Level(user) < Math.Max(1, Settings(user)["MinLevel"].AsIntDef(2))) return "LevelRequired";
+        if (Level(user) < JoinLevel(user)) return "LevelRequired";
         return null;
     }
     private void Error(RPCResponse response, string code) { response.Echo(new Newtonsoft.Json.Linq.JObject { { "Status", "Error" }, { "Code", code } }); }
@@ -162,7 +164,7 @@ public class EntityCode
             string error = Access(user);
             response.Echo(new Newtonsoft.Json.Linq.JObject {
                 { "Status", "Success" }, { "Allowed", error == null }, { "Code", error ?? "" },
-                { "MinLevel", Math.Max(1, Settings(user)["MinLevel"].AsIntDef(2)) }, { "Level", Level(user) },
+                { "MinLevel", JoinLevel(user) }, { "CreateMinLevel", user.Version >= 1.81 ? 5 : JoinLevel(user) }, { "Level", Level(user) },
                 { "CreateCostCoin", Cost(user) },
                 { "GoldenPassClanGiftCoin", GoldenPassGiftCoin(user) },
                 { "ClosedMessage", Settings(user)["ClosedMessage"].AsStringDef("بخش اتحاد به‌زودی در دسترس قرار می‌گیرد.") }
@@ -388,6 +390,7 @@ public class EntityCode
             if (core == null) { Error(response, "AllianceError"); return; }
             lock (Gate(user)) {
                 string error = Access(user); if (error != null) { Error(response, error); return; }
+                if (user.Version >= 1.81 && Level(user) < 5) { Error(response, "CreateLevelRequired"); return; }
                 string raw = user.ServerFlexData["ClanAccess"]["CreateReceipt"].asStringDef("");
                 if (raw != "") {
                     var previous = Newtonsoft.Json.Linq.JObject.Parse(raw);

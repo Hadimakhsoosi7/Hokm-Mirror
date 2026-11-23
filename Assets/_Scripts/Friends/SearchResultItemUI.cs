@@ -123,7 +123,7 @@ namespace Hokm.UI
             try
             {
                 // خواندن XP از گروه Stats 
-                int xp = info.Avatar["Stats"]["XP"].asIntDef(0);
+                int xp = info.Avatar["Stats"][ProgressManager.XpField].asIntDef(0);
 
                 level = ProgressManager.GetLevelFromTotalXP(xp);
             }

@@ -67,8 +67,8 @@ public class PlayerProfileUILogic
                 {
                     try
                     {
-                        int xp = member.Avatar["Stats"]["XP"].asIntDef(0);
-                        if (xp > 0) level = ProgressManager.GetLevelFromTotalXP(xp);
+                        int xp = member.Avatar["Stats"][ProgressManager.XpField].asIntDef(0);
+                        if (xp > 0 || ProgressManager.UsesAccountProgression) level = ProgressManager.GetLevelFromTotalXP(xp);
                     }
                     catch (System.Exception e) { GameLog.LogWarning("[PlayerProfile] avatar XP read failed: " + e.Message); }
                 }

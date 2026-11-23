@@ -86,9 +86,10 @@ public class DonationPanelUI : MonoBehaviour
     {
         if (string.IsNullOrEmpty(targetAccountId)) return;
 
+        int requiredLevel = ProgressManager.UsesAccountProgression ? ProgressManager.CoinDonationLevel : REQUIRED_LEVEL;
         if (levelLockController != null)
         {
-            bool hasLevel = levelLockController.CanAccess(REQUIRED_LEVEL);
+            bool hasLevel = levelLockController.CanAccess(requiredLevel);
             if (!hasLevel)
             {
                 return;
@@ -97,6 +98,7 @@ public class DonationPanelUI : MonoBehaviour
         else
         {
             GameLog.LogWarning("LevelLockController is not assigned in DonationPanelUI!");
+            if (ProgressManager.UsesAccountProgression && ProgressManager.CurrentLevel < requiredLevel) return;
         }
 
         currentTargetId = targetAccountId;

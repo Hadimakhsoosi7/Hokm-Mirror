@@ -71,9 +71,10 @@ d.research.findings.push({topic:'نام صندوق‌های حکم',before:'نا
 require('./balance-config.cjs')(d);
 require('./rarity-config.cjs')(d);
 require('./progression-config.cjs')(d);
-fs.writeFileSync(path.join(dir,'design-default.json'),JSON.stringify(d,null,2));
+// This workshop revision is preview-only. The server setup still consumes the previous design-default.json.
+require('./hand-progression.js')(d);
 let html=fs.readFileSync(path.join(dir,'editor.template.html'),'utf8');
-html=html.replace('__UI_CSS__',['ui.css','layout.css'].map(f=>fs.readFileSync(path.join(dir,f),'utf8')).join('\n')).replace('__UI_JS__',['ui.js','balance-core.js','balance-ui.js','curves-ui.js','rarity-ui.js','account-progression.js','layout-ui.js'].map(f=>fs.readFileSync(path.join(dir,f),'utf8')).join('\n')).replace('__FONT__',fs.readFileSync(path.join(dir,'Vazir.ttf')).toString('base64')).replace('__DATA__',JSON.stringify(d).replace(/</g,'\\u003c')).replace('__REFERENCE__',JSON.stringify(cycle));
+html=html.replace('__UI_CSS__',['ui.css','layout.css'].map(f=>fs.readFileSync(path.join(dir,f),'utf8')).join('\n')).replace('__UI_JS__',['hand-progression.js','ui.js','balance-core.js','balance-ui.js','curves-ui.js','rarity-ui.js','account-progression.js','progression-simulator.js','layout-ui.js'].map(f=>fs.readFileSync(path.join(dir,f),'utf8')).join('\n')).replace('__FONT__',fs.readFileSync(path.join(dir,'Vazir.ttf')).toString('base64')).replace('__DATA__',JSON.stringify(d).replace(/</g,'\\u003c')).replace('__REFERENCE__',JSON.stringify(cycle));
 fs.writeFileSync(path.join(dir,'GameDesign-gacha.html'),html);
 console.log('Built standalone HTML');
 

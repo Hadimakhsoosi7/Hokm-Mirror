@@ -216,7 +216,7 @@ public class ProfilePanelUI : MonoBehaviour
                 SetUniqueId(networkData["user"]["id"].asString);
                 SetAvatarFromFlexData(profileFlex);
 
-                int xp = profileFlex["Progress"]["XP"].asIntDef(0);
+                int xp = profileFlex["Progress"][ProgressManager.XpField].asIntDef(0);
                 int trophy = profileFlex["Progress"]["Trophy"].asIntDef(0);
                 int level = ProgressManager.GetLevelFromTotalXP(xp);
                 SetProgress(level, trophy);

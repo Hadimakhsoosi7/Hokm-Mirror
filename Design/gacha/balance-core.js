@@ -1,13 +1,43 @@
 // Historical rarity factors; the trophy scaling and stack allocation are Hokm design.
 const Balance = (()=>{
  const keys=['common','rare','epic','legendary'];
- function pool(x,level,rarity){
-  return x.items.filter(item=>item.rarity===rarity&&item.unlockAccountLevel<=level)
+ function roomItemWeights(design) {
+  const rarities=new Map(design.rarities.map(rarity=>[rarity.id,rarity]));
+  const items=design.items.map((item,index)=>{
+   const rarity=rarities.get(item.rarity);
+   return {item,index,rarity,steps:item.maxLevel-rarity.startLevel};
+  });
+  const upgradeableCount=items.filter(entry=>entry.steps>0).length;
+  return items.map(entry=>({
+   ...entry,
+   weight:entry.steps>0?100/upgradeableCount/entry.steps:0
+  }));
+ }
+
+ function roomItemProgress(weightedItems, roomLevel) {
+  const progress=weightedItems.reduce((sum,{item,rarity,weight})=>
+   sum+(item.unlockRoomLevel<=roomLevel?(item.level-rarity.startLevel)*weight:0),0);
+  return Math.min(100,progress);
+ }
+
+ function roomProgress(p, items, accountLevel) {
+  let stage=0;
+  let itemPercent=roomItemProgress(items,stage);
+  while(stage<p.roomLevels.length && accountLevel>=p.roomLevels[stage] && itemPercent+1e-9>=p.roomItemThresholds[stage]){
+   stage++;
+   itemPercent=roomItemProgress(items,stage);
+  }
+  return {stage,itemPercent};
+ }
+
+ function pool(x,room,rarity){
+  return x.items.filter(item=>item.rarity===rarity&&item.unlockRoomLevel<=room)
    .map(item=>({...item,owned:true}));
  }
  function row(c,level){return c.rewardRows.findLast(reward=>reward.accountLevel<=level)??c.rewardRows[0];}
  function contents(x,c,level){
-  const r=row(c,level),pools=Object.fromEntries(keys.map(k=>[k,pool(x,level,k)]));
+  const room=roomProgress(x.progression,roomItemWeights(x),level).stage;
+  const r=row(c,level),pools=Object.fromEntries(keys.map(k=>[k,pool(x,room,k)]));
   const locked=level<c.unlockAccountLevel;
   const n=r.totalCards;
   const {minCoin,maxCoin}=r,gold=(minCoin+maxCoin)/2;
@@ -50,6 +80,6 @@ const Balance = (()=>{
   return {items,minDistinct:Math.min(...counts),maxDistinct:Math.max(...counts),newGuaranteed:fresh,relaxed:fresh<r.newCharacters||least<r.minDiffCards||Math.min(...counts)>r.maxDiffCards};
  }
  function itemStats(a){const items={};let relaxed=false,minDistinct=Infinity,maxDistinct=0,newGuaranteed=Infinity;for(const o of a.outcomes){const v=allocation(a,o);for(const [id,s] of Object.entries(v.items)){items[id]??={present:0,copies:0};items[id].present+=o.probability*s.present;items[id].copies+=o.probability*s.copies;}relaxed||=v.relaxed;minDistinct=Math.min(minDistinct,v.minDistinct);maxDistinct=Math.max(maxDistinct,v.maxDistinct);newGuaranteed=Math.min(newGuaranteed,v.newGuaranteed);}return {items,minDistinct,maxDistinct,newGuaranteed,relaxed};}
- return {keys,pool,row,contents,itemStats};
+ return {keys,pool,row,contents,itemStats,roomItemWeights,roomProgress};
 })();
 if(typeof module!=='undefined')module.exports=Balance;
