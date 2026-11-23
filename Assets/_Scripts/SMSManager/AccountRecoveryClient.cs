@@ -135,11 +135,15 @@ public sealed class AccountRecoveryClient : MonoBehaviour
         string id = (string)row["id"], token = (string)row["loginToken"];
         if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(token)) return null;
         int xp = row["xp"]?.Value<int>() ?? -1;
+        int? accountXp = row["accountXp"]?.Value<int>();
+        int level = ProgressManager.UsesAccountProgression && accountXp.HasValue
+            ? ProgressManager.GetLevelFromTotalXP(accountXp.Value)
+            : xp >= 0 ? ProgressManager.GetLegacyLevelFromTotalXP(xp) : Math.Max(1, row["level"]?.Value<int>() ?? 1);
         return new Account {
             Id = id, LoginToken = token, UniqueId = (string)row["uniqueId"] ?? "",
             Name = string.IsNullOrWhiteSpace((string)row["nickName"]) ? "بازیکن" : (string)row["nickName"],
             Trophy = Math.Max(0, row["trophy"]?.Value<int>() ?? 0),
-            Level = xp >= 0 ? ProgressManager.GetLevelFromTotalXP(xp) : Math.Max(1, row["level"]?.Value<int>() ?? 1)
+            Level = level
         };
     }
 

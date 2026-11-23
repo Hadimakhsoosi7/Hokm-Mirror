@@ -153,6 +153,7 @@ namespace Hokm.Clans
                 case "InsufficientCoin": return "سکهٔ کافی برای ساخت اتحاد موجود نیست.";
                 case "PriceChanged": return "هزینهٔ ساخت تغییر کرده است؛ دوباره بررسی شود.";
                 case "AlreadyInAlliance": return "ابتدا از اتحاد فعلی خارج شوید.";
+                case "CreateLevelRequired": return "ساخت اتحاد در سطح ۵ حساب باز می‌شود.";
                 case "CreatePending": return "نتیجهٔ درخواست ساخت در حال بررسی است؛ درخواست دوباره ارسال نشود.";
                 case "CreateFailed": return "اتحاد ساخته نشد و هزینه بازگردانده شد.";
                 case "AlreadyClaimed": return "این جایزه را قبلاً دریافت کرده‌اید.";

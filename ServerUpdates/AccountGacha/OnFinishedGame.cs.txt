@@ -7,7 +7,8 @@
         {
             var user = member.User;
             if (user == null || !(user.Version >= 1.81) || member.IsGiveup || member.IsLeft) continue;
-            string mode = member.MatchMakeInputFlexData["ModeName"].asStringDef("__MODE__");
+            string mode = member.MatchMakeInputFlexData["ModeName"].asStringDef("");
+            if (mode != "__MODE__") continue;
             try
             {
                 var gacha = user.GetEntity("GachaInventory", "Manager");
