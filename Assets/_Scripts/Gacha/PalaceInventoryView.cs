@@ -16,6 +16,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     [SerializeField] private GameObject footerBadge;
     [SerializeField] private TMPro.TMP_Text footerBadgeCount;
 
+    private const int RoomViewId = 2;
     private PalaceUpgradeItem[] items = new PalaceUpgradeItem[0];
     // Cards needed per (itemId, level), from GetUpgradeQuote. -1 = max level.
     private readonly Dictionary<long, int> cardsCost = new Dictionary<long, int>();
@@ -29,8 +30,8 @@ public sealed class PalaceInventoryView : MonoBehaviour
         foreach (var item in items)
         {
             var captured = item;
-            if (item.itemImage) BindClick(item.itemImage.gameObject, () => Open(captured));
-            if (item.upgradeBadge) { BindClick(item.upgradeBadge, () => Open(captured)); item.upgradeBadge.SetActive(false); }
+            if (item.itemId != RoomViewId && item.itemImage) BindClick(item.itemImage.gameObject, () => Open(captured));
+            if (item.upgradeBadge) { if (item.itemId != RoomViewId) BindClick(item.upgradeBadge, () => Open(captured)); item.upgradeBadge.SetActive(false); }
         }
         if (upgradePanel) upgradePanel.Upgraded += PlayUpgradeEffect;
         if (footerBadge && !footerBadgeCount) footerBadgeCount = footerBadge.GetComponentInChildren<TMPro.TMP_Text>(true);
@@ -51,7 +52,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     {
         GachaService.StateChanged += Changed; GachaService.CatalogChanged += Changed;
         Changed();
-        if (Tetra.TetraServer.IsOnline)
+        if (ProgressManager.UsesAccountProgression && Tetra.TetraServer.IsOnline)
         {
             GachaService.Refresh(_ => { }, LogError);
             if (GachaService.CatalogSnapshot == null) GachaService.LoadCatalog(_ => { }, LogError);
@@ -65,11 +66,28 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     private void Changed()
     {
-        if (!GachaService.IsReady) { SetFooterBadge(0); return; }
+        if (!GachaService.IsReady)
+        {
+            foreach (var view in items) if (view.hideWhenNotOwned) view.gameObject.SetActive(false);
+            SetFooterBadge(0);
+            return;
+        }
         int upgradable = 0;
+        var snapshot = GachaService.StateSnapshot;
         foreach (var view in items)
         {
-            var state = State(view.itemId);
+            if (view.itemId == RoomViewId)
+            {
+                int stage = (int?)snapshot?["RoomStage"] ?? 0;
+                view.gameObject.SetActive(stage > 0);
+                if (stage > 0 && view.itemImage)
+                    view.itemImage.sprite = ItemUpgradePanel.Appearance(view, stage);
+                if (view.upgradeBadge) view.upgradeBadge.SetActive(false);
+                if (view.levelLabel) view.levelLabel.text = "مرحلهٔ " + stage;
+                continue;
+            }
+
+            var state = snapshot?["Items"]?[view.itemId.ToString()] as JObject;
             bool owned = (bool?)state?["Owned"] ?? false;
             if (view.hideWhenNotOwned) view.gameObject.SetActive(owned);
             if (view.upgradeBadge) view.upgradeBadge.SetActive(false);

@@ -1,14 +1,14 @@
 // Keep daily design tasks first; reference data remains in exported JSON.
-const orderedTabs={accountProgression:'لول حساب و اتاق',items:'آیتم‌ها',rarityDesign:'کمیابی و ارتقا',chests:'صندوق‌های اصلی',shopChests:'صندوق‌های فروشگاه',road:'مسیر جام',levels:'جمع هزینه‌ها',economy:'اقتصاد',cycle:'چرخهٔ صندوق',rules:'تنظیمات عمومی'};
+const orderedTabs={accountProgression:'لول حساب و اتاق',items:'آیتم‌ها',rarityDesign:'کمیابی و ارتقا',chests:'صندوق‌های اصلی',shopChests:'صندوق‌های فروشگاه',levels:'جمع هزینه‌ها',economy:'اقتصاد',cycle:'چرخهٔ صندوق',rules:'تنظیمات عمومی'};
 for(const key of Object.keys(names))delete names[key];
 Object.assign(names,orderedTabs);
 const mobileRewardRows={};
 function selectMobileReward(id,index){mobileRewardRows[id]=index;render();}
 function mobileRewardEditor(c,path){
  let index=mobileRewardRows[c.id];
- if(!Number.isInteger(index)||!c.rewardRows[index])index=c.rewardRows.indexOf(Balance.row(c,accountRewardKey(d,d.progression.previewLevel)));
+ if(!Number.isInteger(index)||!c.rewardRows[index])index=c.rewardRows.indexOf(Balance.row(c,d.progression.previewLevel));
  const row=c.rewardRows[index];
- return `<div class="mobile-curve-editor"><label for="stage-${esc(c.id)}">لول حساب برای ویرایش</label><select id="stage-${esc(c.id)}" onchange='selectMobileReward(${esc(JSON.stringify(c.id))},Number(this.value))'>${c.rewardRows.map((r,i)=>`<option value="${i}" ${i===index?'selected':''}>از لول ${fmt(accountRewardLevelForRow(d,r))}${r===Balance.row(c,d.balance.previewTrophies)?' · پلهٔ پیش‌نمایش':''}</option>`).join('')}</select><p class="muted">مقدارهای همین پله را تغییر بده؛ برای دیدن پلهٔ دیگر از فهرست بالا انتخاب کن.</p><div class="mobile-reward-fields">${Object.entries(rewardColumns).filter(([key])=>key!=='trophies').map(([key,title])=>field(row[key],[...path,'rewardRows',index,key],title)).join('')}</div></div>`;
+ return `<div class="mobile-curve-editor"><label for="stage-${esc(c.id)}">لول حساب برای ویرایش</label><select id="stage-${esc(c.id)}" onchange='selectMobileReward(${esc(JSON.stringify(c.id))},Number(this.value))'>${c.rewardRows.map((r,i)=>`<option value="${i}" ${i===index?'selected':''}>از لول ${fmt(r.accountLevel)}${r===Balance.row(c,d.progression.previewLevel)?' · پلهٔ پیش‌نمایش':''}</option>`).join('')}</select><p class="muted">مقدارهای همین پله را تغییر بده؛ برای دیدن پلهٔ دیگر از فهرست بالا انتخاب کن.</p><div class="mobile-reward-fields">${Object.entries(rewardColumns).filter(([key])=>key!=='accountLevel').map(([key,title])=>field(row[key],[...path,'rewardRows',index,key],title)).join('')}</div></div>`;
 }
 function chestEditor(c,path,shop){return desktopChestEditor(c,path,shop).replace('<div class="curve-scroll">',mobileRewardEditor(c,path)+'<div class="curve-scroll desktop-reward-grid">');}
 function decorateMobileTables(){

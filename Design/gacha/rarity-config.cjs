@@ -4,7 +4,7 @@ module.exports=function configureRarities(d){
  const xp=[0,4,5,6,10,25,50,100,200,400,600,800,1600,2560,3520];
  d.rarityDesign={version:1,coinsPerCash:600,coinMultiplier:1.5,minIndex:0,maxIndex:14,rarities:d.rarities.map(r=>({id:r.id,configured:r.id==='common',startLevel:r.startLevel,CoinCost:r.id==='common'?15:null,
   curve:Array.from({length:15},(_,i)=>({index:i,count:r.id==='common'?count[i]:null,coin:r.id==='common'?Math.round(coin[i]*1.5):null,xp:r.id==='common'?xp[i]:null})),
-  donation:{DonateValue:null,DonateXp:null,DonateCoin:null,byTrophy:Array.from({length:11},(_,i)=>({trophies:i*1000,DonateRequestCount:null,MaxUserDonate:null}))}}))};
+  donation:{DonateValue:null,DonateXp:null,DonateCoin:null,byAccountLevel:Array.from({length:11},(_,i)=>({accountLevel:i+3,DonateRequestCount:null,MaxUserDonate:null}))}}))};
  d.rarityDesign.rarities.forEach(r=>r.GemCost=r.CoinCost===null?null:r.CoinCost/600);
  const rare=d.rarityDesign.rarities.find(r=>r.id==='rare');
  const rareCount=[0,0,1,2,4,10,20,50,100,200,400,800,1000,2000,5000];
@@ -27,7 +27,7 @@ module.exports=function configureRarities(d){
  d.store.coinPacks.forEach(p=>p.coins=p.cashCost*600);
  d.decisions.push({subject:'تنظیمات معمولی و کمیاب از تصاویر سرور',status:'اعمال طبق درخواست کاربر',note:'اندیس ۰ تا ۱۴؛ Count و XP از تصویر، Coin با ضریب ۱٫۵ و گرد به نزدیک‌ترین صحیح. CoinCost معمولی ۱۵ و کمیاب ۱۵۰؛ GemCost به ترتیب ۰٫۰۲۵ و ۰٫۲۵. کمیاب از لول نمایشی ۳ شروع می‌شود؛ اندیس ۲ اولین دریافت است. دونیت خالی؛ حماسی و لجندری هنوز منتظر تنظیم‌اند.'});
  d.decisions.at(-1).note=d.decisions.at(-1).note.replace('حماسی و لجندری هنوز منتظر تنظیم‌اند.','چهار کمیابی اکنون تنظیم شده‌اند.');
- d.decisions.push({subject:'تنظیمات حماسی از تصاویر سرور',status:'اعمال طبق درخواست کاربر',note:'۱۵ ردیف اندیس ۰ تا ۱۴؛ شروع لول نمایشی ۶ و اندیس اولین دریافت ۵. Count و XP از تصویر؛ سکهٔ ارتقا ×۱٫۵. CoinCost=۱۵۰۰ و GemCost=۲٫۵ با نرخ ۶۰۰. تمام فیلدهای دونیت خالی و جدول آن ۱۱ پلهٔ جام دارد.'});
- d.decisions.push({subject:'تنظیمات لجندری از تصاویر سرور',status:'اعمال طبق درخواست کاربر',note:'۱۵ ردیف اندیس ۰ تا ۱۴؛ شروع لول نمایشی ۹ و اندیس اولین دریافت ۸. Count و XP از تصویر؛ سکهٔ ارتقا ×۱٫۵. CoinCost=۶۰٬۰۰۰ و GemCost=۱۰۰ با نرخ ۶۰۰. تمام فیلدهای دونیت خالی و جدول آن ۱۱ پلهٔ جام دارد.'});
+ d.decisions.push({subject:'تنظیمات حماسی از تصاویر سرور',status:'اعمال طبق درخواست کاربر',note:'۱۵ ردیف اندیس ۰ تا ۱۴؛ شروع لول نمایشی ۶ و اندیس اولین دریافت ۵. Count و XP از تصویر؛ سکهٔ ارتقا ×۱٫۵. CoinCost=۱۵۰۰ و GemCost=۲٫۵ با نرخ ۶۰۰. تمام فیلدهای دونیت خالی و جدول آن ۱۱ پلهٔ لول حساب دارد.'});
+ d.decisions.push({subject:'تنظیمات لجندری از تصاویر سرور',status:'اعمال طبق درخواست کاربر',note:'۱۵ ردیف اندیس ۰ تا ۱۴؛ شروع لول نمایشی ۹ و اندیس اولین دریافت ۸. Count و XP از تصویر؛ سکهٔ ارتقا ×۱٫۵. CoinCost=۶۰٬۰۰۰ و GemCost=۱۰۰ با نرخ ۶۰۰. تمام فیلدهای دونیت خالی و جدول آن ۱۱ پلهٔ لول حساب دارد.'});
  const finding=d.research.findings.find(f=>f.topic==='جدول ارتقا');if(finding)Object.assign(finding,{after:'جدول فعال چهار کمیابی از تصاویر ارسالی کاربر، با نگه‌داشتن اندیس صفر تا ۱۴؛ تعداد کارت و XP بدون ضریب، Coin و CoinCost با ضریب ۱٫۵. GemCost از نرخ ۶۰۰ سکه برای هر اسکناس محاسبه می‌شود. تنظیمات قبلی مبنای محاسبهٔ فعلی نیستند.',status:'اعمال طبق درخواست کاربر',source:null});
 };
