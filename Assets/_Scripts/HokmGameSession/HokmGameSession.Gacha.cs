@@ -1,26 +1,45 @@
+using System;
+using System.Collections;
+using Hokm;
 using Tetra;
-using System.Linq;
+using UnityEngine;
 
 public partial class HokmGameSession
 {
+    public event Action<int> OnMatchXpConfirmed;
+    public int? ConfirmedMatchXp { get; private set; }
+
     public override void OnFinishedGame(FinishResult result)
     {
         base.OnFinishedGame(result);
         CurrencyManager.Refresh(() => ProgressManager.Refresh());
-        // Rewards are settled by the server's session hook. The client only refreshes their result.
-        GameLog.Log("[Gacha] Server FinishedGame received; refreshing settled rewards.");
-        if (result != null)
+        if (ProgressManager.UsesAccountProgression && result != null && !MatchmakingManager.IsFriendlyMatch &&
+            PlayerPrefs.GetString(HokmMatchConfig.ActiveModePrefKey, string.Empty) != "Friendly")
+            StartCoroutine(RefreshMatchProgress(result.SessionId));
+    }
+
+    private IEnumerator RefreshMatchProgress(string sessionId)
+    {
+        for (int attempt = 0; attempt < 4; attempt++)
         {
-            string scores = string.Join(",", result.Teams.Select(t => t.TeamId + ":" + t.Score));
-            string seats = string.Join(",", Members.Select((m, i) => i + ":team=" + m.TeamId + ":player=" + m.PlayerId + ":giveup=" + m.Giveup));
-            GameLog.Log($"[Gacha] Finish diagnostics: session={result.SessionId}, localSeat={MyPlayerIndex}, scores=[{scores}], seats=[{seats}]");
+            bool answered = false;
+            bool pending = false;
+            GachaService.GetMatchXp(sessionId, xp =>
+            {
+                ConfirmedMatchXp = xp;
+                answered = true;
+                OnMatchXpConfirmed?.Invoke(xp);
+                ProgressManager.Refresh();
+                if (ProgressManager.CurrentLevel >= 3)
+                    GachaService.Refresh();
+            }, error =>
+            {
+                pending = error == "MatchProgressPending";
+                answered = true;
+            });
+            yield return new WaitUntil(() => answered);
+            if (!pending) yield break;
+            yield return new WaitForSecondsRealtime(.5f);
         }
-        GachaService.Refresh(state =>
-        {
-            var match = state["LastMatch"];
-            GameLog.Log($"[Gacha] Settlement diagnostics: finishedSession={result?.SessionId}, settledSession={match?["SessionId"]}, winner={match?["IsWinner"]}, coins={match?["CoinsGiven"]}, trophy={match?["TrophyChange"]}, chest={match?["Chest"]}");
-            CurrencyManager.Refresh(() => ProgressManager.Refresh());
-        },
-            error => GameLog.LogWarning("[Gacha] Post-match refresh failed: " + error));
     }
 }

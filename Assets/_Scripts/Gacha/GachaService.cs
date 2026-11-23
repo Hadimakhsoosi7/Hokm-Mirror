@@ -19,7 +19,7 @@ public static class GachaService
     public static bool HasPendingOperation { get { return pending != null; } }
     public static bool IsBusy { get { return inFlight; } }
     /// <summary>Server release gate: gacha is not open for this account yet.</summary>
-    public static bool IsLocked { get; private set; }
+    public static bool IsLocked => !ProgressManager.UsesAccountProgression || serverLocked;
     public static JObject StateSnapshot { get { return state == null ? null : (JObject)state.DeepClone(); } }
     public static JObject CatalogSnapshot { get { return catalog == null ? null : (JObject)catalog.DeepClone(); } }
     public static long Revision { get { return state == null ? -1 : (long)state["Revision"]; } }
@@ -27,9 +27,11 @@ public static class GachaService
     private static JObject state, catalog;
     private static Pending pending;
     private static bool inFlight;
+    private static bool serverLocked;
     private static string account;
     private static int epoch;
     private static long serverTicks;
+    private static int lastProgressLevel;
     private static double syncTime;
     private static GachaTransportRunner runner;
     private static readonly List<Action> cancellations = new List<Action>();
@@ -38,10 +40,13 @@ public static class GachaService
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Initialize()
     {
+        if (!ProgressManager.UsesAccountProgression) return;
         TetraServer.OnLoginToServer -= LoggedIn;
         TetraServer.OnLoginToServer += LoggedIn;
         TetraServer.OnDisconnect -= Disconnected;
         TetraServer.OnDisconnect += Disconnected;
+        ProgressManager.OnXpChanged -= ProgressChanged;
+        ProgressManager.OnXpChanged += ProgressChanged;
     }
 
     private static void LoggedIn()
@@ -50,11 +55,22 @@ public static class GachaService
         epoch++;
         string current = TetraServer.AccountId;
         if (account != current) { pending = null; catalog = null; }
-        account = current; state = null; inFlight = false;
+        account = current; state = null; inFlight = false; serverLocked = false;
+        lastProgressLevel = ProgressManager.CurrentLevel;
         StateChanged?.Invoke();
         // Entity initialization is lazy; welcome-resource initialization remains owned by Economy.
         Refresh(null, NotifyError);
         LoadCatalog(null, NotifyError);
+    }
+
+    private static void ProgressChanged(int xp)
+    {
+        int level = ProgressManager.GetLevelFromTotalXP(xp);
+        if (level == lastProgressLevel) return;
+        lastProgressLevel = level;
+        if (level < 3 || !TetraServer.IsOnline) return;
+        Refresh(null, NotifyError);
+        if (catalog == null) LoadCatalog(null, NotifyError);
     }
 
     private static void Disconnected(DisconnectReason reason)
@@ -83,6 +99,11 @@ public static class GachaService
         { catalog = (JObject)result.DeepClone(); CatalogChanged?.Invoke(); success?.Invoke((JObject)result.DeepClone()); }, error);
     }
 
+    public static void GetMatchXp(string sessionId, Action<int> success, Action<string> error)
+    {
+        Send("GetMatchXp", result => success?.Invoke((int?)result["XpGiven"] ?? 0), error, sessionId);
+    }
+
     public static void GetUpgradeQuote(int itemId, Action<JObject> success, Action<string> error)
     { Send("GetUpgradeQuote", success, error, itemId); }
 
@@ -104,12 +125,10 @@ public static class GachaService
         if (maxCashCost >= 0) payload["MaxCashCost"] = maxCashCost;
         Mutate("SpeedupChest", payload, success, error);
     }
-    public static void BuyChest(string offer, Action<JObject> success, Action<string> error)
-    { Mutate("BuyChest", new JObject { ["Offer"] = offer }, success, error); }
-    public static void ClaimRoad(int trophies, Action<JObject> success, Action<string> error)
-    { Mutate("ClaimRoad", new JObject { ["Trophies"] = trophies }, success, error); }
-    public static void ClaimMonthly(Action<JObject> success, Action<string> error)
-    { Mutate("ClaimMonthly", new JObject(), success, error); }
+    public static void BuyChest(string offer, int maxCashCost, Action<JObject> success, Action<string> error)
+    { Mutate("BuyChest", new JObject { ["Offer"] = offer, ["MaxCashCost"] = maxCashCost }, success, error); }
+    public static bool HasPendingChestPurchase(string offer) =>
+        pending?.Action == "BuyChest" && (string)JObject.Parse(pending.Payload)["Offer"] == offer;
     public static void UpgradeItem(int itemId, int expectedLevel, Action<JObject> success, Action<string> error)
     { Mutate("UpgradeItem", new JObject { ["ItemId"] = itemId, ["ExpectedLevel"] = expectedLevel }, success, error); }
     public static void SelectAppearance(int itemId, int level, Action<JObject> success, Action<string> error)
@@ -161,6 +180,7 @@ public static class GachaService
     private static void NotifyError(string code) { RequestFailed?.Invoke(code); }
     private static void Send(string method, Action<JObject> success, Action<string> error, params object[] args)
     {
+        if (!ProgressManager.UsesAccountProgression) { error?.Invoke("GachaLocked"); return; }
         if (!TetraServer.IsOnline) { error?.Invoke("GachaOffline"); return; }
         var entity = TetraServer.EntityManager.GetEntity(ServerEntities.GachaInventory, ServerEntities.Manager);
         if (entity == null) { error?.Invoke("GachaUnavailable"); return; }
@@ -190,10 +210,10 @@ public static class GachaService
             if ((string)result["Status"] != "Success")
             {
                 string code = (string)result["Code"] ?? "GachaRequestFailed";
-                if (code == "GachaLocked" && !IsLocked) { IsLocked = true; StateChanged?.Invoke(); }
+                if (code == "GachaLocked" && !serverLocked) { serverLocked = true; StateChanged?.Invoke(); }
                 error?.Invoke(code); return;
             }
-            if (IsLocked) { IsLocked = false; StateChanged?.Invoke(); }
+            if (serverLocked && (method == "GetState" || method == "GetCatalog")) { serverLocked = false; StateChanged?.Invoke(); }
             success?.Invoke(result);
         }, args);
     }

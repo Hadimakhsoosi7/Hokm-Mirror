@@ -1,16 +1,16 @@
 // Historical rarity factors; the trophy scaling and stack allocation are Hokm design.
 const Balance = (()=>{
  const keys=['common','rare','epic','legendary'];
- function stage(x,t){return x.balance.stages.filter(s=>t>=s.trophies).at(-1)||x.balance.stages[0];}
- function pool(x,t,k,accountLevel){return x.items.filter(i=>i.rarity===k&&(accountLevel==null
-  ?i.unlockTrophies!==null&&i.unlockTrophies<=t:i.unlockAccountLevel<=accountLevel))
-  .map(i=>accountLevel==null?i:{...i,owned:true});}
- function row(c,t){return c.rewardRows?.filter(r=>t>=r.trophies).at(-1)||c.rewardRows?.[0];}
- function contents(x,c,t,unlockedTrophies=t,accountLevel){
-  const s=stage(x,t),r=row(c,t),pools=Object.fromEntries(keys.map(k=>[k,pool(x,unlockedTrophies,k,accountLevel)]));
-  const locked=unlockedTrophies<c.unlockTrophies||(c.pureLegendary&&pools.legendary.length===0);
-  const n=r?r.totalCards:c.pureLegendary?1:Math.max(1,Math.round(c.totalCards*s.cardScale));
-  const minCoin=r?r.minCoin:Math.round(c.gold*(c.pureLegendary?1:s.goldScale)),maxCoin=r?r.maxCoin:minCoin,gold=(minCoin+maxCoin)/2;
+ function pool(x,level,rarity){
+  return x.items.filter(item=>item.rarity===rarity&&item.unlockAccountLevel<=level)
+   .map(item=>({...item,owned:true}));
+ }
+ function row(c,level){return c.rewardRows.findLast(reward=>reward.accountLevel<=level)??c.rewardRows[0];}
+ function contents(x,c,level){
+  const r=row(c,level),pools=Object.fromEntries(keys.map(k=>[k,pool(x,level,k)]));
+  const locked=level<c.unlockAccountLevel;
+  const n=r.totalCards;
+  const {minCoin,maxCoin}=r,gold=(minCoin+maxCoin)/2;
   const mean={common:0,rare:0,epic:0,legendary:0};
   if(c.pureLegendary)mean.legendary=1;
   else {
@@ -50,19 +50,6 @@ const Balance = (()=>{
   return {items,minDistinct:Math.min(...counts),maxDistinct:Math.max(...counts),newGuaranteed:fresh,relaxed:fresh<r.newCharacters||least<r.minDiffCards||Math.min(...counts)>r.maxDiffCards};
  }
  function itemStats(a){const items={};let relaxed=false,minDistinct=Infinity,maxDistinct=0,newGuaranteed=Infinity;for(const o of a.outcomes){const v=allocation(a,o);for(const [id,s] of Object.entries(v.items)){items[id]??={present:0,copies:0};items[id].present+=o.probability*s.present;items[id].copies+=o.probability*s.copies;}relaxed||=v.relaxed;minDistinct=Math.min(minDistinct,v.minDistinct);maxDistinct=Math.max(maxDistinct,v.maxDistinct);newGuaranteed=Math.min(newGuaranteed,v.newGuaranteed);}return {items,minDistinct,maxDistinct,newGuaranteed,relaxed};}
- function scenario(x,t,unlockedTrophies=t){
-  const cs=x.cycle.map(id=>x.chests.find(c=>c.id===id)),avgHours=cs.reduce((a,c)=>a+c.hours,0)/cs.length;
-  const opens=Math.min(x.rules.freeChestOpenPerDay,x.rules.freeMatchesPerDay*x.rules.freeMatchWinRate/100,avgHours?24/avgHours:Infinity);
-  const avgGold=cs.reduce((a,c)=>a+contents(x,c,t,unlockedTrophies).gold,0)/cs.length;
-  const minGold=cs.reduce((a,c)=>a+contents(x,c,t,unlockedTrophies).minCoin,0)/cs.length,maxGold=cs.reduce((a,c)=>a+contents(x,c,t,unlockedTrophies).maxCoin,0)/cs.length;
-  const mean=Object.fromEntries(keys.map(k=>[k,cs.reduce((a,c)=>a+contents(x,c,t,unlockedTrophies).mean[k],0)/cs.length]));
-  const table=x.economy.tables.find(v=>v.id===x.rules.freeTableId);
-  const match=table?x.rules.freeMatchesPerDay*(x.rules.freeMatchWinRate/100*table.reward-table.entry):0;
-  const pass=x.economy.pass.freeCoins.reduce((a,b)=>a+b,0)/30,daily=x.economy.daily.coins.reduce((a,b)=>a+b,0)/7;
-  const net=opens*avgGold+match+pass+daily;
-  const monthlyLegendary=unlockedTrophies>=x.balance.monthlyLegendaryUnlock&&pool(x,unlockedTrophies,'legendary').length?x.balance.monthlyLegendaryCopies:0;
-  return {opens,avgHours,avgGold,minGold,maxGold,mean,match,pass,daily,net,monthlyLegendary,legendaryPerMonth:opens*mean.legendary*30+monthlyLegendary};
- }
- return {keys,stage,pool,row,contents,itemStats,scenario};
+ return {keys,pool,row,contents,itemStats};
 })();
 if(typeof module!=='undefined')module.exports=Balance;

@@ -81,25 +81,32 @@ public static class ProgressManager
         });
     }
 
-    // متدهای انتقال یافته برای محاسبه لول و XP
+    public const int MaxLevel = 15;
+    private static readonly Version MinimumAccountProgressionVersion = new Version(1, 81);
+    public static bool UsesAccountProgression =>
+        Version.TryParse(Application.version, out var version) && version >= MinimumAccountProgressionVersion;
+
+    private static readonly int[] AccountXpThresholds =
+        { 0, 1, 3, 100, 125, 240, 400, 620, 970, 1490, 2700, 3510, 5120, 6970, 11560 };
+
     public static int GetTotalXpRequiredForLevel(int targetLevel)
     {
-        if (targetLevel <= 1) return 0;
-
-        long completedLevels = (long)targetLevel - 1L;
-        long requiredXp = 50L * completedLevels * (completedLevels + 1L);
-        return requiredXp >= int.MaxValue ? int.MaxValue : (int)requiredXp;
+        if (!UsesAccountProgression)
+        {
+            long completedLevels = Math.Max(0L, (long)targetLevel - 1L);
+            return (int)Math.Min(int.MaxValue, 50d * completedLevels * (completedLevels + 1L));
+        }
+        return AccountXpThresholds[Math.Min(MaxLevel, Math.Max(1, targetLevel)) - 1];
     }
 
     public static int GetLevelFromTotalXP(int totalXP)
     {
-        if (totalXP <= 0) return 1;
-
-        // totalXP = 50 * L * (L + 1), where level = L + 1.
-        // The closed formula is constant-time and all intermediate values avoid int overflow.
-        double completedLevels =
-            (Math.Sqrt(1d + (totalXP / 12.5d)) - 1d) / 2d;
-
-        return Math.Max(1, (int)Math.Floor(completedLevels) + 1);
+        if (!UsesAccountProgression)
+        {
+            double completedLevels = (Math.Sqrt(1d + Math.Max(0, totalXP) / 12.5d) - 1d) / 2d;
+            return (int)Math.Floor(completedLevels) + 1;
+        }
+        int exact = Array.BinarySearch(AccountXpThresholds, Math.Max(0, totalXP));
+        return exact >= 0 ? exact + 1 : ~exact;
     }
 }
