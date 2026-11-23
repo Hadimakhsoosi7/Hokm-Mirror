@@ -665,6 +665,11 @@ namespace Hokm.Clans
         {
             if (service == null) return;
             if (!settings && service.Snapshot.Exists) return;
+            if (!settings && ProgressManager.UsesAccountProgression && ProgressManager.CurrentLevel < ProgressManager.ClanCreateLevel)
+            {
+                ShowNotice(ClanAccessClient.ErrorText("CreateLevelRequired"));
+                return;
+            }
             if (settings && (!service.Snapshot.Exists || !ClanPermissions.CanManage(service.Role) || service.Busy)) return;
             editing = settings;
             if (DesignedLayout && settings)
@@ -1238,7 +1243,7 @@ namespace Hokm.Clans
                     try {
                         var data = Tetra.Data.FlexData.Parse(member.Avatar);
                         avatar = data["Appearance"]["Selected"].asStringDef("Avatar01");
-                        level = ProgressManager.GetLevelFromTotalXP(data["Stats"]["XP"].asIntDef(0));
+                        level = ProgressManager.GetLevelFromTotalXP(data["Stats"][ProgressManager.XpField].asIntDef(0));
                     } catch (Exception) { /* Missing appearance does not block reviewing a request. */ }
                 }
                 var database = MemberRowPrefab != null ? MemberRowPrefab.AvatarDatabase : null;

@@ -712,8 +712,8 @@ public partial class HokmGameSession
         int myPoints,
         GameModeConfig modeConfig = null)
     {
-        // Match money, trophies and GoldenPath stay owned by the original
-        // Economy RPC, including on servers with the additive gacha system.
+        if (ProgressManager.UsesAccountProgression &&
+            (MatchmakingManager.IsFriendlyMatch || !ProgressManager.IsRewardTable(modeName))) return;
 
         Entity economy = TetraServer.EntityManager.GetEntity(ServerEntities.Economy, ServerEntities.Manager);
         if (economy == null) return;

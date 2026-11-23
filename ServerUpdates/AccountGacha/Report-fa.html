@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>گزارش اصلاح بستهٔ گاچای حکم</title>
+<title>گزارش پیشرفت حساب و قصر حکم</title>
 <style>
   body{margin:0;background:#f2f5f8;color:#142437;font:16px/1.9 Tahoma,sans-serif}
   main{max-width:980px;margin:auto;padding:28px 20px 70px}
@@ -17,10 +17,9 @@
 </style>
 </head>
 <body><main>
-<h1>گزارش اصلاح بستهٔ گاچای حکم</h1>
+<h1>گزارش پیشرفت حساب و قصر حکم</h1>
 <p>فایل قابل نصب <a href="setup.db"><bdi dir="ltr"><code>setup.db</code></bdi></a> از روی نسخهٔ مرجع حکم‌باز ساخته شده است.</p>
-<h2>چرا نسخهٔ اول تغییر اضافه داشت؟</h2>
-<p>اعداد بخش اقتصاد و فروشگاهِ HTML به‌اشتباه تنظیمات مصوب سرور در نظر گرفته شدند. این تفسیر باعث تغییر بسته‌های سکه، بستهٔ آغازین، بوسترها، جدول میزها و کد پرداخت شد. همهٔ این تغییرها در نسخهٔ اصلاحی برگشتند. مرحلهٔ اتاق هم از مدل آیتم جدا شد.</p>
+<h2>تنظیمات اقتصادی موجود</h2>
 <ul>
 <li>بستهٔ آغازین همان <b>۲۰٬۰۰۰ سکه و ۳۵ اسکناس</b> است.</li>
 <li>مقادیر خرید سکه، رکوردهای فروش سکه، بوسترها، <bdi dir="ltr"><code>Manager/TablesConfig</code></bdi> و <bdi dir="ltr"><code>GlobalConfig/StoreManager.PaymentCode</code></bdi> همان نسخهٔ مرجع‌اند.</li>
@@ -30,42 +29,47 @@
 <ul>
 <li><b>نسخهٔ ۱٫۸۰ و پایین‌تر</b> همان XP مسابقه و فرمول لول قدیمی را دارد. سرور درخواست‌های گاچا و دریافت XP جدید را برای این نسخه‌ها رد می‌کند.</li>
 <li><b>نسخهٔ ۱٫۸۱ و بالاتر</b> از قصر، صندوق و آستانه‌های جدید استفاده می‌کند. XP مسابقه در رویداد پایان بازی ثبت می‌شود و مسیر قدیمی همان XP را دوباره نمی‌دهد.</li>
-<li>در مسابقهٔ ترکیبی، تصمیم برای هر بازیکن جداگانه گرفته می‌شود. XP قبلی حساب حفظ می‌شود و همان موجودی XP با فرمول نسخه‌ای که بازیکن با آن وارد شده تفسیر می‌شود.</li>
+<li>در مسابقهٔ ترکیبی، تصمیم برای هر بازیکن جداگانه گرفته می‌شود. XP قدیمی در همان فیلد حفظ می‌شود. XP حساب جدید جداگانه از صفر شروع می‌شود و فقط از مسابقه‌های واجد شرایط ثبت می‌شود. کارت‌ها و ارتقاهای قبلی آیتم‌ها حفظ می‌شوند و با بازشدن اتاقشان در دسترس‌اند.</li>
 </ul>
 <h2>مدیرها، تنظیمات و اتاق</h2>
-<div class="table"><table><thead><tr><th>رکورد</th><th>عمل</th><th>شرح</th></tr></thead><tbody><tr><td><bdi dir="ltr"><code>GachaConfig/Main</code></bdi></td><td>به‌روز شد</td><td>آستانه‌های XP حساب، قواعد اعطای XP مسابقه، چهار اسلات و تثبیت پاداش با لول حساب. تنظیمات قدیمی مسیر جام و پاداش اضافهٔ ماهانه حذف شدند.</td></tr>
+<div class="table"><table><thead><tr><th>رکورد</th><th>عمل</th><th>شرح</th></tr></thead><tbody><tr><td><bdi dir="ltr"><code>GachaConfig/Main</code></bdi></td><td>به‌روز شد</td><td>۲۰ آستانهٔ XP حساب، شناسه و تعداد دست پنج میز مجاز، چهار اسلات صندوق و تثبیت ردیف پاداش با سطح حساب. تنظیمات قدیمی مسیر جام و پاداش اضافهٔ ماهانه حذف شدند.</td></tr>
 <tr><td><bdi dir="ltr"><code>GachaItem/Room</code></bdi></td><td>حذف شد</td><td>حذف شد. اتاق دیگر رکوردی در فهرست آیتم‌ها یا استخر کارت ندارد.</td></tr>
-<tr><td><bdi dir="ltr"><code>GachaRoom/Main</code></bdi></td><td>اضافه شد</td><td>Entity مستقل اضافه شد. مرحله‌های ۱ تا ۶ اتاق از لول‌های ۳، ۵، ۷، ۹، ۱۱ و ۱۳ حساب به دست می‌آیند. اتاق کارت، کمیابی و ارتقای خریدنی ندارد.</td></tr>
+<tr><td><bdi dir="ltr"><code>GachaRoom/Main</code></bdi></td><td>اضافه شد</td><td>شش مرحلهٔ رایگان اتاق به سطح حساب و درصد ارتقای کل مجموعه وابسته‌اند. ارتقای هر آیتم اندازهٔ ۱۰۰ تقسیم بر تعداد آیتم‌های قابل ارتقا و تعداد گام‌های همان آیتم به نوار اضافه می‌کند.</td></tr>
 <tr><td><bdi dir="ltr"><code>GachaCycle/Main</code></bdi></td><td>بررسی شد</td><td>چرخهٔ ۲۴۰ صندوقی بررسی شد و با نسخهٔ مرجع یکسان است.</td></tr>
-<tr><td><bdi dir="ltr"><code>Manager/GachaInventory</code></bdi></td><td>به‌روز شد</td><td>اعطای نسخهٔ پایهٔ آیتم، خرید صندوق از لول ۳، انتخاب ردیف صندوق و استخر کارت با لول حساب، ثبت صندوق و XP پس از پایان مسابقه و خواندن مرحلهٔ اتاق از Entity مستقل.</td></tr>
-<tr><td><bdi dir="ltr"><code>Manager/Economy</code></bdi></td><td>به‌روز شد</td><td>فقط تابع دریافت پاداش مسابقه تغییر کرد. XP قبلی برای نسخه‌های زیر ۱٫۸۱ حفظ شد. در نسخهٔ ۱٫۸۱ به بالا، XP و صندوق فقط از رویداد پایان مسابقه ثبت می‌شوند. قیمت بستهٔ سکه، جایزهٔ برد، جام، ورودی، پاس، بوستر و پرداخت همان نسخهٔ مرجع‌اند.</td></tr>
-<tr><td><bdi dir="ltr"><code>Manager/ClanAccess</code></bdi></td><td>به‌روز شد</td><td>فرمول قدیمی برای نسخه‌های زیر ۱٫۸۱ حفظ شده است. نسخهٔ ۱٫۸۱ به بالا از آستانه‌های جدید برای بازشدن کلن در لول ۲ استفاده می‌کند.</td></tr></tbody></table></div>
+<tr><td><bdi dir="ltr"><code>Manager/GachaInventory</code></bdi></td><td>به‌روز شد</td><td>اعطای نسخهٔ پایه با بازشدن اتاق، خرید صندوق از سطح ۴ حساب، استخر کارت اتاق‌های باز، محاسبه و نگهداری مرحلهٔ اتاق و ثبت XP و صندوق با شناسهٔ مسابقه. ارتقای آیتم به XP حساب امتیاز نمی‌دهد.</td></tr>
+<tr><td><bdi dir="ltr"><code>Manager/Economy</code></bdi></td><td>به‌روز شد</td><td>در دریافت پاداش نسخهٔ ۱٫۸۱ به بعد، شناسهٔ میز و پروفایل نشست روی سرور بررسی می‌شوند. سکه، جام، امتیاز پاس، آمار و رتبه‌بندی مسابقه فقط برای پنج میز مجاز ثبت می‌شوند. XP جدید از مسیر پایان مسابقه واریز می‌شود. دادهٔ XP حساب جدید به فرادادهٔ رتبه‌بندی اضافه شد.</td></tr>
+<tr><td><bdi dir="ltr"><code>Manager/ClanAccess</code></bdi></td><td>به‌روز شد</td><td>ورود و عضویت در اتحاد در سطح ۳ حساب باز می‌شود. ساخت اتحاد از سطح ۵ در دسترس است. نسخه‌های قدیمی شرط قبلی را دارند.</td></tr>
+<tr><td><bdi dir="ltr"><code>Manager/Donation</code></bdi></td><td>به‌روز شد</td><td>مشاهدهٔ پنل و ارسال سکه از سطح ۷ حساب در ۱٫۸۱ به بالا در سرور کنترل می‌شوند. قوانین دریافت هدیه، سهمیه و مبلغ بسته‌ها حفظ شدند.</td></tr></tbody></table></div>
 <p>رکورد قدیمی اتاق در موجودی حساب زیر <bdi dir="ltr"><code>LegacyRoomItem</code></bdi> نگه‌داری می‌شود. در صندوق‌های قبلاً کسب‌شده، تعداد نسخه‌هایی که از ردیف قدیمی به کارت اتاق می‌رسند به همان تعداد کارت میز تبدیل می‌شوند.</p>
+<h2>آستانه‌های اتاق</h2>
+<p>لول ۱ حساب با ۳ XP شروع می‌شود. لول ۲۰ با مجموع ۱٬۵۰۰ XP باز می‌شود. پیشرفت بازی و ارتقای آیتم در کلاینت با دو نوار نمایش داده می‌شود. بازشدن اتاق خودکار است.</p>
+<div class="table"><table><thead><tr><th>اتاق</th><th>سطح حساب</th><th>مجموع XP حساب</th><th>درصد ارتقای کل مجموعه</th></tr></thead><tbody><tr><td>۱</td><td>۴</td><td>۲۴</td><td>۰٪</td></tr><tr><td>۲</td><td>۶</td><td>۵۴</td><td>۵٪</td></tr><tr><td>۳</td><td>۸</td><td>۹۸</td><td>۱۲٪</td></tr><tr><td>۴</td><td>۱۱</td><td>۲۰۹</td><td>۲۳٪</td></tr><tr><td>۵</td><td>۱۴</td><td>۴۱۶</td><td>۴۲٪</td></tr><tr><td>۶</td><td>۱۸</td><td>۹۸۶</td><td>۶۹٪</td></tr></tbody></table></div>
 <h2>آیتم‌های قصر</h2>
-<div class="table"><table><thead><tr><th>رکورد</th><th>عمل</th><th>شرح</th></tr></thead><tbody><tr><td><bdi dir="ltr"><code>GachaItem/Table</code></bdi></td><td>به‌روز شد</td><td>میز، شناسهٔ ۱، آزادسازی در لول حساب ۳ و سقف آیتم ۱۵. نسخهٔ پایه هنگام آزادسازی داده می‌شود.</td></tr>
-<tr><td><bdi dir="ltr"><code>GachaItem/Carpet</code></bdi></td><td>به‌روز شد</td><td>فرش، شناسهٔ ۳، آزادسازی در لول حساب ۳ و سقف آیتم ۱۲. نسخهٔ پایه هنگام آزادسازی داده می‌شود.</td></tr>
-<tr><td><bdi dir="ltr"><code>GachaItem/DecorativeChest</code></bdi></td><td>به‌روز شد</td><td>صندوقچه، شناسهٔ ۷، آزادسازی در لول حساب ۳ و سقف آیتم ۱۵. نسخهٔ پایه هنگام آزادسازی داده می‌شود.</td></tr>
-<tr><td><bdi dir="ltr"><code>GachaItem/Lion</code></bdi></td><td>به‌روز شد</td><td>شیر، شناسهٔ ۸، آزادسازی در لول حساب ۳ و سقف آیتم ۱۵. نسخهٔ پایه هنگام آزادسازی داده می‌شود.</td></tr>
-<tr><td><bdi dir="ltr"><code>GachaItem/Throne</code></bdi></td><td>به‌روز شد</td><td>تخت پادشاهی، شناسهٔ ۶، آزادسازی در لول حساب ۳ و سقف آیتم ۱۵. نسخهٔ پایه هنگام آزادسازی داده می‌شود.</td></tr>
-<tr><td><bdi dir="ltr"><code>GachaItem/Plant</code></bdi></td><td>به‌روز شد</td><td>گیاه، شناسهٔ ۴، آزادسازی در لول حساب ۵ و سقف آیتم ۱۵. نسخهٔ پایه هنگام آزادسازی داده می‌شود.</td></tr>
-<tr><td><bdi dir="ltr"><code>GachaItem/Vase</code></bdi></td><td>به‌روز شد</td><td>گلدان، شناسهٔ ۵، آزادسازی در لول حساب ۵ و سقف آیتم ۱۵. نسخهٔ پایه هنگام آزادسازی داده می‌شود.</td></tr>
-<tr><td><bdi dir="ltr"><code>GachaItem/BookShelf</code></bdi></td><td>به‌روز شد</td><td>کتابخانه، شناسهٔ ۱۱، آزادسازی در لول حساب ۷ و سقف آیتم ۱۵. نسخهٔ پایه هنگام آزادسازی داده می‌شود.</td></tr>
-<tr><td><bdi dir="ltr"><code>GachaItem/Chairs</code></bdi></td><td>به‌روز شد</td><td>صندلی‌های میز، شناسهٔ ۱۳، آزادسازی در لول حساب ۷ و سقف آیتم ۱۵. نسخهٔ پایه هنگام آزادسازی داده می‌شود.</td></tr>
-<tr><td><bdi dir="ltr"><code>GachaItem/Gramophone</code></bdi></td><td>به‌روز شد</td><td>گرامافون، شناسهٔ ۹، آزادسازی در لول حساب ۹ و سقف آیتم ۱۵. نسخهٔ پایه هنگام آزادسازی داده می‌شود.</td></tr>
-<tr><td><bdi dir="ltr"><code>GachaItem/Clock</code></bdi></td><td>به‌روز شد</td><td>ساعت، شناسهٔ ۱۰، آزادسازی در لول حساب ۹ و سقف آیتم ۱۵. نسخهٔ پایه هنگام آزادسازی داده می‌شود.</td></tr>
-<tr><td><bdi dir="ltr"><code>GachaItem/Brazier</code></bdi></td><td>به‌روز شد</td><td>آتشدان، شناسهٔ ۱۲، آزادسازی در لول حساب ۱۱ و سقف آیتم ۱۵. نسخهٔ پایه هنگام آزادسازی داده می‌شود.</td></tr>
-<tr><td><bdi dir="ltr"><code>GachaItem/TeaCart</code></bdi></td><td>به‌روز شد</td><td>چرخ چایی، شناسهٔ ۱۴، آزادسازی در لول حساب ۱۳ و سقف آیتم ۱۵. نسخهٔ پایه هنگام آزادسازی داده می‌شود.</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>رکورد</th><th>عمل</th><th>شرح</th></tr></thead><tbody><tr><td><bdi dir="ltr"><code>GachaItem/Table</code></bdi></td><td>به‌روز شد</td><td>میز، شناسهٔ ۱، اتاق ۱، سطح پایهٔ ۱، سقف ۱۵. هر ارتقا ۰٫۵۴۹ واحد درصد به پیشرفت کل مجموعه اضافه می‌کند.</td></tr>
+<tr><td><bdi dir="ltr"><code>GachaItem/Carpet</code></bdi></td><td>به‌روز شد</td><td>فرش، شناسهٔ ۳، اتاق ۱، سطح پایهٔ ۱، سقف ۱۲. هر ارتقا ۰٫۶۹۹ واحد درصد به پیشرفت کل مجموعه اضافه می‌کند.</td></tr>
+<tr><td><bdi dir="ltr"><code>GachaItem/DecorativeChest</code></bdi></td><td>به‌روز شد</td><td>صندوقچه، شناسهٔ ۷، اتاق ۱، سطح پایهٔ ۳، سقف ۱۵. هر ارتقا ۰٫۶۴۱ واحد درصد به پیشرفت کل مجموعه اضافه می‌کند.</td></tr>
+<tr><td><bdi dir="ltr"><code>GachaItem/Lion</code></bdi></td><td>به‌روز شد</td><td>شیر، شناسهٔ ۸، اتاق ۱، سطح پایهٔ ۶، سقف ۱۵. هر ارتقا ۰٫۸۵۵ واحد درصد به پیشرفت کل مجموعه اضافه می‌کند.</td></tr>
+<tr><td><bdi dir="ltr"><code>GachaItem/Throne</code></bdi></td><td>به‌روز شد</td><td>تخت پادشاهی، شناسهٔ ۶، اتاق ۱، سطح پایهٔ ۹، سقف ۱۵. هر ارتقا ۱٫۲۸۲ واحد درصد به پیشرفت کل مجموعه اضافه می‌کند.</td></tr>
+<tr><td><bdi dir="ltr"><code>GachaItem/Plant</code></bdi></td><td>به‌روز شد</td><td>گیاه، شناسهٔ ۴، اتاق ۲، سطح پایهٔ ۱، سقف ۱۵. هر ارتقا ۰٫۵۴۹ واحد درصد به پیشرفت کل مجموعه اضافه می‌کند.</td></tr>
+<tr><td><bdi dir="ltr"><code>GachaItem/Vase</code></bdi></td><td>به‌روز شد</td><td>گلدان، شناسهٔ ۵، اتاق ۲، سطح پایهٔ ۱، سقف ۱۵. هر ارتقا ۰٫۵۴۹ واحد درصد به پیشرفت کل مجموعه اضافه می‌کند.</td></tr>
+<tr><td><bdi dir="ltr"><code>GachaItem/BookShelf</code></bdi></td><td>به‌روز شد</td><td>کتابخانه، شناسهٔ ۱۱، اتاق ۳، سطح پایهٔ ۱، سقف ۱۵. هر ارتقا ۰٫۵۴۹ واحد درصد به پیشرفت کل مجموعه اضافه می‌کند.</td></tr>
+<tr><td><bdi dir="ltr"><code>GachaItem/Chairs</code></bdi></td><td>به‌روز شد</td><td>صندلی‌های میز، شناسهٔ ۱۳، اتاق ۳، سطح پایهٔ ۱، سقف ۱۵. هر ارتقا ۰٫۵۴۹ واحد درصد به پیشرفت کل مجموعه اضافه می‌کند.</td></tr>
+<tr><td><bdi dir="ltr"><code>GachaItem/Gramophone</code></bdi></td><td>به‌روز شد</td><td>گرامافون، شناسهٔ ۹، اتاق ۴، سطح پایهٔ ۳، سقف ۱۵. هر ارتقا ۰٫۶۴۱ واحد درصد به پیشرفت کل مجموعه اضافه می‌کند.</td></tr>
+<tr><td><bdi dir="ltr"><code>GachaItem/Clock</code></bdi></td><td>به‌روز شد</td><td>ساعت، شناسهٔ ۱۰، اتاق ۴، سطح پایهٔ ۳، سقف ۱۵. هر ارتقا ۰٫۶۴۱ واحد درصد به پیشرفت کل مجموعه اضافه می‌کند.</td></tr>
+<tr><td><bdi dir="ltr"><code>GachaItem/Brazier</code></bdi></td><td>به‌روز شد</td><td>آتشدان، شناسهٔ ۱۲، اتاق ۵، سطح پایهٔ ۶، سقف ۱۵. هر ارتقا ۰٫۸۵۵ واحد درصد به پیشرفت کل مجموعه اضافه می‌کند.</td></tr>
+<tr><td><bdi dir="ltr"><code>GachaItem/TeaCart</code></bdi></td><td>به‌روز شد</td><td>چرخ چایی، شناسهٔ ۱۴، اتاق ۶، سطح پایهٔ ۳، سقف ۱۵. هر ارتقا ۰٫۶۴۱ واحد درصد به پیشرفت کل مجموعه اضافه می‌کند.</td></tr></tbody></table></div>
 <h2>صندوق‌ها و پیشنهادهای خرید</h2>
+<p>سه صندوق فروشگاه از سطح ۴ تا ۲۰ قابل خرید هستند. خرید در هر سطح با استخر اتاق‌های بازشدهٔ همان حساب انجام می‌شود. جایزهٔ صندوق بازی طبق چرخه، فضای خالی و شرط برد ثبت می‌شود. اولین صندوق پس از بازشدن قصر در اولین مسابقهٔ کامل واجد شرایط حتی در باخت هم ثبت می‌شود.</p>
 <div class="table"><table><thead><tr><th>رکورد</th><th>عمل</th><th>شرح</th></tr></thead><tbody><tr><td><bdi dir="ltr"><code>GachaChest/Wooden</code></bdi></td><td>به‌روز شد</td><td>صندوق چوبی، تایمر ۳ ساعته و جدول پاداش وابسته به لول حساب.</td></tr>
 <tr><td><bdi dir="ltr"><code>GachaChest/Silver</code></bdi></td><td>به‌روز شد</td><td>صندوق نقره‌ای، تایمر ۸ ساعته و جدول پاداش وابسته به لول حساب.</td></tr>
 <tr><td><bdi dir="ltr"><code>GachaChest/Golden</code></bdi></td><td>به‌روز شد</td><td>صندوق طلایی، تایمر ۱۲ ساعته و جدول پاداش وابسته به لول حساب.</td></tr>
 <tr><td><bdi dir="ltr"><code>GachaChest/Magical</code></bdi></td><td>به‌روز شد</td><td>صندوق جادویی، تایمر ۱۲ ساعته و جدول پاداش وابسته به لول حساب.</td></tr>
 <tr><td><bdi dir="ltr"><code>GachaChest/ShopGiant</code></bdi></td><td>به‌روز شد</td><td>صندوق غول‌آسا، دریافت فوری. کف کمیاب از ۱۳ تا ۲۱، کف حماسی از ۱ تا ۲ و لجندری تضمینی ۰.</td></tr>
-<tr><td><bdi dir="ltr"><code>GachaShop/ShopGiant</code></bdi></td><td>به‌روز شد</td><td>دسترسی از لول حساب ۳ با قیمت ۱۵ اسکناس.</td></tr>
+<tr><td><bdi dir="ltr"><code>GachaShop/ShopGiant</code></bdi></td><td>به‌روز شد</td><td>دسترسی از لول حساب ۴ با قیمت ۱۵ اسکناس.</td></tr>
 <tr><td><bdi dir="ltr"><code>GachaChest/ShopLegendary</code></bdi></td><td>به‌روز شد</td><td>صندوق افسانه‌ای، دریافت فوری. کف کمیاب از ۳۲ تا ۵۱، کف حماسی از ۵ تا ۸ و لجندری تضمینی ۰.</td></tr>
-<tr><td><bdi dir="ltr"><code>GachaShop/ShopLegendary</code></bdi></td><td>به‌روز شد</td><td>دسترسی از لول حساب ۳ با قیمت ۴۰ اسکناس.</td></tr>
+<tr><td><bdi dir="ltr"><code>GachaShop/ShopLegendary</code></bdi></td><td>به‌روز شد</td><td>دسترسی از لول حساب ۴ با قیمت ۴۰ اسکناس.</td></tr>
 <tr><td><bdi dir="ltr"><code>GachaChest/ShopRoyal</code></bdi></td><td>به‌روز شد</td><td>صندوق شاهانه، دریافت فوری. کف کمیاب از ۴۸ تا ۷۲، کف حماسی از ۱۶ تا ۲۴ و لجندری تضمینی ۱.</td></tr>
-<tr><td><bdi dir="ltr"><code>GachaShop/ShopRoyal</code></bdi></td><td>به‌روز شد</td><td>دسترسی از لول حساب ۳ با قیمت ۱۰۰ اسکناس.</td></tr></tbody></table></div>
+<tr><td><bdi dir="ltr"><code>GachaShop/ShopRoyal</code></bdi></td><td>به‌روز شد</td><td>دسترسی از لول حساب ۴ با قیمت ۱۰۰ اسکناس.</td></tr></tbody></table></div>
 <h2>مسیر قدیمی جام و پاداش لجندری ماهانه</h2>
 <div class="table"><table><thead><tr><th>رکورد</th><th>عمل</th><th>شرح</th></tr></thead><tbody><tr><td><bdi dir="ltr"><code>GachaMonthly/LegendaryBonus</code></bdi></td><td>حذف شد</td><td>پاداش اضافهٔ لجندری ماهانه حذف شد. پاداش‌های عادی پاس جدا هستند.</td></tr>
 <tr><td><bdi dir="ltr"><code>GachaRoad/T00000</code></bdi></td><td>حذف شد</td><td>مرحلهٔ ۰ جام از مسیر قدیمی گاچا حذف شد.</td></tr>
@@ -80,24 +84,18 @@
 <tr><td><bdi dir="ltr"><code>GachaRoad/T09000</code></bdi></td><td>حذف شد</td><td>مرحلهٔ ۹٬۰۰۰ جام از مسیر قدیمی گاچا حذف شد.</td></tr>
 <tr><td><bdi dir="ltr"><code>GachaRoad/T10000</code></bdi></td><td>حذف شد</td><td>مرحلهٔ ۱۰٬۰۰۰ جام از مسیر قدیمی گاچا حذف شد.</td></tr></tbody></table></div>
 <h2>پروفایل‌های مسابقه</h2>
-<div class="table"><table><thead><tr><th>رکورد</th><th>عمل</th><th>شرح</th></tr></thead><tbody><tr><td><bdi dir="ltr"><code>MatchConfig/main</code></bdi></td><td>به‌روز شد</td><td>ثبت XP مسابقهٔ کامل و صندوق واجد شرایطِ میزهای حکم، فقط برای بازیکنان نسخهٔ ۱٫۸۱ به بالا.</td></tr>
-<tr><td><bdi dir="ltr"><code>MatchConfig/match_table_3</code></bdi></td><td>به‌روز شد</td><td>ثبت XP مسابقهٔ کامل و صندوق واجد شرایطِ میزهای حکم، فقط برای بازیکنان نسخهٔ ۱٫۸۱ به بالا.</td></tr>
-<tr><td><bdi dir="ltr"><code>MatchConfig/match_table_4</code></bdi></td><td>به‌روز شد</td><td>ثبت XP مسابقهٔ کامل و صندوق واجد شرایطِ میزهای حکم، فقط برای بازیکنان نسخهٔ ۱٫۸۱ به بالا.</td></tr>
-<tr><td><bdi dir="ltr"><code>MatchConfig/match_table_1_v2</code></bdi></td><td>به‌روز شد</td><td>ثبت XP مسابقهٔ کامل و صندوق واجد شرایطِ میزهای حکم، فقط برای بازیکنان نسخهٔ ۱٫۸۱ به بالا.</td></tr>
-<tr><td><bdi dir="ltr"><code>MatchConfig/match_table_2_v2</code></bdi></td><td>به‌روز شد</td><td>ثبت XP مسابقهٔ کامل و صندوق واجد شرایطِ میزهای حکم، فقط برای بازیکنان نسخهٔ ۱٫۸۱ به بالا.</td></tr>
-<tr><td><bdi dir="ltr"><code>MatchConfig/match_tarneeb</code></bdi></td><td>به‌روز شد</td><td>ثبت XP مسابقهٔ کامل و صندوق واجد شرایطِ میزهای حکم، فقط برای بازیکنان نسخهٔ ۱٫۸۱ به بالا.</td></tr>
-<tr><td><bdi dir="ltr"><code>MatchConfig/match_shelem</code></bdi></td><td>به‌روز شد</td><td>ثبت XP مسابقهٔ کامل و صندوق واجد شرایطِ میزهای حکم، فقط برای بازیکنان نسخهٔ ۱٫۸۱ به بالا.</td></tr>
-<tr><td><bdi dir="ltr"><code>MatchConfig/match_coup</code></bdi></td><td>به‌روز شد</td><td>ثبت XP مسابقهٔ کامل و صندوق واجد شرایطِ میزهای حکم، فقط برای بازیکنان نسخهٔ ۱٫۸۱ به بالا.</td></tr>
-<tr><td><bdi dir="ltr"><code>MatchConfig/match_upside</code></bdi></td><td>به‌روز شد</td><td>ثبت XP مسابقهٔ کامل و صندوق واجد شرایطِ میزهای حکم، فقط برای بازیکنان نسخهٔ ۱٫۸۱ به بالا.</td></tr>
-<tr><td><bdi dir="ltr"><code>MatchConfig/match_treasure</code></bdi></td><td>به‌روز شد</td><td>ثبت XP مسابقهٔ کامل و صندوق واجد شرایطِ میزهای حکم، فقط برای بازیکنان نسخهٔ ۱٫۸۱ به بالا.</td></tr>
-<tr><td><bdi dir="ltr"><code>MatchConfig/match_thunder</code></bdi></td><td>به‌روز شد</td><td>ثبت XP مسابقهٔ کامل و صندوق واجد شرایطِ میزهای حکم، فقط برای بازیکنان نسخهٔ ۱٫۸۱ به بالا.</td></tr>
-<tr><td><bdi dir="ltr"><code>MatchConfig/match_liars</code></bdi></td><td>به‌روز شد</td><td>ثبت XP مسابقهٔ کامل و صندوق واجد شرایطِ میزهای حکم، فقط برای بازیکنان نسخهٔ ۱٫۸۱ به بالا.</td></tr></tbody></table></div>
-<p>پروفایل مسابقهٔ دوستانه بدون تغییر مانده است و XP یا صندوق رقابتی نمی‌دهد.</p>
+<div class="table"><table><thead><tr><th>رکورد</th><th>عمل</th><th>شرح</th></tr></thead><tbody><tr><td><bdi dir="ltr"><code>MatchConfig/main</code></bdi></td><td>به‌روز شد</td><td>میز <bdi dir="ltr"><code>Table_2</code></bdi>، ۳ XP برای تکمیل مسابقه در برد یا باخت و ثبت صندوق واجد شرایط در پایان.</td></tr>
+<tr><td><bdi dir="ltr"><code>MatchConfig/match_table_3</code></bdi></td><td>به‌روز شد</td><td>میز <bdi dir="ltr"><code>Table_3</code></bdi>، ۵ XP برای تکمیل مسابقه در برد یا باخت و ثبت صندوق واجد شرایط در پایان.</td></tr>
+<tr><td><bdi dir="ltr"><code>MatchConfig/match_table_4</code></bdi></td><td>به‌روز شد</td><td>میز <bdi dir="ltr"><code>Table_4</code></bdi>، ۷ XP برای تکمیل مسابقه در برد یا باخت و ثبت صندوق واجد شرایط در پایان.</td></tr>
+<tr><td><bdi dir="ltr"><code>MatchConfig/match_table_1_v2</code></bdi></td><td>به‌روز شد</td><td>میز <bdi dir="ltr"><code>Table_1_v2</code></bdi>، ۱ XP برای تکمیل مسابقه در برد یا باخت و ثبت صندوق واجد شرایط در پایان.</td></tr>
+<tr><td><bdi dir="ltr"><code>MatchConfig/match_table_2_v2</code></bdi></td><td>به‌روز شد</td><td>میز <bdi dir="ltr"><code>Table_2_v2</code></bdi>، ۳ XP برای تکمیل مسابقه در برد یا باخت و ثبت صندوق واجد شرایط در پایان.</td></tr>
+</tbody></table></div>
+<p>در ۱٫۸۱ به بالا بازی دوستانه و حالت‌های دیگر پاداش مسابقه، XP، صندوق، جام و امتیاز پاس یا رتبه‌بندی نمی‌دهند. مبالغ ورودی و بازپرداخت ورودی طبق قواعد موجود مدیریت می‌شوند.</p>
 <h2>نصب و کنترل</h2>
 <ol>
 <li>فایل از روی کپی محلی ساخته شده است. اگر پیکربندی لایو بعد از تهیهٔ آن کپی تغییر کرده، همین تغییرهای فهرست‌شده را روی آخرین نسخهٔ معتبر ادغام کن.</li>
 <li>نسخهٔ فعلی <bdi dir="ltr"><code>Data/Setup.db</code></bdi> را جدا نگه دار و نخست فایل تحویلی را در محیط آزمایشی جایگزین کن.</li>
-<li>با حساب تازه در نسخهٔ ۱٫۸۱، بازشدن کلن بعد از بازی اول و قصر و فروشگاه بعد از بازی سوم را بررسی کن. در نسخهٔ ۱٫۸۰، XP و لول‌بندی قدیمی و غیرفعال‌بودن گاچا را بررسی کن.</li>
+<li>با حساب تازه در نسخهٔ ۱٫۸۱، ۱۵ XP برای اتحاد و ۲۴ XP برای قصر و فروشگاه را بررسی کن. یک برد و یک باخت را در هر پنج میز امتحان کن و همین کنترل را برای نبود پاداش در بازی دوستانه و سایر حالت‌ها انجام بده. نسخهٔ ۱٫۸۰ را با همان حساب برای مسیر XP قدیمی بررسی کن.</li>
 </ol>
 <p class="note">این فایل برای اعمال دستی تحویل شده است. اجرای مسابقه و خرید روی سرور زنده هنوز بررسی نشده‌اند.</p>
 </main></body></html>

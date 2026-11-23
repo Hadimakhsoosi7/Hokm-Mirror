@@ -111,7 +111,10 @@ public class MatchResultUILogic
         int losingScore = (winningTeam == 0) ? session.Team1MatchScore : session.Team0MatchScore;
 
         // 🟢 بررسی بازی دوستانه
-        bool isFriendly = MatchmakingManager.IsFriendlyMatch;
+        string mode = PlayerPrefs.GetString(HokmMatchConfig.ActiveModePrefKey, string.Empty);
+        bool modern = ProgressManager.UsesAccountProgression;
+        bool isFriendly = MatchmakingManager.IsFriendlyMatch || (modern && mode == "Friendly");
+        bool givesRewards = !isFriendly && (!modern || ProgressManager.IsRewardTable(mode));
 
         if (didIWin)
         {
@@ -119,7 +122,7 @@ public class MatchResultUILogic
             if (ui.winPanelWinnerScoreText != null) ui.winPanelWinnerScoreText.text = winningScore.ToString();
             if (ui.winPanelLoserScoreText != null) ui.winPanelLoserScoreText.text = losingScore.ToString();
 
-            if (!isFriendly)
+            if (givesRewards)
             {
                 // === منطق بازی عادی (برد) ===
                 GameModeConfig activeMode = TableConfigManager.GetActiveMode();
@@ -170,7 +173,7 @@ public class MatchResultUILogic
             if (ui.losePanelWinnerScoreText != null) ui.losePanelWinnerScoreText.text = winningScore.ToString();
             if (ui.losePanelLoserScoreText != null) ui.losePanelLoserScoreText.text = losingScore.ToString();
 
-            if (!isFriendly)
+            if (givesRewards)
             {
                 // === منطق بازی عادی (باخت) ===
                 int basePenalty = 0;
@@ -207,15 +210,20 @@ public class MatchResultUILogic
             }
         }
 
-        if (!isFriendly && session.ConfirmedMatchXp.HasValue) ShowConfirmedXp(session.ConfirmedMatchXp.Value);
+        if (givesRewards && session.ConfirmedMatchXp.HasValue) ShowConfirmedXp(session.ConfirmedMatchXp.Value);
 
         // 🟢 تنظیمات نهایی UI برای مخفی/نمایش دادن المان‌های بازی دوستانه
-        if (isFriendly)
+        if (!givesRewards)
         {
             actualCoinChange = 0;
             actualXpChange = 0;
             actualTrophyChange = 0;
+            foreach (var label in new[] { ui.winCoinsText, ui.winXpText, ui.winTrophyText, ui.loseXpText, ui.loseTrophyText })
+                if (label != null) label.text = string.Empty;
+        }
 
+        if (isFriendly)
+        {
             if (ui.friendlyWinText != null) ui.friendlyWinText.text = "یه برد شیرین دوستانه! 😎✌️";
             if (ui.friendlyLoseText != null) ui.friendlyLoseText.text = "بازی قشنگی بود، فدای سرت! 😉🤝";
         }
@@ -224,7 +232,7 @@ public class MatchResultUILogic
         if (ui.friendlyMatchHideElements != null)
         {
             foreach (var el in ui.friendlyMatchHideElements)
-                if (el != null) el.SetActive(!isFriendly);
+                if (el != null) el.SetActive(givesRewards);
         }
 
         if (ui.friendlyWinMessageObject != null)

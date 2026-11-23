@@ -129,8 +129,8 @@ public class LeaderboardTopRankUI : MonoBehaviour
                         avatarKey = parsedAvatar;
                     }
 
-                    int xp = fd["Stats"]["XP"].asIntDef(0);
-                    if (xp > 0)
+                    int xp = fd["Stats"][ProgressManager.XpField].asIntDef(0);
+                    if (xp > 0 || ProgressManager.UsesAccountProgression)
                     {
                         level = ProgressManager.GetLevelFromTotalXP(xp);
                     }

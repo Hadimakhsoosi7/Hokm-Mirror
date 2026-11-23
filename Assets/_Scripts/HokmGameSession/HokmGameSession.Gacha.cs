@@ -14,7 +14,7 @@ public partial class HokmGameSession
         base.OnFinishedGame(result);
         CurrencyManager.Refresh(() => ProgressManager.Refresh());
         if (ProgressManager.UsesAccountProgression && result != null && !MatchmakingManager.IsFriendlyMatch &&
-            PlayerPrefs.GetString(HokmMatchConfig.ActiveModePrefKey, string.Empty) != "Friendly")
+            ProgressManager.IsRewardTable(PlayerPrefs.GetString(HokmMatchConfig.ActiveModePrefKey, string.Empty)))
             StartCoroutine(RefreshMatchProgress(result.SessionId));
     }
 
@@ -30,7 +30,7 @@ public partial class HokmGameSession
                 answered = true;
                 OnMatchXpConfirmed?.Invoke(xp);
                 ProgressManager.Refresh();
-                if (ProgressManager.CurrentLevel >= 3)
+                if (ProgressManager.CurrentLevel >= ProgressManager.PalaceLevel)
                     GachaService.Refresh();
             }, error =>
             {

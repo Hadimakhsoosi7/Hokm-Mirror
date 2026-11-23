@@ -61,7 +61,7 @@ public sealed class GachaShopPanel : MonoBehaviour
         popup.SetActive(true);
         popup.transform.SetAsLastSibling();
         Render();
-        if (ProgressManager.CurrentLevel < 3 || !Tetra.TetraServer.IsOnline) return;
+        if (ProgressManager.CurrentLevel < ProgressManager.PalaceLevel || !Tetra.TetraServer.IsOnline) return;
         GachaService.Refresh(null, ShowError);
         GachaService.LoadCatalog(null, ShowError);
     }
@@ -102,7 +102,7 @@ public sealed class GachaShopPanel : MonoBehaviour
     private void Render()
     {
         if (!popup || !popup.activeSelf) return;
-        bool unlocked = ProgressManager.CurrentLevel >= 3;
+        bool unlocked = ProgressManager.CurrentLevel >= ProgressManager.PalaceLevel;
         var catalog = GachaService.CatalogSnapshot?["Chests"] as JArray;
         for (int i = 0; i < Offers.Length; i++)
         {
@@ -116,7 +116,7 @@ public sealed class GachaShopPanel : MonoBehaviour
             labels[i].text = MenuChestFlow.Title(offer) + (cost > 0 && cards > 0 ? $"   {cost} اسکناس · {cards} کارت" : "");
             buttons[i].interactable = unlocked && !buying && (cost > 0 || GachaService.HasPendingChestPurchase(offer));
         }
-        if (!unlocked) status.text = "فروشگاه صندوق در سطح ۳ حساب باز می‌شود.";
+        if (!unlocked) status.text = "فروشگاه صندوق در سطح ۴ حساب باز می‌شود.";
         var selected = catalog?.OfType<JObject>().FirstOrDefault(c => (string)c["Name"] == selection);
         int selectedCost = (int?)selected?["CashCost"] ?? 0;
         bool retry = selection != null && GachaService.HasPendingChestPurchase(selection);
