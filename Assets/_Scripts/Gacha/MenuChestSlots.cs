@@ -59,6 +59,12 @@ public sealed class MenuChestSlots : MonoBehaviour
 
     private void OnEnable()
     {
+        if (!ProgressManager.UsesAccountProgression)
+        {
+            RenderState();
+            enabled = false;
+            return;
+        }
         GachaService.StateChanged += RenderState;
         RenderState();
         Refresh();

@@ -22,6 +22,7 @@ public class MatchResultUILogic
     public void Initialize()
     {
         session.OnMatchOver += HandleMatchOver;
+        session.OnMatchXpConfirmed += ShowConfirmedXp;
         UpdateResultPanel(ui.winPanel, 0, 0);
         UpdateResultPanel(ui.losePanel, 0, 0);
 
@@ -35,12 +36,21 @@ public class MatchResultUILogic
     public void Dispose()
     {
         session.OnMatchOver -= HandleMatchOver;
+        session.OnMatchXpConfirmed -= ShowConfirmedXp;
 
         if (ui.backToMenuButtons != null)
         {
             foreach (var btn in ui.backToMenuButtons)
                 if (btn != null) btn.onClick.RemoveListener(OnBackToMenu);
         }
+    }
+
+    private void ShowConfirmedXp(int xp)
+    {
+        actualXpChange = xp;
+        string label = $"+{xp} XP";
+        if (ui.winXpText != null) ui.winXpText.text = label;
+        if (ui.loseXpText != null) ui.loseXpText.text = label;
     }
 
     private static void UpdateResultPanel(GameObject panel, int ourScore, int opponentsScore)
@@ -114,13 +124,11 @@ public class MatchResultUILogic
                 // === منطق بازی عادی (برد) ===
                 GameModeConfig activeMode = TableConfigManager.GetActiveMode();
                 int baseCoin = 0;
-                int baseXp = 0;
                 int baseTrophy = 0;
 
                 if (activeMode != null)
                 {
                     baseCoin = activeMode.rewardAmount;
-                    baseXp = activeMode.xpReward;
                     baseTrophy = activeMode.winTrophy;
                 }
                 else
@@ -145,11 +153,14 @@ public class MatchResultUILogic
                 }
 
                 actualCoinChange = (int)(baseCoin * multiplier);
-                actualXpChange = (int)(baseXp * multiplier);
                 actualTrophyChange = baseTrophy;
 
                 if (ui.winCoinsText != null) ui.winCoinsText.text = $"+{actualCoinChange}";
-                if (ui.winXpText != null) ui.winXpText.text = $"+{actualXpChange} XP";
+                if (ProgressManager.UsesAccountProgression)
+                {
+                    if (ui.winXpText != null) ui.winXpText.text = "در حال ثبت XP…";
+                }
+                else ShowConfirmedXp((int)((activeMode != null ? activeMode.xpReward : 0) * multiplier));
                 if (ui.winTrophyText != null) ui.winTrophyText.text = $"+{actualTrophyChange}";
             }
         }
@@ -163,13 +174,11 @@ public class MatchResultUILogic
             {
                 // === منطق بازی عادی (باخت) ===
                 int basePenalty = 0;
-                int baseXp = 0;
 
                 GameModeConfig activeMode = TableConfigManager.GetActiveMode();
                 if (activeMode != null)
                 {
                     basePenalty = activeMode.loseTrophyPenalty;
-                    baseXp = activeMode.xpReward;
                 }
                 else Debug.LogError("[Result] Active table reward config is unavailable after reconnect.");
 
@@ -188,12 +197,17 @@ public class MatchResultUILogic
 
                 actualTrophyChange = Math.Min(currentTrophies, finalPenalty);
                 actualCoinChange = 0;
-                actualXpChange = baseXp;
 
-                if (ui.loseXpText != null) ui.loseXpText.text = $"+{actualXpChange} XP";
+                if (ProgressManager.UsesAccountProgression)
+                {
+                    if (ui.loseXpText != null) ui.loseXpText.text = "در حال ثبت XP…";
+                }
+                else ShowConfirmedXp(activeMode != null ? activeMode.xpReward : 0);
                 if (ui.loseTrophyText != null) ui.loseTrophyText.text = $"-{actualTrophyChange}";
             }
         }
+
+        if (!isFriendly && session.ConfirmedMatchXp.HasValue) ShowConfirmedXp(session.ConfirmedMatchXp.Value);
 
         // 🟢 تنظیمات نهایی UI برای مخفی/نمایش دادن المان‌های بازی دوستانه
         if (isFriendly)

@@ -1,0 +1,22 @@
+    public void OnFinishedGame(GameSession session)
+    {
+        if (session.Teams == null || session.Teams.Count == 0 || session.Memebers == null) return;
+        float bestScore = session.Teams.Max(team => team.Score);
+        if (bestScore <= 0) return;
+        foreach (var member in session.Memebers)
+        {
+            var user = member.User;
+            if (user == null || !(user.Version >= 1.81) || member.IsGiveup || member.IsLeft) continue;
+            string mode = member.MatchMakeInputFlexData["ModeName"].asStringDef("__MODE__");
+            try
+            {
+                var gacha = user.GetEntity("GachaInventory", "Manager");
+                if (gacha != null)
+                    gacha.Invoke("RecordCompletedMatch", new object[] { user, session.Id, mode, member.TeamScore == bestScore });
+            }
+            catch (Exception error)
+            {
+                Debug.Log("Account progression settlement failed for session " + session.Id + ": " + error.Message);
+            }
+        }
+    }
