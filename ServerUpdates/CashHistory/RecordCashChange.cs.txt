@@ -1,0 +1,39 @@
+private void RecordCashChange(User user, int before, int after, string reason)
+{
+    if (before == after) return;
+
+    Newtonsoft.Json.Linq.JArray history;
+    string raw = user.ClientFlexData["CashHistory"]["Recent"].asStringDef("");
+    try
+    {
+        history = string.IsNullOrEmpty(raw)
+            ? new Newtonsoft.Json.Linq.JArray()
+            : Newtonsoft.Json.Linq.JArray.Parse(raw);
+    }
+    catch (System.Exception)
+    {
+        history = new Newtonsoft.Json.Linq.JArray();
+    }
+
+    history.Add(new Newtonsoft.Json.Linq.JObject
+    {
+        { "utc", System.DateTime.UtcNow.ToString("o") },
+        { "before", before },
+        { "after", after },
+        { "reason", reason }
+    });
+
+    while (history.Count > 10)
+        history.RemoveAt(0);
+
+    user.ClientFlexData["CashHistory"]["Recent"].asString =
+        history.ToString(Newtonsoft.Json.Formatting.None);
+
+    user.ClientFlexData["Resource"]["CashChange"].asString =
+        new Newtonsoft.Json.Linq.JObject
+        {
+            { "before", before },
+            { "after", after },
+            { "reason", reason }
+        }.ToString(Newtonsoft.Json.Formatting.None);
+}

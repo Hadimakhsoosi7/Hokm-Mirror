@@ -1,0 +1,212 @@
+public class PaymentActivity : RuntimeBridge
+{
+    private static readonly System.DateTime GoldenPathSolarCutoverUtc =
+        new System.DateTime(2026, 10, 22, 19, 30, 0, System.DateTimeKind.Utc);
+
+    private string GetGoldenPathSeasonId(System.DateTime nowUtc)
+    {
+        if (nowUtc < GoldenPathSolarCutoverUtc)
+            return nowUtc.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
+
+        System.DateTime iranTime = nowUtc.AddMinutes(270);
+        var calendar = new System.Globalization.PersianCalendar();
+        return "IR-" + calendar.GetYear(iranTime).ToString("0000") + "-" +
+               calendar.GetMonth(iranTime).ToString("00");
+    }
+
+    private string GetDailyKey()
+    {
+        return "daily_" + DateTime.UtcNow.ToString("yyyy-MM-dd");
+    }
+
+    private string GetWeeklyKey()
+    {
+        DateTime now = DateTime.UtcNow;
+        int diff = (7 + (now.DayOfWeek - DayOfWeek.Monday)) % 7;
+        DateTime startOfWeek = now.Date.AddDays(-1 * diff);
+        return "weekly_" + startOfWeek.ToString("yyyy-MM-dd");
+    }
+
+    public TetraEngine.Runtime.PaymentConfig GetPaymentConfig(User user, Purchase purchase)
+    {
+        if (purchase.BuildName != "Direct_Android")
+            return null;
+
+        var config = new TetraEngine.Data.FlexData();
+        config["merchantID"].asString = "87fdebf4-e42c-4c36-9c6a-ac11f5551ddf";
+        config["isSandbox"].asBool = false;
+
+        return new TetraEngine.Runtime.PaymentConfig
+        {
+            gateway = "zarinpal",
+            baseUrl = "https://sv1.hokmbaz.ir",
+            config = config
+        };
+    }
+
+    public void OnStartPurchase(User user, Purchase purchase)
+    {
+
+
+        if (purchase.ProductId == "Specialoffer")
+        {
+            bool isOneTimePurchase = true; // از Entity SpecialOffer/Manager بخوانید
+
+            if (isOneTimePurchase &&
+                user.ClientFlexData["SpecialOffer"]["Purchased"].asIntDef(0) == 1)
+            {
+                throw new Exception("این آفر قبلاً توسط شما خریداری شده است.");
+            }
+        }
+
+    }
+
+    public void OnCompletedPurchase(User user, Purchase purchase)
+    {
+
+    }
+
+    public void OnUnValidPurchase(User user, Purchase purchase)
+    {
+
+    }
+
+    public void OnValidPurchase(User user, Purchase purchase)
+    {
+        user.Analytics("IRRPurchase",(float)purchase.PriceIRR,purchase.ProductId,purchase.Gateway);
+
+        switch (purchase.ProductId)
+        {
+            case "bundle1"://ashrafi
+                user.ClientFlexData["Resource"]["Coin"].asInt += 2000;
+                AddPurchaseCash(user, purchase, 10);
+                break;
+            case "bundle2"://aghazin
+                user.ClientFlexData["Resource"]["Coin"].asInt += 20000;
+                AddPurchaseCash(user, purchase, 35);
+                user.ClientFlexData["Inventory"]["AghazinBought"].asInt = 1;
+                break;
+            case "bundle3"://afsane
+                user.ClientFlexData["Resource"]["Coin"].asInt += 5000;
+                AddPurchaseCash(user, purchase, 25);
+                break;
+            case "goldenpath2":
+                string currentSeason = GetGoldenPathSeasonId(DateTime.UtcNow);
+                string savedSeason = user.ClientFlexData["GoldenPath"]["SeasonId"].asString;
+
+                if (savedSeason != currentSeason)
+                {
+                    user.ClientFlexData["GoldenPath"]["SeasonId"].asString = currentSeason;
+                    user.ClientFlexData["GoldenPath"]["HandsWon"].asInt = 0;
+                    user.ClientFlexData["GoldenPath"]["ClaimedFree"].asString = ",";
+                    user.ClientFlexData["GoldenPath"]["ClaimedPremium"].asString = ",";
+                }
+
+                user.ProfileFlexData["GoldenPath"]["IsPremium"].asInt = 1;
+                
+                
+                try { var clanAccess = user.GetEntity("ClanAccess", "Manager"); if (clanAccess != null) clanAccess.Invoke("AnnounceGoldenPassPurchase", new object[] { user, purchase.OrderId }); } catch (System.Exception e) { Debug.Log("ClanGoldenPassGift announce failed: " + e.Message); }
+
+                break;
+
+            case "gem1":
+                AddPurchaseCash(user, purchase, 15);
+                RecordMarketPurchase(user, purchase, 15);
+                break;
+            case "gem2":
+                AddPurchaseCash(user, purchase, 35);
+                RecordMarketPurchase(user, purchase, 35);
+                break;
+            case "gem3":
+                AddPurchaseCash(user, purchase, 80);
+                RecordMarketPurchase(user, purchase, 80);
+                break;
+            case "gem4":
+                AddPurchaseCash(user, purchase, 180);
+                RecordMarketPurchase(user, purchase, 180);
+                break;
+            case "gem5":
+                AddPurchaseCash(user, purchase, 400);
+                RecordMarketPurchase(user, purchase, 400);
+                break;
+            case "gem6":
+                AddPurchaseCash(user, purchase, 900);
+                RecordMarketPurchase(user, purchase, 900);
+                break;
+
+            case "Specialoffer":
+                {
+                    // این دو مقدار را از Entity SpecialOffer/Manager بخوانید
+                    int rewardCoins = 10000;
+                    int rewardCash  = 20;
+
+                    user.ClientFlexData["Resource"]["Coin"].asInt += rewardCoins;
+                    AddPurchaseCash(user, purchase, rewardCash);
+
+                    bool isOneTimePurchase = true; // از Entity بخوانید
+
+                    if (isOneTimePurchase)
+                    {
+                        user.ClientFlexData["SpecialOffer"]["Purchased"].asInt = 1;
+                    }
+
+                    break;
+                }
+            default:
+                break;
+        }
+    }
+
+    private void RecordMarketPurchase(User user, Purchase purchase, int awardedCash)
+    {
+        try
+        {
+            var manager = user.GetEntity("BazaarLeadersService", "MarketLeaderboard");
+            if (manager != null)
+                manager.Invoke("RecordPurchase", new object[] { user, purchase, awardedCash });
+        }
+        catch (System.Exception error)
+        {
+            // Leaderboard availability must not turn a delivered purchase into a payment failure.
+            Debug.Log("MarketLeaderboard record failed: " + purchase.OrderId + " / " + error.Message);
+        }
+    }
+
+    private void AddPurchaseCash(User user, Purchase purchase, int amount)
+{
+    if (amount <= 0) return;
+    int before = user.ClientFlexData["Resource"]["Cash"].asInt;
+    int after = (int)System.Math.Min(int.MaxValue, (long)before + amount);
+    if (before != after)
+    {
+        string reason = "Market purchase_" + purchase.ProductId + "_Order_" + purchase.OrderId;
+        Newtonsoft.Json.Linq.JArray history;
+        string raw = user.ClientFlexData["CashHistory"]["Recent"].asStringDef("");
+        try
+        {
+            history = string.IsNullOrEmpty(raw)
+                ? new Newtonsoft.Json.Linq.JArray()
+                : Newtonsoft.Json.Linq.JArray.Parse(raw);
+        }
+        catch (System.Exception)
+        {
+            history = new Newtonsoft.Json.Linq.JArray();
+        }
+        history.Add(new Newtonsoft.Json.Linq.JObject
+        {
+            { "utc", System.DateTime.UtcNow.ToString("o") },
+            { "before", before }, { "after", after }, { "reason", reason }
+        });
+        while (history.Count > 10) history.RemoveAt(0);
+        user.ClientFlexData["CashHistory"]["Recent"].asString =
+            history.ToString(Newtonsoft.Json.Formatting.None);
+        user.ClientFlexData["Resource"]["CashChange"].asString =
+            new Newtonsoft.Json.Linq.JObject
+            {
+                { "before", before }, { "after", after },
+                { "reason", reason }
+            }.ToString(Newtonsoft.Json.Formatting.None);
+        user.ClientFlexData["Resource"]["Cash"].asInt = after;
+    }
+}
+}
