@@ -31,6 +31,7 @@ public sealed class SpecialOfferUI : MonoBehaviour
     private bool isPurchaseInProgress;
     private static bool hasShownThisSession;
     public bool IsPanelVisible => offerPanel != null && offerPanel.activeInHierarchy;
+    public bool IsStartupResolved { get; private set; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetSession()
@@ -44,8 +45,7 @@ public sealed class SpecialOfferUI : MonoBehaviour
             offerPanel.SetActive(false);
 
         // Scene changes must not restart the startup offer sequence.
-        if (hasShownThisSession)
-            yield break;
+        if (hasShownThisSession) { IsStartupResolved = true; yield break; }
 
         // Let every scene component finish Start first, especially AnnouncementUI.
         yield return null;
@@ -80,6 +80,10 @@ public sealed class SpecialOfferUI : MonoBehaviour
             // Allow config requests and the complete 60-second image budget.
             float deadline = Time.realtimeSinceStartup + 90f;
             while (!loaded && Time.realtimeSinceStartup < deadline) yield return null;
+            while (announcementUI != null &&
+                   (!announcementUI.IsStartupResolved || announcementUI.IsPanelVisible))
+                yield return null;
+            IsStartupResolved = true;
             if (!loaded)
             {
                 SpecialOfferManager.CancelPendingCampaignPreload();
@@ -99,10 +103,6 @@ public sealed class SpecialOfferUI : MonoBehaviour
             string window = data.offerId + ":" + data.startTimeUtc.Ticks;
             if (!hasShownThisSession && window != shownWindow)
             {
-                while (announcementUI != null &&
-                       (announcementUI.IsLoadingPanel || announcementUI.IsPanelVisible) &&
-                       SpecialOfferManager.CanPurchase)
-                    yield return null;
                 if (!hasShownThisSession && SpecialOfferManager.CanPurchase && ValidateReferences())
                 {
                     if (countdownCoroutine != null) StopCoroutine(countdownCoroutine);
