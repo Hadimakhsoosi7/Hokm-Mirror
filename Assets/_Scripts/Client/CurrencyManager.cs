@@ -104,6 +104,8 @@ public static class CurrencyManager
                 GameLog.Log("[CurrencyManager] LoginOrRegister RPC successful.");
                 Refresh();
                 WebPurchaseClaimer.ClaimAfterLogin();
+                if (ProgressManager.UsesAccountProgression)
+                    ProgressManager.Refresh(ProfileManager.SyncPublicProfile);
             }
             else
             {

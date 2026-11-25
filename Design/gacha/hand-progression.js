@@ -9,7 +9,7 @@ function applyHandProgression(design) {
   const p = design.progression;
   if (!p.matchXpPerHand) {
     p.thresholds = [3,8,15,24,38,54,74,98,128,164,209,264,333,416,519,644,798,986,1217,1500];
-    p.roomLevels = [4,6,8,11,14,18];
+    p.roomLevels = [4,6,8,11,14,17];
     p.matchXpPerHand = 1;
     p.previewLevel = Math.max(accountMilestones.palace, p.previewLevel);
     p.roomPreviewXp = p.thresholds[accountMilestones.palace - 1];
