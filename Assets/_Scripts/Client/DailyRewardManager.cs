@@ -31,6 +31,7 @@ public class DailyRewardManager : MonoBehaviour
     public event Action OnRewardsUpdated;
 
     public bool IsRewardAvailable { get; private set; }
+    public bool IsInitialized { get; private set; }
     private bool _isProcessing;
     private bool _isInitializing;
     public bool IsInitializing => _isInitializing;
@@ -55,11 +56,13 @@ public class DailyRewardManager : MonoBehaviour
     {
         if (_isInitializing) return;
         _isInitializing = true;
+        IsInitialized = false;
 
         TetraServer.CheckSyncClientFlexData(() =>
         {
             _isInitializing = false;
             UpdateAvailability();
+            IsInitialized = true;
             FetchRewardConfig();
 
             if (IsRewardAvailable && !IsCompleted)

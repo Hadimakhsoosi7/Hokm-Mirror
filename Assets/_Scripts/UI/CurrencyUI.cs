@@ -45,27 +45,13 @@ public class CurrencyUI : MonoBehaviour
     {
         CurrencyManager.OnCoinChanged -= UpdateCoinUI;
         CurrencyManager.OnCashChanged -= UpdateCashUI;
-
-        if (DailyRewardManager.Instance != null)
-        {
-            DailyRewardManager.Instance.OnRewardAvailable -= OnDailyRewardAvailable;
-        }
     }
 
     private void InitializeDailyReward()
     {
         if (DailyRewardManager.Instance == null) return;
 
-        DailyRewardManager.Instance.OnRewardAvailable -= OnDailyRewardAvailable;
-        DailyRewardManager.Instance.OnRewardAvailable += OnDailyRewardAvailable;
-
         DailyRewardManager.Instance.Initialize();
-    }
-
-    private void OnDailyRewardAvailable()
-    {
-        if (dailyRewardUI != null)
-            dailyRewardUI.TryAutoOpen();
     }
 
     public void OpenDailyRewardManual()

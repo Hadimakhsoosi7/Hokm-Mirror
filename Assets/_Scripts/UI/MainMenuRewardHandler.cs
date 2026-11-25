@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections;
+using System;
 
 [DefaultExecutionOrder(-1000)]
 public class MainMenuRewardHandler : MonoBehaviour
@@ -60,11 +61,21 @@ public class MainMenuRewardHandler : MonoBehaviour
             currencyUI?.SetMatchCoinRewardProgress(1f);
             progressUI?.SetMatchXpRewardProgress(1f);
             progressUI?.SetMatchTrophyRewardProgress(1f);
+            ShowRatePanelAfterWin();
             yield break;
         }
 
         if (isWin)
         {
+            int pendingAnimations = (trophyChange > 0 ? 1 : 0) +
+                                    (xpReward > 0 ? 1 : 0) +
+                                    (coinReward > 0 ? 1 : 0);
+            Action onRewardReached = () =>
+            {
+                if (--pendingAnimations == 0) ShowRatePanelAfterWin();
+            };
+            if (pendingAnimations == 0) ShowRatePanelAfterWin();
+
             // پخش انیمیشن کاپ
             if (trophyChange > 0)
             {
@@ -73,6 +84,7 @@ public class MainMenuRewardHandler : MonoBehaviour
                     trophyChange,
                     CurrencyVFXManager.CurrencyType.Trophy,
                     CurrencyVFXManager.AnimStyle.Fountain,
+                    onAllTokensReached: onRewardReached,
                     onProgress: progress => progressUI?.SetMatchTrophyRewardProgress(progress));
             }
             
@@ -84,6 +96,7 @@ public class MainMenuRewardHandler : MonoBehaviour
                     xpReward,
                     CurrencyVFXManager.CurrencyType.XP,
                     CurrencyVFXManager.AnimStyle.Burst,
+                    onAllTokensReached: onRewardReached,
                     onProgress: progress => progressUI?.SetMatchXpRewardProgress(progress));
             }
             
@@ -95,6 +108,7 @@ public class MainMenuRewardHandler : MonoBehaviour
                     coinReward,
                     CurrencyVFXManager.CurrencyType.Coin,
                     CurrencyVFXManager.AnimStyle.Burst,
+                    onAllTokensReached: onRewardReached,
                     onProgress: progress => currencyUI?.SetMatchCoinRewardProgress(progress));
             }
         }
@@ -111,5 +125,12 @@ public class MainMenuRewardHandler : MonoBehaviour
                     onProgress: progress => progressUI?.SetMatchXpRewardProgress(progress));
             }
         }
+    }
+
+    private void ShowRatePanelAfterWin()
+    {
+        if (!isWin) return;
+        var rateManager = FindFirstObjectByType<RateManager>();
+        rateManager?.CheckAndShowRatePanel();
     }
 }
