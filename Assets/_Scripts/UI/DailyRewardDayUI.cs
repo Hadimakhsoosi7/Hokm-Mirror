@@ -45,7 +45,8 @@ public class DailyRewardDayUI : MonoBehaviour
     }
 
     // 🔥 تابع جدید برای پخش جادوی بصری از روی همین کارتِ جایزه
-    public void PlayRewardVFX(int rewardAmount, CurrencyVFXManager.CurrencyType currencyType, Action onVFXComplete = null)
+    public void PlayRewardVFX(int rewardAmount, CurrencyVFXManager.CurrencyType currencyType,
+        Action onVFXComplete = null, Action<float> onVFXProgress = null)
     {
         // برای جایزه روزانه، استایل Fountain (فواره) معمولاً حس بهتری نسبت به Burst دارد
         CurrencyVFXManager.AnimStyle style = CurrencyVFXManager.AnimStyle.Fountain;
@@ -62,7 +63,8 @@ public class DailyRewardDayUI : MonoBehaviour
 
                 // اجرای کدهای اضافه (مثل بستن پنجره جوایز روزانه)
                 onVFXComplete?.Invoke();
-            }
+            },
+            onProgress: onVFXProgress
         );
     }
 }

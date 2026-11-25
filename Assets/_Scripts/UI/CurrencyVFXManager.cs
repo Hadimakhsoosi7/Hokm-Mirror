@@ -168,6 +168,9 @@ public class CurrencyVFXManager : MonoBehaviour
 
         int tokensReached = 0;
 
+        // Keep flying tokens above popup panels on the same canvas.
+        transform.SetAsLastSibling();
+
         float popDuration = 0.3f;
         float waitBeforeFly = 0.05f;
         float flyDuration = 0.45f;
@@ -216,7 +219,9 @@ public class CurrencyVFXManager : MonoBehaviour
                     Destroy(token);
                     tokensReached++;
 
-                    if (UIAudioManager.Instance != null && !string.IsNullOrEmpty(collectSound))
+                    bool playCollectSound = (type != CurrencyType.Coin && type != CurrencyType.Cash)
+                        || tokensReached == tokensToSpawn;
+                    if (playCollectSound && UIAudioManager.Instance != null && !string.IsNullOrEmpty(collectSound))
                     {
                         UIAudioManager.Instance.PlaySound(collectSound);
                     }
