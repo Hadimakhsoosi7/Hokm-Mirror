@@ -29,7 +29,7 @@ assert.equal(run('d.items.find(i=>i.name==="تخت پادشاهی").level'),9);
 assert.deepEqual(json('d.items.filter(i=>i.unlockRoomLevel===1).map(i=>[i.id,i.rarity])'),[[1,'common'],[3,'common'],[7,'rare'],[8,'epic'],[6,'legendary']]);
 assert.ok(run('d.items.every(i=>i.unlockRoomLevel>=1&&!i.owned)'));
 assert.ok(run('Balance.keys.every(r=>Balance.pool(d,0,r).length===0)'));
-assert.deepEqual(json('d.progression.roomLevels'),[4,6,8,11,14,18]);
+assert.deepEqual(json('d.progression.roomLevels'),[4,6,8,11,14,17]);
 assert.ok(run('d.items.every(i=>i.id!==2)'));
 assert.deepEqual(json('d.chests.map(c=>accountChestContents(d,c,4).pools.common.map(i=>i.id))'),Array.from({length:4},()=>[1,3]));
 assert.deepEqual(json('d.chests.map(c=>Balance.keys.map(r=>accountChestContents(d,c,4).pools[r].map(i=>i.id)))'),Array.from({length:4},()=>[[1,3],[7],[8],[6]]));
