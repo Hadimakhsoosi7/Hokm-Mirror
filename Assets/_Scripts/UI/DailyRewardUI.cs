@@ -18,6 +18,7 @@ public class DailyRewardUI : MonoBehaviour
 
     private DailyRewardManager manager;
     private bool isTimerRunning = false;
+    public bool IsPanelVisible => rewardPanel != null && rewardPanel.activeInHierarchy;
 
     private void Start()
     {
@@ -26,7 +27,6 @@ public class DailyRewardUI : MonoBehaviour
         claimButton.onClick.AddListener(OnClaimClicked);
         closeButton.onClick.AddListener(Close);
 
-        manager.OnRewardAvailable += OnRewardBecameAvailable;
         manager.OnRewardClaimed += OnRewardWasClaimed;
         manager.OnAllRewardsClaimed += OnAllDone;
         manager.OnRewardsUpdated += OnRewardsUpdated;
@@ -37,7 +37,6 @@ public class DailyRewardUI : MonoBehaviour
     {
         if (manager != null)
         {
-            manager.OnRewardAvailable -= OnRewardBecameAvailable;
             manager.OnRewardClaimed -= OnRewardWasClaimed;
             manager.OnAllRewardsClaimed -= OnAllDone;
             manager.OnRewardsUpdated -= OnRewardsUpdated;
@@ -155,15 +154,6 @@ public class DailyRewardUI : MonoBehaviour
 
         claimButtonText.text = "در حال دریافت";
         manager.ClaimReward();
-    }
-
-    private void OnRewardBecameAvailable()
-    {
-        if (manager == null) return;
-        if (manager.IsCompleted) return;
-        if (!manager.IsRewardAvailable) return;
-
-        Open();
     }
 
     private void OnRewardWasClaimed(DailyRewardManager.DayReward reward)

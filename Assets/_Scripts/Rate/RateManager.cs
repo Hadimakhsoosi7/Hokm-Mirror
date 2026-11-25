@@ -7,7 +7,6 @@ public class RateManager : MonoBehaviour
     [Header("UI Panels")]
     public GameObject ratePanel;
     public GameObject thankYouPanel;
-    public GameObject profileEditPanel; // اضافه شدن رفرنس پنل پروفایل
 
     [Header("Stars UI")]
     public Image[] starImages;
@@ -34,7 +33,6 @@ public class RateManager : MonoBehaviour
             GameLog.LogWarning("[RateManager] Submit Button is not assigned in the Inspector!");
         }
 
-        CheckAndShowRatePanel();
     }
 
     public void CheckAndShowRatePanel()
@@ -80,13 +78,7 @@ public class RateManager : MonoBehaviour
         // 1. بستن پنل امتیازدهی
         AutoPanelAnimator.ClosePopup(ratePanel);
 
-        // 2. باز کردن پنل ادیت پروفایل با انیمیشن
-        if (profileEditPanel != null)
-        {
-            AutoPanelAnimator.OpenPopup(profileEditPanel);
-        }
-
-        // 3. ادامه منطق قبلی
+        // Continue with the store or thank-you panel.
         if (currentSelectedStars == 5)
         {
             OpenStoreToRate();
