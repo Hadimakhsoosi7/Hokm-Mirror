@@ -15,6 +15,7 @@ public class LoginManager : MonoBehaviour
 {
     [Header("UI Elements")]
     [SerializeField] private Slider progressBar;
+    [SerializeField] private RTLTextMeshPro uniqueIdText;
 
     [Tooltip("Panel displayed in case of an error")]
     [SerializeField] private GameObject retryPanel;
@@ -47,6 +48,7 @@ public class LoginManager : MonoBehaviour
     {
         updateManager = FindObjectOfType<UpdateManager>();
         TetraServer.Disconnect(true);
+        RefreshUniqueIdText();
 
         if (retryPanel != null) retryPanel.SetActive(false);
         if (bannedPanel != null) bannedPanel.SetActive(false);
@@ -143,6 +145,7 @@ public class LoginManager : MonoBehaviour
     private void OnLoginSuccess()
     {
         isConnecting = false;
+        RefreshUniqueIdText();
         if (connectionTimeoutCoroutine != null)
         {
             StopCoroutine(connectionTimeoutCoroutine);
@@ -213,6 +216,7 @@ public class LoginManager : MonoBehaviour
     private void OnLimitedAccount()
     {
         isConnecting = false;
+        RefreshUniqueIdText();
         isBanned = true;
         if (connectionTimeoutCoroutine != null)
         {
@@ -532,6 +536,14 @@ public class LoginManager : MonoBehaviour
             Debug.LogError($"<color=red>[LoginManager] Disconnected by server. Reason: {reason}</color>");
             OnConnectionFailed();
         }
+    }
+
+    private void RefreshUniqueIdText()
+    {
+        if (uniqueIdText == null) return;
+
+        string uniqueId = TetraServer.UniqueId;
+        uniqueIdText.text = string.IsNullOrEmpty(uniqueId) ? string.Empty : "#" + uniqueId;
     }
 
     private void OnConnectionFailed()
