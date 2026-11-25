@@ -23,33 +23,23 @@ public class AnnouncementUI : MonoBehaviour
 
     public bool IsPanelVisible => newsPanel != null && newsPanel.activeInHierarchy;
     public bool IsLoadingPanel { get; private set; }
+    public bool IsStartupResolved { get; private set; }
 
     private System.Collections.IEnumerator Start()
     {
-        if (newsPanel == null) { Debug.LogError("[AnnouncementUI] newsPanel is not assigned.", this); yield break; }
+        if (newsPanel == null) { Debug.LogError("[AnnouncementUI] newsPanel is not assigned.", this); IsStartupResolved = true; yield break; }
         newsPanel.SetActive(false);
 
-        while (!hasShownThisSession)
-        {
-            IsLoadingPanel = true;
-            bool loaded = false;
-            AnnouncementManager.PreloadAnnouncement(this, () => loaded = true);
-            float deadline = Time.realtimeSinceStartup + 91f;
-            while (!loaded && Time.realtimeSinceStartup < deadline) yield return null;
-            IsLoadingPanel = false;
-            // A slow announcement download must not hold the offer hostage.
-            // If the offer opened first, wait for its actual visible panel.
-            var offerUI = FindFirstObjectByType<SpecialOfferUI>();
-            while (offerUI != null && offerUI.IsPanelVisible) yield return null;
-            if (loaded && LoadPanelData())
-            {
-                hasShownThisSession = true;
-                yield break;
-            }
-            if (loaded && AnnouncementManager.CachedData != null && !AnnouncementManager.CachedData.isActive)
-                yield break;
-            yield return new WaitForSecondsRealtime(30f);
-        }
+        if (hasShownThisSession) { IsStartupResolved = true; yield break; }
+
+        IsLoadingPanel = true;
+        bool loaded = false;
+        AnnouncementManager.PreloadAnnouncement(this, () => loaded = true);
+        float deadline = Time.realtimeSinceStartup + 91f;
+        while (!loaded && Time.realtimeSinceStartup < deadline) yield return null;
+        IsLoadingPanel = false;
+        if (loaded && LoadPanelData()) hasShownThisSession = true;
+        IsStartupResolved = true;
     }
 
     private bool LoadPanelData()
