@@ -17,6 +17,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     [Tooltip("Footer palace button badge (Cosmetics_ICO/Badge); shown with the number of upgradable items.")]
     [SerializeField] private GameObject footerBadge;
     [SerializeField] private TMPro.TMP_Text footerBadgeCount;
+    [SerializeField] private TMP_FontAsset roomProgressFont;
 
     private RectTransform roomBars;
     private RectTransform playFill, itemFill;
@@ -157,9 +158,13 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
         label = CreateRect(roomBars, "Label", new Vector2(.04f, bottom + .12f),
             new Vector2(.96f, bottom + .42f)).gameObject.AddComponent<RTLTextMeshPro>();
-        var fontSource = items.Select(item => item.levelLabel).FirstOrDefault(text => text && text.font);
-        if (fontSource) label.font = fontSource.font;
-        else if (footerBadgeCount) label.font = footerBadgeCount.font;
+        if (roomProgressFont) label.font = roomProgressFont;
+        else
+        {
+            var fontSource = items.Select(item => item.levelLabel).FirstOrDefault(text => text && text.font);
+            if (fontSource) label.font = fontSource.font;
+        }
+        label.Farsi = true;
         label.alignment = TextAlignmentOptions.Right;
         label.enableAutoSizing = true;
         label.fontSizeMin = 12;
