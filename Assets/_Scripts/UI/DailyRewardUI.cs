@@ -178,6 +178,13 @@ public class DailyRewardUI : MonoBehaviour
 
             bool hasCoin = reward.coinAmount > 0;
             bool hasCash = reward.cashAmount > 0;
+            CurrencyUI currencyUI = FindFirstObjectByType<CurrencyUI>(FindObjectsInactive.Include);
+            currencyUI?.PrepareDailyReward(reward.coinAmount, reward.cashAmount);
+
+            Action<float> onCoinProgress = progress =>
+                currencyUI?.SetDailyRewardProgress(CurrencyVFXManager.CurrencyType.Coin, progress);
+            Action<float> onCashProgress = progress =>
+                currencyUI?.SetDailyRewardProgress(CurrencyVFXManager.CurrencyType.Cash, progress);
 
             if (hasCoin && hasCash)
             {
@@ -188,16 +195,20 @@ public class DailyRewardUI : MonoBehaviour
                     if (completedAnims == 2) RefreshUI();
                 };
 
-                activeSlot.PlayRewardVFX(reward.coinAmount, CurrencyVFXManager.CurrencyType.Coin, onOneAnimComplete);
-                activeSlot.PlayRewardVFX(reward.cashAmount, CurrencyVFXManager.CurrencyType.Cash, onOneAnimComplete);
+                activeSlot.PlayRewardVFX(reward.coinAmount, CurrencyVFXManager.CurrencyType.Coin,
+                    onOneAnimComplete, onCoinProgress);
+                activeSlot.PlayRewardVFX(reward.cashAmount, CurrencyVFXManager.CurrencyType.Cash,
+                    onOneAnimComplete, onCashProgress);
             }
             else if (hasCoin)
             {
-                activeSlot.PlayRewardVFX(reward.coinAmount, CurrencyVFXManager.CurrencyType.Coin, () => RefreshUI());
+                activeSlot.PlayRewardVFX(reward.coinAmount, CurrencyVFXManager.CurrencyType.Coin,
+                    () => RefreshUI(), onCoinProgress);
             }
             else if (hasCash)
             {
-                activeSlot.PlayRewardVFX(reward.cashAmount, CurrencyVFXManager.CurrencyType.Cash, () => RefreshUI());
+                activeSlot.PlayRewardVFX(reward.cashAmount, CurrencyVFXManager.CurrencyType.Cash,
+                    () => RefreshUI(), onCashProgress);
             }
             else
             {

@@ -18,6 +18,12 @@ public class CurrencyUI : MonoBehaviour
     private bool isCashRewardAnimating;
     private int cashAnimationStart;
     private int cashAnimationTarget;
+    private bool isDailyCoinRewardAnimating;
+    private int dailyCoinAnimationStart;
+    private int dailyCoinAnimationTarget;
+    private bool isDailyCashRewardAnimating;
+    private int dailyCashAnimationStart;
+    private int dailyCashAnimationTarget;
 
     private void OnEnable()
     {
@@ -81,6 +87,13 @@ public class CurrencyUI : MonoBehaviour
         {
             if (amount > matchCoinAnimationTarget)
                 matchCoinAnimationTarget = amount;
+            return;
+        }
+
+        if (isDailyCoinRewardAnimating)
+        {
+            if (amount > dailyCoinAnimationTarget)
+                dailyCoinAnimationTarget = amount;
             return;
         }
 
@@ -192,6 +205,13 @@ public class CurrencyUI : MonoBehaviour
             return;
         }
 
+        if (isDailyCashRewardAnimating)
+        {
+            if (amount > dailyCashAnimationTarget)
+                dailyCashAnimationTarget = amount;
+            return;
+        }
+
         // اگر اسکناس خرج شده یا تازه بازی لود شده
         if (currentDisplayedCash == -1 || amount < currentDisplayedCash)
         {
@@ -220,6 +240,49 @@ public class CurrencyUI : MonoBehaviour
                     cashText.text = FormatNumber(currentDisplayedCash);
                 });
         });
+    }
+
+    public void PrepareDailyReward(int coinReward, int cashReward)
+    {
+        if (coinReward > 0 && coinText != null)
+        {
+            LeanTween.cancel(coinText.gameObject);
+            dailyCoinAnimationTarget = Mathf.Max(0, CurrencyManager.Coin - PurchaseRewardPanelUI.HeldCoin);
+            dailyCoinAnimationStart = Mathf.Max(0, dailyCoinAnimationTarget - coinReward);
+            currentDisplayedCoins = dailyCoinAnimationStart;
+            coinText.text = FormatNumber(currentDisplayedCoins);
+            isDailyCoinRewardAnimating = true;
+        }
+
+        if (cashReward > 0 && cashText != null)
+        {
+            LeanTween.cancel(cashText.gameObject);
+            dailyCashAnimationTarget = Mathf.Max(0, CurrencyManager.Cash - PurchaseRewardPanelUI.HeldCash);
+            dailyCashAnimationStart = Mathf.Max(0, dailyCashAnimationTarget - cashReward);
+            currentDisplayedCash = dailyCashAnimationStart;
+            cashText.text = FormatNumber(currentDisplayedCash);
+            isDailyCashRewardAnimating = true;
+        }
+    }
+
+    public void SetDailyRewardProgress(CurrencyVFXManager.CurrencyType type, float progress)
+    {
+        progress = Mathf.Clamp01(progress);
+
+        if (type == CurrencyVFXManager.CurrencyType.Coin && isDailyCoinRewardAnimating && coinText != null)
+        {
+            currentDisplayedCoins = Mathf.RoundToInt(Mathf.Lerp(
+                dailyCoinAnimationStart, dailyCoinAnimationTarget, progress));
+            coinText.text = FormatNumber(currentDisplayedCoins);
+            if (progress >= 1f) isDailyCoinRewardAnimating = false;
+        }
+        else if (type == CurrencyVFXManager.CurrencyType.Cash && isDailyCashRewardAnimating && cashText != null)
+        {
+            currentDisplayedCash = Mathf.RoundToInt(Mathf.Lerp(
+                dailyCashAnimationStart, dailyCashAnimationTarget, progress));
+            cashText.text = FormatNumber(currentDisplayedCash);
+            if (progress >= 1f) isDailyCashRewardAnimating = false;
+        }
     }
 
     private string FormatNumber(int num)
