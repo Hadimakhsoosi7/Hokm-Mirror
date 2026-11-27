@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
@@ -21,9 +22,11 @@ public sealed class GachaRewardView : MonoBehaviour
     private int revealedIndex;
     private Transform chestParent;
     private string visibleChest;
+    private bool openImmediately;
 
-    public void Configure(JObject reward, string chestType, Sprite[] itemIcons, Sprite rewardCoinIcon)
+    public void Configure(JObject reward, string chestType, Sprite[] itemIcons, Sprite rewardCoinIcon, bool openImmediately = false)
     {
+        this.openImmediately = openImmediately;
         icons = itemIcons;
         coinIcon = rewardCoinIcon;
         animationController = GetComponent<ChestAnimationController>();
@@ -37,15 +40,12 @@ public sealed class GachaRewardView : MonoBehaviour
         if (coinCount > 0) entries.Add(new Entry { Id = 0, Count = coinCount });
         foreach (var property in ((JObject)reward["Cards"]).Properties())
             if ((int)property.Value > 0) entries.Add(new Entry { Id = int.Parse(property.Name), Count = (int)property.Value });
+        if (openImmediately && entries.Count == 0) entries.Add(new Entry { Id = 0, Count = coinCount });
 
         chestParent = transform.Find("GoldChestParent");
-        var names = new Dictionary<string, string> {
-            { "Wooden", "WoodenChest" }, { "Silver", "SilverChest" }, { "Golden", "GoldeChest" },
-            { "Magical", "MagicalChest" }, { "ShopGiant", "GiantChest" },
-            { "ShopLegendary", "AfsaneiChest" }, { "ShopRoyal", "ShahaneChest" }
-        };
-        visibleChest = names.ContainsKey(chestType) ? names[chestType] : "GoldeChest";
-        foreach (string name in names.Values) chestParent.Find(name).gameObject.SetActive(names.ContainsKey(chestType) && names[chestType] == name);
+        visibleChest = ChestObjectNames.TryGetValue(chestType, out var name) ? name : "GoldeChest";
+        foreach (string chestName in ChestObjectNames.Values)
+            chestParent.Find(chestName).gameObject.SetActive(chestName == name);
         var ribbon = chestParent.Find("Ribbon/RibbonTXT").GetComponent<TMP_Text>();
         ribbon.text = MenuChestFlow.Title(chestType);
         // Sample reward rows are replaced with real receipt entries.
@@ -70,6 +70,24 @@ public sealed class GachaRewardView : MonoBehaviour
         rect.localScale = Vector3.one;
         Reveal(0);
     }
+
+    private void Start()
+    {
+        if (openImmediately) StartCoroutine(OpenOnNextFrame());
+    }
+
+    private IEnumerator OpenOnNextFrame()
+    {
+        yield return null;
+        animationController.OnChestButtonPressed();
+    }
+
+    private static readonly IReadOnlyDictionary<string, string> ChestObjectNames = new Dictionary<string, string>
+    {
+        { "Wooden", "WoodenChest" }, { "Silver", "SilverChest" }, { "Golden", "GoldeChest" },
+        { "Magical", "MagicalChest" }, { "ShopGiant", "GiantChest" },
+        { "ShopLegendary", "AfsaneiChest" }, { "ShopRoyal", "ShahaneChest" }
+    };
 
     private JObject CatalogItem(int id)
     {

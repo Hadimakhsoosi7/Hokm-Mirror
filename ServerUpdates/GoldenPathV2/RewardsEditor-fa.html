@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ویرایشگر جوایز جادهٔ طلایی</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101319; --panel: #191e27; --field: #12161e; --line: #313845;
+      --text: #f0f3f8; --muted: #a5afbf; --gold: #edc36e; --error: #ff9c9c;
+      font: 15px/1.75 Tahoma, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    main { width: min(100% - 32px, 1060px); margin: 42px auto; }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(1.4rem, 4vw, 2rem); }
+    h2 { font-size: 1.1rem; }
+    .muted { color: var(--muted); }
+    .page-header, .toolbar, .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .page-header { justify-content: space-between; margin-block-end: 22px; }
+    .page-header p { margin-block-start: 3px; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+    details { margin-block-end: 16px; padding: 12px 16px; }
+    summary { cursor: pointer; font-weight: 700; }
+    button, input, select, textarea { font: inherit; border: 1px solid var(--line); border-radius: 8px; }
+    button { padding: 7px 13px; cursor: pointer; color: var(--text); background: #242b36; white-space: nowrap; }
+    button:hover { border-color: var(--muted); }
+    button:disabled { opacity: .55; cursor: default; }
+    button.primary { background: var(--gold); color: #201809; border-color: var(--gold); font-weight: 700; }
+    button.primary:hover { background: #f6d48d; border-color: #f6d48d; }
+    :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    input, select, textarea { background: var(--field); color: var(--text); min-inline-size: 0; padding: 7px 9px; }
+    textarea { display: block; width: 100%; min-height: 120px; resize: vertical; text-align: left; font: 13px/1.55 Consolas, monospace; }
+    textarea[readonly] { min-height: min(43vh, 350px); }
+    code { font-family: Consolas, monospace; }
+    [dir="ltr"] { unicode-bidi: isolate; }
+    .import-body { display: grid; gap: 10px; margin-block-start: 10px; }
+    .toolbar { justify-content: space-between; padding: 14px 16px; }
+    [hidden] { display: none !important; }
+    .message { margin: 0 16px; padding-block: 7px; color: var(--muted); display: block; }
+    .message:empty { display: none; }
+    .message[data-error="true"] { color: var(--error); }
+    .rewards { border-collapse: collapse; width: 100%; table-layout: fixed; }
+    .rewards th, .rewards td { padding: 8px 12px; border-block-start: 1px solid var(--line); text-align: start; }
+    .rewards thead { background: #1f2530; }
+    .rewards th:first-child { width: 78px; text-align: center; }
+    .rewards th:last-child { color: var(--gold); }
+    .rewards tbody th { color: var(--muted); font-variant-numeric: tabular-nums; }
+    .reward-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 8px; }
+    .reward-fields > * { width: 100%; }
+    .reward-fields input { text-align: center; }
+    [aria-invalid="true"] { border-color: var(--error); }
+    dialog { color: var(--text); width: min(100% - 32px, 680px); padding: 18px; }
+    dialog::backdrop { background: #080b10c7; }
+    dialog h2, dialog .actions { margin-block-end: 9px; }
+    dialog .actions { margin-block-start: 12px; }
+    dialog .message { margin-inline: 0; }
+    @media (max-width: 620px) {
+      main { margin-block: 21px; }
+      .reward-fields { grid-template-columns: 1fr; gap: 5px; }
+      .rewards th:first-child { width: 52px; }
+      .rewards th, .rewards td { padding: 7px 6px; }
+      .reward-fields select, .reward-fields input { padding-inline: 4px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header class="page-header">
+    <div>
+      <h1>ویرایشگر جوایز جادهٔ طلایی</h1>
+      <p class="muted">جدول جوایز را ویرایش کن و خروجی را در <code dir="ltr">RewardsJson</code> سرور بچسبان.</p>
+    </div>
+    <button type="button" class="primary" id="export">خروجی JSON</button>
+  </header>
+  <details class="panel" id="import-panel">
+    <summary>ورود JSON</summary>
+    <div class="import-body">
+      <label for="import-text" class="muted">مقدار فعلی <code dir="ltr">RewardsJson</code> را اینجا بچسبان.</label>
+      <textarea id="import-text" dir="ltr" spellcheck="false" placeholder='[{"Free": {"Kind":"Coin","Amount":150}, "Premium": {"Kind":"Cash","Amount":1}}, ...]'></textarea>
+      <div class="actions">
+        <button type="button" id="import">بارگذاری متن</button>
+        <button type="button" id="open-file">باز کردن فایل</button>
+        <input type="file" id="file" accept=".json,.txt,application/json,text/plain" hidden>
+        <button type="button" id="sample">بارگذاری نمونه</button>
+      </div>
+      <div class="actions" id="old-tables" hidden>
+        <label for="old-table">انتخاب جدول از JSON قدیمی</label>
+        <select id="old-table" dir="ltr"></select>
+        <button type="button" id="load-old-table">بارگذاری جدول</button>
+      </div>
+      <output class="message" id="import-status" aria-live="polite"></output>
+    </div>
+  </details>
+  <section class="panel" aria-label="جدول جوایز">
+    <div class="toolbar">
+      <h2>جوایز مراحل</h2>
+      <p class="muted">۳۰ مرحله · فصل به‌صورت خودکار تعیین می‌شود</p>
+    </div>
+    <output class="message" id="editor-status" aria-live="polite"></output>
+    <table class="rewards">
+      <thead><tr><th scope="col">مرحله</th><th scope="col">رایگان</th><th scope="col">ویژه</th></tr></thead>
+      <tbody id="reward-rows"></tbody>
+    </table>
+  </section>
+</main>
+<dialog id="output" class="panel" aria-labelledby="output-title">
+  <h2 id="output-title">خروجی <bdi dir="ltr">RewardsJson</bdi></h2>
+  <textarea id="output-text" dir="ltr" aria-label="جدول JSON آمادهٔ کپی" readonly spellcheck="false"></textarea>
+  <div class="actions">
+    <button type="button" class="primary" id="copy">کپی JSON</button>
+    <button type="button" id="download">دانلود فایل</button>
+    <form method="dialog"><button type="submit">بستن</button></form>
+  </div>
+  <output class="message" id="output-status" aria-live="polite"></output>
+</dialog>
+<script type="application/json" id="example-rewards">
+[
+  {"Free":{"Kind":"Coin","Amount":150},"Premium":{"Kind":"Coin","Amount":300}},
+  {"Free":{"Kind":"Coin","Amount":200},"Premium":{"Kind":"Coin","Amount":350}},
+  {"Free":{"Kind":"Coin","Amount":300},"Premium":{"Kind":"Cash","Amount":1}},
+  {"Free":{"Kind":"Coin","Amount":250},"Premium":{"Kind":"Coin","Amount":400}},
+  {"Free":{"Kind":"Cash","Amount":1},"Premium":{"Kind":"Coin","Amount":600}},
+  {"Free":{"Kind":"Coin","Amount":300},"Premium":{"Kind":"Cash","Amount":1}},
+  {"Free":{"Kind":"Coin","Amount":350},"Premium":{"Kind":"Coin","Amount":700}},
+  {"Free":{"Kind":"Coin","Amount":400},"Premium":{"Kind":"Coin","Amount":800}},
+  {"Free":{"Kind":"Coin","Amount":500},"Premium":{"Kind":"Cash","Amount":2}},
+  {"Free":{"Kind":"Chest","ChestType":"Wooden"},"Premium":{"Kind":"Chest","ChestType":"Magical"}},
+  {"Free":{"Kind":"Coin","Amount":400},"Premium":{"Kind":"Coin","Amount":900}},
+  {"Free":{"Kind":"Coin","Amount":450},"Premium":{"Kind":"Cash","Amount":2}},
+  {"Free":{"Kind":"Cash","Amount":1},"Premium":{"Kind":"Coin","Amount":1000}},
+  {"Free":{"Kind":"Coin","Amount":500},"Premium":{"Kind":"Coin","Amount":1100}},
+  {"Free":{"Kind":"Coin","Amount":600},"Premium":{"Kind":"Cash","Amount":2}},
+  {"Free":{"Kind":"Coin","Amount":550},"Premium":{"Kind":"Coin","Amount":1200}},
+  {"Free":{"Kind":"Coin","Amount":500},"Premium":{"Kind":"Cash","Amount":2}},
+  {"Free":{"Kind":"Coin","Amount":600},"Premium":{"Kind":"Coin","Amount":1300}},
+  {"Free":{"Kind":"Coin","Amount":700},"Premium":{"Kind":"Coin","Amount":1400}},
+  {"Free":{"Kind":"Chest","ChestType":"Silver"},"Premium":{"Kind":"Coin","Amount":2000}},
+  {"Free":{"Kind":"Coin","Amount":750},"Premium":{"Kind":"Cash","Amount":3}},
+  {"Free":{"Kind":"Coin","Amount":800},"Premium":{"Kind":"Coin","Amount":1500}},
+  {"Free":{"Kind":"Coin","Amount":1000},"Premium":{"Kind":"Coin","Amount":1700}},
+  {"Free":{"Kind":"Coin","Amount":900},"Premium":{"Kind":"Cash","Amount":3}},
+  {"Free":{"Kind":"Cash","Amount":2},"Premium":{"Kind":"Coin","Amount":2000}},
+  {"Free":{"Kind":"Coin","Amount":1200},"Premium":{"Kind":"Cash","Amount":3}},
+  {"Free":{"Kind":"Coin","Amount":1500},"Premium":{"Kind":"Coin","Amount":2200}},
+  {"Free":{"Kind":"Coin","Amount":2000},"Premium":{"Kind":"Cash","Amount":4}},
+  {"Free":{"Kind":"Coin","Amount":2500},"Premium":{"Kind":"Cash","Amount":4}},
+  {"Free":{"Kind":"Chest","ChestType":"Golden"},"Premium":{"Kind":"Chest","ChestType":"Magical"}}
+]
+</script>
+<script>
+  "use strict";
+
+  const levelCount = 30;
+  const maxAmount = 2147483647;
+  const kinds = { Coin: "سکه", Cash: "اسکناس", Chest: "صندوق" };
+  const chests = { Wooden: "چوبی", Silver: "نقره‌ای", Golden: "طلایی", Magical: "جادویی" };
+  const tracks = { Free: "رایگان", Premium: "ویژه" };
+  const byId = id => document.getElementById(id);
+  const importText = byId("import-text");
+  const editorStatus = byId("editor-status");
+  const output = byId("output");
+  const outputText = byId("output-text");
+  const amountFields = new Map();
+  let rewards = [];
+  let oldTables = null;
+
+  function setMessage(target, text, error = false) {
+    target.textContent = text;
+    target.dataset.error = String(error);
+  }
+
+  function normalizeDigits(text) {
+    return text.replace(/[۰-۹٠-٩]/g, digit => String(digit.charCodeAt(0) & 15));
+  }
+
+  function validationError(rows) {
+    if (!Array.isArray(rows) || rows.length !== levelCount) return "جدول JSON باید دقیقاً ۳۰ مرحله داشته باشد.";
+    for (const [index, row] of rows.entries()) {
+      for (const [track, title] of Object.entries(tracks)) {
+        const reward = row?.[track];
+        const where = `مرحلهٔ ${index + 1}، جایزهٔ ${title}`;
+        if (!reward || !Object.hasOwn(kinds, reward.Kind)) return `${where}، نوع جایزه معتبر نیست.`;
+        if (reward.Kind === "Chest") {
+          if (!Object.hasOwn(chests, reward.ChestType) || Object.hasOwn(reward, "Amount"))
+            return `${where}، نوع صندوق را از چهار صندوق موجود انتخاب کن. صندوق فیلد Amount ندارد.`;
+        } else if (!Number.isInteger(reward.Amount) || reward.Amount < 1 || reward.Amount > maxAmount ||
+                   Object.hasOwn(reward, "ChestType")) {
+          return `${where}، مبلغ باید عدد صحیح بین ۱ و ۲٬۱۴۷٬۴۸۳٬۶۴۷ باشد و ChestType نداشته باشد.`;
+        }
+      }
+    }
+    return "";
+  }
+
+  function loadTables(text, message) {
+    const status = byId("import-status");
+    byId("old-tables").hidden = true;
+    oldTables = null;
+    let parsed;
+    try {
+      parsed = JSON.parse(text.replace(/^\uFEFF/, ""));
+    } catch {
+      setMessage(status, "متن JSON معتبر نیست. آکولادها، کوتیشن‌ها و کاماها را بررسی کن.", true);
+      return;
+    }
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const ids = Object.keys(parsed).filter(id => /^IR-[0-9]{4}-(0[1-9]|1[0-2])$/.test(id)).sort().reverse();
+      if (ids.length > 1) {
+        oldTables = parsed;
+        byId("old-table").replaceChildren(...ids.map(id => new Option(id, id)));
+        byId("old-tables").hidden = false;
+        setMessage(status, "یک جدول را برای تبدیل به فرمت جدید انتخاب کن.");
+        return;
+      }
+      if (ids.length === 1) {
+        applyTable(parsed[ids[0]], "جدول قدیمی به فرمت جدید تبدیل شد.");
+        return;
+      }
+    }
+    applyTable(parsed, message);
+  }
+
+  function applyTable(rows, message) {
+    const problem = validationError(rows);
+    if (problem) {
+      setMessage(byId("import-status"), problem, true);
+      return;
+    }
+    rewards = rows;
+    renderRows();
+    byId("old-tables").hidden = true;
+    oldTables = null;
+    setMessage(byId("import-status"), "");
+    setMessage(editorStatus, message);
+    byId("import-panel").open = false;
+  }
+
+  function makeSelect(options, value, label) {
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", label);
+    select.append(...Object.entries(options).map(([key, title]) => new Option(title, key)));
+    select.value = value;
+    return select;
+  }
+
+  function renderReward(row, track, index) {
+    const cell = document.createElement("td");
+    const fields = document.createElement("div");
+    fields.className = "reward-fields";
+    const label = `مرحلهٔ ${index + 1}، جایزهٔ ${tracks[track]}`;
+    const reward = row[track];
+    const kind = makeSelect(kinds, reward.Kind, `${label}، نوع`);
+    const fieldKey = `${index}:${track}`;
+
+    function updateField() {
+      const current = row[track];
+      amountFields.delete(fieldKey);
+      if (current.Kind === "Chest") {
+        const chest = makeSelect(chests, current.ChestType, `${label}، صندوق`);
+        chest.addEventListener("change", () => { current.ChestType = chest.value; });
+        fields.replaceChildren(kind, chest);
+        return;
+      }
+      const amount = document.createElement("input");
+      amount.type = "text";
+      amount.inputMode = "numeric";
+      amount.dir = "ltr";
+      amount.setAttribute("aria-label", `${label}، مقدار`);
+      amount.value = current.Amount ?? "";
+      const checkAmount = () => {
+        amount.setAttribute("aria-invalid", String(!Number.isInteger(current.Amount) ||
+          current.Amount < 1 || current.Amount > maxAmount));
+      };
+      amount.addEventListener("input", () => {
+        const value = normalizeDigits(amount.value).trim();
+        current.Amount = /^[0-9]+$/.test(value) ? Number(value) : null;
+        checkAmount();
+      });
+      checkAmount();
+      amountFields.set(fieldKey, amount);
+      fields.replaceChildren(kind, amount);
+    }
+
+    kind.addEventListener("change", () => {
+      const previous = row[track];
+      row[track] = kind.value === "Chest" ? { Kind: "Chest", ChestType: "Wooden" }
+        : { Kind: kind.value, Amount: previous.Amount ?? 1 };
+      updateField();
+    });
+    updateField();
+    cell.append(fields);
+    return cell;
+  }
+
+  function renderRows() {
+    amountFields.clear();
+    const rows = rewards.map((row, index) => {
+      const tr = document.createElement("tr");
+      const level = document.createElement("th");
+      level.scope = "row";
+      level.textContent = (index + 1).toLocaleString("fa-IR");
+      tr.append(level, renderReward(row, "Free", index), renderReward(row, "Premium", index));
+      return tr;
+    });
+    byId("reward-rows").replaceChildren(...rows);
+  }
+
+  function exportJson() {
+    const rows = rewards.map(row => "  " + JSON.stringify(row)).join(",\n");
+    return `[\n${rows}\n]\n`;
+  }
+
+  byId("import").addEventListener("click", () => loadTables(importText.value, "جدول JSON بارگذاری شد."));
+  byId("load-old-table").addEventListener("click", () => {
+    if (oldTables) applyTable(oldTables[byId("old-table").value], "جدول قدیمی به فرمت جدید تبدیل شد.");
+  });
+  byId("sample").addEventListener("click", () => loadTables(byId("example-rewards").textContent, "جدول نمونه باز است."));
+  byId("open-file").addEventListener("click", () => byId("file").click());
+  byId("file").addEventListener("change", async event => {
+    const input = event.target;
+    const file = input.files[0];
+    if (!file) return;
+    try {
+      importText.value = await file.text();
+      loadTables(importText.value, "فایل JSON بارگذاری شد.");
+    } catch {
+      setMessage(byId("import-status"), "فایل خوانده نشد.", true);
+    } finally {
+      input.value = "";
+    }
+  });
+
+  byId("export").addEventListener("click", () => {
+    const problem = validationError(rewards);
+    if (problem) {
+      setMessage(editorStatus, problem, true);
+      const invalid = [...amountFields.values()].find(input => input.getAttribute("aria-invalid") === "true");
+      if (invalid) invalid.focus();
+      else editorStatus.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    outputText.value = exportJson();
+    setMessage(editorStatus, "");
+    setMessage(byId("output-status"), "");
+    output.showModal();
+  });
+  byId("copy").addEventListener("click", async () => {
+    let copied = false;
+    try {
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(outputText.value);
+        copied = true;
+      }
+    } catch {}
+    if (!copied) {
+      outputText.focus();
+      outputText.select();
+      try { copied = document.execCommand("copy"); } catch {}
+    }
+    setMessage(byId("output-status"), copied ? "JSON کپی شد." : "متن انتخاب شد. برای کپی Ctrl+C را بزن.");
+  });
+  byId("download").addEventListener("click", () => {
+    const url = URL.createObjectURL(new Blob([outputText.value], { type: "application/json;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "RewardsJson.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  loadTables(byId("example-rewards").textContent, "جدول نمونه باز است.");
+</script>
+</body>
+</html>

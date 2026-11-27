@@ -125,7 +125,7 @@ public sealed class MenuChestSlots : MonoBehaviour
         {
             SlotView view = slots[i];
             JObject chest = ChestAt(i);
-            Sprite icon = Icon((string)chest?["ChestType"]);
+            Sprite icon = chest == null ? null : GetChestIcon((string)chest["ChestType"]);
             view.chest.gameObject.SetActive(chest != null && icon != null);
             view.chest.sprite = icon;
             view.chest.preserveAspect = true;
@@ -140,7 +140,7 @@ public sealed class MenuChestSlots : MonoBehaviour
     private JObject ChestAt(int index)
     { return snapshot != null && index < snapshot.Count ? snapshot[index] as JObject : null; }
 
-    private Sprite Icon(string type)
+    internal Sprite GetChestIcon(string type)
     {
         switch (type)
         {
