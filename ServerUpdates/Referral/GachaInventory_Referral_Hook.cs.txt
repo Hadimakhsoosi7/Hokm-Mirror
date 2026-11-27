@@ -1,0 +1,45 @@
+    // Paste inside Manager > GachaInventory EntityCode. No [RPC]: only Referral may invoke it.
+    public JObject GrantReferralMagicalOwnedCards(User user, int step)
+    {
+        if (step < 1 || step > 10) return new JObject { { "Status", "Error" }, { "Code", "InvalidReferralStep" } };
+        lock (Gate(user))
+        {
+            Recover(user);
+            JObject state = Load(user);
+            JObject receipts = state["ReferralChestReceipts"] as JObject;
+            if (receipts == null) receipts = new JObject();
+            string key = "Step" + step.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (receipts[key] is JObject) return (JObject)receipts[key].DeepClone();
+
+            if (!HasAccess(user))
+                return new JObject { { "Status", "Error" }, { "Code", "GachaLocked" } };
+
+            JObject before = Wallet(user);
+            JObject after = (JObject)before.DeepClone();
+            JObject chest = Snapshot(user, state, "Magical", false, AccountLevel(user, I(before, "XP")));
+            JArray pool = (JArray)chest["Pool"];
+            for (int i = pool.Count - 1; i >= 0; i--)
+            {
+                int id = (int)pool[i]["Id"];
+                if (!(bool)state["Items"][id.ToString()]["Owned"]) pool.RemoveAt(i);
+            }
+            if (pool.Count == 0)
+                return new JObject { { "Status", "Error" }, { "Code", "NoOwnedPalaceItems" } };
+
+            ((JObject)chest["RewardRow"])["newCharacters"] = 0;
+            JObject contents = Roll(user, state, chest);
+            if ((long)I(before, "Coin") + I(contents, "Coin") > int.MaxValue)
+                return new JObject { { "Status", "Error" }, { "Code", "WalletLimit" } };
+            ApplyReward(user, state, after, contents);
+            state["Revision"] = checked((long)state["Revision"] + 1);
+
+            JObject receipt = new JObject {
+                { "Status", "Success" }, { "Step", step },
+                { "ChestContents", contents }, { "OwnedCardsOnly", true }
+            };
+            receipts[key] = receipt.DeepClone();
+            state["ReferralChestReceipts"] = receipts;
+            Commit(user, state, before, after, "Referral step 7 magical chest");
+            return receipt;
+        }
+    }
