@@ -16,6 +16,7 @@ public static class ServerEntities
     public const string FriendlyMatch = "FriendlyMatch";
     public const string Profile = "Profile";
     public const string Donation = "Donation";
+    public const string Referral = "Referral";
     public const string Avatar = "Avatar";
 
     public const string Settings = "Settings";
