@@ -110,6 +110,14 @@
     .tag { display: inline-block; border: 1px solid #795b42; border-radius: 7px; padding: 0 6px; color: var(--gold); }
     .empty { color: var(--muted); text-align: center; padding: 24px; border: 1px dashed var(--line); border-radius: 14px; }
     .footnote { margin-top: 20px; color: var(--muted); font-size: .81rem; }
+    #summary, #grants { margin-top: 18px; }
+    .summary-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 22px; }
+    .summary-columns h3 { font-size: .95rem; }
+    .totals { width: 100%; border-collapse: collapse; text-align: start; }
+    .totals th, .totals td { text-align: start; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+    .totals th { color: var(--muted); font-size: .85rem; }
+    .totals td { overflow-wrap: anywhere; }
+    .table-scroll { overflow-x: auto; }
     @media (max-width: 720px) {
       .shell { width: min(100% - 22px, 1100px); padding-top: 22px; }
       .panel { padding: 16px; }
@@ -122,13 +130,13 @@
 <body>
   <main class="shell">
     <div class="eyebrow">ابزار بررسی موجودی حکم‌باز</div>
-    <h1>تاریخچهٔ اسکناس، خوانا و مرتب</h1>
-    <p class="intro">مقدار <span dir="ltr">CashHistory / Recent</span> را کپی کن و اینجا بچسبان. همه‌چیز در همین مرورگر پردازش می‌شود و داده‌ای ارسال نمی‌شود.</p>
+    <h1>گزارش گردش اسکناس</h1>
+    <p class="intro">برای دیدن جمع دریافت‌ها، هزینه‌ها و تحویل سفارش‌ها، مقدار <span dir="ltr">CashHistory / Summary</span> یا خروجی ClientFlexData را وارد کن. داده‌ها فقط در همین مرورگر پردازش می‌شوند.</p>
 
     <section class="panel" aria-labelledby="input-title">
       <div class="panel-title">
         <h2 id="input-title">ورودی JSON</h2>
-        <span class="hint">آرایهٔ تاریخچه یا خروجی کامل ClientFlexData</span>
+        <span class="hint">خلاصهٔ گردش، تاریخچهٔ اخیر یا خروجی کامل ClientFlexData</span>
       </div>
       <textarea id="input" spellcheck="false" aria-label="متن JSON تاریخچه اسکناس" placeholder='[{"utc":"2026-11-24T20:50:08Z","before":1120,"after":1095,"reason":"Exchange Package_ 2"}]'></textarea>
       <div class="actions">
@@ -140,7 +148,26 @@
       <p id="message" class="message" role="status" aria-live="polite">برای شروع، نمونه را باز کن یا JSON خودت را وارد کن.</p>
     </section>
 
-    <section id="results" class="hidden" aria-label="نتیجه تاریخچه">
+    <section id="summary" class="panel hidden" aria-labelledby="summary-title">
+      <h2 id="summary-title">گردش اسکناس به تفکیک</h2>
+      <p class="hint" id="since"></p>
+      <div class="summary-columns">
+        <div><h3>دریافت‌ها · <span id="total-earned"></span></h3><table class="totals"><thead><tr><th>منبع</th><th>اسکناس</th></tr></thead><tbody id="earned-rows"></tbody></table></div>
+        <div><h3>هزینهٔ خالص · <span id="total-spent"></span></h3><table class="totals"><thead><tr><th>محل مصرف</th><th>هزینهٔ خالص</th><th>برگشت به موجودی</th></tr></thead><tbody id="spent-rows"></tbody></table></div>
+      </div>
+      <p class="footnote">اگر سرور پس از کسر اسکناس نتواند خرید بستهٔ پیام یا استیکر را ثبت کند، اسکناس را به موجودی برمی‌گرداند. هزینهٔ خالص پس از کسر همین برگشت محاسبه می‌شود.</p>
+    </section>
+    <section id="grants" class="panel hidden" aria-labelledby="grants-title">
+      <h2 id="grants-title">تحویل اسکناس سفارش‌ها</h2>
+      <label for="order-search">شماره سفارش</label>
+      <input id="order-search" type="search" dir="ltr" autocomplete="off">
+      <div class="table-scroll"><table class="totals">
+        <thead><tr><th>سفارش</th><th>کانال</th><th>محصول</th><th>اسکناس تحویل‌شده / مورد انتظار</th><th>آخرین ثبت</th></tr></thead>
+        <tbody id="grant-rows"></tbody>
+      </table></div>
+      <p class="footnote">۵ سفارش اخیر دارای شماره. برای خریدهای تحویل‌شده از صف سایت و سفارش‌های خارج از این بازه، سوابق پرداخت را بررسی کن.</p>
+    </section>
+    <section id="results" class="hidden" aria-label="نتیجه تاریخچه اخیر">
       <div class="overview">
         <div class="stat"><span class="stat-label">تعداد رویداد</span><strong class="stat-value" id="count">۰</strong></div>
         <div class="stat"><span class="stat-label">افزایش اسکناس</span><strong class="stat-value positive" id="added">۰</strong></div>
@@ -148,7 +175,7 @@
         <div class="stat"><span class="stat-label">آخرین موجودی ثبت‌شده</span><strong class="stat-value" id="balance">۰</strong></div>
       </div>
       <div class="toolbar">
-        <h2>رویدادها <span class="hint">(جدیدترین در بالا)</span></h2>
+        <h2>تغییرهای اخیر <span class="hint">(جدیدترین در بالا)</span></h2>
         <div class="filters" role="group" aria-label="فیلتر رویدادها">
           <button class="btn active" data-filter="all" type="button">همه</button>
           <button class="btn" data-filter="increase" type="button">افزایش</button>
@@ -162,12 +189,18 @@
 
   <script>
     "use strict";
-    const sample = [
+    const sample = {CashHistory: {Summary: {
+      sinceUtc:"2026-11-24T20:50:08Z",
+      earned:{welcomeGift:4,goldenPath:74,marketPurchase:35,dailyReward:9},
+      spent:{avatar:28,cardSkin:25,exchange:30,redeal:10,chatPack:10,stickerPack:18,booster:20,throwable:5},
+      refunded:{stickerPack:8},
+      purchaseGrants:[{orderId:"EX-125",channel:"marketPurchase",product:"gem2",credited:35,requested:35,utc:"2026-11-24T21:10:00Z"}]
+    }, Recent:[
       {utc:"2026-11-24T20:50:08.2464857Z",before:1120,after:1095,reason:"Exchange Package_ 2"},
       {utc:"2026-11-24T20:50:09.6344856Z",before:1095,after:1090,reason:"Exchange Package_ 1"},
       {utc:"2026-11-24T21:02:18.9914478Z",before:1090,after:1085,reason:"ReDeal_Table_4"},
       {utc:"2026-11-24T21:02:23.6446078Z",before:1085,after:1080,reason:"ReDeal_Table_4"}
-    ];
+    ]}};
     const $ = id => document.getElementById(id);
     const number = new Intl.NumberFormat("fa-IR");
     const clock = new Intl.DateTimeFormat("fa-IR", {
@@ -175,7 +208,22 @@
       hour:"2-digit", minute:"2-digit", second:"2-digit"
     });
     let entries = [];
+    let grants = [];
     let filter = "all";
+    const categoryNames = {
+      welcomeGift:"هدیهٔ اولین ورود", goldenPath:"جادهٔ طلایی", dailyReward:"جایزهٔ روزانه",
+      promo:"کد هدیه", leaderboard:"جدول رتبه‌بندی",
+      marketPurchase:"فروشگاه بازی", webPurchase:"خرید سایت", gacha:"گاچا",
+      avatar:"خرید آواتار", cardSkin:"پوستهٔ کارت", throwable:"آیتم پرتابی",
+      exchange:"تبدیل به سکه", redeal:"توزیع مجدد کارت", booster:"خرید بوستر",
+      chatPack:"بستهٔ پیام", stickerPack:"بستهٔ استیکر", other:"سایر"
+    };
+    const categoryKeys = {
+      w:"welcomeGift", p:"promo", a:"avatar", s:"cardSkin", t:"throwable", g:"gacha",
+      d:"dailyReward", h:"goldenPath", l:"leaderboard", b:"webPurchase", m:"marketPurchase",
+      e:"exchange", r:"redeal", u:"booster", c:"chatPack", k:"stickerPack", o:"other"
+    };
+    const expenseCategories = ["avatar", "cardSkin", "redeal", "chatPack", "stickerPack", "booster", "exchange", "throwable", "gacha"];
 
     function readJson(text) {
       let cleaned = false;
@@ -189,12 +237,16 @@
       for (let i = 0; i < 3 && typeof value === "string"; i++) {
         value = JSON.parse(value);
       }
-      if (!Array.isArray(value)) {
-        value = value?.CashHistory?.Recent ?? value?.Recent ?? value?.recent;
-        if (typeof value === "string") value = JSON.parse(value);
-      }
-      if (!Array.isArray(value)) throw new Error("ورودی باید آرایهٔ تاریخچه یا شیء دارای CashHistory/Recent باشد.");
-      return {value, cleaned};
+      const history = value?.CashHistory ?? value;
+      const recentValue = Array.isArray(history) ? history : history?.Recent ?? history?.recent;
+      const summaryValue = history?.Summary ?? (typeof history?.t === "number" || (history?.earned && history?.spent) ? history : undefined);
+      const recent = typeof recentValue === "string" ? JSON.parse(recentValue) : recentValue;
+      const summary = typeof summaryValue === "string" ? JSON.parse(summaryValue) : summaryValue;
+      if ((recent !== undefined && !Array.isArray(recent)) ||
+          (summaryValue !== undefined && (!summary || typeof summary !== "object" || Array.isArray(summary))) ||
+          (recent === undefined && !summary))
+        throw new Error("قالب Summary یا Recent معتبر نیست.");
+      return {recent, summary, cleaned};
     }
 
     function describe(reason) {
@@ -213,22 +265,112 @@
       $("message").className = "message " + kind;
     }
 
+    function cashAmount(value) {
+      if ((Number.isSafeInteger(value) && value >= 0) ||
+          (typeof value === "string" && /^\d+$/.test(value))) return BigInt(value);
+      throw new Error("مقدار تجمعی اسکناس معتبر نیست.");
+    }
+
+    function categoryName(key) {
+      return Object.hasOwn(categoryNames, key) ? categoryNames[key] : key;
+    }
+
+    function addRow(body, values, ltrColumns = []) {
+      const row = body.insertRow();
+      values.forEach((value, index) => {
+        const cell = row.insertCell();
+        cell.textContent = value;
+        if (ltrColumns.includes(index)) cell.dir = "ltr";
+      });
+    }
+
+    function hideReports() {
+      ["results", "summary", "grants"].forEach(id => $(id).classList.add("hidden"));
+    }
+
+    function reportDate(value) {
+      return new Date(typeof value === "number" && value > 0 ? value * 1000 : value || undefined);
+    }
+
+    function expandTotals(totals) {
+      return Object.fromEntries(Object.entries(totals ?? {}).map(([key, amount]) => [categoryKeys[key] ?? key, amount]));
+    }
+
+    function renderSummary(summary) {
+      const since = reportDate(summary.t ?? summary.sinceUtc);
+      $("since").textContent = Number.isNaN(since.getTime()) ? "زمان شروع ثبت نامشخص است." : "از اولین ثبت در " + clock.format(since);
+      const {boosterGift = 0, ...earnedBySource} = {welcomeGift: 0, ...expandTotals(summary.e ?? summary.earned)};
+      const legacyBoosterAmount = cashAmount(boosterGift);
+      if (legacyBoosterAmount > 0n)
+        earnedBySource.other = (cashAmount(earnedBySource.other ?? 0) + legacyBoosterAmount).toString();
+      const earned = Object.entries(earnedBySource).map(([key, value]) => [key, cashAmount(value)]);
+      const spent = expandTotals(summary.s ?? summary.spent);
+      const refunded = expandTotals(summary.r ?? summary.refunded);
+      const expenseKeys = new Set([...expenseCategories, ...Object.keys(spent), ...Object.keys(refunded)]);
+      const expenses = Array.from(expenseKeys, key => {
+        const refund = cashAmount(refunded[key] ?? 0);
+        return [key, cashAmount(spent[key] ?? 0) - refund, refund];
+      });
+      const descending = (left, right) => left[1] === right[1] ? 0 : left[1] > right[1] ? -1 : 1;
+      $("earned-rows").replaceChildren();
+      $("spent-rows").replaceChildren();
+      for (const [key, amount] of earned.sort(descending))
+        addRow($("earned-rows"), [categoryName(key), number.format(amount)]);
+      for (const [key, amount, refund] of expenses.sort(descending))
+        addRow($("spent-rows"), [categoryName(key), number.format(amount), number.format(refund)]);
+      $("total-earned").textContent = number.format(earned.reduce((sum, row) => sum + row[1], 0n));
+      $("total-spent").textContent = number.format(expenses.reduce((sum, row) => sum + row[1], 0n));
+      const storedGrants = summary.p ?? summary.purchaseGrants;
+      grants = Array.isArray(storedGrants) ? storedGrants.slice(-5).reverse().map(item => {
+        if (!Array.isArray(item)) return item;
+        const [orderId, product, utc, credited, channel, requested = credited] = item;
+        return {orderId, product, utc, credited, requested, channel: channel === 1 ? "webPurchase" : "marketPurchase"};
+      }) : [];
+      $("order-search").value = "";
+      renderGrants();
+      $("summary").classList.remove("hidden");
+      $("grants").classList.remove("hidden");
+    }
+
+    function renderGrants() {
+      const query = $("order-search").value.trim().toLowerCase();
+      const rows = $("grant-rows");
+      rows.replaceChildren();
+      const matches = grants.filter(grant => String(grant.orderId).toLowerCase().includes(query));
+      for (const grant of matches) {
+        const date = reportDate(grant.utc);
+        const credited = cashAmount(grant.credited);
+        const requested = cashAmount(grant.requested);
+        const amounts = `${number.format(credited)} / ${number.format(requested)}`;
+        addRow(rows, [grant.orderId, categoryName(grant.channel), grant.product, amounts,
+          Number.isNaN(date.getTime()) ? "—" : clock.format(date)], [0, 2, 3]);
+      }
+      if (!matches.length) {
+        const cell = rows.insertRow().insertCell();
+        cell.colSpan = 5;
+        cell.textContent = "رکورد تحویلی در این بازه پیدا نشد.";
+      }
+    }
+
     function parseInput() {
       const text = $("input").value.trim();
+      hideReports();
       if (!text) {
-        $("results").classList.add("hidden");
         setMessage("ابتدا JSON را وارد کن.", "error");
         return;
       }
       try {
         const parsed = readJson(text);
-        entries = parsed.value.map((item, index) => {
-          const before = Number(item?.before);
-          const after = Number(item?.after);
-          const date = new Date(item?.utc);
+        entries = (parsed.recent ?? []).map((item, index) => {
+          const [utc, rawBefore, rawAfter, reason] = Array.isArray(item)
+            ? [item[0], item[1], item[1] + item[2], item[3]]
+            : [item?.utc, item?.before, item?.after, item?.reason];
+          const before = Number(rawBefore);
+          const after = Number(rawAfter);
+          const date = reportDate(utc);
           if (!Number.isSafeInteger(before) || !Number.isSafeInteger(after))
             throw new Error(`رکورد ${number.format(index + 1)} مقدار before یا after معتبر ندارد.`);
-          return {before, after, delta: after - before, date, utc: item?.utc, reason: item?.reason, index};
+          return {before, after, delta: after - before, date, reason, index};
         });
         entries.sort((a, b) => {
           const left = Number.isNaN(a.date.getTime()) ? a.index : a.date.getTime();
@@ -236,14 +378,17 @@
           return left - right || a.index - b.index;
         });
         entries.forEach((item, index) => item.gap = index > 0 && entries[index - 1].after !== item.before);
-        $("results").classList.remove("hidden");
-        render();
+        if (parsed.summary) renderSummary(parsed.summary);
+        if (parsed.recent) {
+          $("results").classList.remove("hidden");
+          render();
+        }
         const gaps = entries.filter(item => item.gap).length;
         const details = [parsed.cleaned ? "کاراکترهای \\_ به _ تبدیل شدند." : "JSON خوانده شد."];
         if (gaps) details.push(`${number.format(gaps)} ناپیوستگی موجودی پیدا شد.`);
         setMessage(details.join(" "), gaps ? "error" : "ok");
       } catch (error) {
-        $("results").classList.add("hidden");
+        hideReports();
         setMessage("خواندن JSON ناموفق بود: " + error.message, "error");
       }
     }
@@ -301,11 +446,13 @@
     }
 
     $("parse").addEventListener("click", parseInput);
+    $("order-search").addEventListener("input", renderGrants);
     $("sample").addEventListener("click", () => { $("input").value = JSON.stringify(sample, null, 2); parseInput(); });
     $("clear").addEventListener("click", () => {
       $("input").value = "";
       entries = [];
-      $("results").classList.add("hidden");
+      grants = [];
+      hideReports();
       setMessage("ورودی پاک شد.");
       $("input").focus();
     });

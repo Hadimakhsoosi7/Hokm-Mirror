@@ -1,0 +1,474 @@
+public class PaymentActivity : RuntimeBridge
+{
+    private static readonly System.DateTime GoldenPathSolarCutoverUtc =
+        new System.DateTime(2026, 10, 22, 19, 30, 0, System.DateTimeKind.Utc);
+
+    private string GetGoldenPathSeasonId(System.DateTime nowUtc)
+    {ای
+        if (nowUtc < GoldenPathSolarCutoverUtc)
+            return nowUtc.ToString(
+                "yyyy-MM",
+                System.Globalization.CultureInfo.InvariantCulture);
+
+        System.DateTime iranTime = nowUtc.AddMinutes(270);
+        var calendar = new System.Globalization.PersianCalendar();
+
+        return "IR-" +
+               calendar.GetYear(iranTime).ToString("0000") + "-" +
+               calendar.GetMonth(iranTime).ToString("00");
+    }
+
+    private string GetDailyKey()
+    {
+        return "daily_" + DateTime.UtcNow.ToString("yyyy-MM-dd");
+    }
+
+    private string GetWeeklyKey()
+    {
+        DateTime now = DateTime.UtcNow;
+        int diff = (7 + (now.DayOfWeek - DayOfWeek.Monday)) % 7;
+        DateTime startOfWeek = now.Date.AddDays(-diff);
+
+        return "weekly_" + startOfWeek.ToString("yyyy-MM-dd");
+    }
+
+    public TetraEngine.Runtime.PaymentConfig GetPaymentConfig(
+        User user,
+        Purchase purchase)
+    {
+        if (purchase.BuildName != "Direct_Android")
+            return null;
+
+        var config = new TetraEngine.Data.FlexData();
+        config["merchantID"].asString =
+            "87fdebf4-e42c-4c36-9c6a-ac11f5551ddf";
+        config["isSandbox"].asBool = false;
+
+        return new TetraEngine.Runtime.PaymentConfig
+        {
+            gateway = "zarinpal",
+            baseUrl = "https://sv1.hokmbaz.ir",
+            config = config
+        };
+    }
+
+    public void OnStartPurchase(User user, Purchase purchase)
+    {
+        if (purchase.ProductId == "Specialoffer")
+        {
+            bool isOneTimePurchase = true;
+
+            if (isOneTimePurchase &&
+                user.ClientFlexData["SpecialOffer"]["Purchased"]
+                    .asIntDef(0) == 1)
+            {
+                throw new Exception(
+                    "این آفر قبلاً توسط شما خریداری شده است.");
+            }
+        }
+    }
+
+    public void OnCompletedPurchase(User user, Purchase purchase)
+    {
+    }
+
+    public void OnUnValidPurchase(User user, Purchase purchase)
+    {
+    }
+
+    public void OnValidPurchase(User user, Purchase purchase)
+    {
+        user.Analytics(
+            "IRRPurchase",
+            (float)purchase.PriceIRR,
+            purchase.ProductId,
+            purchase.Gateway);
+
+        switch (purchase.ProductId)
+        {
+            case "bundle1":
+                user.ClientFlexData["Resource"]["Coin"].asInt += 2000;
+                AddPurchaseCash(user, purchase, 10);
+                break;
+
+            case "bundle2":
+                user.ClientFlexData["Resource"]["Coin"].asInt += 20000;
+                AddPurchaseCash(user, purchase, 35);
+                user.ClientFlexData["Inventory"]["AghazinBought"].asInt = 1;
+                break;
+
+            case "bundle3":
+                user.ClientFlexData["Resource"]["Coin"].asInt += 5000;
+                AddPurchaseCash(user, purchase, 25);
+                break;
+
+            case "goldenpath2":
+                string currentSeason =
+                    GetGoldenPathSeasonId(DateTime.UtcNow);
+                string savedSeason =
+                    user.ClientFlexData["GoldenPath"]["SeasonId"]
+                        .asString;
+
+                if (savedSeason != currentSeason)
+                {
+                    user.ClientFlexData["GoldenPath"]["SeasonId"]
+                        .asString = currentSeason;
+                    user.ClientFlexData["GoldenPath"]["HandsWon"]
+                        .asInt = 0;
+                    user.ClientFlexData["GoldenPath"]["ClaimedFree"]
+                        .asString = ",";
+                    user.ClientFlexData["GoldenPath"]["ClaimedPremium"]
+                        .asString = ",";
+                }
+
+                user.ProfileFlexData["GoldenPath"]["IsPremium"]
+                    .asInt = 1;
+
+                try
+                {
+                    var clanAccess =
+                        user.GetEntity("ClanAccess", "Manager");
+
+                    if (clanAccess != null)
+                    {
+                        clanAccess.Invoke(
+                            "AnnounceGoldenPassPurchase",
+                            new object[] { user, purchase.OrderId });
+                    }
+                }
+                catch (System.Exception error)
+                {
+                    Debug.Log(
+                        "ClanGoldenPassGift announce failed: " +
+                        error.Message);
+                }
+
+                break;
+
+            case "gem1":
+                AddPurchaseCash(user, purchase, 15);
+                RecordMarketPurchase(user, purchase, 15);
+                break;
+
+            case "gem2":
+                AddPurchaseCash(user, purchase, 35);
+                RecordMarketPurchase(user, purchase, 35);
+                break;
+
+            case "gem3":
+                AddPurchaseCash(user, purchase, 80);
+                RecordMarketPurchase(user, purchase, 80);
+                break;
+
+            case "gem4":
+                AddPurchaseCash(user, purchase, 180);
+                RecordMarketPurchase(user, purchase, 180);
+                break;
+
+            case "gem5":
+                AddPurchaseCash(user, purchase, 400);
+                RecordMarketPurchase(user, purchase, 400);
+                break;
+
+            case "gem6":
+                AddPurchaseCash(user, purchase, 900);
+                RecordMarketPurchase(user, purchase, 900);
+                break;
+
+            case "Specialoffer":
+            {
+                int rewardCoins = 10000;
+                int rewardCash = 20;
+
+                user.ClientFlexData["Resource"]["Coin"].asInt +=
+                    rewardCoins;
+                AddPurchaseCash(user, purchase, rewardCash);
+
+                bool isOneTimePurchase = true;
+                if (isOneTimePurchase)
+                {
+                    user.ClientFlexData["SpecialOffer"]["Purchased"]
+                        .asInt = 1;
+                }
+
+                break;
+            }
+
+            default:
+                break;
+        }
+    }
+
+    private void RecordMarketPurchase(
+        User user,
+        Purchase purchase,
+        int awardedCash)
+    {
+        try
+        {
+            var manager = user.GetEntity(
+                "BazaarLeadersService",
+                "MarketLeaderboard");
+
+            if (manager != null)
+            {
+                manager.Invoke(
+                    "RecordPurchase",
+                    new object[] {
+                        user,
+                        purchase,
+                        awardedCash
+                    });
+            }
+        }
+        catch (System.Exception error)
+        {
+            Debug.Log(
+                "MarketLeaderboard record failed: " +
+                purchase.OrderId + " / " + error.Message);
+        }
+    }
+
+    private void AddPurchaseCash(User user, Purchase purchase, int amount)
+    {
+        if (amount <= 0) return;
+
+        lock (CashHistoryGate(user))
+        {
+            int before =
+                user.ClientFlexData["Resource"]["Cash"].asInt;
+            int after = (int)System.Math.Min(
+                int.MaxValue,
+                (long)before + amount);
+
+            string reason =
+                "Market purchase_" + purchase.ProductId +
+                "_Order_" + purchase.OrderId;
+            RecordCashChange(user, before, after, reason, purchase.OrderId, purchase.ProductId, amount);
+        }
+    }
+
+    private object CashHistoryGate(User user)
+    {
+        // A bounded set of locks shared by all script assemblies in this process.
+        return string.Intern("Hokm.CashHistory.Gate." + ((user.Id.GetHashCode() & 0x7fffffff) % 128));
+    }
+
+    private string CashCategory(string reason)
+    {
+        if (reason == "Welcome Gift") return "welcomeGift";
+        if (reason == "Promo Code") return "promo";
+        if (reason == "Buy Avatar") return "avatar";
+        if (reason == "Card Skin") return "cardSkin";
+        if (reason == "Throwable") return "throwable";
+        if (reason == "Gacha" || reason == "Gacha recovery") return "gacha";
+        if (string.IsNullOrEmpty(reason)) return "other";
+        var ordinal = System.StringComparison.Ordinal;
+        if (reason.StartsWith("Daily Reward Day_", ordinal)) return "dailyReward";
+        if (reason.StartsWith("Golden Path level ", ordinal)) return "goldenPath";
+        if (reason.StartsWith("Monthly Leaderboard Rank_", ordinal)) return "leaderboard";
+        if (reason.StartsWith("WebShop_", ordinal)) return "webPurchase";
+        if (reason.StartsWith("Market purchase_", ordinal)) return "marketPurchase";
+        if (reason.StartsWith("Exchange ", ordinal)) return "exchange";
+        if (reason.StartsWith("ReDeal_", ordinal)) return "redeal";
+        if (reason.StartsWith("Buy_", ordinal)) return "booster";
+        if (reason.StartsWith("Gacha_", ordinal)) return "gacha";
+        if (reason.StartsWith("Chat Pack_", ordinal)) return "chatPack";
+        if (reason.StartsWith("Sticker Pack_", ordinal)) return "stickerPack";
+        return "other";
+    }
+
+    // Call while holding CashHistoryGate, from the balance read through this write.
+    private void RecordCashChange(User user, int before, int after, string reason,
+        string orderId = null, string product = null, int requested = 0, string refundCategory = null)
+    {
+        long delta = (long)after - before;
+        bool hasOrder = requested > 0 && !string.IsNullOrWhiteSpace(orderId);
+        if (delta == 0 && !hasOrder) return;
+
+        const Newtonsoft.Json.Formatting compact = Newtonsoft.Json.Formatting.None;
+        var cashHistory = user.ClientFlexData["CashHistory"];
+        long utc = CashUnixTime(System.DateTime.UtcNow);
+        var summary = new Newtonsoft.Json.Linq.JObject();
+        string rawSummary = cashHistory["Summary"].asStringDef("");
+        if (!string.IsNullOrEmpty(rawSummary))
+        {
+            try { summary = Newtonsoft.Json.Linq.JObject.Parse(rawSummary); }
+            catch (Newtonsoft.Json.JsonException) { }
+        }
+        long since = CashReadTime(summary["t"] ?? summary["sinceUtc"]);
+        var earned = CashReadTotals(summary, "e", "earned");
+        var spent = CashReadTotals(summary, "s", "spent");
+        var refunded = CashReadTotals(summary, "r", "refunded");
+        var grants = CashReadGrants(summary);
+        if (delta != 0)
+        {
+            var totals = delta < 0 ? spent : (refundCategory == null ? earned : refunded);
+            string key = CashCategoryKey(refundCategory ?? CashCategory(reason));
+            totals[key] = CashAmountToken(CashAmount(totals[key]), System.Math.Abs(delta));
+        }
+
+        if (hasOrder)
+        {
+            int channel = CashCategory(reason) == "webPurchase" ? 1 : 0;
+            long previousCredited = 0;
+            long previousRequested = 0;
+            foreach (var token in grants)
+            {
+                var item = token as Newtonsoft.Json.Linq.JArray;
+                if (item == null || item.Count < 5 || (string)item[0] != orderId ||
+                    (string)item[1] != product || (int)item[4] != channel) continue;
+                previousCredited = CashAmount(item[3]);
+                previousRequested = item.Count > 5 ? CashAmount(item[5]) : previousCredited;
+                item.Remove();
+                break;
+            }
+            grants.Add(CashGrant(orderId, product, utc, channel,
+                CashAmountToken(previousCredited, System.Math.Max(0L, delta)),
+                CashAmountToken(previousRequested, requested)));
+        }
+
+        while (grants.Count > 5) grants.RemoveAt(0);
+        var output = new Newtonsoft.Json.Linq.JObject { { "t", since == 0 ? utc : since } };
+        if (earned.Count > 0) output["e"] = earned;
+        if (spent.Count > 0) output["s"] = spent;
+        if (refunded.Count > 0) output["r"] = refunded;
+        if (grants.Count > 0) output["p"] = grants;
+        string summaryJson = output.ToString(compact);
+        if (delta != 0)
+        {
+            var recent = new Newtonsoft.Json.Linq.JArray();
+            string rawRecent = cashHistory["Recent"].asStringDef("");
+            if (!string.IsNullOrEmpty(rawRecent))
+            {
+                try { recent = Newtonsoft.Json.Linq.JArray.Parse(rawRecent); }
+                catch (Newtonsoft.Json.JsonException) { }
+            }
+            var lastChange = new Newtonsoft.Json.Linq.JObject
+            {
+                { "before", before }, { "after", after }, { "reason", reason }
+            };
+            var recentOutput = new Newtonsoft.Json.Linq.JArray();
+            for (int i = System.Math.Max(0, recent.Count - 9); i < recent.Count; i++)
+            {
+                var item = recent[i] as Newtonsoft.Json.Linq.JObject;
+                if (item == null)
+                {
+                    if (recent[i] is Newtonsoft.Json.Linq.JArray) recentOutput.Add(recent[i]);
+                    continue;
+                }
+                if (item["before"] == null || item["after"] == null) continue;
+                long previousBefore = (long)item["before"];
+                recentOutput.Add(new Newtonsoft.Json.Linq.JArray(CashReadTime(item["utc"]), previousBefore,
+                    (long)item["after"] - previousBefore, (string)item["reason"]));
+            }
+            recentOutput.Add(new Newtonsoft.Json.Linq.JArray(utc, before, delta, reason));
+            string recentJson = recentOutput.ToString(compact);
+
+            user.ClientFlexData["Resource"]["Cash"].asInt = after;
+            cashHistory["Recent"].asString = recentJson;
+            user.ClientFlexData["Resource"]["CashChange"].asString = lastChange.ToString(compact);
+        }
+        cashHistory["Summary"].asString = summaryJson;
+    }
+
+    private long CashUnixTime(System.DateTime utc)
+    {
+        var epoch = new System.DateTime(1970, 1, 1, 0, 0, 0, System.DateTimeKind.Utc);
+        return (utc.Ticks - epoch.Ticks) / System.TimeSpan.TicksPerSecond;
+    }
+
+    private long CashReadTime(Newtonsoft.Json.Linq.JToken value)
+    {
+        if (value == null) return 0;
+        if (value.Type == Newtonsoft.Json.Linq.JTokenType.Integer) return CashAmount(value);
+        if (value.Type == Newtonsoft.Json.Linq.JTokenType.Date)
+            return CashUnixTime(((System.DateTimeOffset)value).UtcDateTime);
+        System.DateTimeOffset parsed;
+        if (value.Type == Newtonsoft.Json.Linq.JTokenType.String &&
+            System.DateTimeOffset.TryParse((string)value, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeUniversal, out parsed))
+            return CashUnixTime(parsed.UtcDateTime);
+        return 0;
+    }
+
+    private string CashCategoryKey(string category)
+    {
+        switch (category)
+        {
+            case "welcomeGift": return "w";
+            case "promo": return "p";
+            case "avatar": return "a";
+            case "cardSkin": return "s";
+            case "throwable": return "t";
+            case "gacha": return "g";
+            case "dailyReward": return "d";
+            case "goldenPath": return "h";
+            case "leaderboard": return "l";
+            case "webPurchase": return "b";
+            case "marketPurchase": return "m";
+            case "exchange": return "e";
+            case "redeal": return "r";
+            case "booster": return "u";
+            case "chatPack": return "c";
+            case "stickerPack": return "k";
+            default: return "o";
+        }
+    }
+
+    private Newtonsoft.Json.Linq.JObject CashReadTotals(Newtonsoft.Json.Linq.JObject summary, string key, string oldKey)
+    {
+        var current = summary[key] as Newtonsoft.Json.Linq.JObject;
+        if (current != null) return current;
+        var totals = new Newtonsoft.Json.Linq.JObject();
+        var old = summary[oldKey] as Newtonsoft.Json.Linq.JObject;
+        if (old == null) return totals;
+        foreach (var item in old.Properties())
+        {
+            long amount = CashAmount(item.Value);
+            if (amount == 0) continue;
+            string category = CashCategoryKey(item.Name);
+            totals[category] = CashAmountToken(CashAmount(totals[category]), amount);
+        }
+        return totals;
+    }
+
+    private Newtonsoft.Json.Linq.JArray CashReadGrants(Newtonsoft.Json.Linq.JObject summary)
+    {
+        var current = summary["p"] as Newtonsoft.Json.Linq.JArray;
+        if (current != null) return current;
+        var grants = new Newtonsoft.Json.Linq.JArray();
+        var old = summary["purchaseGrants"] as Newtonsoft.Json.Linq.JArray;
+        if (old == null) return grants;
+        for (int i = System.Math.Max(0, old.Count - 5); i < old.Count; i++)
+        {
+            var item = old[i] as Newtonsoft.Json.Linq.JObject;
+            if (item == null || item["requested"] == null || item["credited"] == null) continue;
+            grants.Add(CashGrant((string)item["orderId"], (string)item["product"], CashReadTime(item["utc"]),
+                (string)item["channel"] == "webPurchase" ? 1 : 0, item["credited"], item["requested"]));
+        }
+        return grants;
+    }
+
+    private Newtonsoft.Json.Linq.JArray CashGrant(string orderId, string product, long utc, int channel,
+        Newtonsoft.Json.Linq.JToken credited, Newtonsoft.Json.Linq.JToken requested)
+    {
+        var grant = new Newtonsoft.Json.Linq.JArray(orderId, product, utc, credited, channel);
+        if (CashAmount(credited) != CashAmount(requested)) grant.Add(requested);
+        return grant;
+    }
+
+    private long CashAmount(Newtonsoft.Json.Linq.JToken value)
+    {
+        long amount;
+        return value != null && long.TryParse(value.ToString(), out amount) && amount > 0 ? amount : 0;
+    }
+
+    private Newtonsoft.Json.Linq.JValue CashAmountToken(long previous, long amount)
+    {
+        long next = previous + System.Math.Min(long.MaxValue - previous, amount);
+        return next <= 9007199254740991L
+            ? new Newtonsoft.Json.Linq.JValue(next)
+            : new Newtonsoft.Json.Linq.JValue(next.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+}
