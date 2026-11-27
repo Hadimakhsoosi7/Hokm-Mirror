@@ -1,0 +1,123 @@
+    // Server-only entry point for Manager > GoldenPathV2.
+    public JObject GrantGoldenPathV2Reward(User user, string season, DateTime seasonEndUtc, int level, bool premium, JObject reward)
+    {
+        lock (Gate(user))
+        {
+            Recover(user);
+            if (DateTime.UtcNow >= seasonEndUtc)
+                return GoldenPathClaimError("RewardsChanged");
+            var progress = user.ClientFlexData["GoldenPath"];
+            if (progress["SeasonId"].asStringDef("") != season)
+                return GoldenPathClaimError("SeasonSyncRequired");
+            if (level < 1 || level > 30 || progress["HandsWon"].asIntDef(0) < level * 2)
+                return GoldenPathClaimError("LevelLocked");
+            if (premium && user.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) != 1)
+                return GoldenPathClaimError("PremiumRequired");
+
+            string claimKey = premium ? "ClaimedPremium" : "ClaimedFree";
+            string mark = level.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",";
+            string kind = (string)reward["Kind"];
+            string receiptKey = claimKey + level.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            bool alreadyClaimed = progress[claimKey].asStringDef(",").Contains("," + mark);
+            if (alreadyClaimed && kind != "Chest")
+                return GoldenPathClaimError("AlreadyClaimed");
+
+            var state = Load(user);
+            var receipts = state["GoldenPathV2Receipts"] as JObject;
+            if ((string)(receipts == null ? null : receipts["SeasonId"]) != season)
+                receipts = new JObject { { "SeasonId", season } };
+            if (alreadyClaimed)
+            {
+                var previous = receipts[receiptKey] as JObject;
+                return previous == null ? GoldenPathClaimError("AlreadyClaimed") : (JObject)previous.DeepClone();
+            }
+
+            var before = Wallet(user);
+            var after = (JObject)before.DeepClone();
+            var receipt = new JObject { { "Status", "Success" }, { "Reward", reward.DeepClone() } };
+            string currency = kind;
+            int amount;
+            if (kind == "Chest")
+            {
+                JObject contents = RollGoldenPathChest(user, state, (string)reward["ChestType"], I(before, "XP"));
+                currency = "Coin";
+                amount = I(contents, currency);
+                if ((long)I(before, currency) + amount > int.MaxValue)
+                    return GoldenPathClaimError("WalletLimit");
+
+                ApplyReward(user, state, after, contents);
+                if (Obj(contents, "Cards").Count > 0)
+                    state["Revision"] = checked((long)state["Revision"] + 1);
+                receipt["ChestContents"] = contents;
+                receipts[receiptKey] = receipt.DeepClone();
+                state["GoldenPathV2Receipts"] = receipts;
+            }
+            else
+            {
+                if (kind != "Coin" && kind != "Cash")
+                    throw Fail("InvalidGoldenPathReward");
+                amount = I(reward, "Amount");
+                if (amount == 0 || (long)I(before, kind) + amount > int.MaxValue)
+                    return GoldenPathClaimError("WalletLimit");
+                Delta(after, kind, amount);
+            }
+
+            ValidateState(user, state);
+            if (DateTime.UtcNow >= seasonEndUtc || progress["SeasonId"].asStringDef("") != season)
+                return GoldenPathClaimError("RewardsChanged");
+
+            string reason = "Golden Path level " + level + (premium ? " premium" : " free");
+            user.ServerFlexData["GachaSafe"]["JournalJson"].asString = new JObject
+            {
+                { "Before", before }, { "After", after }, { "State", state },
+                { "AccountProgression", true }, { "CashReason", reason },
+                { "GoldenPathClaim", new JObject { { "SeasonId", season }, { "Key", claimKey }, { "Mark", mark } } }
+            }.ToString(Newtonsoft.Json.Formatting.None);
+            Recover(user);
+            if (amount > 0)
+            {
+                try { user.Analytics("source_resource", amount, currency.ToLowerInvariant() + "_Golden Path"); }
+                catch (Exception error) { Debug.Log("GoldenPathV2 analytics failed: " + error.Message); }
+            }
+            return receipt;
+        }
+    }
+
+    private JObject RollGoldenPathChest(User user, JObject state, string type, int accountXp)
+    {
+        int accountLevel = AccountLevel(user, accountXp);
+        if (HasAccess(user) && accountLevel >= GetRoomConfig(user).AccountLevels[0])
+            return Roll(user, state, Snapshot(user, state, type, false, accountLevel));
+
+        var config = Chest(user, type);
+        int minCoin = Exact(config["minCoin"].AsCurve.Evalulate(accountLevel));
+        int maxCoin = Exact(config["maxCoin"].AsCurve.Evalulate(accountLevel));
+        return new JObject
+        {
+            { "Coin", RandomInt(minCoin, maxCoin) }, { "Cards", new JObject() }, { "TotalCards", 0 }
+        };
+    }
+
+    private static JObject GoldenPathClaimError(string code)
+    {
+        return new JObject { { "Status", "Error" }, { "Code", code } };
+    }
+
+    private void RecoverGoldenPathV2Claim(User user, JObject journal)
+    {
+        var claim = journal["GoldenPathClaim"] as JObject;
+        if (claim == null)
+            return;
+
+        var progress = user.ClientFlexData["GoldenPath"];
+        if (progress["SeasonId"].asStringDef("") != (string)claim["SeasonId"])
+            return;
+
+        string key = (string)claim["Key"];
+        string mark = (string)claim["Mark"];
+        string list = progress[key].asStringDef(",");
+        if (string.IsNullOrEmpty(list))
+            list = ",";
+        if (!list.Contains("," + mark))
+            progress[key].asString = list + mark;
+    }

@@ -263,13 +263,25 @@ public sealed class MenuChestFlow : MonoBehaviour
     {
         if (!rewardPrefab || reward == null) return;
         if (rewards) Destroy(rewards.gameObject);
-        var instance = Instantiate(rewardPrefab, panel.transform.parent);
+        rewards = ShowReward(reward, type, panel.transform.parent, false);
+    }
+
+    internal void ShowGoldenPathReward(JObject contents, string type, Transform parent)
+    {
+        if (!rewardPrefab || contents == null || !parent) return;
+        ShowReward(contents, type, parent, true);
+    }
+
+    private GachaRewardView ShowReward(JObject reward, string type, Transform parent, bool openImmediately)
+    {
+        var instance = Instantiate(rewardPrefab, parent);
         instance.name = "ChestReward";
         instance.SetActive(false);
-        rewards = instance.AddComponent<GachaRewardView>();
-        rewards.Configure(reward, type, itemIcons, coinRewardIcon);
+        var view = instance.AddComponent<GachaRewardView>();
+        view.Configure(reward, type, itemIcons, coinRewardIcon, openImmediately);
         instance.SetActive(true);
         instance.transform.SetAsLastSibling();
+        return view;
     }
 
     private void Error(string code)
