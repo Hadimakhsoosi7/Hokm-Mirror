@@ -1,5 +1,7 @@
 # Cash history in ClientFlexData
 
+For cumulative earnings and spending by category and delivery amounts by order, see [the Cash Summary update](CashSummary/README-fa.md).
+
 The server appends each actual cash balance change to `ClientFlexData["CashHistory"]["Recent"]`. This field is a compact JSON array with at most 10 entries, oldest first. Every entry has `utc`, `before`, `after`, and `reason`.
 
 `ClientFlexData["Resource"]["CashChange"]` retains only the most recent change for compatibility. It is not the 10-entry history.
