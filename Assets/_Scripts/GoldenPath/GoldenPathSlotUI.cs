@@ -1,5 +1,7 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.UI;
+using System.Collections;
+using Newtonsoft.Json.Linq;
 using TMPro;
 
 public class GoldenPathSlotUI : MonoBehaviour
@@ -7,10 +9,16 @@ public class GoldenPathSlotUI : MonoBehaviour
     private int _level;
     private GoldenPathRewardData _rewardData; // برای ذخیره دیتای جایزه در این اسلات
     private System.Action openPassPurchase;
+    private System.Action<JObject, string> showChestReward;
 
     public void SetPassPurchaseAction(System.Action action)
     {
         openPassPurchase = action;
+    }
+
+    internal void SetChestRewardAction(System.Action<JObject, string> action)
+    {
+        showChestReward = action;
     }
 
     [Header("UI Elements")]
@@ -33,9 +41,14 @@ public class GoldenPathSlotUI : MonoBehaviour
     [SerializeField] private GameObject premiumCheckmark;
     [SerializeField] private GameObject premiumLockIcon;
     [SerializeField] private Button premiumRewardButton;
+    private Sprite defaultFreeIcon, defaultPremiumIcon;
+    private string freeError, premiumError;
+    private Coroutine freeErrorRoutine, premiumErrorRoutine;
 
     private void Awake()
     {
+        if (freeRewardImage) defaultFreeIcon = freeRewardImage.sprite;
+        if (premiumRewardImage) defaultPremiumIcon = premiumRewardImage.sprite;
         if (freeRewardButton != null)
         {
             freeRewardButton.onClick.AddListener(OnClickFreeReward);
@@ -47,7 +60,8 @@ public class GoldenPathSlotUI : MonoBehaviour
         }
     }
 
-    public void Setup(int level, int currentLevel, bool hasGoldenPass, bool freeClaimed, bool premiumClaimed, GoldenPathRewardData visualData)
+    public void Setup(int level, int currentLevel, bool hasGoldenPass, bool freeClaimed, bool premiumClaimed,
+        GoldenPathRewardData visualData, bool canClaim, bool useLegacyIcons)
     {
         _level = level;
         _rewardData = visualData; // ذخیره اطلاعات برای استفاده موقع کلیک
@@ -62,86 +76,111 @@ public class GoldenPathSlotUI : MonoBehaviour
         if (normalLine != null) normalLine.SetActive(!isCurrentBoundary);
         if (darkOverlay != null) darkOverlay.SetActive(!isUnlocked);
 
-        if (freeRewardImage != null && visualData.freeRewardIcon != null)
-            freeRewardImage.sprite = visualData.freeRewardIcon;
+        SetIcon(freeRewardImage, visualData.freeRewardIcon, useLegacyIcons ? defaultFreeIcon : null);
 
         if (freeRewardAmountText != null)
-            freeRewardAmountText.text = visualData.freeRewardText;
+            freeRewardAmountText.text = freeError ?? visualData.freeRewardText;
 
-        if (premiumRewardImage != null && visualData.premiumRewardIcon != null)
-            premiumRewardImage.sprite = visualData.premiumRewardIcon;
+        SetIcon(premiumRewardImage, visualData.premiumRewardIcon, useLegacyIcons ? defaultPremiumIcon : null);
 
         if (premiumRewardAmountText != null)
-            premiumRewardAmountText.text = visualData.premiumRewardText;
+            premiumRewardAmountText.text = premiumError ?? visualData.premiumRewardText;
 
         if (freeCheckmark != null) freeCheckmark.SetActive(freeClaimed);
         if (freeRewardButton != null)
-            freeRewardButton.interactable = (isUnlocked && !freeClaimed);
+            freeRewardButton.interactable = canClaim && isUnlocked && !freeClaimed;
 
         if (premiumCheckmark != null) premiumCheckmark.SetActive(premiumClaimed);
         if (premiumLockIcon != null) premiumLockIcon.SetActive(!hasGoldenPass);
 
         if (premiumRewardButton != null)
-            premiumRewardButton.interactable = !hasGoldenPass || (isUnlocked && !premiumClaimed);
+            premiumRewardButton.interactable = canClaim && (!hasGoldenPass || (isUnlocked && !premiumClaimed));
     }
 
-    public void OnClickFreeReward()
+    private static void SetIcon(Image image, Sprite icon, Sprite fallback)
     {
-        // 1. غیرفعال کردن دکمه برای جلوگیری از اسپم کلیک
-        freeRewardButton.interactable = false;
-
-        // 2. درخواست به سرور
-        GoldenPathManager.Instance.ClaimReward(_level, false,
-            onSuccess: () =>
-            {
-                // 3. اگر سرور تایید کرد و جایزه از جنس پول بود، افکت رو پخش کن!
-                if (_rewardData.freeIsCurrency)
-                {
-                    CurrencyVFXManager.Instance.PlayCurrencyVFX(
-                        startScreenPos: freeRewardButton.transform.position,
-                        actualAmount: _rewardData.freeAmount,
-                        type: _rewardData.freeCurrencyType,
-                        style: CurrencyVFXManager.AnimStyle.Burst
-                    );
-                }
-
-                // تیک سبز خودکار توسط سیستم Event-Driven شما (OnDataUpdated) روشن می‌شود
-            },
-            onError: () =>
-            {
-                // در صورت خطای سرور، دکمه دوباره فعال شود
-                freeRewardButton.interactable = true;
-            }
-        );
+        if (!image) return;
+        image.sprite = icon ? icon : fallback;
+        image.enabled = image.sprite != null;
     }
 
-    public void OnClickPremiumReward()
+    public void OnClickFreeReward() => Claim(false);
+    public void OnClickPremiumReward() => Claim(true);
+
+    private void Claim(bool premium)
     {
-        if (GoldenPathManager.Instance == null) return;
-        if (!GoldenPathManager.Instance.IsPremium)
+        var manager = GoldenPathManager.Instance;
+        var button = premium ? premiumRewardButton : freeRewardButton;
+        if (!manager || !button || !button.interactable) return;
+        if (premium && !manager.IsPremium)
         {
             openPassPurchase?.Invoke();
             return;
         }
-        premiumRewardButton.interactable = false;
 
-        GoldenPathManager.Instance.ClaimReward(_level, true,
-            onSuccess: () =>
+        var visual = _rewardData;
+        ClearError(premium);
+        manager.ClaimReward(_level, premium, receipt =>
+        {
+            if (!this || !button) return;
+            button.interactable = false;
+            bool isCurrency = premium ? visual.premiumIsCurrency : visual.freeIsCurrency;
+            if (isCurrency && CurrencyVFXManager.Instance)
             {
-                if (_rewardData.premiumIsCurrency)
-                {
-                    CurrencyVFXManager.Instance.PlayCurrencyVFX(
-                        startScreenPos: premiumRewardButton.transform.position,
-                        actualAmount: _rewardData.premiumAmount,
-                        type: _rewardData.premiumCurrencyType,
-                        style: CurrencyVFXManager.AnimStyle.Burst
-                    );
-                }
-            },
-            onError: () =>
-            {
-                premiumRewardButton.interactable = true;
+                CurrencyVFXManager.Instance.PlayCurrencyVFX(button.transform.position,
+                    premium ? visual.premiumAmount : visual.freeAmount,
+                    premium ? visual.premiumCurrencyType : visual.freeCurrencyType,
+                    CurrencyVFXManager.AnimStyle.Burst);
             }
-        );
+            else if (receipt?["ChestContents"] is JObject contents)
+                showChestReward?.Invoke(contents, (string)receipt["Reward"]?["ChestType"]);
+        }, error =>
+        {
+            if (!this || !isActiveAndEnabled) return;
+            string message = error switch
+            {
+                "WalletLimit" => "ظرفیت کیف پول پر است",
+                "AlreadyClaimed" => "دریافت شده",
+                "SeasonSyncRequired" => "فصل هنوز همگام نشده",
+                _ => "دوباره تلاش کنید"
+            };
+            SetError(premium, message);
+            var routine = StartCoroutine(ResetError(premium));
+            if (premium) premiumErrorRoutine = routine;
+            else freeErrorRoutine = routine;
+        });
+    }
+
+    private void SetError(bool premium, string message)
+    {
+        if (premium)
+        {
+            premiumError = message;
+            if (premiumRewardAmountText) premiumRewardAmountText.text = message ?? _rewardData.premiumRewardText;
+        }
+        else
+        {
+            freeError = message;
+            if (freeRewardAmountText) freeRewardAmountText.text = message ?? _rewardData.freeRewardText;
+        }
+    }
+
+    private IEnumerator ResetError(bool premium)
+    {
+        yield return new WaitForSecondsRealtime(3f);
+        SetError(premium, null);
+    }
+
+    private void ClearError(bool premium)
+    {
+        var routine = premium ? premiumErrorRoutine : freeErrorRoutine;
+        if (routine != null) StopCoroutine(routine);
+        SetError(premium, null);
+    }
+
+    private void OnDisable()
+    {
+        ClearError(false);
+        ClearError(true);
     }
 }
