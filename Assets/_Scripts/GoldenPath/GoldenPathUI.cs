@@ -5,6 +5,7 @@ using TMPro;
 using System.Collections;
 using System;
 using System.Globalization;
+using Newtonsoft.Json.Linq;
 
 [System.Serializable]
 public struct GoldenPathRewardData
@@ -87,6 +88,7 @@ public class GoldenPathUI : MonoBehaviour
     private bool isInitialized = false;
     private Coroutine timerCoroutine;
     private bool purchaseInProgress;
+    private MenuChestSlots chestSlots;
 
     private void Start()
     {
@@ -156,9 +158,10 @@ public class GoldenPathUI : MonoBehaviour
         if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
         if (goldenPathPanel != null) goldenPathPanel.SetActive(true);
 
-        if (!QuickChatManager.UsesServerSnapshot && GoldenPathManager.Instance != null)
+        if (GoldenPathManager.Instance != null)
         {
-            GoldenPathManager.Instance.Initialize();
+            GoldenPathManager.Instance.FetchRewards();
+            GoldenPathManager.Instance.Refresh();
         }
 
         if (gameObject.activeInHierarchy && scrollRect != null)
@@ -187,15 +190,26 @@ public class GoldenPathUI : MonoBehaviour
 
     private void GenerateSlots()
     {
-        for (int i = 1; i <= 30; i++)
+        chestSlots = FindFirstObjectByType<MenuChestSlots>(FindObjectsInactive.Include);
+        for (int i = 1; i <= GoldenPathRewardTable.LevelCount; i++)
         {
             GoldenPathSlotUI newSlot = Instantiate(slotPrefab, contentParent);
             newSlot.SetPassPurchaseAction(OpenBuyPassPopup);
+            newSlot.SetChestRewardAction(ShowChestReward);
             spawnedSlots.Add(newSlot);
         }
 
         isInitialized = true;
         RefreshUI();
+    }
+
+    private void ShowChestReward(JObject contents, string chestType)
+    {
+        if (!goldenPathPanel || !goldenPathPanel.activeInHierarchy || !chestSlots) return;
+        var flow = chestSlots.GetComponent<MenuChestFlow>();
+        var canvas = goldenPathPanel.GetComponentInParent<Canvas>();
+        if (flow && canvas)
+            flow.ShowGoldenPathReward(contents, chestType, canvas.rootCanvas.transform);
     }
 
     private void RefreshUI()
@@ -276,14 +290,49 @@ public class GoldenPathUI : MonoBehaviour
             bool freeClaimed = GoldenPathManager.Instance.IsRewardClaimed(level, false);
             bool premiumClaimed = GoldenPathManager.Instance.IsRewardClaimed(level, true);
 
-            GoldenPathRewardData visualData = new GoldenPathRewardData();
-            if (rewardsList != null && i < rewardsList.Length)
+            var manager = GoldenPathManager.Instance;
+            var table = manager.RewardTable;
+            var visualData = default(GoldenPathRewardData);
+            if (manager.RewardsReady && table != null)
+            {
+                var free = table.GetReward(level, false);
+                var premium = table.GetReward(level, true);
+                visualData = new GoldenPathRewardData
+                {
+                    freeRewardIcon = RewardIcon(free),
+                    freeRewardText = free.Text,
+                    freeIsCurrency = free.Kind != "Chest",
+                    freeCurrencyType = free.CurrencyType,
+                    freeAmount = free.Amount,
+                    premiumRewardIcon = RewardIcon(premium),
+                    premiumRewardText = premium.Text,
+                    premiumIsCurrency = premium.Kind != "Chest",
+                    premiumCurrencyType = premium.CurrencyType,
+                    premiumAmount = premium.Amount
+                };
+            }
+            else if (manager.RewardsReady && rewardsList != null && i < rewardsList.Length)
             {
                 visualData = rewardsList[i];
             }
+            else if (!manager.RewardsReady)
+            {
+                visualData.freeRewardText = manager.RewardStatus;
+                visualData.premiumRewardText = manager.RewardStatus;
+            }
 
-            spawnedSlots[i].Setup(level, currentLevel, hasPass, freeClaimed, premiumClaimed, visualData);
+            spawnedSlots[i].Setup(level, currentLevel, hasPass, freeClaimed, premiumClaimed, visualData,
+                manager.CanClaim, manager.RewardsReady && table == null);
         }
+    }
+
+    private Sprite RewardIcon(GoldenPathRewardTable.Reward reward)
+    {
+        if (reward.Kind == "Chest")
+            return chestSlots ? chestSlots.GetChestIcon(reward.ChestType) : null;
+        var currency = CurrencyVFXManager.Instance;
+        if (!currency) return null;
+        return reward.Kind == "Cash" ? currency.cashSprite : currency.coinSprite;
     }
 
     public void OpenBuyPassPopup()
@@ -355,6 +404,8 @@ public class GoldenPathUI : MonoBehaviour
                 now = DateTime.UtcNow;
 
             TimeSpan timeRemaining = hasTime ? GetSeasonTimeRemaining(now) : TimeSpan.Zero;
+            if (hasTime && goldenPathPanel != null && goldenPathPanel.activeInHierarchy)
+                GoldenPathManager.Instance?.CheckRewardSeason(now);
 
             if (timerText != null)
             {

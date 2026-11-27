@@ -1,7 +1,12 @@
-﻿using System;
+using System;
 using UnityEngine;
 using Tetra;
+using Tetra.Core;
 using Tetra.Data;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using Newtonsoft.Json.Linq;
 
 public class GoldenPathManager : MonoBehaviour
 {
@@ -9,8 +14,9 @@ public class GoldenPathManager : MonoBehaviour
 
     private const string ENTITY_GROUP = "Manager";
     private const string ENTITY_NAME = "GoldenPath";
+    private const string REWARDS_ENTITY = "GoldenPathV2";
     private const string CATEGORY = "GoldenPath";
-    private const int MAX_LEVEL = 30;
+    private const int MAX_LEVEL = GoldenPathRewardTable.LevelCount;
     private const int WINS_PER_LEVEL = 2;
 
     public event Action OnDataUpdated;
@@ -30,6 +36,18 @@ public class GoldenPathManager : MonoBehaviour
         : HandsWon % WINS_PER_LEVEL;
 
     private bool _isProcessing;
+    private bool _loadingRewards;
+    private bool _legacyRewards;
+    private string _rewardsSeason;
+    private int _connectionGeneration;
+    private readonly HashSet<int> _confirmedClaims = new HashSet<int>();
+    private string _confirmedSeason;
+    internal GoldenPathRewardTable RewardTable { get; private set; }
+    internal bool RewardsReady => TetraServer.IsOnline && !_loadingRewards &&
+        (_legacyRewards || (RewardTable != null && RewardTable.SeasonId == CurrentSeason));
+    internal bool CanClaim => RewardsReady && !_isProcessing;
+    internal string RewardStatus => _loadingRewards ? "در حال بارگیری" :
+        RewardTable != null ? "همگام‌سازی فصل" : "جوایز در دسترس نیست";
 
     public void Refresh()
     {
@@ -50,8 +68,8 @@ public class GoldenPathManager : MonoBehaviour
         {
             Instance = this;
             DontDestroyOnLoad(gameObject);
-            if (QuickChatManager.UsesServerSnapshot)
-                TetraServer.OnLoginToServer += Initialize;
+            TetraServer.OnLoginToServer += OnLogin;
+            TetraServer.OnDisconnect += OnDisconnect;
         }
         else
         {
@@ -61,8 +79,36 @@ public class GoldenPathManager : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (Instance == this && QuickChatManager.UsesServerSnapshot)
-            TetraServer.OnLoginToServer -= Initialize;
+        if (Instance != this) return;
+        TetraServer.OnLoginToServer -= OnLogin;
+        TetraServer.OnDisconnect -= OnDisconnect;
+        TetraServer.ClientFlexData[CATEGORY].OnChange -= OnFlexDataChanged;
+        TetraServer.ProfileFlexData[CATEGORY].OnChange -= OnFlexDataChanged;
+        Instance = null;
+    }
+
+    private void OnLogin()
+    {
+        ResetRewardState();
+        Initialize();
+    }
+
+    private void OnDisconnect(DisconnectReason reason)
+    {
+        ResetRewardState();
+        OnDataUpdated?.Invoke();
+    }
+
+    private void ResetRewardState()
+    {
+        _connectionGeneration++;
+        _isProcessing = false;
+        _loadingRewards = false;
+        _legacyRewards = false;
+        _rewardsSeason = null;
+        RewardTable = null;
+        _confirmedClaims.Clear();
+        _confirmedSeason = null;
     }
 
     public void Initialize()
@@ -73,6 +119,7 @@ public class GoldenPathManager : MonoBehaviour
         TetraServer.ProfileFlexData[CATEGORY].OnChange -= OnFlexDataChanged;
         TetraServer.ProfileFlexData[CATEGORY].OnChange += OnFlexDataChanged;
 
+        if (_rewardsSeason == null) FetchRewards();
         OnDataUpdated?.Invoke();
         GameLog.Log($"[GoldenPath] Initialized. Season: {CurrentSeason}, Hands Won: {HandsWon}, Level: {CurrentLevel}, Premium: {IsPremium}");
     }
@@ -82,69 +129,175 @@ public class GoldenPathManager : MonoBehaviour
         OnDataUpdated?.Invoke();
     }
 
+    internal void CheckRewardSeason(DateTime utcNow)
+    {
+        if (_loadingRewards || string.IsNullOrEmpty(_rewardsSeason) || !TetraServer.IsOnline)
+            return;
+        string season;
+        if (utcNow < new DateTime(2026, 10, 22, 19, 30, 0, DateTimeKind.Utc))
+        {
+            season = utcNow.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        }
+        else
+        {
+            var iran = utcNow.AddMinutes(270);
+            var calendar = new PersianCalendar();
+            season = string.Format(CultureInfo.InvariantCulture, "IR-{0:0000}-{1:00}",
+                calendar.GetYear(iran), calendar.GetMonth(iran));
+        }
+        if (_rewardsSeason != season) FetchRewards();
+    }
+
+    internal void FetchRewards()
+    {
+        if (!TetraServer.IsOnline || _loadingRewards) return;
+        RewardTable = null;
+        var entity = TetraServer.EntityManager.GetEntity(REWARDS_ENTITY, ENTITY_GROUP);
+        _legacyRewards = entity == null;
+        if (_legacyRewards)
+        {
+            _rewardsSeason = null;
+            OnDataUpdated?.Invoke();
+            return;
+        }
+
+        _loadingRewards = true;
+        _rewardsSeason = null;
+        OnDataUpdated?.Invoke();
+        SendRewardRequest(entity, "GetRewards", null, value =>
+        {
+            _loadingRewards = false;
+            try
+            {
+                var response = value == null ? null : JObject.Parse(value);
+                string status = (string)response?["Status"];
+                _legacyRewards = status == "Legacy";
+                RewardTable = status == "Success" ? GoldenPathRewardTable.Parse(response) : null;
+                if (_legacyRewards || RewardTable != null)
+                    _rewardsSeason = (string)response["SeasonId"];
+            }
+            catch (Exception error)
+            {
+                Debug.LogWarning("[GoldenPath] Invalid reward table: " + error.Message);
+            }
+            OnDataUpdated?.Invoke();
+        });
+    }
+
+    private void SendRewardRequest(Entity entity, string method, FlexData data, Action<string> complete)
+    {
+        int generation = _connectionGeneration;
+        bool finished = false;
+        void Finish(string value)
+        {
+            if (finished || generation != _connectionGeneration) return;
+            finished = true;
+            complete(value);
+        }
+
+        StartCoroutine(RewardRequestTimeout(() => finished || generation != _connectionGeneration, () => Finish(null)));
+        try
+        {
+            Action<RPCCallBack> callback = reply => Finish(reply.Success ? reply.Value : null);
+            if (data == null) entity.RPC(method, callback);
+            else entity.RPC(method, callback, data);
+        }
+        catch (Exception error)
+        {
+            Debug.LogWarning("[GoldenPath] Reward request failed: " + error.Message);
+            Finish(null);
+        }
+    }
+
+    private static IEnumerator RewardRequestTimeout(Func<bool> finished, Action timeout)
+    {
+        double deadline = Time.realtimeSinceStartupAsDouble + 15;
+        while (!finished() && Time.realtimeSinceStartupAsDouble < deadline)
+            yield return null;
+        if (!finished()) timeout();
+    }
+
     public bool IsRewardClaimed(int level, bool checkPremium)
     {
+        if (_confirmedSeason == CurrentSeason && _confirmedClaims.Contains(ClaimIndex(level, checkPremium)))
+            return true;
         string list = checkPremium ? ClaimedPremiumStr : ClaimedFreeStr;
         return list.Contains($",{level},");
     }
 
-    // اضافه کردن اکشن‌های موفقیت و خطا
-    public void ClaimReward(int level, bool isPremium, Action onSuccess = null, Action onError = null)
+    private static int ClaimIndex(int level, bool premium) => premium ? level + MAX_LEVEL : level;
+
+    internal void ClaimReward(int level, bool isPremium, Action<JObject> onSuccess, Action<string> onError)
     {
-        GameLog.Log($"<color=cyan>[STEP 1]</color> Clicked Level: {level}, isPremium: {isPremium}");
-
-        if (_isProcessing)
+        if (!CanClaim || level < 1 || level > CurrentLevel || (isPremium && !IsPremium) ||
+            IsRewardClaimed(level, isPremium))
         {
-            GameLog.LogWarning("<color=yellow>[STOP]</color> Already processing another request!");
+            onError?.Invoke("ClaimUnavailable");
             return;
         }
 
-        if (level > CurrentLevel)
-        {
-            Debug.LogError($"<color=red>[LOGIC ERROR]</color> Level {level} is higher than CurrentLevel {CurrentLevel}!");
-            return;
-        }
-
-        Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
+        var table = RewardTable;
+        string claimSeason = table?.SeasonId ?? CurrentSeason;
+        var entity = TetraServer.EntityManager.GetEntity(table == null ? ENTITY_NAME : REWARDS_ENTITY, ENTITY_GROUP);
         if (entity == null)
         {
-            Debug.LogError($"<color=red>[ENTITY ERROR]</color> Could not find entity.");
-            onError?.Invoke();
+            onError?.Invoke("ClaimUnavailable");
             return;
+        }
+
+        var request = new FlexData();
+        request["Level"].asInt = level;
+        request["IsPremium"].asBool = isPremium;
+        if (table != null)
+        {
+            request["SeasonId"].asString = table.SeasonId;
+            request["Revision"].asString = table.Revision;
         }
 
         _isProcessing = true;
+        OnDataUpdated?.Invoke();
+        SendRewardRequest(entity, table == null ? "ClaimGoldenPathReward" : "ClaimReward", request, value =>
+        {
+            string error = GetClaimError(value, table != null, out var receipt);
+            if (error == null || error == "AlreadyClaimed")
+            {
+                if (_confirmedSeason != claimSeason) _confirmedClaims.Clear();
+                _confirmedSeason = claimSeason;
+                _confirmedClaims.Add(ClaimIndex(level, isPremium));
+            }
+            _isProcessing = false;
+            OnDataUpdated?.Invoke();
+            if (error == null)
+            {
+                onSuccess?.Invoke(receipt);
+                if (receipt?["ChestContents"]?["Cards"] is JObject cards && cards.Count > 0)
+                    GachaService.Refresh();
+                if (CurrencyManager.IsInitialized) CurrencyManager.Refresh();
+            }
+            else
+            {
+                onError?.Invoke(error);
+            }
 
-        FlexData requestData = new FlexData();
-        requestData["Level"].asInt = level;
-        requestData["IsPremium"].asBool = isPremium;
+            if (error == "RewardsChanged") FetchRewards();
+            Refresh();
+        });
+    }
 
+    private static string GetClaimError(string value, bool usesV2, out JObject receipt)
+    {
+        receipt = null;
+        if (value == null) return "ClaimUnavailable";
+        if (!usesV2) return value == "Success" ? null : "ClaimUnavailable";
         try
         {
-            entity.RPC("ClaimGoldenPathReward", (Action<RPCCallBack>)((cb) =>
-            {
-                _isProcessing = false;
-                if (cb.Success && cb.Value == "Success")
-                {
-                    GameLog.Log("<color=lime>[SUCCESS]</color> Reward claimed successfully!");
-
-                    // سرور تایید کرد! حالا به UI خبر بده انیمیشن رو پخش کنه
-                    onSuccess?.Invoke();
-
-                    if (CurrencyManager.IsInitialized) CurrencyManager.Refresh();
-                }
-                else
-                {
-                    Debug.LogError("<color=red>[SERVER ERROR]</color> Reward claim failed.");
-                    onError?.Invoke();
-                }
-            }), requestData);
+            receipt = JObject.Parse(value);
+            return (string)receipt["Status"] == "Success" ? null : (string)receipt["Code"] ?? "ClaimUnavailable";
         }
-        catch (Exception e)
+        catch (Newtonsoft.Json.JsonException error)
         {
-            _isProcessing = false;
-            Debug.LogError($"<color=red>[CRASH]</color> RPC failed: {e.Message}");
-            onError?.Invoke();
+            Debug.LogWarning("[GoldenPath] Invalid claim response: " + error.Message);
+            return "ClaimUnavailable";
         }
     }
 
