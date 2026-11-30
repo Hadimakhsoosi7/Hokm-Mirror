@@ -695,6 +695,8 @@ public partial class HokmGameSession
             PlayerPrefs.Save();
         }
 
+        if (!isFriendlyMatch)
+            DailyWinStreakSync.RefreshAfterMatch();
         FinishGame(finishInfo);
     }
 
