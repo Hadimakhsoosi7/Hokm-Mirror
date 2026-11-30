@@ -1,0 +1,126 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 514194affe53875409d35cfde360edff, type: 3}
+  m_Name: Daily Win Widget
+  m_EditorClassIdentifier: Assembly-CSharp-Editor::Hokm.EditorWidgets.WidgetLayout
+  canvasSize: {x: 360, y: 180}
+  background: {r: 0, g: 0, b: 0, a: 0}
+  layers:
+  - id: table_art
+    label: Background
+    kind: 1
+    visible: 1
+    bounds:
+      serializedVersion: 2
+      x: 0
+      y: 0
+      width: 360
+      height: 180
+    color: {r: 1, g: 1, b: 1, a: 1}
+    text: New text
+    sdfFont: {fileID: 0}
+    font: {fileID: 0}
+    fontSize: 20
+    bold: 0
+    alignment: 4
+    image: {fileID: 2800000, guid: 5c8d2cf141914fbd870a0a7f1caa2c16, type: 3}
+    imageVariants: []
+    previewVariant: 0
+    imageFit: 2
+  - id: character
+    label: Character
+    kind: 1
+    visible: 1
+    bounds:
+      serializedVersion: 2
+      x: 4
+      y: 12.7
+      width: 174
+      height: 174
+    color: {r: 1, g: 1, b: 1, a: 1}
+    text: New text
+    sdfFont: {fileID: 0}
+    font: {fileID: 0}
+    fontSize: 20
+    bold: 0
+    alignment: 4
+    image: {fileID: 2800000, guid: 7263bf2aff514beaa58493311dfb6be8, type: 3}
+    imageVariants:
+    - {fileID: 2800000, guid: 6d51615f9dca40af97b364d308ddd293, type: 3}
+    - {fileID: 2800000, guid: f82fb88c8b8545beb03d34165932b597, type: 3}
+    - {fileID: 2800000, guid: f521cf513b4a4665be2e9e2feadd8eaf, type: 3}
+    previewVariant: 0
+    imageFit: 0
+  - id: flame_icon
+    label: Flame
+    kind: 1
+    visible: 1
+    bounds:
+      serializedVersion: 2
+      x: 287
+      y: 20
+      width: 51
+      height: 51
+    color: {r: 1, g: 1, b: 1, a: 1}
+    text: New text
+    sdfFont: {fileID: 0}
+    font: {fileID: 0}
+    fontSize: 20
+    bold: 0
+    alignment: 4
+    image: {fileID: 2800000, guid: 6b76c9052e714f45be2a12cba07cae64, type: 3}
+    imageVariants:
+    - {fileID: 2800000, guid: 69041d0bbbe24bea8a944f3ac8c48dd1, type: 3}
+    previewVariant: 0
+    imageFit: 0
+  - id: streak_count
+    label: Streak count
+    kind: 0
+    visible: 1
+    bounds:
+      serializedVersion: 2
+      x: 173
+      y: 22.8
+      width: 117
+      height: 55
+    color: {r: 1, g: 1, b: 1, a: 1}
+    text: "\u06F0 \u0631\u0648\u0632"
+    sdfFont: {fileID: 11400000, guid: 925534d8cec905444a0b2a739a4d4c88, type: 2}
+    font: {fileID: 0}
+    fontSize: 42
+    bold: 0
+    alignment: 5
+    image: {fileID: 0}
+    imageVariants: []
+    previewVariant: 0
+    imageFit: 0
+  - id: status_message
+    label: Status message
+    kind: 0
+    visible: 1
+    bounds:
+      serializedVersion: 2
+      x: 172
+      y: 77.2
+      width: 152
+      height: 33
+    color: {r: 0.96, g: 0.92, b: 0.82, a: 1}
+    text: "\u0627\u0645\u0631\u0648\u0632 \u06CC\u0647 \u062F\u0633\u062A \u0628\u0628\u0631!"
+    sdfFont: {fileID: 11400000, guid: 925534d8cec905444a0b2a739a4d4c88, type: 2}
+    font: {fileID: 0}
+    fontSize: 23
+    bold: 0
+    alignment: 5
+    image: {fileID: 0}
+    imageVariants: []
+    previewVariant: 0
+    imageFit: 0
