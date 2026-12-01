@@ -32,8 +32,8 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 4384645091588663920}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
+  m_AnchorMin: {x: 0.037465017, y: -0.39385492}
+  m_AnchorMax: {x: 1.037465, y: 0.6061451}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -58,14 +58,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.17735851, g: 0.17735851, b: 0.17735851, a: 0.33333334}
+  m_Color: {r: 1, g: 1, b: 1, a: 0.8}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 94b2f534b82bfc54b8d1a41e170e1e63, type: 3}
+  m_Sprite: {fileID: 21300000, guid: e9bc5e8a4f61ec843b5e6b9de2a329f4, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -228,7 +228,7 @@ MonoBehaviour:
   itemId: 11
   itemImage: {fileID: 1561572363258667939}
   upgradeBadge: {fileID: 6305297843509167091}
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: f4b85a3a3832d234b9db5cf3e9964962, type: 3}
   levelLabel: {fileID: 0}
   levelSprites:
   - {fileID: -1744564656850864025, guid: 6aea1fffe97b03c4e9b65c8afb545e45, type: 3}
@@ -258,6 +258,10 @@ PrefabInstance:
     - target: {fileID: 1564880852631696905, guid: b6aeae5f7f99d684ca07623b3c183481, type: 3}
       propertyPath: m_Name
       value: Upgrade_BTN
+      objectReference: {fileID: 0}
+    - target: {fileID: 1564880852631696905, guid: b6aeae5f7f99d684ca07623b3c183481, type: 3}
+      propertyPath: m_IsActive
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2593379947844033628, guid: b6aeae5f7f99d684ca07623b3c183481, type: 3}
       propertyPath: m_SizeDelta.x
