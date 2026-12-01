@@ -12,7 +12,7 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
     public int itemId;
     [Tooltip("Main item image; tapping it opens the upgrade panel.")]
     public Image itemImage;
-    [Tooltip("Upgrade_BTN child; shown only when an upgrade is affordable in cards.")]
+    [Tooltip("Upgrade_BTN child. Shows a dot or upgrade arrow on unlocked items.")]
     public GameObject upgradeBadge;
     [Tooltip("Card icon shown in chest rewards, the upgrade panel and the upgrade effect. Empty = level sprite.")]
     public Sprite icon;
@@ -20,10 +20,35 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
     public TMP_Text levelLabel;
     [Tooltip("Optional sprite per level, starting at the catalog StartLevel. Empty keeps the prefab sprite.")]
     public Sprite[] levelSprites;
-    [Tooltip("Hide the whole item while the server says it is not owned.")]
-    public bool hideWhenNotOwned = true;
+    [Tooltip("Topmost image shown while the item is locked. Assign its Source Image on the prefab.")]
+    [SerializeField] private UnityEngine.UI.Image lockedOverlay;
 
+    private CanvasGroup inputGroup;
+    private Transform badgeDot, badgeArrow;
     private static System.Collections.Generic.Dictionary<int, Sprite> icons;
+
+    public void SetLocked(bool locked)
+    {
+        if (!inputGroup) inputGroup = gameObject.AddComponent<CanvasGroup>();
+        inputGroup.interactable = !locked;
+        inputGroup.blocksRaycasts = !locked;
+
+        if (lockedOverlay)
+            lockedOverlay.gameObject.SetActive(locked && lockedOverlay.sprite != null);
+
+        gameObject.SetActive(true);
+    }
+
+    public void SetUpgradeBadge(bool unlocked, bool canUpgrade)
+    {
+        if (!upgradeBadge) return;
+        if (!badgeDot) badgeDot = upgradeBadge.transform.Find("GlowingDot");
+        if (!badgeArrow) badgeArrow = upgradeBadge.transform.Find("UpgradeUP_ARROW_IMG");
+
+        if (badgeDot) badgeDot.gameObject.SetActive(!canUpgrade);
+        if (badgeArrow) badgeArrow.gameObject.SetActive(canUpgrade);
+        upgradeBadge.SetActive(unlocked);
+    }
 
     /// <summary>Icon of the palace item prefab with this ItemId in the loaded scenes (inactive items included).</summary>
     public static Sprite FindIcon(int itemId)

@@ -129,6 +129,8 @@ public static class GachaService
     { Mutate("BuyChest", new JObject { ["Offer"] = offer, ["MaxCashCost"] = maxCashCost }, success, error); }
     public static bool HasPendingChestPurchase(string offer) =>
         pending?.Action == "BuyChest" && (string)JObject.Parse(pending.Payload)["Offer"] == offer;
+    public static bool HasPendingItemUpgrade(int itemId) =>
+        pending?.Action == "UpgradeItem" && (int?)JObject.Parse(pending.Payload)["ItemId"] == itemId;
     public static void UpgradeItem(int itemId, int expectedLevel, Action<JObject> success, Action<string> error)
     { Mutate("UpgradeItem", new JObject { ["ItemId"] = itemId, ["ExpectedLevel"] = expectedLevel }, success, error); }
     public static void SelectAppearance(int itemId, int level, Action<JObject> success, Action<string> error)

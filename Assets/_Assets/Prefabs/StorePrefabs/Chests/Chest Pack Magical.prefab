@@ -698,7 +698,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 0}
-  m_RaycastTarget: 0
+  m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
@@ -767,16 +767,13 @@ MonoBehaviour:
   m_GameObject: {fileID: 5987257862199357241}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4e0c929ecf0f7194ca85b393fbab00f7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BoosterSlotUI
-  targetProductId: booster_bronze
-  titleText: {fileID: 0}
-  rewardText: {fileID: 0}
-  productIcon: {fileID: 0}
-  backgroundImage: {fileID: 0}
-  buyButton: {fileID: 3912339214415312056}
-  buyButtonText: {fileID: 1297355612746850428}
+  m_Script: {fileID: 11500000, guid: fc2f28d62789491a969cc3fe636971f1, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ShopChestSlotView
+  offer: ShopGiant
+  openButton: {fileID: 3912339214415312056}
+  titleText: {fileID: 5709135742552140496}
+  priceText: {fileID: 1297355612746850428}
 --- !u!114 &6760790782061229713
 MonoBehaviour:
   m_ObjectHideFlags: 0
