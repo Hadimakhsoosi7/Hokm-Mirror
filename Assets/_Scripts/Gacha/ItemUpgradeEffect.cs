@@ -10,6 +10,8 @@ public sealed class ItemUpgradeEffect : MonoBehaviour
     [SerializeField] private Animator animator;
     [SerializeField] private string stateName = "ItemUpgradeAnimation";
     [SerializeField] private Image itemImage;
+    [SerializeField] private Image cardFrame;
+    [SerializeField] private PalaceCardArt cardArt;
     [Tooltip("Alternative subject images in the prefab that must stay hidden.")]
     [SerializeField] private GameObject[] hiddenSubjects;
     [SerializeField] private TMP_Text itemNameLabel, previousLevelLabel, newLevelLabel, cardsLabel;
@@ -24,7 +26,8 @@ public sealed class ItemUpgradeEffect : MonoBehaviour
 
     public void SetNextCost(int cost) { nextCost = cost; }
 
-    public void Play(string itemName, Sprite sprite, int fromLevel, int toLevel, int cardsSpent, int cardsLeft, Action onClosed)
+    public void Play(string itemName, Sprite sprite, string rarity, int fromLevel, int toLevel, int cardsSpent,
+        int cardsLeft, Action onClosed)
     {
         closed = onClosed;
         spent = cardsSpent; left = cardsLeft; nextCost = -1;
@@ -34,6 +37,7 @@ public sealed class ItemUpgradeEffect : MonoBehaviour
         gameObject.SetActive(true);
         transform.SetAsLastSibling();
         GachaText.DetachLocalization(itemNameLabel, previousLevelLabel, newLevelLabel, cardsLabel);
+        cardFrame.sprite = cardArt.ForRarity(rarity);
         foreach (var go in hiddenSubjects) if (go) go.SetActive(false);
         if (itemImage)
         {
