@@ -7,8 +7,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Lives on CosmeticsPanel. Renders every PalaceUpgradeItem from server ownership, shows Upgrade_BTN
-/// when the player has enough cards, and opens ItemUpgradePanel / ItemUpgradeEffect.
+/// Renders the palace inventory, its item markers and upgrade effects.
 /// </summary>
 public sealed class PalaceInventoryView : MonoBehaviour
 {
@@ -23,10 +22,10 @@ public sealed class PalaceInventoryView : MonoBehaviour
     private RectTransform playFill, itemFill;
     private RTLTextMeshPro playLabel, itemLabel;
 
-    private const int RoomViewId = 2;
+    internal const int RoomViewId = 2;
     private PalaceUpgradeItem[] items = new PalaceUpgradeItem[0];
-    // Cards needed per (itemId, level), from GetUpgradeQuote. -1 = max level.
-    private readonly Dictionary<long, int> cardsCost = new Dictionary<long, int>();
+    // Costs from GetUpgradeQuote. A negative card cost marks the max level.
+    private readonly Dictionary<long, (int Cards, int Coins)> upgradeCosts = new();
     private readonly HashSet<long> quoting = new HashSet<long>();
 
     private void Awake()
@@ -38,7 +37,11 @@ public sealed class PalaceInventoryView : MonoBehaviour
         {
             var captured = item;
             if (item.itemId != RoomViewId && item.itemImage) BindClick(item.itemImage.gameObject, () => Open(captured));
-            if (item.upgradeBadge) { if (item.itemId != RoomViewId) BindClick(item.upgradeBadge, () => Open(captured)); item.upgradeBadge.SetActive(false); }
+            if (item.upgradeBadge)
+            {
+                BindClick(item.upgradeBadge, () => Open(captured));
+                item.upgradeBadge.SetActive(false);
+            }
         }
         if (upgradePanel) upgradePanel.Upgraded += PlayUpgradeEffect;
         if (footerBadge && !footerBadgeCount) footerBadgeCount = footerBadge.GetComponentInChildren<TMPro.TMP_Text>(true);
@@ -58,6 +61,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     private void OnEnable()
     {
         GachaService.StateChanged += Changed; GachaService.CatalogChanged += Changed;
+        CurrencyManager.OnCoinChanged += CoinChanged;
         Changed();
         if (ProgressManager.UsesAccountProgression && Tetra.TetraServer.IsOnline)
         {
@@ -65,54 +69,51 @@ public sealed class PalaceInventoryView : MonoBehaviour
             if (GachaService.CatalogSnapshot == null) GachaService.LoadCatalog(_ => { }, LogError);
         }
     }
-    private void OnDisable() { GachaService.StateChanged -= Changed; GachaService.CatalogChanged -= Changed; }
+    private void OnDisable()
+    {
+        GachaService.StateChanged -= Changed;
+        GachaService.CatalogChanged -= Changed;
+        CurrencyManager.OnCoinChanged -= CoinChanged;
+        if (upgradePanel) upgradePanel.Close();
+    }
 
-    private static JObject State(int id) { return GachaService.StateSnapshot?["Items"]?[id.ToString()] as JObject; }
+    private void CoinChanged(int _) => Changed();
+
     private static JObject Catalog(int id) { return (GachaService.CatalogSnapshot?["Items"] as JArray)?.OfType<JObject>().FirstOrDefault(i => (int)i["ItemId"] == id); }
     private static long Key(int id, int level) { return ((long)id << 32) | (uint)level; }
 
     private void Changed()
     {
-        if (!GachaService.IsReady)
-        {
-            foreach (var view in items) if (view.hideWhenNotOwned) view.gameObject.SetActive(false);
-            if (roomBars) roomBars.gameObject.SetActive(false);
-            SetFooterBadge(0);
-            return;
-        }
         int upgradable = 0;
         var snapshot = GachaService.StateSnapshot;
+        int roomStage = (int?)snapshot?["RoomStage"] ?? 0;
+        var itemStates = snapshot?["Items"];
         UpdateRoomProgress(snapshot);
         foreach (var view in items)
         {
-            if (view.itemId == RoomViewId)
-            {
-                int stage = (int?)snapshot?["RoomStage"] ?? 0;
-                view.gameObject.SetActive(stage > 0);
-                if (stage > 0 && view.itemImage)
-                    view.itemImage.sprite = ItemUpgradePanel.Appearance(view, stage);
-                if (view.upgradeBadge) view.upgradeBadge.SetActive(false);
-                if (view.levelLabel) view.levelLabel.text = "مرحلهٔ " + stage;
-                continue;
-            }
-
-            var state = snapshot?["Items"]?[view.itemId.ToString()] as JObject;
-            bool owned = (bool?)state?["Owned"] ?? false;
-            if (view.hideWhenNotOwned) view.gameObject.SetActive(owned);
-            if (view.upgradeBadge) view.upgradeBadge.SetActive(false);
-            if (!owned) continue;
-            int level = (int)state["Level"];
+            bool isRoom = view.itemId == RoomViewId;
+            var state = itemStates?[view.itemId.ToString()] as JObject;
+            bool unlocked = isRoom ? roomStage > 0 : (bool?)state?["Owned"] == true;
+            int level = isRoom ? roomStage : ((int?)state?["Level"] ?? 0);
             if (view.levelSprites != null && view.levelSprites.Length > 0 && view.itemImage)
-                view.itemImage.sprite = ItemUpgradePanel.Appearance(view, level);
-            if (view.levelLabel) view.levelLabel.text = "سطح " + level;
-            if (UpdateBadge(view, level, (int?)state["Cards"] ?? 0)) upgradable++;
+                view.itemImage.sprite = unlocked ? ItemUpgradePanel.Appearance(view, level) : view.levelSprites[0];
+            if (view.levelLabel)
+                view.levelLabel.text = unlocked ? (isRoom ? "مرحلهٔ " : "سطح ") + level : string.Empty;
+            view.SetLocked(!unlocked);
+            bool canUpgrade = unlocked && !isRoom && CanUpgrade(view.itemId, level, (int?)state?["Cards"] ?? 0);
+            view.SetUpgradeBadge(unlocked, canUpgrade);
+            if (canUpgrade) upgradable++;
         }
         SetFooterBadge(upgradable);
     }
 
     private void UpdateRoomProgress(JObject snapshot)
     {
-        if (!(snapshot?["RoomProgress"] is JObject room)) return;
+        if (!(snapshot?["RoomProgress"] is JObject room))
+        {
+            if (roomBars) roomBars.gameObject.SetActive(false);
+            return;
+        }
 
         if (!roomBars)
         {
@@ -195,29 +196,24 @@ public sealed class PalaceInventoryView : MonoBehaviour
         if (footerBadge) footerBadge.SetActive(count > 0);
     }
 
-    /// <summary>Returns true when the item can be upgraded now (enough cards, not max level).</summary>
-    private bool UpdateBadge(PalaceUpgradeItem view, int level, int cards)
+    private bool CanUpgrade(int itemId, int level, int cards)
     {
-        var catalog = Catalog(view.itemId);
+        var catalog = Catalog(itemId);
         if (catalog != null && level >= ((int?)catalog["MaxLevel"] ?? int.MaxValue)) return false;
-        long key = Key(view.itemId, level);
-        if (cardsCost.TryGetValue(key, out int need))
-        {
-            bool can = need >= 0 && cards >= need;
-            if (view.upgradeBadge) view.upgradeBadge.SetActive(can);
-            return can;
-        }
+        long key = Key(itemId, level);
+        if (upgradeCosts.TryGetValue(key, out var cost))
+            return cost.Cards >= 0 && cards >= cost.Cards && CurrencyManager.Coin >= cost.Coins;
         if (cards <= 0 || !quoting.Add(key)) return false;
-        // Read-only quote; cached per level so the badge does not re-query every state change.
-        GachaService.GetUpgradeQuote(view.itemId, quote =>
+        GachaService.GetUpgradeQuote(itemId, quote =>
         {
             quoting.Remove(key);
-            cardsCost[key] = (int?)quote["CardsCost"] ?? int.MaxValue;
-            if (this) Changed();
+            if ((int?)quote["FromLevel"] == level)
+                upgradeCosts[key] = ((int?)quote["CardsCost"] ?? int.MaxValue, (int?)quote["CoinCost"] ?? int.MaxValue);
+            if (this && isActiveAndEnabled && upgradeCosts.ContainsKey(key)) Changed();
         }, code =>
         {
             quoting.Remove(key);
-            if (code == "MaxLevel") cardsCost[key] = -1;
+            if (code == "MaxLevel") upgradeCosts[key] = (-1, 0);
             else LogError(code);
         });
         return false;
@@ -225,18 +221,19 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     private void Open(PalaceUpgradeItem view)
     {
-        if (!upgradePanel || !((bool?)State(view.itemId)?["Owned"] ?? false)) return;
-        upgradePanel.Show(view);
+        if (upgradePanel) upgradePanel.Show(view);
     }
 
     private void PlayUpgradeEffect(int itemId, int fromLevel, int toLevel, int cardsSpent)
     {
         var view = items.FirstOrDefault(i => i.itemId == itemId);
         if (!upgradeEffect || !view) { Changed(); return; }
-        string title = GachaText.ItemTitle(Catalog(itemId)?["Title"]);
+        var catalogItem = Catalog(itemId);
+        string title = GachaText.ItemTitle(catalogItem?["Title"]);
+        string rarity = (string)catalogItem?["Rarity"];
         // State was refreshed before the upgrade callback, so Cards is what is left after spending.
-        int left = (int?)State(itemId)?["Cards"] ?? 0;
-        upgradeEffect.Play(title, ItemUpgradePanel.Icon(view, toLevel), fromLevel, toLevel, cardsSpent, left, Changed);
+        int left = (int?)GachaService.StateSnapshot?["Items"]?[itemId.ToString()]?["Cards"] ?? 0;
+        upgradeEffect.Play(title, ItemUpgradePanel.Icon(view, toLevel), rarity, fromLevel, toLevel, cardsSpent, left, Changed);
         // Next level requirement for the "left/next" text shown after the bar drains.
         GachaService.GetUpgradeQuote(itemId,
             quote => { if (upgradeEffect) upgradeEffect.SetNextCost((int?)quote["CardsCost"] ?? 0); },

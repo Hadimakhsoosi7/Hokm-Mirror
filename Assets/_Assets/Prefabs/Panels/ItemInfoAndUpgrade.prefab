@@ -92,7 +92,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 39.4
+  m_fontSize: 46.1
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -207,7 +207,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: 6bc93e3520cad8b4d988a34cdb728afc, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -311,7 +311,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 54.1
+  m_fontSize: 51.9
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -598,7 +598,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 30.75
+  m_fontSize: 30.3
   m_fontSizeBase: 32
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -825,9 +825,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 7f29c2aeda82b1d4ab06948185a5f92c, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 66e1aa4d9bad48544be65601bab814b6, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -943,7 +943,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 65.75
+  m_fontSize: 63
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -1044,6 +1044,7 @@ GameObject:
   - component: {fileID: 5173577072899070868}
   - component: {fileID: 6940567039495463908}
   - component: {fileID: 496531011200429729}
+  - component: {fileID: 7194191394073151021}
   m_Layer: 5
   m_Name: Item_Upgrade_BTN
   m_TagString: Untagged
@@ -1068,8 +1069,8 @@ RectTransform:
   - {fileID: 2918470624630762132}
   m_Father: {fileID: 6342331566945049185}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.098085605, y: 0.07012229}
-  m_AnchorMax: {x: 0.9019144, y: 0.3859439}
+  m_AnchorMin: {x: 0.18, y: 0.07}
+  m_AnchorMax: {x: 0.82, y: 0.225}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -1203,7 +1204,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 41.05
+  m_fontSize: 48
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -1264,6 +1265,9 @@ GameObject:
   - component: {fileID: 6342331566945049185}
   - component: {fileID: 5159885401040202217}
   - component: {fileID: 6999039769845979457}
+  - component: {fileID: 7194191394073151020}
+  - component: {fileID: 7194191394073151030}
+  - component: {fileID: 7194191394073151031}
   m_Layer: 5
   m_Name: ItemInfoAndUpgrade
   m_TagString: Untagged
@@ -1367,9 +1371,9 @@ RectTransform:
   m_Father: {fileID: 3607077921756319619}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: -5.2999268, y: -0.19999695}
-  m_SizeDelta: {x: 38.100014, y: 68}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2154460281834267821
 CanvasRenderer:
@@ -1445,7 +1449,7 @@ RectTransform:
   m_AnchorMin: {x: 0.05744492, y: 0.22376385}
   m_AnchorMax: {x: 0.27822942, y: 0.8438142}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -0.00000032496928, y: 0}
+  m_SizeDelta: {x: -3.5559871, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6738887622818847725
 CanvasRenderer:
@@ -1499,3 +1503,100 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
   m_AspectMode: 2
   m_AspectRatio: 1
+--- !u!114 &7194191394073151021
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5397932628680826706}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+  m_Navigation:
+    m_Mode: 3
+    m_WrapAround: 0
+    m_SelectOnUp: {fileID: 0}
+    m_SelectOnDown: {fileID: 0}
+    m_SelectOnLeft: {fileID: 0}
+    m_SelectOnRight: {fileID: 0}
+  m_Transition: 1
+  m_Colors:
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
+    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 1}
+    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_ColorMultiplier: 1
+    m_FadeDuration: 0.1
+  m_SpriteState:
+    m_HighlightedSprite: {fileID: 0}
+    m_PressedSprite: {fileID: 0}
+    m_SelectedSprite: {fileID: 0}
+    m_DisabledSprite: {fileID: 0}
+  m_AnimationTriggers:
+    m_NormalTrigger: Normal
+    m_HighlightedTrigger: Highlighted
+    m_PressedTrigger: Pressed
+    m_SelectedTrigger: Selected
+    m_DisabledTrigger: Disabled
+  m_Interactable: 1
+  m_TargetGraphic: {fileID: 496531011200429729}
+  m_OnClick:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &7194191394073151020
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6457097270151794339}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 66e15a205d1a4dd4a9ad8e14fb4597b0, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ItemUpgradePanel
+  nameLabel: {fileID: 6737995010520016641}
+  currentLevelLabel: {fileID: 8150323405137860955}
+  cardsLabel: {fileID: 6850771469800656537}
+  currentImage: {fileID: 644448408350740110}
+  cardsIcon: {fileID: 2299214520012338897}
+  cardArt: {fileID: 11400000, guid: a50abd34596947b9a2c7462b1539bd66, type: 2}
+  cardsSlider: {fileID: 7868092783200429016}
+  upgradeButton: {fileID: 7194191394073151021}
+  upgradeLabel: {fileID: 4811419026521731123}
+  costLabel: {fileID: 9109613098848895279}
+--- !u!225 &7194191394073151030
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6457097270151794339}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
+--- !u!114 &7194191394073151031
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6457097270151794339}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef323d90c979edd4ea202f5e88692e16, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
+  animType: 1
+  duration: 0.3
+  closeButton: {fileID: 0}
+  playSounds: 0
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
+  suspendMobileInputs: 0

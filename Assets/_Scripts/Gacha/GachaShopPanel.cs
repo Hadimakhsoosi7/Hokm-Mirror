@@ -1,212 +1,311 @@
-using System;
+using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
-using RTLTMPro;
-using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
+using ScrollRect = UnityEngine.UI.ScrollRect;
 
 public sealed class GachaShopPanel : MonoBehaviour
 {
     [SerializeField] private MenuChestFlow rewardView;
+    [SerializeField] private ShopChestSlotView[] slots;
+    [SerializeField] private GameObject sectionTitle;
+    [SerializeField] private ShopChestDetailsView detailsPrefab;
+    [SerializeField] private Transform popupParent;
+    [SerializeField] private ScrollRect shopScroll;
+    [SerializeField] private RectTransform cashSectionTitle;
 
-    private static readonly string[] Offers = { "ShopGiant", "ShopLegendary", "ShopRoyal" };
-    private readonly Button[] buttons = new Button[3];
-    private readonly TMP_Text[] labels = new TMP_Text[3];
-    private GameObject popup;
-    private TMP_Text status;
-    private TMP_Text actionLabel;
-    private Button action;
-    private TMP_FontAsset font;
-    private string selection;
+    private ShopChestDetailsView details;
+    private JArray catalog;
+    private readonly HashSet<string> availableRarities = new HashSet<string>();
+    private ShopChestSlotView selection;
+    private string status;
+    private int? rejectedCashBalance;
     private bool buying;
+    private bool loadingCatalog;
+    private bool catalogNeedsRefresh;
 
     private void Awake()
     {
-        if (!ProgressManager.UsesAccountProgression) { enabled = false; return; }
-        font = GetComponentInChildren<TMP_Text>(true)?.font;
-        var launcher = CreateButton(transform, "صندوق‌های فروشگاه", Open, out _);
-        var rect = (RectTransform)launcher.transform;
-        rect.anchorMin = new Vector2(0, .5f);
-        rect.anchorMax = new Vector2(.34f, .5f);
-        rect.offsetMin = new Vector2(15, -42);
-        rect.offsetMax = new Vector2(0, 42);
+        if (!ProgressManager.UsesAccountProgression)
+        {
+            sectionTitle.SetActive(false);
+            gameObject.SetActive(false);
+            return;
+        }
+
+        foreach (var slot in slots)
+            slot.Bind(() => Open(slot));
     }
 
     private void OnEnable()
     {
-        GachaService.StateChanged += Render;
-        GachaService.CatalogChanged += Render;
+        GachaService.StateChanged += ReadCatalog;
+        GachaService.CatalogChanged += ReadCatalog;
+        ProgressManager.OnXpChanged += OnProgressChanged;
+        CurrencyManager.OnCashChanged += OnCashChanged;
+        ReadCatalog();
     }
 
     private void OnDisable()
     {
-        GachaService.StateChanged -= Render;
-        GachaService.CatalogChanged -= Render;
-        if (popup) popup.SetActive(false);
+        GachaService.StateChanged -= ReadCatalog;
+        GachaService.CatalogChanged -= ReadCatalog;
+        ProgressManager.OnXpChanged -= OnProgressChanged;
+        CurrencyManager.OnCashChanged -= OnCashChanged;
+        Close();
     }
 
     private void OnDestroy()
     {
-        if (popup) Destroy(popup);
+        if (details) Destroy(details.gameObject);
     }
 
-    private void Open()
+    private void OnProgressChanged(int _) => Render();
+
+    private void OnCashChanged(int cash)
     {
-        var canvas = GetComponentInParent<Canvas>();
-        if (!canvas) return;
-        if (!popup) Build(canvas.rootCanvas.transform);
-        selection = null;
-        status.text = "";
-        popup.SetActive(true);
-        popup.transform.SetAsLastSibling();
+        if (rejectedCashBalance.HasValue && rejectedCashBalance.Value != cash)
+            rejectedCashBalance = null;
         Render();
-        if (ProgressManager.CurrentLevel < ProgressManager.PalaceLevel || !Tetra.TetraServer.IsOnline) return;
-        GachaService.Refresh(null, ShowError);
-        GachaService.LoadCatalog(null, ShowError);
     }
 
-    private void Build(Transform parent)
+    private void ReadCatalog()
     {
-        var shade = CreateRect(parent, "GachaShop");
-        Stretch(shade, Vector2.zero, Vector2.zero);
-        shade.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .78f);
-        popup = shade.gameObject;
-        var body = CreateRect(shade, "Offers");
-        body.anchorMin = new Vector2(.08f, .2f);
-        body.anchorMax = new Vector2(.92f, .8f);
-        body.offsetMin = body.offsetMax = Vector2.zero;
-        body.gameObject.AddComponent<Image>().color = new Color(.07f, .13f, .2f);
-        var layout = body.gameObject.AddComponent<VerticalLayoutGroup>();
-        layout.padding = new RectOffset(25, 25, 25, 25);
-        layout.spacing = 12;
-        layout.childControlHeight = true;
-        layout.childControlWidth = true;
-        layout.childForceExpandHeight = true;
-        CreateLabel(body, "صندوق‌های فروشگاه", 40);
-        for (int i = 0; i < Offers.Length; i++)
+        var snapshot = GachaService.CatalogSnapshot;
+        catalog = snapshot?["Chests"] as JArray;
+        availableRarities.Clear();
+        int? roomStage = (int?)GachaService.StateSnapshot?["RoomStage"];
+        if (roomStage.HasValue && snapshot?["Items"] is JArray items)
         {
-            string offer = Offers[i];
-            buttons[i] = CreateButton(body, MenuChestFlow.Title(offer), () =>
+            foreach (var item in items.OfType<JObject>())
             {
-                selection = offer;
-                status.text = "";
-                Render();
-            }, out labels[i]);
+                string rarity = (string)item["Rarity"];
+                int? unlockStage = (int?)item["UnlockRoomLevel"];
+                if (rarity != null && unlockStage <= roomStage)
+                    availableRarities.Add(rarity);
+            }
         }
-        status = CreateLabel(body, "", 32);
-        action = CreateButton(body, "تأیید خرید", Buy, out actionLabel);
-        CreateButton(body, "بستن", () => { if (!buying) popup.SetActive(false); }, out _);
+        Render();
     }
+
+    private void Open(ShopChestSlotView slot)
+    {
+        if (buying) return;
+        if (!details)
+        {
+            details = Instantiate(detailsPrefab, popupParent, false);
+            details.Bind(Confirm, Close);
+        }
+
+        selection = slot;
+        status = null;
+        rejectedCashBalance = null;
+        Render();
+        AutoPanelAnimator.OpenPopup(details.gameObject);
+
+        if (!Tetra.TetraServer.IsOnline || ProgressManager.CurrentLevel < ProgressManager.PalaceLevel) return;
+        if (catalog == null || catalogNeedsRefresh) LoadCatalog();
+        if (!GachaService.IsReady && !GachaService.IsLocked) GachaService.Refresh(null, ShowLoadError);
+    }
+
+    private void Close()
+    {
+        selection = null;
+        if (details) details.gameObject.SetActive(false);
+    }
+
+    private void LoadCatalog()
+    {
+        if (loadingCatalog) return;
+
+        loadingCatalog = true;
+        GachaService.LoadCatalog(_ =>
+        {
+            if (!this) return;
+            loadingCatalog = false;
+            catalogNeedsRefresh = false;
+            Render();
+        }, code =>
+        {
+            if (!this) return;
+            loadingCatalog = false;
+            ShowLoadError(code);
+        });
+    }
+
+    private void ShowLoadError(string code)
+    {
+        if (!this || !selection || buying) return;
+        status = code == "GachaLocked" ? "فروشگاه صندوق هنوز در دسترس نیست." : "اطلاعات صندوق دریافت نشد.";
+        Render();
+    }
+
+    private JObject FindOffer(string offer)
+    {
+        return catalog?.OfType<JObject>().FirstOrDefault(chest => (string)chest["Name"] == offer);
+    }
+
+    private static JObject RewardRow(JObject offer, int level)
+    {
+        // The catalog contains one server-evaluated reward row per account level.
+        return (offer?["Rows"] as JArray)?.OfType<JObject>()
+            .LastOrDefault(row => ((int?)row["AccountLevel"] ?? int.MaxValue) <= level);
+    }
+
+    private static int Cost(JObject offer) => (int?)offer?["CashCost"] ?? 0;
+
+    private static int UnlockLevel(JObject offer)
+    {
+        return Mathf.Max(ProgressManager.PalaceLevel, (int?)offer?["UnlockAccountLevel"] ?? 0);
+    }
+
+    private bool CanConfirmOffer(int level, int unlockLevel, int cost, JObject row)
+    {
+        return level >= unlockLevel && !GachaService.IsLocked && !catalogNeedsRefresh && cost > 0 && row != null;
+    }
+
+    private bool HasCashShortage(int cost) => CurrencyManager.Cash < cost || rejectedCashBalance.HasValue;
 
     private void Render()
     {
-        if (!popup || !popup.activeSelf) return;
-        bool unlocked = ProgressManager.CurrentLevel >= ProgressManager.PalaceLevel;
-        var catalog = GachaService.CatalogSnapshot?["Chests"] as JArray;
-        for (int i = 0; i < Offers.Length; i++)
+        int level = ProgressManager.CurrentLevel;
+        foreach (var slot in slots)
         {
-            string offer = Offers[i];
-            var chest = catalog?.OfType<JObject>().FirstOrDefault(c => (string)c["Name"] == offer);
-            int cost = (int?)chest?["CashCost"] ?? 0;
-            int level = ProgressManager.CurrentLevel;
-            var row = (chest?["Rows"] as JArray)?.OfType<JObject>()
-                .LastOrDefault(r => ((int?)r["AccountLevel"] ?? int.MaxValue) <= level);
-            int cards = (int?)row?["totalCards"] ?? 0;
-            labels[i].text = MenuChestFlow.Title(offer) + (cost > 0 && cards > 0 ? $"   {cost} اسکناس · {cards} کارت" : "");
-            buttons[i].interactable = unlocked && !buying && (cost > 0 || GachaService.HasPendingChestPurchase(offer));
+            var offer = FindOffer(slot.Offer);
+            slot.Render(Cost(offer), UnlockLevel(offer), level, !buying);
         }
-        if (!unlocked) status.text = "فروشگاه صندوق در سطح ۴ حساب باز می‌شود.";
-        var selected = catalog?.OfType<JObject>().FirstOrDefault(c => (string)c["Name"] == selection);
-        int selectedCost = (int?)selected?["CashCost"] ?? 0;
-        bool retry = selection != null && GachaService.HasPendingChestPurchase(selection);
-        actionLabel.text = retry ? "بررسی خرید قبلی" : selectedCost > 0 ? $"تأیید خرید با {selectedCost} اسکناس" : "تأیید خرید";
-        action.interactable = unlocked && !buying && !GachaService.IsBusy && (retry || selectedCost > 0 && GachaService.IsReady && !GachaService.HasPendingOperation);
+
+        if (!selection || !details) return;
+
+        var selectedOffer = FindOffer(selection.Offer);
+        int cost = Cost(selectedOffer);
+        int unlockLevel = UnlockLevel(selectedOffer);
+        var row = RewardRow(selectedOffer, level);
+        bool retry = GachaService.HasPendingChestPurchase(selection.Offer);
+        bool online = Tetra.TetraServer.IsOnline;
+        bool unlocked = level >= unlockLevel && !GachaService.IsLocked;
+        bool cashShort = !retry && cost > 0 && HasCashShortage(cost);
+        bool canConfirm = CanConfirmOffer(level, unlockLevel, cost, row) &&
+            (cashShort || GachaService.IsReady && !GachaService.HasPendingOperation);
+
+        string message = status;
+        if (buying) message = "در حال بررسی خرید…";
+        else if (!online) message = "برای خرید به اینترنت وصل شو.";
+        else if (level < unlockLevel) message = $"در سطح {unlockLevel} حساب باز می‌شود.";
+        else if (!unlocked) message = "فروشگاه صندوق هنوز در دسترس نیست.";
+        else if (retry && string.IsNullOrEmpty(message)) message = "خرید قبلی هنوز در انتظار بررسی است.";
+        else if (cashShort && string.IsNullOrEmpty(message)) message = "اسکناس کافی نیست.";
+        else if (GachaService.HasPendingOperation && !cashShort && string.IsNullOrEmpty(message))
+            message = "اول درخواست قبلی را بررسی کن.";
+        else if (string.IsNullOrEmpty(message) && (row == null || cost <= 0 || !GachaService.IsReady))
+            message = "در حال دریافت اطلاعات صندوق…";
+
+        details.Render(MenuChestFlow.Title(selection.Offer), row, availableRarities, cost, cashShort, retry,
+            !buying && online && (retry || canConfirm), !buying, message);
     }
 
-    private void Buy()
+    private void Confirm()
     {
-        string offer = selection;
-        if (offer == null || buying) return;
-        int cost = (int?)(GachaService.CatalogSnapshot?["Chests"] as JArray)?.OfType<JObject>()
-            .FirstOrDefault(c => (string)c["Name"] == offer)?["CashCost"] ?? 0;
+        if (!selection || buying || !Tetra.TetraServer.IsOnline) return;
+
+        string offer = selection.Offer;
         bool retry = GachaService.HasPendingChestPurchase(offer);
-        if (!retry && cost <= 0) return;
+        var config = FindOffer(offer);
+        int cost = Cost(config);
+        if (!retry)
+        {
+            int level = ProgressManager.CurrentLevel;
+            if (!CanConfirmOffer(level, UnlockLevel(config), cost, RewardRow(config, level)))
+                return;
+
+            if (HasCashShortage(cost))
+            {
+                ShowCashShortage(cost, rejectedCashBalance.HasValue);
+                return;
+            }
+
+            if (!GachaService.IsReady || GachaService.HasPendingOperation) return;
+        }
+
+        if (GachaService.IsBusy)
+        {
+            status = "درخواست دیگری در حال بررسی است.";
+            Render();
+            return;
+        }
+
         buying = true;
-        status.text = "";
+        status = null;
         Render();
+
         void Complete(JObject receipt)
         {
-            buying = false;
             if (!this) return;
+            buying = false;
             var result = receipt["Result"] as JObject ?? receipt;
             if (result["Reward"] is JObject reward)
             {
-                popup.SetActive(false);
+                Close();
+                Render();
                 if (rewardView) rewardView.ShowPurchasedReward(reward, offer);
             }
-            else ShowError("InvalidGachaResponse");
+            else
+            {
+                PurchaseFailed("InvalidGachaResponse", cost);
+            }
         }
-        if (retry) GachaService.RetryPending(Complete, ShowError);
-        else GachaService.BuyChest(offer, cost, Complete, ShowError);
+
+        if (retry) GachaService.RetryPending(Complete, code => PurchaseFailed(code, cost));
+        else GachaService.BuyChest(offer, cost, Complete, code => PurchaseFailed(code, cost));
     }
 
-    private void ShowError(string code)
+    private void PurchaseFailed(string code, int cost)
     {
+        if (!this) return;
+
         buying = false;
-        if (!this || !popup || !popup.activeSelf) return;
-        status.text = code switch
+        status = code switch
         {
-            "InsufficientCash" => "اسکناس کافی نیست.",
+            "InsufficientCash" => null,
             "GachaLocked" or "OfferLocked" => "فروشگاه صندوق هنوز در دسترس نیست.",
-            "PriceChanged" => "قیمت عوض شد. دوباره بررسی کن.",
-            "GachaTimeout" or "GachaTransportError" => "ارتباط قطع شد. خرید قبلی را بررسی کن.",
+            "PriceChanged" => "قیمت تغییر کرد. مبلغ جدید را بررسی کن.",
+            "GachaTimeout" or "GachaTransportError" or "GachaOffline" => "ارتباط قطع شد. خرید قبلی را بررسی کن.",
             _ => "خرید انجام نشد."
         };
-        if (code == "PriceChanged") GachaService.LoadCatalog();
+
+        if (code == "InsufficientCash")
+        {
+            rejectedCashBalance = CurrencyManager.Cash;
+            if (selection) ShowCashShortage(cost, true);
+            CurrencyManager.Refresh();
+        }
+        if (code == "PriceChanged")
+        {
+            catalogNeedsRefresh = true;
+            LoadCatalog();
+        }
         Render();
     }
 
-    private static RectTransform CreateRect(Transform parent, string name)
+    private void ShowCashShortage(int cost, bool serverConfirmed)
     {
-        var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
-        rect.SetParent(parent, false);
-        rect.gameObject.layer = parent.gameObject.layer;
-        return rect;
+        if (NotEnoughCurrencyManager.Instance)
+            NotEnoughCurrencyManager.Instance.HandleCashShortage(cost, GoToCashSection, serverConfirmed);
     }
 
-    private static void Stretch(RectTransform rect, Vector2 min, Vector2 max)
+    private void GoToCashSection()
     {
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = min;
-        rect.offsetMax = max;
-    }
+        if (!this) return;
+        Close();
+        Canvas.ForceUpdateCanvases();
+        var content = shopScroll.content;
+        var viewport = shopScroll.viewport;
+        float scrollableHeight = content.rect.height - viewport.rect.height;
+        if (scrollableHeight <= 0f) return;
 
-    private TMP_Text CreateLabel(Transform parent, string text, int size)
-    {
-        var label = CreateRect(parent, "Label").gameObject.AddComponent<RTLTextMeshPro>();
-        if (font) label.font = font;
-        label.text = text;
-        label.fontSize = size;
-        label.enableAutoSizing = true;
-        label.fontSizeMin = 18;
-        label.fontSizeMax = size;
-        label.alignment = TextAlignmentOptions.Center;
-        label.raycastTarget = false;
-        return label;
-    }
-
-    private Button CreateButton(Transform parent, string text, Action click, out TMP_Text label)
-    {
-        var rect = CreateRect(parent, "Button");
-        var image = rect.gameObject.AddComponent<Image>();
-        image.color = new Color(.13f, .29f, .43f);
-        var button = rect.gameObject.AddComponent<Button>();
-        button.targetGraphic = image;
-        button.onClick.AddListener(() => click());
-        label = CreateLabel(rect, text, 33);
-        Stretch(label.rectTransform, new Vector2(8, 4), new Vector2(-8, -4));
-        return button;
+        var titleTop = cashSectionTitle.TransformPoint(new Vector3(0f, cashSectionTitle.rect.yMax));
+        float distanceFromTop = content.rect.yMax - content.InverseTransformPoint(titleTop).y;
+        shopScroll.StopMovement();
+        shopScroll.verticalNormalizedPosition = 1f - Mathf.Clamp01(distanceFromTop / scrollableHeight);
     }
 }
