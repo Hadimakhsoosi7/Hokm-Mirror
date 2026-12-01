@@ -9,6 +9,8 @@ using UnityEngine.UI;
 /// <summary>Presents a committed receipt with the project's existing chest/card animations.</summary>
 public sealed class GachaRewardView : MonoBehaviour
 {
+    [SerializeField] private PalaceCardArt cardArt;
+
     private sealed class Entry { public int Id, Count; }
     private readonly List<Entry> entries = new List<Entry>();
     private ChestAnimationController animationController;
@@ -16,6 +18,7 @@ public sealed class GachaRewardView : MonoBehaviour
     private TMP_Text nameLabel, rarityLabel, subjectLabel;
     private Sprite[] icons;
     private Sprite coinIcon;
+    private JArray catalogItems;
     private bool summaryVisible;
     private Transform collected;
     private bool finished;
@@ -23,12 +26,16 @@ public sealed class GachaRewardView : MonoBehaviour
     private Transform chestParent;
     private string visibleChest;
     private bool openImmediately;
+    private bool useRarityCardArt;
 
-    public void Configure(JObject reward, string chestType, Sprite[] itemIcons, Sprite rewardCoinIcon, bool openImmediately = false)
+    public void Configure(JObject reward, string chestType, Sprite[] itemIcons, Sprite rewardCoinIcon,
+        bool openImmediately, bool useRarityCardArt)
     {
         this.openImmediately = openImmediately;
+        this.useRarityCardArt = useRarityCardArt;
         icons = itemIcons;
         coinIcon = rewardCoinIcon;
+        catalogItems = GachaService.CatalogSnapshot?["Items"] as JArray;
         animationController = GetComponent<ChestAnimationController>();
         cards = transform.Find("CardsParent");
         card = cards.Find("ChestCard_IMG");
@@ -91,7 +98,7 @@ public sealed class GachaRewardView : MonoBehaviour
 
     private JObject CatalogItem(int id)
     {
-        return (GachaService.CatalogSnapshot?["Items"] as JArray)?.OfType<JObject>()
+        return catalogItems?.OfType<JObject>()
             .FirstOrDefault(item => (int)item["ItemId"] == id);
     }
 
@@ -108,8 +115,9 @@ public sealed class GachaRewardView : MonoBehaviour
         return (string)title["Fa"] ?? (string)title["fa"] ?? (string)title["En"] ?? fallback;
     }
 
-    private void FillCard(Transform target, Entry entry)
+    private void FillCard(Transform target, Entry entry, string rarity)
     {
+        if (useRarityCardArt) target.GetComponent<Image>().sprite = cardArt.ForRarity(rarity);
         target.GetComponentInChildren<TMP_Text>(true).text = "×" + entry.Count;
         foreach (Transform child in target)
             if (child.name.StartsWith("CardSubjectIMG")) child.gameObject.SetActive(child.name == "CardSubjectIMG");
@@ -125,7 +133,9 @@ public sealed class GachaRewardView : MonoBehaviour
         if (index < 0 || index >= entries.Count) return;
         revealedIndex = index;
         Entry entry = entries[index];
-        FillCard(card, entry);
+        var item = entry.Id > 0 ? CatalogItem(entry.Id) : null;
+        string rarity = (string)item?["Rarity"];
+        FillCard(card, entry, rarity);
         card.gameObject.SetActive(true);
         coins.gameObject.SetActive(entry.Id == 0);
         if (entry.Id == 0)
@@ -136,10 +146,8 @@ public sealed class GachaRewardView : MonoBehaviour
             UpdateCoinBalance();
             return;
         }
-        JObject item = CatalogItem(entry.Id);
         nameLabel.text = LocalizedTitle(item?["Title"], "آیتم " + entry.Id);
-        string rarity = (string)item?["Rarity"];
-        rarityLabel.text = rarity == "Legendary" ? "افسانه‌ای" : rarity == "Epic" ? "حماسی" : rarity == "Rare" ? "کمیاب" : "معمولی";
+        rarityLabel.text = GachaText.Rarity(rarity);
         subjectLabel.text = "آیتم قصر";
     }
 
@@ -175,7 +183,7 @@ public sealed class GachaRewardView : MonoBehaviour
             var rect = (RectTransform)tile;
             rect.localScale = Vector3.one;
             rect.localRotation = Quaternion.identity;
-            FillCard(tile, entry);
+            FillCard(tile, entry, entry.Id > 0 ? (string)CatalogItem(entry.Id)?["Rarity"] : null);
             tile.gameObject.SetActive(true);
         }
         collected.gameObject.SetActive(false);

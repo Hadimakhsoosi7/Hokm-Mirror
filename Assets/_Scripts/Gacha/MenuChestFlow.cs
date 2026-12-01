@@ -18,7 +18,7 @@ public sealed class MenuChestFlow : MonoBehaviour
     [SerializeField] private Button actionButton, closeButton;
 
     [Header("Reward")]
-    [SerializeField] private GameObject rewardPrefab;
+    [SerializeField] private GachaRewardView rewardPrefab;
     [SerializeField] private ChestPaymentConfirmationView paymentConfirmationPrefab;
     [Tooltip("Card icon per server ItemId (index = ItemId - 1).")]
     [SerializeField] private Sprite[] itemIcons;
@@ -263,22 +263,23 @@ public sealed class MenuChestFlow : MonoBehaviour
     {
         if (!rewardPrefab || reward == null) return;
         if (rewards) Destroy(rewards.gameObject);
-        rewards = ShowReward(reward, type, panel.transform.parent, false);
+        rewards = ShowReward(reward, type, panel.transform.parent, openImmediately: false, useRarityCardArt: true);
     }
 
     internal void ShowGoldenPathReward(JObject contents, string type, Transform parent)
     {
         if (!rewardPrefab || contents == null || !parent) return;
-        ShowReward(contents, type, parent, true);
+        ShowReward(contents, type, parent, openImmediately: true, useRarityCardArt: false);
     }
 
-    private GachaRewardView ShowReward(JObject reward, string type, Transform parent, bool openImmediately)
+    private GachaRewardView ShowReward(JObject reward, string type, Transform parent, bool openImmediately,
+        bool useRarityCardArt)
     {
-        var instance = Instantiate(rewardPrefab, parent);
+        var view = Instantiate(rewardPrefab, parent);
+        var instance = view.gameObject;
         instance.name = "ChestReward";
         instance.SetActive(false);
-        var view = instance.AddComponent<GachaRewardView>();
-        view.Configure(reward, type, itemIcons, coinRewardIcon, openImmediately);
+        view.Configure(reward, type, itemIcons, coinRewardIcon, openImmediately, useRarityCardArt);
         instance.SetActive(true);
         instance.transform.SetAsLastSibling();
         return view;

@@ -15,7 +15,7 @@ using UnityEngine.UI;
 public static class GachaSceneSetup
 {
     private const string ChestPanelPath = "Assets/_Assets/Prefabs/ChestAndItems/ChestInfoAndOpenPanel.prefab";
-    private const string ItemPanelPath = "Assets/_Assets/Prefabs/Panels/ItemInfoAndUpgradePanel.prefab";
+    private const string ItemPanelPath = "Assets/_Assets/Prefabs/Panels/ItemInfoAndUpgrade.prefab";
     private const string OldEffectPath = "Assets/_Assets/Prefabs/ChestAndItems/ItemUpgradePrefab.prefab";
     private const string EffectPath = "Assets/_Assets/Prefabs/ChestAndItems/ItemUpgradeEffect.prefab";
     private const string PlantPath = "Assets/_Assets/Prefabs/PalaceItems/Plant_Prefab.prefab";
@@ -123,40 +123,18 @@ public static class GachaSceneSetup
         EditPrefab(ItemPanelPath, go =>
         {
             var r = go.transform;
-            Rename(r, "ItemInfoAndUpgradePanel_BG1 (1)", "Frame");
-            Rename(r, "Frame/ItemInfoAndUpgradePanel_BG1", "Body");
-            Rename(r, "Frame/Body/ItemName", "ItemNameTXT");
-            Rename(r, "Frame/Body/CurrentLevelImage", "CurrentLevel");
-            Rename(r, "Frame/Body/CurrentLevel/Image", "ItemIMG");
-            Rename(r, "Frame/Body/CurrentLevel/Text - RTLTMP", "LevelTXT");
-            Rename(r, "Frame/Body/NextLevelImage", "NextLevel");
-            Rename(r, "Frame/Body/NextLevel/Image", "ItemIMG");
-            Rename(r, "Frame/Body/NextLevel/Text - RTLTMP", "LevelTXT");
-            Rename(r, "Frame/Body/CollectedCardsPanelBG", "CardsPanel");
-            Rename(r, "Frame/Body/CardsPanel/CollectedCardsPanelTXT", "CardsTitleTXT");
-            Rename(r, "Frame/Body/CardsPanel/HandSlider", "CardsSlider");
-            Rename(r, "Frame/Body/CardsPanel/CardsSlider/HowManyHandsTXT", "CardsCountTXT");
-            Rename(r, "Frame/Body/UpgradeBTN/Text - RTLTMP (1)", "CostTXT");
-            Rename(r, "Frame/Body/UpgradeBTN/Text - RTLTMP", "UpgradeTXT");
-            Rename(r, "Frame/Body/UpgradeBTN/Image", "CoinIMG");
-
             var panel = Ensure<ItemUpgradePanel>(go);
             var so = new SerializedObject(panel);
-            Set(so, "closeButton", EnsureButton(Need(r, "Frame/CloseBTN")));
-            Set(so, "nameLabel", Get<TMP_Text>(r, "Frame/Body/ItemNameTXT"));
-            Set(so, "rarityLabel", Get<TMP_Text>(r, "Frame/Body/RarityTXT"));
-            Set(so, "rarityCommon", Need(r, "Frame/Body/RarityBG-Common")?.gameObject);
-            Set(so, "rarityRare", Need(r, "Frame/Body/RarityBG-Rare")?.gameObject);
-            Set(so, "rarityEpic", Need(r, "Frame/Body/RarityBG-Epic")?.gameObject);
-            Set(so, "currentImage", Get<Image>(r, "Frame/Body/CurrentLevel/ItemIMG"));
-            Set(so, "nextImage", Get<Image>(r, "Frame/Body/NextLevel/ItemIMG"));
-            Set(so, "currentLevelLabel", Get<TMP_Text>(r, "Frame/Body/CurrentLevel/LevelTXT"));
-            Set(so, "nextLevelLabel", Get<TMP_Text>(r, "Frame/Body/NextLevel/LevelTXT"));
-            Set(so, "cardsLabel", Get<TMP_Text>(r, "Frame/Body/CardsPanel/CardsSlider/CardsCountTXT"));
-            Set(so, "cardsSlider", Get<Slider>(r, "Frame/Body/CardsPanel/CardsSlider"));
-            Set(so, "upgradeButton", EnsureButton(Need(r, "Frame/Body/UpgradeBTN")));
-            Set(so, "upgradeLabel", Get<TMP_Text>(r, "Frame/Body/UpgradeBTN/UpgradeTXT"));
-            Set(so, "costLabel", Get<TMP_Text>(r, "Frame/Body/UpgradeBTN/CostTXT"));
+            Set(so, "nameLabel", Get<TMP_Text>(r, "ItemName_TXT"));
+            Set(so, "currentLevelLabel", Get<TMP_Text>(r, "ItemLevelTXT"));
+            Set(so, "cardsLabel", Get<TMP_Text>(r, "CardsSlider/CardsCountTXT"));
+            Set(so, "currentImage", Get<Image>(r, "Item_ICON_IMG"));
+            Set(so, "cardsIcon", Get<Image>(r, "CardsIMG"));
+            Set(so, "cardArt", AssetDatabase.LoadAssetAtPath<PalaceCardArt>("Assets/_Assets/Palace/PalaceCardArt.asset"));
+            Set(so, "cardsSlider", Get<Slider>(r, "CardsSlider"));
+            Set(so, "upgradeButton", EnsureButton(Need(r, "Item_Upgrade_BTN")));
+            Set(so, "upgradeLabel", Get<TMP_Text>(r, "Item_Upgrade_BTN/UpgradeTXT"));
+            Set(so, "costLabel", Get<TMP_Text>(r, "Item_Upgrade_BTN/CostTXT"));
             so.ApplyModifiedPropertiesWithoutUndo();
         });
     }
@@ -262,7 +240,8 @@ public static class GachaSceneSetup
         else
         {
             var so = new SerializedObject(palace);
-            Set(so, "upgradePanel", All(scene).Select(t => t.GetComponent<ItemUpgradePanel>()).FirstOrDefault(c => c));
+            Set(so, "upgradePanel", All(scene).Where(t => t.name == "ItemInfoAndUpgrade")
+                .Select(t => t.GetComponent<ItemUpgradePanel>()).FirstOrDefault(c => c));
             Set(so, "upgradeEffect", All(scene).Select(t => t.GetComponent<ItemUpgradeEffect>()).FirstOrDefault(c => c));
             var badge = All(scene).FirstOrDefault(t => t.name == "Badge" && t.parent && t.parent.name == "Cosmetics_ICO");
             if (!badge) log.AppendLine("  MISSING Cosmetics_ICO/Badge");
