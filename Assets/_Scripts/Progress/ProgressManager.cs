@@ -7,6 +7,7 @@ public static class ProgressManager
 {
     public static event Action<int> OnXpChanged;
     public static event Action<int> OnTrophyChanged;
+    internal static event Action OnLevelUp;
 
     public static bool IsInitialized { get; private set; }
 
@@ -14,6 +15,8 @@ public static class ProgressManager
     private static string cachedAccountId;
     private static int cachedXp;
     private static int cachedTrophy;
+    private static int observedLevel = -1;
+    private static int? pendingPreviousLevel;
 
     private static FlexData BindProgress()
     {
@@ -22,6 +25,8 @@ public static class ProgressManager
         {
             cachedAccountId = account;
             cachedXp = cachedTrophy = 0;
+            observedLevel = -1;
+            pendingPreviousLevel = null;
         }
         var progress = TetraServer.ProfileFlexData["Progress"];
         if (!ReferenceEquals(progress, observedProgress))
@@ -47,7 +52,8 @@ public static class ProgressManager
 
     public static void Init()
     {
-        BindProgress();
+        var progress = BindProgress();
+        if (observedLevel < 0) TrackLevel(progress[XpField].asIntDef(-1));
         if (IsInitialized) return;
         TetraServer.OnLoginToServer += HandleLogin;
 
@@ -61,7 +67,7 @@ public static class ProgressManager
     {
         if (key == XpField && TetraServer.ProfileFlexData["Progress"][XpField].asIntDef(-1) >= 0)
         {
-            OnXpChanged?.Invoke(XP);
+            PublishXp();
         }
         else if (key == "Trophy" && TetraServer.ProfileFlexData["Progress"]["Trophy"].asIntDef(-1) >= 0)
         {
@@ -75,13 +81,42 @@ public static class ProgressManager
         // 🟢 تغییر یافت: سینک کردن ProfileFlexData
         TetraServer.CheckSyncProfileFlexData(() =>
         {
-            OnXpChanged?.Invoke(XP);
+            PublishXp();
             OnTrophyChanged?.Invoke(Trophy);
             onComplete?.Invoke();
         });
     }
 
+    private static void PublishXp()
+    {
+        int xp = XP;
+        if (observedProgress[XpField].asIntDef(-1) >= 0) TrackLevel(xp);
+        OnXpChanged?.Invoke(xp);
+    }
+
+    private static void TrackLevel(int xp)
+    {
+        if (!UsesAccountProgression || xp < 0 || string.IsNullOrEmpty(cachedAccountId)) return;
+        int level = GetLevelFromTotalXP(xp);
+        if (level <= observedLevel) return;
+        int previous = observedLevel;
+        observedLevel = level;
+        if (previous < 0) return;
+        pendingPreviousLevel ??= previous;
+        OnLevelUp?.Invoke();
+    }
+
+    internal static bool TryTakeLevelUp(out int previousLevel, out int newLevel)
+    {
+        BindProgress();
+        previousLevel = pendingPreviousLevel ?? observedLevel;
+        newLevel = observedLevel;
+        pendingPreviousLevel = null;
+        return newLevel > previousLevel;
+    }
+
     public const int MaxLevel = 20;
+    public const int ClanJoinLevel = 3;
     public const int PalaceLevel = 4;
     public const int ClanCreateLevel = 5;
     public const int CoinDonationLevel = 7;

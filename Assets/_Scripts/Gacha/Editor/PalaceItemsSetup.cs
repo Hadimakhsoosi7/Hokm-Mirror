@@ -76,9 +76,16 @@ public static class PalaceItemsSetup
             view.itemId = id;
             view.itemImage = image ? image.GetComponent<Image>() : null;
             var badge = root.transform.Find("Upgrade_BTN");
+            bool isRoom = key == "Room";
+            if (isRoom && badge && created)
+            {
+                Object.DestroyImmediate(badge.gameObject);
+                badge = null;
+            }
             view.upgradeBadge = badge ? badge.gameObject : null;
             if (!view.itemImage) log.AppendLine("  MISSING " + key + "ItemImage");
-            if (!view.upgradeBadge) log.AppendLine("  MISSING " + key + "/Upgrade_BTN");
+            if (!view.upgradeBadge && !isRoom)
+                log.AppendLine("  MISSING " + key + "/Upgrade_BTN");
 
             // Never overwrite art that was already assigned by hand.
             bool empty = view.levelSprites == null || view.levelSprites.Length == 0;
