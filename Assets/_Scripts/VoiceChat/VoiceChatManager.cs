@@ -11,6 +11,12 @@ namespace Tetra.Voice
     {
         public string LastRoomName { get; private set; }
         private bool isConnectionInProgress = false;
+        private bool serverManagedRoom;
+        private bool cancellingManagedConnection;
+        private int managedMicRequest;
+        private int managedConnectionRequest;
+        internal const string ManagedAndroidClass = "com.avringames.hokm.voice.VoiceRoomMicrophone";
+        internal bool IsManagedRoom => serverManagedRoom;
 
         public static VoiceChatManager Instance { get; private set; }
 
@@ -42,16 +48,31 @@ namespace Tetra.Voice
 
         private void OnEnable()
         {
-            devsaeed.livekit.LiveKit.OnConnected += HandleLiveKitConnected;
-            devsaeed.livekit.LiveKit.OnDisconnected += HandleLiveKitDisconnected;
-            devsaeed.livekit.LiveKit.onConnectionFailed += HandleLiveKitError;
+            devsaeed.livekit.LiveKit.OnConnected += OnLegacyConnected;
+            devsaeed.livekit.LiveKit.OnDisconnected += OnLegacyDisconnected;
+            devsaeed.livekit.LiveKit.onConnectionFailed += OnLegacyConnectionFailed;
         }
 
         private void OnDisable()
         {
-            devsaeed.livekit.LiveKit.OnConnected -= HandleLiveKitConnected;
-            devsaeed.livekit.LiveKit.OnDisconnected -= HandleLiveKitDisconnected;
-            devsaeed.livekit.LiveKit.onConnectionFailed -= HandleLiveKitError;
+            devsaeed.livekit.LiveKit.OnConnected -= OnLegacyConnected;
+            devsaeed.livekit.LiveKit.OnDisconnected -= OnLegacyDisconnected;
+            devsaeed.livekit.LiveKit.onConnectionFailed -= OnLegacyConnectionFailed;
+        }
+
+        private void OnLegacyConnected()
+        {
+            if (!serverManagedRoom) HandleLiveKitConnected();
+        }
+
+        private void OnLegacyDisconnected()
+        {
+            if (!serverManagedRoom) HandleLiveKitDisconnected();
+        }
+
+        private void OnLegacyConnectionFailed(string reason)
+        {
+            if (!serverManagedRoom) HandleLiveKitError(reason);
         }
 
         public void ConnectToRoom(string roomName)
@@ -67,6 +88,7 @@ namespace Tetra.Voice
             }
 
             isConnectionInProgress = true;
+            serverManagedRoom = false;
 
             if (!TetraServer.IsOnline)
             {
@@ -83,11 +105,58 @@ namespace Tetra.Voice
             RequestTokenFromTetra(roomName);
         }
 
+        public bool ConnectManagedRoom(string roomName, string serverUrl, string token)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (isConnectionInProgress || CurrentState == VoiceConnectionState.Connected ||
+                CurrentState == VoiceConnectionState.ConnectingToLiveKit) return false;
+
+            serverManagedRoom = true;
+            cancellingManagedConnection = false;
+            isConnectionInProgress = true;
+            IsGameplayVoice = false;
+            IsMuted = true;
+            CurrentRoomName = roomName;
+            LastRoomName = roomName;
+            try
+            {
+                int request = ++managedConnectionRequest;
+                devsaeed.core.MainThreadDispatcher.Init();
+                SetState(VoiceConnectionState.ConnectingToLiveKit);
+                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                using (var managedRoom = new AndroidJavaClass(ManagedAndroidClass))
+                {
+                    managedRoom.CallStatic("connect", activity, serverUrl, token, new ManagedConnectionCallback(
+                        () => OnManagedCallback(request, HandleLiveKitConnected),
+                        () => OnManagedCallback(request, HandleLiveKitDisconnected),
+                        reason => OnManagedCallback(request, () => HandleLiveKitError(reason))));
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                ReportError(ex.Message);
+                return false;
+            }
+#else
+            return false;
+#endif
+        }
+
         public void Disconnect()
         {
             if (CurrentState == VoiceConnectionState.Disconnected) return;
 
             LogToUI("Disconnecting from LiveKit...");
+
+            if (serverManagedRoom)
+            {
+                cancellingManagedConnection = true;
+                DisconnectManagedNative();
+                if (CurrentState == VoiceConnectionState.Error) HandleLiveKitDisconnected();
+                return;
+            }
 
             // اول به سرور تترا خبر میدیم که خارج شدیم
             Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
@@ -114,6 +183,8 @@ namespace Tetra.Voice
         private void HandleLiveKitDisconnected()
         {
             isConnectionInProgress = false;
+            cancellingManagedConnection = false;
+            managedMicRequest++;
             CurrentRoomName = string.Empty; 
             LogToUI("Disconnected from Voice Server.");
             SetState(VoiceConnectionState.Disconnected); 
@@ -124,11 +195,127 @@ namespace Tetra.Voice
         public void ToggleMicrophone(bool mute)
         {
             if (CurrentState != VoiceConnectionState.Connected) return;
+            if (serverManagedRoom)
+            {
+                SetManagedMicrophone(!mute, null);
+                return;
+            }
+
             IsMuted = mute;
             LogToUI($"Microphone Muted: {IsMuted}");
             devsaeed.livekit.LiveKit.SetMicEnable(!IsMuted);
             OnMicrophoneMuted?.Invoke(IsMuted);
         }
+
+        public void SetManagedMicrophone(bool enabled, Action<bool, string> completed)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (!serverManagedRoom || CurrentState != VoiceConnectionState.Connected)
+            {
+                completed?.Invoke(false, "disconnected");
+                return;
+            }
+
+            int request = ++managedMicRequest;
+            if (!enabled)
+            {
+                IsMuted = true;
+                OnMicrophoneMuted?.Invoke(true);
+            }
+
+            try
+            {
+                using (var microphone = new AndroidJavaClass(ManagedAndroidClass))
+                {
+                    microphone.CallStatic("setEnabled", enabled, new ManagedMicCallback((success, reason) =>
+                    {
+                        if (this == null || request != managedMicRequest ||
+                            CurrentState != VoiceConnectionState.Connected) return;
+
+                        bool muted = !enabled || !success;
+                        if (muted != IsMuted)
+                        {
+                            IsMuted = muted;
+                            OnMicrophoneMuted?.Invoke(IsMuted);
+                        }
+                        completed?.Invoke(success, reason);
+                    }));
+                }
+            }
+            catch (AndroidJavaException error)
+            {
+                GameLog.LogWarning("[Voice] Managed microphone: " + error.Message);
+                completed?.Invoke(false, "android_bridge");
+            }
+#else
+            completed?.Invoke(false, "unsupported_platform");
+#endif
+        }
+
+        private void DisconnectManagedNative()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var managedRoom = new AndroidJavaClass(ManagedAndroidClass))
+                    managedRoom.CallStatic("disconnect");
+            }
+            catch (AndroidJavaException error)
+            {
+                GameLog.LogWarning("[Voice] Managed disconnect: " + error.Message);
+                if (CurrentState != VoiceConnectionState.Disconnected) HandleLiveKitDisconnected();
+            }
+#endif
+        }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private void OnManagedCallback(int request, Action callback)
+        {
+            if (this != null && serverManagedRoom && request == managedConnectionRequest &&
+                CurrentState != VoiceConnectionState.Disconnected)
+                callback();
+        }
+
+        private sealed class ManagedConnectionCallback : AndroidJavaProxy
+        {
+            private readonly Action connected, disconnected;
+            private readonly Action<string> failed;
+
+            public ManagedConnectionCallback(Action connected, Action disconnected, Action<string> failed)
+                : base(ManagedAndroidClass + "$ConnectionCallback")
+            {
+                this.connected = connected;
+                this.disconnected = disconnected;
+                this.failed = failed;
+            }
+
+            [UnityEngine.Scripting.Preserve]
+            public void onConnected() => devsaeed.core.MainThreadDispatcher.Enqueue(connected);
+
+            [UnityEngine.Scripting.Preserve]
+            public void onDisconnected() => devsaeed.core.MainThreadDispatcher.Enqueue(disconnected);
+
+            [UnityEngine.Scripting.Preserve]
+            public void onFailed(string reason) => devsaeed.core.MainThreadDispatcher.Enqueue(() => failed(reason));
+        }
+
+        private sealed class ManagedMicCallback : AndroidJavaProxy
+        {
+            private readonly Action<bool, string> completed;
+
+            public ManagedMicCallback(Action<bool, string> completed)
+                : base(ManagedAndroidClass + "$Callback")
+            {
+                this.completed = completed;
+            }
+
+            [UnityEngine.Scripting.Preserve]
+            public void onComplete(bool success, string reason)
+            {
+                devsaeed.core.MainThreadDispatcher.Enqueue(() => completed(success, reason));
+            }
+        }
+#endif
 
         private void RequestTokenFromTetra(string roomName)
         {
@@ -203,17 +390,28 @@ namespace Tetra.Voice
 
         private void HandleLiveKitConnected()
         {
+            if (cancellingManagedConnection)
+            {
+                DisconnectManagedNative();
+                return;
+            }
+
             isConnectionInProgress = false;
 
             LogToUI("Connected to voice room.");
             SetState(VoiceConnectionState.Connected);
-            ToggleMicrophone(false);
+            if (!serverManagedRoom) ToggleMicrophone(false);
 
             if (!IsGameplayVoice) AudioListener.volume = 0f;
         }
 
         private void HandleLiveKitError(string errorMsg)
         {
+            if (cancellingManagedConnection)
+            {
+                HandleLiveKitDisconnected();
+                return;
+            }
             ReportError($"SDK Error: {errorMsg}");
             isConnectionInProgress = false;
         }
@@ -241,10 +439,9 @@ namespace Tetra.Voice
         public void ForceHardReset()
         {
             LogToUI("Forcing Hard Reset on Voice Manager...");
-
             isConnectionInProgress = false; 
 
-            Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
+            Entity entity = serverManagedRoom ? null : TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
 
             if (entity != null && !string.IsNullOrEmpty(LastRoomName))
             {
@@ -253,13 +450,17 @@ namespace Tetra.Voice
 
             CurrentRoomName = string.Empty;
             LastRoomName = string.Empty; 
+            cancellingManagedConnection = false;
+            managedMicRequest++;
+            managedConnectionRequest++;
             SetState(VoiceConnectionState.Disconnected);
 
             AudioListener.volume = 1f;
 
             try
             {
-                devsaeed.livekit.LiveKit.Disconnect();
+                if (serverManagedRoom) DisconnectManagedNative();
+                else devsaeed.livekit.LiveKit.Disconnect();
             }
             catch (Exception ex)
             {

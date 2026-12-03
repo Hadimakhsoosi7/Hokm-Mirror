@@ -1,0 +1,14 @@
+In GameSetup/LiveKit (legacy), insert these checks as the first statements of the existing methods
+if LiveKit and LiveKitV2 point to the same LiveKit project or self-hosted deployment.
+Keep the existing method bodies and live credentials in place.
+
+GetToken(User user, string roomName):
+    if (string.IsNullOrEmpty(roomName) || roomName.StartsWith("social_v2_", StringComparison.OrdinalIgnoreCase))
+        throw new Exception("Invalid voice room.");
+
+JoinVoiceRoom(User user, string roomId):
+    if (string.IsNullOrEmpty(roomId) || roomId.StartsWith("social_v2_", StringComparison.OrdinalIgnoreCase))
+        throw new Exception("Invalid voice room.");
+
+The existing LeaveVoiceRoom, CloseVoiceRoom, NukeAllRooms and GetActiveRooms only use the
+legacy entity's local room list. They do not operate on the separate LiveKitV2 room list.
