@@ -1,5 +1,6 @@
 ﻿using Hokm;
 using System;
+using System.Collections;
 using Tetra;
 using UnityEngine;
 
@@ -12,6 +13,9 @@ public class MatchResultUILogic
     private int actualTrophyChange = 0;
     private int actualCoinChange = 0;
     private int actualXpChange = 0;
+    private int? accountXpBeforeMatch;
+    private UnityEngine.UI.Image wonChest;
+    private GameObject wonChestBackground, wonChestRay;
 
     public MatchResultUILogic(HokmUIManager ui, HokmGameSession session)
     {
@@ -21,8 +25,24 @@ public class MatchResultUILogic
 
     public void Initialize()
     {
+        if (ProgressManager.UsesAccountProgression)
+        {
+            int xp = TetraServer.ProfileFlexData["Progress"][ProgressManager.XpField].asIntDef(-1);
+            if (xp >= 0) accountXpBeforeMatch = xp;
+        }
         session.OnMatchOver += HandleMatchOver;
         session.OnMatchXpConfirmed += ShowConfirmedXp;
+        if (ui.winPanel)
+        {
+            var panel = ui.winPanel.transform.Find("GameWonPanel");
+            if (panel)
+            {
+                wonChest = panel.Find("ChestWon_BG/ChestWon")?.GetComponent<UnityEngine.UI.Image>();
+                wonChestBackground = panel.Find("ChestWon_BG")?.gameObject;
+                wonChestRay = panel.Find("ChestWonRay")?.gameObject;
+            }
+        }
+        PrepareWinChest(null);
         UpdateResultPanel(ui.winPanel, 0, 0);
         UpdateResultPanel(ui.losePanel, 0, 0);
 
@@ -43,6 +63,21 @@ public class MatchResultUILogic
             foreach (var btn in ui.backToMenuButtons)
                 if (btn != null) btn.onClick.RemoveListener(OnBackToMenu);
         }
+    }
+
+    private void PrepareWinChest(string type)
+    {
+        var sprite = type switch
+        {
+            "Wooden" => ui.woodenWonChest,
+            "Silver" => ui.silverWonChest,
+            "Golden" => ui.goldenWonChest,
+            "Magical" => ui.magicalWonChest,
+            _ => null
+        };
+        if (wonChest && sprite) wonChest.sprite = sprite;
+        if (wonChestBackground) wonChestBackground.SetActive(sprite != null);
+        if (wonChestRay) wonChestRay.SetActive(sprite != null);
     }
 
     private void ShowConfirmedXp(int xp)
@@ -89,9 +124,6 @@ public class MatchResultUILogic
         UpdateResultPanel(ui.winPanel, ourScore, opponentsScore);
         UpdateResultPanel(ui.losePanel, ourScore, opponentsScore);
 
-        if (ui.winPanel != null) ui.winPanel.SetActive(didIWin);
-        if (ui.losePanel != null) ui.losePanel.SetActive(!didIWin);
-
         int winner1 = winningTeam, winner2 = winningTeam + 2;
         int loser1 = 1 - winningTeam, loser2 = (1 - winningTeam) + 2;
 
@@ -103,8 +135,6 @@ public class MatchResultUILogic
             winner1 = winner2 = winner;
             loser1 = (winner + 1) % 4;
             loser2 = (winner + 2) % 4;
-            if (ui.winPanel != null) ui.winPanel.SetActive(didIWin);
-            if (ui.losePanel != null) ui.losePanel.SetActive(!didIWin);
         }
 
         int winningScore = (winningTeam == 0) ? session.Team0MatchScore : session.Team1MatchScore;
@@ -241,6 +271,17 @@ public class MatchResultUILogic
         if (ui.friendlyLoseMessageObject != null)
             ui.friendlyLoseMessageObject.SetActive(isFriendly && !didIWin);
 
+        if (ui.losePanel) ui.losePanel.SetActive(!didIWin);
+        if (ui.winPanel)
+        {
+            if (!didIWin)
+                ui.winPanel.SetActive(false);
+            else if (modern && givesRewards && session.CanReceiveMatchChest && !session.IsMatchChestResolved)
+                ui.StartCoroutine(ShowWinAfterChestResult());
+            else
+                ShowWinPanel();
+        }
+
         // تنظیمات چت صوتی در پایان بازی
         if (ui.matchVoiceController != null)
         {
@@ -252,6 +293,20 @@ public class MatchResultUILogic
                 ui.matchVoiceController.SetupMatchVoice(sessionId);
             }
         }
+    }
+
+    private IEnumerator ShowWinAfterChestResult()
+    {
+        float deadline = Time.unscaledTime + 4f;
+        yield return new WaitUntil(() => session.IsMatchChestResolved ||
+            !TetraServer.IsOnline || Time.unscaledTime >= deadline);
+        ShowWinPanel();
+    }
+
+    private void ShowWinPanel()
+    {
+        PrepareWinChest(session.ConfirmedMatchChestType);
+        ui.winPanel.SetActive(true);
     }
 
     private void SetAvatarsAndNames(UnityEngine.UI.Image[] winAvs, UnityEngine.UI.Image[] loseAvs, TMPro.TextMeshProUGUI[] winNames, TMPro.TextMeshProUGUI[] loseNames, int w1, int w2, int l1, int l2)
@@ -279,6 +334,10 @@ public class MatchResultUILogic
 
         RewardTransitionData.HasPendingRewards = true;
         RewardTransitionData.IsWin = didIWin;
+        RewardTransitionData.AccountXpBeforeMatch = accountXpBeforeMatch;
+        RewardTransitionData.MatchXpConfirmed = session.ConfirmedMatchXp.HasValue;
+        RewardTransitionData.DeferMatchChestAnimation = didIWin &&
+            ProgressManager.UsesAccountProgression;
 
         // در بازی دوستانه این مقادیر دقیقاً صفر پاس داده می‌شوند
         RewardTransitionData.Coins = actualCoinChange;

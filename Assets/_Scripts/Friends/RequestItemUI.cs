@@ -79,21 +79,8 @@ namespace Hokm.UI
 
         private void SetLevelFromAccountInfo(TetraServer.AccountInfo info)
         {
-            if (levelText == null || info?.Avatar == null) return;
-
-            int level = 1;
-
-            try
-            {
-                int xp = info.Avatar["Stats"][ProgressManager.XpField].asIntDef(0);
-                level = ProgressManager.GetLevelFromTotalXP(xp);
-            }
-            catch (Exception e)
-            {
-                GameLog.LogWarning($"[RequestItemUI] Could not read XP for level: {e.Message}");
-            }
-
-            levelText.text = level.ToString();
+            if (levelText != null)
+                levelText.text = ProfileManager.GetRemoteLevel(info?.Avatar)?.ToString() ?? "—";
         }
 
         private void OnAcceptClicked()

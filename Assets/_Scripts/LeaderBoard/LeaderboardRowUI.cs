@@ -70,7 +70,7 @@ public class LeaderboardRowUI : MonoBehaviour
         }
 
         // 🟢 استخراج وضعیت طلایی بودن بازیکن از دیتا
-        bool shouldBeGolden = SetAvatarAndLevelFromData(row.AvatarFlexData);
+        bool shouldBeGolden = SetAvatarAndLevelFromData(row);
 
         // 🟢 اعمال وضعیت روی کامپوننت افکت
         if (GoldenNameAssets != null && GoldenPattern != null)
@@ -113,10 +113,11 @@ public class LeaderboardRowUI : MonoBehaviour
         clanId = row.ClanId;
     }
 
-    private bool SetAvatarAndLevelFromData(string avatarDataStr)
+    private bool SetAvatarAndLevelFromData(LeaderboardRow row)
     {
+        string avatarDataStr = row.AvatarFlexData;
         string avatarKey = "Avatar01";
-        int level = 1;
+        int? level = ProfileManager.GetRemoteLevel(null);
         bool isPremium = false; // 🟢 مقدار پیش‌فرض
 
         if (!string.IsNullOrEmpty(avatarDataStr) && avatarDataStr != "{}" && avatarDataStr != "null")
@@ -131,11 +132,7 @@ public class LeaderboardRowUI : MonoBehaviour
                     avatarKey = parsedAvatar;
                 }
 
-                int xp = fd["Stats"][ProgressManager.XpField].asIntDef(0);
-                if (xp > 0 || ProgressManager.UsesAccountProgression)
-                {
-                    level = ProgressManager.GetLevelFromTotalXP(xp);
-                }
+                level = ProfileManager.GetRemoteLevel(fd);
 
                 // 🟢 استخراج وضعیت گلدن پس
                 if (fd["GoldenPath"] != null)
@@ -151,9 +148,12 @@ public class LeaderboardRowUI : MonoBehaviour
 
         SetAvatar(avatarKey);
 
+        if (ProgressManager.UsesAccountProgression && row.AccountXp is int accountXp)
+            level = ProgressManager.GetLevelFromTotalXP(accountXp);
+
         if (levelText != null)
         {
-            levelText.text = level.ToString();
+            levelText.text = level?.ToString() ?? "—";
         }
 
         return isPremium; // 🟢 برگرداندن نتیجه

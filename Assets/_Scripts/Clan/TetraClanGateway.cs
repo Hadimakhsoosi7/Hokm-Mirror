@@ -41,6 +41,9 @@ namespace Hokm.Clans
                             ["Stats"] = new JObject { ["XP"] = (int?)data["Progress"]?["XP"] ?? 0,
                                 ["Trophy"] = value ?? 0 }
                         };
+                        int accountXp = ProfileManager.GetRemoteXp(response["user"]["profile"], "AccountXP");
+                        if (accountXp >= 0)
+                            appearance["Stats"]["AccountXP"] = accountXp;
                         memberAppearance[accountId] = appearance.ToString();
                     }
                 }

@@ -134,7 +134,9 @@ public static class ProfileManager
             publicData["Appearance"]["Selected"].asString = CurrentAvatarKey;
             publicData["Stats"]["Trophy"].asInt = ProgressManager.Trophy;
             publicData["Stats"]["XP"].asInt = TetraServer.ProfileFlexData["Progress"]["XP"].asIntDef(0);
-            publicData["Stats"]["AccountXP"].asInt = TetraServer.ProfileFlexData["Progress"]["AccountXP"].asIntDef(0);
+            int accountXp = TetraServer.ProfileFlexData["Progress"]["AccountXP"].asIntDef(-1);
+            if (accountXp >= 0)
+                publicData["Stats"]["AccountXP"].asInt = accountXp;
             publicData["Stats"]["TotalGames"].asInt = TetraServer.ProfileFlexData["Stats"]["TotalGames"].asIntDef(0);
             publicData["Stats"]["TotalWins"].asInt = TetraServer.ProfileFlexData["Stats"]["TotalWins"].asIntDef(0);
 
@@ -144,6 +146,21 @@ public static class ProfileManager
         {
             GameLog.Log($"Tetra SetAvatar internal call failed: {e.Message}");
         }
+    }
+
+    public static int? GetRemoteLevel(FlexData data)
+    {
+        int xp = GetRemoteXp(data, ProgressManager.XpField);
+        if (xp < 0 && ProgressManager.UsesAccountProgression)
+            return null;
+
+        return ProgressManager.GetLevelFromTotalXP(Math.Max(0, xp));
+    }
+
+    internal static int GetRemoteXp(FlexData data, string xpField)
+    {
+        int xp = data?["Progress"][xpField].asIntDef(-1) ?? -1;
+        return xp >= 0 ? xp : data?["Stats"][xpField].asIntDef(-1) ?? -1;
     }
 
     public static void FetchUserProfileNetwork(string targetAccountId, Action<FlexData> onComplete)
