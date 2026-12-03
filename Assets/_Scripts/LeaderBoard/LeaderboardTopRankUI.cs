@@ -76,7 +76,7 @@ public class LeaderboardTopRankUI : MonoBehaviour
             scoreText.text = row.Score.ToString("N0");
 
         // استخراج وضعیت طلایی بودن و اعمال آن
-        bool shouldBeGolden = SetAvatarAndLevelFromData(row.AvatarFlexData);
+        bool shouldBeGolden = SetAvatarAndLevelFromData(row);
 
 
         if (nicknameText_Gold != null && nicknameText_Outline != null)
@@ -107,11 +107,12 @@ public class LeaderboardTopRankUI : MonoBehaviour
         clanId = row.ClanId;
     }
 
-    private bool SetAvatarAndLevelFromData(string avatarDataStr)
+    private bool SetAvatarAndLevelFromData(Tetra.LeaderboardRow row)
     {
+        string avatarDataStr = row.AvatarFlexData;
         // مقادیر پیش‌فرض
         string avatarKey = "Avatar01";
-        int level = 1;
+        int? level = ProfileManager.GetRemoteLevel(null);
         bool isPremium = false; // مقدار پیش‌فرض پرمیوم
 
         // اینجا دیتای آواتار فقط خوانده (Parse) می‌شود و هیچ‌گونه ذخیره‌سازی یا تغییر دیتایی داخل ساختار آواتار انجام نمی‌شود
@@ -129,11 +130,7 @@ public class LeaderboardTopRankUI : MonoBehaviour
                         avatarKey = parsedAvatar;
                     }
 
-                    int xp = fd["Stats"][ProgressManager.XpField].asIntDef(0);
-                    if (xp > 0 || ProgressManager.UsesAccountProgression)
-                    {
-                        level = ProgressManager.GetLevelFromTotalXP(xp);
-                    }
+                    level = ProfileManager.GetRemoteLevel(fd);
 
                     // خواندن وضعیت گلدن پس برای تاپ رنک‌ها
                     if (fd["GoldenPath"] != null)
@@ -155,10 +152,13 @@ public class LeaderboardTopRankUI : MonoBehaviour
         // اعمال آواتار
         SetAvatar(avatarKey);
 
+        if (ProgressManager.UsesAccountProgression && row.AccountXp is int accountXp)
+            level = ProgressManager.GetLevelFromTotalXP(accountXp);
+
         // اعمال لول
         if (levelText != null)
         {
-            levelText.text = level.ToString();
+            levelText.text = level?.ToString() ?? "—";
         }
 
         return isPremium; // برگرداندن وضعیت

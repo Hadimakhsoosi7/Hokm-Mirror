@@ -120,6 +120,7 @@ public class HokmUIManager : MonoBehaviour
 
     [Header("Match Over Panels")]
     public GameObject winPanel;
+    [SerializeField] internal UnityEngine.Sprite woodenWonChest, silverWonChest, goldenWonChest, magicalWonChest;
     public GameObject losePanel;
     public Button[] backToMenuButtons;
     public string mainMenuSceneName = "Menu";
@@ -385,8 +386,8 @@ public class HokmUIManager : MonoBehaviour
 
     public string GetPlayerAccountId(int playerIndex)
     {
-        if (session.Members != null && playerIndex < session.Members.Count)
-            return session.Members[playerIndex].AccountId;
+        if (session.Members != null && playerIndex >= 0 && playerIndex < session.Members.Count)
+            return session.Members[playerIndex]?.AccountId;
         return null;
     }
 
@@ -673,37 +674,54 @@ public class HokmUIManager : MonoBehaviour
             int seatIndex = i;
             int playerIndex = ToPlayerIndex(seatIndex);
 
-            if (playerAgeTexts[seatIndex] == null) continue;
+            var ageText = playerAgeTexts != null && seatIndex < playerAgeTexts.Length
+                ? playerAgeTexts[seatIndex] : null;
+            var levelText = ProgressManager.UsesAccountProgression &&
+                playerLevelTexts != null && seatIndex < playerLevelTexts.Length
+                ? playerLevelTexts[seatIndex] : null;
+            if (ageText == null && levelText == null) continue;
 
             string accountId = GetPlayerAccountId(playerIndex);
 
             if (string.IsNullOrEmpty(accountId))
             {
-                playerAgeTexts[seatIndex].text = "";
-                SetPlayerGoldenStatus(seatIndex, false); 
+                if (ageText != null)
+                {
+                    ageText.text = "";
+                    SetPlayerGoldenStatus(seatIndex, false);
+                }
                 continue;
             }
 
-            playerAgeTexts[seatIndex].text = "...";
-            SetPlayerGoldenStatus(seatIndex, false); 
+            if (ageText != null)
+            {
+                ageText.text = "...";
+                SetPlayerGoldenStatus(seatIndex, false);
+            }
 
             ProfileManager.FetchUserProfileNetwork(accountId, (networkData) =>
             {
-                if (playerAgeTexts[seatIndex] != null)
+                if (this == null || accountId != GetPlayerAccountId(ToPlayerIndex(seatIndex))) return;
+
+                FlexData profileFlex = networkData?["user"]["profile"];
+                if (profileFlex != null && levelText != null &&
+                    ProfileManager.GetRemoteLevel(profileFlex) is int level)
+                    levelText.text = level.ToString();
+
+                if (ageText != null)
                 {
-                    if (networkData != null)
+                    if (profileFlex != null)
                     {
                         int dayOld = networkData["user"]["day_old"].asIntDef(1);
-                        playerAgeTexts[seatIndex].text = GetFormattedAgeText(dayOld);
+                        ageText.text = GetFormattedAgeText(dayOld);
 
-                        FlexData profileFlex = networkData["user"]["profile"];
                         bool isPremium = profileFlex["GoldenPath"]["IsPremium"].asIntDef(0) == 1;
 
                         SetPlayerGoldenStatus(seatIndex, isPremium);
                     }
                     else
                     {
-                        playerAgeTexts[seatIndex].text = "";
+                        ageText.text = "";
                         SetPlayerGoldenStatus(seatIndex, false);
                     }
                 }

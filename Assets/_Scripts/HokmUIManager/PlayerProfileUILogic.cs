@@ -1,6 +1,5 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
-using Tetra.Data;
 
 public class PlayerProfileUILogic
 {
@@ -60,21 +59,8 @@ public class PlayerProfileUILogic
                 var member = session.Members[playerIndex];
                 if (member == null) continue;
 
-                int level = 1;
-
-                // خواندن اطلاعات آواتار (FlexData) و تبدیل XP به لول
-                if (member.Avatar != null)
-                {
-                    try
-                    {
-                        int xp = member.Avatar["Stats"][ProgressManager.XpField].asIntDef(0);
-                        if (xp > 0 || ProgressManager.UsesAccountProgression) level = ProgressManager.GetLevelFromTotalXP(xp);
-                    }
-                    catch (System.Exception e) { GameLog.LogWarning("[PlayerProfile] avatar XP read failed: " + e.Message); }
-                }
-
-                // ست کردن عدد لول در UI
-                ui.playerLevelTexts[seatIndex].text = level.ToString();
+                int? level = ProfileManager.GetRemoteLevel(member.Avatar);
+                ui.playerLevelTexts[seatIndex].text = level?.ToString() ?? "—";
             }
         }
     }

@@ -216,10 +216,8 @@ public class ProfilePanelUI : MonoBehaviour
                 SetUniqueId(networkData["user"]["id"].asString);
                 SetAvatarFromFlexData(profileFlex);
 
-                int xp = profileFlex["Progress"][ProgressManager.XpField].asIntDef(0);
                 int trophy = profileFlex["Progress"]["Trophy"].asIntDef(0);
-                int level = ProgressManager.GetLevelFromTotalXP(xp);
-                SetProgress(level, trophy);
+                SetProgress(ProfileManager.GetRemoteLevel(profileFlex), trophy);
 
                 int totalGames = profileFlex["Stats"]["TotalGames"].asIntDef(0);
                 int totalWins = profileFlex["Stats"]["TotalWins"].asIntDef(0);
@@ -543,10 +541,10 @@ public class ProfilePanelUI : MonoBehaviour
         }
     }
 
-    private void SetProgress(int level, int trophy)
+    private void SetProgress(int? level, int trophy)
     {
         if (levelText != null)
-            levelText.text = level.ToString();
+            levelText.text = level?.ToString() ?? "—";
 
         if (trophyText != null)
             trophyText.text = trophy.ToString("N0");

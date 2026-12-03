@@ -16,6 +16,7 @@ public sealed class MenuChestSlots : MonoBehaviour
         public TMP_Text time;
         public GameObject timerBackground;
         public GameObject lockedPanel;
+        public AnimationClip rewardAnimation;
         [NonSerialized] public TMP_FontAsset defaultFont;
         [NonSerialized] public Material defaultMaterial;
         [NonSerialized] public GameObject idleRoot;
@@ -24,6 +25,7 @@ public sealed class MenuChestSlots : MonoBehaviour
     }
 
     [SerializeField] private SlotView[] slots;
+    [SerializeField] private Animator rewardAnimator;
     [SerializeField] private Sprite wooden, silver, golden, magical;
     [SerializeField] private TMP_FontAsset readyFont;
     [SerializeField] private RuntimeAnimatorController readyIdleController;
@@ -32,9 +34,16 @@ public sealed class MenuChestSlots : MonoBehaviour
     private bool refreshing;
     private string lastError;
     private long loggedRevision = -1;
+    private float fastRefreshUntil;
+    private string deferredMatchChestId;
 
     private void Awake()
     {
+        if (rewardAnimator)
+        {
+            rewardAnimator.keepAnimatorStateOnDisable = true;
+            rewardAnimator.updateMode = AnimatorUpdateMode.UnscaledTime;
+        }
         foreach (var view in slots)
         {
             view.defaultFont = view.time.font;
@@ -66,6 +75,7 @@ public sealed class MenuChestSlots : MonoBehaviour
             return;
         }
         GachaService.StateChanged += RenderState;
+        if (HasPendingMatchChest) fastRefreshUntil = Time.unscaledTime + 6f;
         RenderState();
         Refresh();
     }
@@ -90,7 +100,7 @@ public sealed class MenuChestSlots : MonoBehaviour
 
     private void Refresh()
     {
-        nextRefresh = Time.unscaledTime + 20f;
+        nextRefresh = Time.unscaledTime + (HasPendingMatchChest && Time.unscaledTime < fastRefreshUntil ? .75f : 20f);
         if (refreshing || !TetraServer.IsOnline || GachaService.IsBusy) return;
         refreshing = true;
         GachaService.Refresh(state =>
@@ -115,12 +125,19 @@ public sealed class MenuChestSlots : MonoBehaviour
         });
     }
 
-    private void RenderState()
+    private void RenderState() => RenderSlots();
+
+    internal float RenderSlots()
     {
         // Hide the slot row (not this component's GameObject, so refreshes keep running) until gacha is opened.
         foreach (var view in slots) view.chest.transform.parent.gameObject.SetActive(!GachaService.IsLocked);
-        if (GachaService.IsLocked) return;
-        snapshot = GachaService.StateSnapshot?["Slots"] as JArray;
+        if (GachaService.IsLocked) return 0f;
+        var state = GachaService.StateSnapshot;
+        snapshot = state?["Slots"] as JArray;
+        var match = state?["LastMatch"] as JObject;
+        deferredMatchChestId = RewardTransitionData.DeferMatchChestAnimation && IsPendingMatch(match)
+            ? (string)(match["Chest"] as JObject)?["ChestId"]
+            : null;
         for (int i = 0; i < slots.Length; i++)
         {
             SlotView view = slots[i];
@@ -135,10 +152,38 @@ public sealed class MenuChestSlots : MonoBehaviour
             view.time.gameObject.SetActive(chest != null);
         }
         RenderTimers();
+        return RewardTransitionData.DeferMatchChestAnimation ? 0f : PlayMatchChestAnimation(match);
+    }
+
+    private static bool HasPendingMatchChest =>
+        !string.IsNullOrEmpty(RewardTransitionData.MatchChestSessionId) &&
+        RewardTransitionData.MatchChestAccountId == TetraServer.AccountId;
+
+    private static bool IsPendingMatch(JObject match) =>
+        HasPendingMatchChest && (string)match?["SessionId"] == RewardTransitionData.MatchChestSessionId;
+
+    private float PlayMatchChestAnimation(JObject match)
+    {
+        if (!IsPendingMatch(match)) return 0f;
+
+        RewardTransitionData.MatchChestSessionId = null;
+        if (!(match["Chest"] is JObject earned)) return 0f;
+        int index = (int?)earned["Slot"] ?? -1;
+        if (index < 0 || index >= slots.Length ||
+            (string)ChestAt(index)?["ChestId"] != (string)earned["ChestId"]) return 0f;
+
+        var slot = slots[index];
+        if (!slot.chest.sprite || !slot.rewardAnimation || !rewardAnimator) return 0f;
+        rewardAnimator.enabled = true;
+        rewardAnimator.Play("Base Layer." + slot.rewardAnimation.name, 0, 0f);
+        return slot.rewardAnimation.length;
     }
 
     private JObject ChestAt(int index)
-    { return snapshot != null && index < snapshot.Count ? snapshot[index] as JObject : null; }
+    {
+        var chest = snapshot != null && index < snapshot.Count ? snapshot[index] as JObject : null;
+        return deferredMatchChestId != null && (string)chest?["ChestId"] == deferredMatchChestId ? null : chest;
+    }
 
     internal Sprite GetChestIcon(string type)
     {

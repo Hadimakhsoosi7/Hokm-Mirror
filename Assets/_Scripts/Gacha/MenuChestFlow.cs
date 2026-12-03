@@ -23,6 +23,7 @@ public sealed class MenuChestFlow : MonoBehaviour
     [Tooltip("Card icon per server ItemId (index = ItemId - 1).")]
     [SerializeField] private Sprite[] itemIcons;
     [SerializeField] private Sprite coinRewardIcon;
+    [SerializeField] private PalaceCardsManagerVFX palaceCardsVfx;
 
     private GameObject paymentDialog;
     private string chestId, chestType, errorMessage;
@@ -279,7 +280,7 @@ public sealed class MenuChestFlow : MonoBehaviour
         var instance = view.gameObject;
         instance.name = "ChestReward";
         instance.SetActive(false);
-        view.Configure(reward, type, itemIcons, coinRewardIcon, openImmediately, useRarityCardArt);
+        view.Configure(reward, type, itemIcons, coinRewardIcon, openImmediately, useRarityCardArt, palaceCardsVfx);
         instance.SetActive(true);
         instance.transform.SetAsLastSibling();
         return view;

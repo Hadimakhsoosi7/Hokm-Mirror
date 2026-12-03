@@ -27,9 +27,10 @@ public sealed class GachaRewardView : MonoBehaviour
     private string visibleChest;
     private bool openImmediately;
     private bool useRarityCardArt;
+    private Sprite defaultCardImage;
 
     public void Configure(JObject reward, string chestType, Sprite[] itemIcons, Sprite rewardCoinIcon,
-        bool openImmediately, bool useRarityCardArt)
+        bool openImmediately, bool useRarityCardArt, PalaceCardsManagerVFX palaceCardsVfx)
     {
         this.openImmediately = openImmediately;
         this.useRarityCardArt = useRarityCardArt;
@@ -39,6 +40,7 @@ public sealed class GachaRewardView : MonoBehaviour
         animationController = GetComponent<ChestAnimationController>();
         cards = transform.Find("CardsParent");
         card = cards.Find("ChestCard_IMG");
+        defaultCardImage = card.GetComponent<Image>().sprite;
         coins = cards.Find("CoinBarIMG");
         nameLabel = cards.Find("ItemName").GetComponent<TMP_Text>();
         rarityLabel = cards.Find("ItemRarety").GetComponent<TMP_Text>();
@@ -67,7 +69,21 @@ public sealed class GachaRewardView : MonoBehaviour
         button.onClick = new Button.ButtonClickedEvent();
         button.onClick.AddListener(() =>
         {
-            if (finished) { Destroy(gameObject); return; }
+            if (finished)
+            {
+                if (palaceCardsVfx)
+                {
+                    palaceCardsVfx.cards = entries.Where(entry => entry.Id > 0)
+                        .Select(entry => new PalaceCardsManagerVFX.CardVisual
+                        {
+                            cardImage = cardArt ? cardArt.ForRarity((string)CatalogItem(entry.Id)?["Rarity"]) : defaultCardImage,
+                            itemIcon = RewardIcon(entry.Id)
+                        }).ToArray();
+                    palaceCardsVfx.PlayAnimation();
+                }
+                Destroy(gameObject);
+                return;
+            }
             animationController.OnChestButtonPressed();
         });
         // Fit to the same full-screen parent canvas as the original popup.
@@ -117,16 +133,20 @@ public sealed class GachaRewardView : MonoBehaviour
 
     private void FillCard(Transform target, Entry entry, string rarity)
     {
-        if (useRarityCardArt) target.GetComponent<Image>().sprite = cardArt.ForRarity(rarity);
+        Sprite art = entry.Id == 0 ? cardArt?.Resources :
+            useRarityCardArt && cardArt ? cardArt.ForRarity(rarity) : null;
+        target.GetComponent<Image>().sprite = art ? art : defaultCardImage;
         target.GetComponentInChildren<TMP_Text>(true).text = "×" + entry.Count;
         foreach (Transform child in target)
             if (child.name.StartsWith("CardSubjectIMG")) child.gameObject.SetActive(child.name == "CardSubjectIMG");
         Image image = target.Find("CardSubjectIMG").GetComponent<Image>();
-        image.sprite = entry.Id == 0 ? coinIcon : PalaceUpgradeItem.FindIcon(entry.Id) ??
-            (icons != null && entry.Id > 0 && entry.Id <= icons.Length ? icons[entry.Id - 1] : null);
+        image.sprite = RewardIcon(entry.Id);
         image.enabled = image.sprite != null;
         image.preserveAspect = true;
     }
+
+    private Sprite RewardIcon(int id) => id == 0 ? coinIcon : PalaceUpgradeItem.FindIcon(id) ??
+        (icons != null && id > 0 && id <= icons.Length ? icons[id - 1] : null);
 
     private void Reveal(int index)
     {
