@@ -15,6 +15,12 @@ namespace Tetra.Voice
 
         private static AndroidJavaObject GetRoom()
         {
+            if (VoiceChatManager.Instance?.IsManagedRoom == true)
+            {
+                using (var managed = new AndroidJavaClass(VoiceChatManager.ManagedAndroidClass))
+                    return managed.CallStatic<AndroidJavaObject>("getRoom");
+            }
+
             using (var bridge = new AndroidJavaClass(BridgeClass))
             {
                 return bridge.GetStatic<AndroidJavaObject>("room");
@@ -87,6 +93,37 @@ namespace Tetra.Voice
                                     publication.Call("setSubscribed", listening);
                                 }
                             }
+                        }
+                    }
+                }
+            }
+            catch (AndroidJavaException error)
+            {
+                WarnOnce(error);
+            }
+#endif
+        }
+
+        public static void SetPlaybackVolume(string identity, float volume)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (string.IsNullOrEmpty(identity)) return;
+            try
+            {
+                using (var room = GetRoom())
+                using (var participant = room == null ? null : FindParticipant(room, identity))
+                using (var publications = participant?.Call<AndroidJavaObject>("getTrackPublications"))
+                using (var values = publications?.Call<AndroidJavaObject>("values"))
+                using (var iterator = values?.Call<AndroidJavaObject>("iterator"))
+                {
+                    if (iterator == null) return;
+                    while (iterator.Call<bool>("hasNext"))
+                    {
+                        using (var publication = iterator.Call<AndroidJavaObject>("next"))
+                        using (var track = publication.Call<AndroidJavaObject>("getTrack"))
+                        {
+                            // Social room tokens only allow microphone audio publications.
+                            track?.Call("setVolume", (double)Mathf.Clamp01(volume));
                         }
                     }
                 }
