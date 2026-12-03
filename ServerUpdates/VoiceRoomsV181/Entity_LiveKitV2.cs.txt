@@ -1,0 +1,643 @@
+public class EntityCode
+{
+    // Set these only in the server-side Entity Code editor.
+    private const string ApiKey = "REPLACE_WITH_LIVEKIT_API_KEY";
+    private const string ApiSecret = "REPLACE_WITH_LIVEKIT_API_SECRET";
+    private const int Capacity = 10;
+    private const string Prefix = "social_v2_";
+    private static readonly object Gate = new object();
+    private static readonly Dictionary<string, Room> Rooms = new Dictionary<string, Room>();
+    private static readonly Dictionary<string, Receipt> Receipts = new Dictionary<string, Receipt>();
+    private static long nextLobbySync;
+
+    private sealed class Room
+    {
+        public string Id, Name;
+        public bool IsPrivate, RequirePermission, RequestsEnabled;
+        public long NextSync;
+        public readonly Dictionary<string, Member> Members = new Dictionary<string, Member>();
+        public readonly Dictionary<string, Person> Pending = new Dictionary<string, Person>();
+        public readonly Dictionary<string, Person> Blocked = new Dictionary<string, Person>();
+        public readonly HashSet<string> Approved = new HashSet<string>();
+    }
+
+    private sealed class Person
+    {
+        public string Id, Name, Avatar;
+    }
+
+    private sealed class Member
+    {
+        public Person Person;
+        public string Lease, Role;
+        public bool CanSpeak, MayPublish, MicOn, SpeakRequested;
+        public long JoinedAt, LastSeen, LastSpoke, JoinUntil;
+    }
+
+    private sealed class Receipt
+    {
+        public string RoomId, Lease, Outcome;
+        public long Expiry;
+    }
+
+    private sealed class LiveKitAuthorizationException : Exception
+    {
+        public readonly string Code;
+        public readonly long? ServerUnixSeconds;
+
+        public LiveKitAuthorizationException(string code, long? serverUnixSeconds)
+        {
+            Code = code;
+            ServerUnixSeconds = serverUnixSeconds;
+        }
+    }
+
+    [RPC]
+    public string VoiceRoomV2(User user, string json)
+    {
+        if (user == null || !(user.Version >= 1.81)) return Error("unsupported_client");
+        if (string.IsNullOrEmpty(json) || json.Length > 4096) return Error("bad_request");
+
+        JObject command;
+        try { command = JObject.Parse(json); }
+        catch (Newtonsoft.Json.JsonException) { return Error("bad_request"); }
+
+        try
+        {
+            var entity = user.GetEntity("LiveKitV2", "GameSetup");
+            if (entity == null) return Error("unavailable");
+            string action = Read(command, "Action");
+            if (entity["roomsV2Enabled"].AsString != "1" && action != "leave") return Error("disabled");
+            LiveService live;
+            try { live = new LiveService(entity["serverAddress"].AsString, ApiKey, ApiSecret); }
+            catch (InvalidOperationException) { return Error("not_configured"); }
+
+            lock (Gate)
+            {
+                bool freeEvent = entity["freeVoiceChat"].AsString == "1";
+                return Execute(user, live, action, command, freeEvent);
+            }
+        }
+        catch (LiveKitAuthorizationException error) { return Error(error.Code); }
+        catch (System.Net.WebException) { return Error("livekit_unreachable"); }
+        catch (System.IO.IOException) { return Error("livekit_unreachable"); }
+        catch (Newtonsoft.Json.JsonException) { return Error("unavailable"); }
+        catch (InvalidOperationException) { return Error("unavailable"); }
+    }
+
+    private string Execute(User user, LiveService live, string action, JObject command, bool freeEvent)
+    {
+        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        string account = user.Id;
+        string roomId = Read(command, "RoomId");
+        string lease = Read(command, "LeaseId");
+        string targetId = Read(command, "TargetId");
+        string requestId = Read(command, "RequestId");
+        bool enabled = Flag(command, "Enabled");
+        bool block = Flag(command, "Block");
+        Room room;
+        Rooms.TryGetValue(roomId, out room);
+
+        if (action == "state" && room == null && now >= nextLobbySync)
+        {
+            nextLobbySync = now + 2500;
+            var oldest = Rooms.Values.OrderBy(item => item.NextSync).FirstOrDefault();
+            TrySync(live, oldest, now);
+            foreach (var key in Receipts.Where(pair => pair.Value.Expiry <= now).Select(pair => pair.Key).ToArray())
+                Receipts.Remove(key);
+        }
+        var caller = FindMember(room, account);
+        if (action == "state" && caller != null && caller.Lease == lease) TrySync(live, room, now);
+        if (room != null && !Rooms.ContainsKey(room.Id)) room = null;
+
+        var member = FindMember(room, account);
+        bool hasLease = member != null && member.Lease == lease;
+        if (action == "state")
+        {
+            if (hasLease && member.MayPublish && Flag(command, "Speaking")) member.LastSpoke = now;
+            return Reply(account, hasLease ? room : null);
+        }
+
+        Guid requestGuid;
+        if (!Guid.TryParseExact(requestId, "N", out requestGuid)) return Error("bad_request");
+        string receiptKey = account + ":" + requestGuid.ToString("N") + ":" + action;
+        Receipt previous;
+        if (Receipts.TryGetValue(receiptKey, out previous) && previous.Expiry > now)
+        {
+            if (previous.Lease == null) return Reply(account, hasLease ? room : null, previous.Outcome);
+            Room previousRoom;
+            Rooms.TryGetValue(previous.RoomId, out previousRoom);
+            var previousMember = FindMember(previousRoom, account);
+            return previousMember != null && previousMember.Lease == previous.Lease && now < previousMember.JoinUntil
+                ? JoinReply(account, previousRoom, previousMember, live)
+                : Error("not_member");
+        }
+
+        string outcome = null;
+        Member newMember = null;
+        if (action == "create" || action == "enter")
+        {
+            var ownRoom = Rooms.Values.FirstOrDefault(item => item.Members.ContainsKey(account));
+            if (ownRoom != null && action == "enter" && room == ownRoom && member != null && member.LastSeen == 0 &&
+                now < member.JoinUntil)
+                return JoinReply(account, room, member, live);
+            if (ownRoom != null) return Error("already_in_room");
+
+            if (action == "create")
+            {
+                bool premium = user.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) == 1;
+                if (!premium && !freeEvent) return Error("premium_required");
+
+                room = new Room {
+                    Id = Prefix + Guid.NewGuid().ToString("N"),
+                    Name = ReadNickname(user), IsPrivate = Flag(command, "IsPrivate"),
+                    RequirePermission = Flag(command, "RequireSpeakPermission")
+                };
+                room.RequestsEnabled = room.IsPrivate;
+                live.Call("CreateRoom", room.Id, new JObject {
+                    { "name", room.Id },
+                    { "maxParticipants", Capacity },
+                    { "emptyTimeout", 60 },
+                    { "departureTimeout", 20 }
+                }, true);
+                Rooms.Add(room.Id, room);
+                newMember = Reserve(room, ToPerson(user), "owner", now);
+            }
+            else
+            {
+                if (room == null) return Error("room_missing");
+                if (room.Blocked.ContainsKey(account)) return Error("blocked");
+                if (room.IsPrivate && !room.Approved.Contains(account))
+                {
+                    if (!room.Pending.ContainsKey(account))
+                    {
+                        if (!room.RequestsEnabled) return Error("requests_closed");
+                        room.Pending.Add(account, ToPerson(user));
+                    }
+                    outcome = "pending";
+                }
+                else
+                {
+                    if (room.Members.Count >= Capacity) return Error("full");
+                    newMember = Reserve(room, ToPerson(user), "member", now);
+                    room.Approved.Remove(account);
+                }
+            }
+        }
+        else if (action == "leave")
+        {
+            if (hasLease)
+            {
+                Remove(live, room, member);
+                room = null;
+            }
+        }
+        else
+        {
+            if (room == null) return Error("room_missing");
+            if (!hasLease) return Error("not_member");
+            var target = FindMember(room, targetId);
+            bool manager = member.Role == "owner" || member.Role == "admin";
+            bool canTarget = manager && target != null && account != targetId && target.Role != "owner" &&
+                (member.Role == "owner" || target.Role == "member");
+
+            switch (action)
+            {
+                case "setRequests":
+                    if (!manager || !room.IsPrivate) return Error("forbidden");
+                    room.RequestsEnabled = enabled;
+                    break;
+                case "approve":
+                case "reject":
+                    if (!manager) return Error("forbidden");
+                    Person applicant;
+                    if (!room.Pending.TryGetValue(targetId, out applicant)) return Error("request_missing");
+                    room.Pending.Remove(targetId);
+                    if (action == "approve") room.Approved.Add(targetId);
+                    else if (block) Block(room, applicant);
+                    break;
+                case "setSpeak":
+                    if (target == null) return Error("member_missing");
+                    if (!canTarget) return Error("forbidden");
+                    if (!enabled) SetPublish(live, room, target, false);
+                    target.CanSpeak = enabled;
+                    target.SpeakRequested = false;
+                    break;
+                case "promote":
+                    if (target == null) return Error("member_missing");
+                    if (!canTarget || member.Role != "owner" || target.Role != "member") return Error("forbidden");
+                    target.Role = "admin";
+                    target.CanSpeak = true;
+                    target.SpeakRequested = false;
+                    break;
+                case "kick":
+                    if (target == null) return Error("member_missing");
+                    if (!canTarget) return Error("forbidden");
+                    Remove(live, room, target);
+                    if (block) Block(room, target.Person);
+                    break;
+                case "unblock":
+                    if (!manager) return Error("forbidden");
+                    room.Blocked.Remove(targetId);
+                    break;
+                case "requestSpeak":
+                    if (!room.RequirePermission || member.CanSpeak) return Error("forbidden");
+                    member.SpeakRequested = true;
+                    break;
+                case "setOwnMic":
+                    if (enabled && !member.CanSpeak) return Error("forbidden");
+                    SetPublish(live, room, member, enabled);
+                    break;
+                default: return Error("bad_request");
+            }
+        }
+
+        Receipts[receiptKey] = new Receipt {
+            RoomId = room == null ? null : room.Id, Lease = newMember == null ? null : newMember.Lease,
+            Outcome = outcome, Expiry = now + 60000
+        };
+        if (newMember == null) return Reply(account, hasLease ? room : null, outcome);
+        string reply = JoinReply(account, room, newMember, live);
+        user.Analytics("VoiceChat", 1);
+        return reply;
+    }
+
+    private static Member FindMember(Room room, string account)
+    {
+        Member member;
+        return room != null && room.Members.TryGetValue(account, out member) ? member : null;
+    }
+
+    private static Person ToPerson(User user)
+    {
+        return new Person {
+            Id = user.Id, Name = ReadNickname(user),
+            Avatar = user.ClientFlexData["Avatar"]["SelectedAvatar"].asStringDef("Avatar01")
+        };
+    }
+
+    private static string ReadNickname(User user)
+    {
+        string nickname = user.ClientFlexData["Meta"]["Nickname"].asString;
+        return string.IsNullOrEmpty(nickname) ? user.Nickname : nickname;
+    }
+
+    private static Member Reserve(Room room, Person person, string role, long now)
+    {
+        var member = new Member {
+            Person = person, Lease = Guid.NewGuid().ToString("N"), Role = role,
+            JoinedAt = now, JoinUntil = now + 35000, CanSpeak = role == "owner" || !room.RequirePermission
+        };
+        room.Members.Add(person.Id, member);
+        return member;
+    }
+
+    private static void Block(Room room, Person person)
+    {
+        room.Pending.Remove(person.Id);
+        room.Approved.Remove(person.Id);
+        room.Blocked[person.Id] = person;
+    }
+
+    private static void Remove(LiveService live, Room room, Member member)
+    {
+        if (member.Role == "owner")
+        {
+            live.Call("DeleteRoom", room.Id, new JObject { { "room", room.Id } }, true, true);
+            Rooms.Remove(room.Id);
+            return;
+        }
+
+        live.Call("RemoveParticipant", room.Id, LiveTarget(room.Id, member.Lease), false, true);
+        room.Members.Remove(member.Person.Id);
+        room.Approved.Remove(member.Person.Id);
+    }
+
+    private static JObject LiveTarget(string room, string identity)
+    {
+        return new JObject { { "room", room }, { "identity", identity } };
+    }
+
+    private static void SetPublish(LiveService live, Room room, Member member, bool enabled)
+    {
+        var request = LiveTarget(room.Id, member.Lease);
+        request["permission"] = new JObject {
+            { "canSubscribe", true },
+            { "canPublish", enabled },
+            { "canPublishData", false },
+            { "canPublishSources", new JArray("MICROPHONE") }
+        };
+        live.Call("UpdateParticipant", room.Id, request, false, !enabled);
+        member.MayPublish = enabled;
+        if (!enabled) member.MicOn = false;
+    }
+
+    private static void TrySync(LiveService live, Room room, long now)
+    {
+        if (room == null || now < room.NextSync) return;
+        room.NextSync = now + 5000;
+        try
+        {
+            var response = live.Call("ListParticipants", room.Id, new JObject { { "room", room.Id } }, false, true);
+            var online = new HashSet<string>();
+            var participants = response["participants"] as JArray ?? new JArray();
+            foreach (var item in participants.OfType<JObject>())
+            {
+                string identity = Read(item, "identity");
+                var member = room.Members.Values.FirstOrDefault(value => value.Lease == identity);
+                if (member == null)
+                {
+                    if (identity != "") live.Call("RemoveParticipant", room.Id, LiveTarget(room.Id, identity), false, true);
+                    continue;
+                }
+
+                online.Add(identity);
+                member.LastSeen = now;
+                var tracks = item["tracks"] as JArray ?? new JArray();
+                member.MicOn = member.MayPublish && tracks.OfType<JObject>().Any(track => !Flag(track, "muted"));
+            }
+
+            var expired = room.Members.Values.Where(member => !online.Contains(member.Lease) &&
+                (member.LastSeen == 0 ? now > member.JoinUntil : now - member.LastSeen > 20000)).ToArray();
+            foreach (var member in expired.OrderByDescending(item => item.Role == "owner"))
+            {
+                Remove(live, room, member);
+                if (member.Role == "owner") break;
+            }
+        }
+        catch (System.Net.WebException) { }
+        catch (LiveKitAuthorizationException) { }
+        catch (System.IO.IOException) { }
+        catch (Newtonsoft.Json.JsonException) { }
+    }
+
+    private static string Entry(Room room, string account)
+    {
+        if (room.Blocked.ContainsKey(account)) return "blocked";
+        if (room.Approved.Contains(account) || room.Members.ContainsKey(account)) return "approved";
+        if (room.Pending.ContainsKey(account)) return "pending";
+        return "open";
+    }
+
+    private static JObject Summary(Room room, string account)
+    {
+        return new JObject {
+            { "RoomId", room.Id },
+            { "Name", room.Name },
+            { "IsPrivate", room.IsPrivate },
+            { "RequestsEnabled", room.RequestsEnabled },
+            { "Count", room.Members.Count },
+            { "Entry", Entry(room, account) }
+        };
+    }
+
+    private static JObject SerializePerson(Person person)
+    {
+        return new JObject { { "Id", person.Id }, { "Name", person.Name }, { "Avatar", person.Avatar } };
+    }
+
+    private static JObject SerializeMember(Member member)
+    {
+        var data = SerializePerson(member.Person);
+        data["Identity"] = member.Lease;
+        data["Role"] = member.Role;
+        data["CanSpeak"] = member.CanSpeak;
+        data["MicOn"] = member.MicOn;
+        data["SpeakRequested"] = member.SpeakRequested;
+        data["JoinedAt"] = member.JoinedAt;
+        data["LastSpokeAt"] = member.LastSpoke;
+        return data;
+    }
+
+    private static JObject Details(Room room, string account)
+    {
+        var self = FindMember(room, account);
+        if (self == null) return null;
+        bool manager = self.Role != "member";
+        var data = Summary(room, account);
+        data["RequireSpeakPermission"] = room.RequirePermission;
+        data["SelfId"] = account;
+        data["Members"] = new JArray(room.Members.Values.Select(SerializeMember));
+        data["Requests"] = manager ? new JArray(room.Pending.Values.Select(SerializePerson)) : new JArray();
+        data["Blocked"] = manager ? new JArray(room.Blocked.Values.Select(SerializePerson)) : new JArray();
+        return data;
+    }
+
+    private static JObject Response(string account, Room room, string outcome)
+    {
+        return new JObject {
+            { "Ok", true },
+            { "Outcome", outcome },
+            { "Room", Details(room, account) },
+            { "Rooms", new JArray(Rooms.Values.Select(item => Summary(item, account))) }
+        };
+    }
+
+    private static string Reply(string account, Room room, string outcome = null)
+    {
+        return Response(account, room, outcome).ToString(Newtonsoft.Json.Formatting.None);
+    }
+
+    private static string JoinReply(string account, Room room, Member member, LiveService live)
+    {
+        var response = Response(account, room, null);
+        response["LeaseId"] = member.Lease;
+        response["ServerUrl"] = live.ServerAddress;
+        response["Token"] = live.Token(member.Lease, new JObject {
+            { "room", room.Id },
+            { "roomJoin", true },
+            { "canSubscribe", true },
+            { "canPublish", false },
+            { "canPublishData", false }
+        }, member.JoinUntil / 1000);
+        return response.ToString(Newtonsoft.Json.Formatting.None);
+    }
+
+    private static string Error(string error)
+    {
+        return new JObject { { "Ok", false }, { "Error", error } }.ToString(Newtonsoft.Json.Formatting.None);
+    }
+
+    private static string Read(JObject obj, string name)
+    {
+        var value = obj[name];
+        return value != null && value.Type == JTokenType.String ? value.Value<string>() : "";
+    }
+
+    private static bool Flag(JObject obj, string name)
+    {
+        var value = obj[name];
+        return value != null && value.Type == JTokenType.Boolean && value.Value<bool>();
+    }
+
+    private sealed class LiveService
+    {
+        public readonly string ServerAddress;
+        private readonly string apiBase, key, secret;
+        // All RoomService calls and token issuance are serialized by Gate.
+        private static string clockOffsetApiBase;
+        private static long clockOffsetSeconds;
+
+        public LiveService(string address, string apiKey, string apiSecret)
+        {
+            key = apiKey;
+            secret = apiSecret;
+            Uri url;
+            if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(secret) ||
+                key.StartsWith("REPLACE_WITH_", StringComparison.Ordinal) ||
+                secret.StartsWith("REPLACE_WITH_", StringComparison.Ordinal) ||
+                !Uri.TryCreate(address, UriKind.Absolute, out url) || url.Scheme != "wss" ||
+                url.UserInfo != "" || url.Query != "" || url.Fragment != "")
+                throw new InvalidOperationException("VoiceV2 configuration missing");
+
+            ServerAddress = url.AbsoluteUri;
+            apiBase = "https://" + url.Authority + url.AbsolutePath.TrimEnd('/');
+        }
+
+        public JObject Call(string action, string room, JObject data, bool roomCreate = false, bool ignoreMissing = false)
+        {
+            var grant = roomCreate ? new JObject { { "roomCreate", true } } :
+                new JObject { { "room", room }, { "roomAdmin", true } };
+            try
+            {
+                return CallOnce(action, data, grant, ignoreMissing);
+            }
+            catch (LiveKitAuthorizationException error)
+            {
+                if (error.Code != "livekit_token_time_invalid" || !TryAdjustClock(error.ServerUnixSeconds))
+                    throw;
+                return CallOnce(action, data, grant, ignoreMissing);
+            }
+        }
+
+        private bool TryAdjustClock(long? serverUnixSeconds)
+        {
+            if (!serverUnixSeconds.HasValue) return false;
+            long offset = serverUnixSeconds.Value - DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            if (Math.Abs(offset) > 15 * 60 || offset == GetClockOffset()) return false;
+            clockOffsetApiBase = apiBase;
+            clockOffsetSeconds = offset;
+            return true;
+        }
+
+        private long GetClockOffset()
+        {
+            return clockOffsetApiBase == apiBase ? clockOffsetSeconds : 0;
+        }
+
+        private JObject CallOnce(string action, JObject data, JObject grant, bool ignoreMissing)
+        {
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var request = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(apiBase + "/twirp/livekit.RoomService/" + action);
+            request.Method = "POST";
+            request.ContentType = "application/json";
+            request.Timeout = 2800;
+            request.ReadWriteTimeout = 2800;
+            request.AllowAutoRedirect = false;
+            request.Headers[System.Net.HttpRequestHeader.Authorization] = "Bearer " + Token(null, grant, now + 25);
+            byte[] body = System.Text.Encoding.UTF8.GetBytes(data.ToString(Newtonsoft.Json.Formatting.None));
+            request.ContentLength = body.Length;
+            try
+            {
+                using (var stream = request.GetRequestStream()) stream.Write(body, 0, body.Length);
+                using (var response = request.GetResponse())
+                using (var reader = new System.IO.StreamReader(response.GetResponseStream()))
+                    return JObject.Parse(reader.ReadToEnd());
+            }
+            catch (System.Net.WebException error)
+            {
+                using (var response = error.Response as System.Net.HttpWebResponse)
+                {
+                    if (response != null && (response.StatusCode == System.Net.HttpStatusCode.Unauthorized ||
+                                             response.StatusCode == System.Net.HttpStatusCode.Forbidden))
+                    {
+                        string code = ReadAuthorizationFailure(response);
+                        long? serverUnixSeconds = response.StatusCode == System.Net.HttpStatusCode.Unauthorized
+                            && code == "livekit_token_time_invalid" ? ReadServerDate(response) : null;
+                        throw new LiveKitAuthorizationException(code, serverUnixSeconds);
+                    }
+
+                    if (ignoreMissing && response != null && response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                    {
+                        using (var reader = new System.IO.StreamReader(response.GetResponseStream()))
+                        {
+                            try
+                            {
+                                if (Read(JObject.Parse(reader.ReadToEnd()), "code") == "not_found")
+                                    return new JObject();
+                            }
+                            catch (Newtonsoft.Json.JsonException) { }
+                        }
+                    }
+                }
+                throw;
+            }
+        }
+
+        private static long? ReadServerDate(System.Net.HttpWebResponse response)
+        {
+            DateTimeOffset date;
+            if (!DateTimeOffset.TryParse(response.Headers[System.Net.HttpResponseHeader.Date],
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeUniversal, out date))
+                return null;
+            return date.ToUnixTimeSeconds();
+        }
+
+        private static string ReadAuthorizationFailure(System.Net.HttpWebResponse response)
+        {
+            try
+            {
+                using (var stream = response.GetResponseStream())
+                {
+                    if (stream == null) return ClassifyAuthorizationFailure(response.StatusCode, "");
+                    using (var reader = new System.IO.StreamReader(stream))
+                    {
+                        var buffer = new char[1024];
+                        int count = reader.ReadBlock(buffer, 0, buffer.Length);
+                        return ClassifyAuthorizationFailure(response.StatusCode, new string(buffer, 0, count));
+                    }
+                }
+            }
+            catch (System.IO.IOException) { return ClassifyAuthorizationFailure(response.StatusCode, ""); }
+            catch (System.Net.WebException) { return ClassifyAuthorizationFailure(response.StatusCode, ""); }
+        }
+
+        private static string ClassifyAuthorizationFailure(System.Net.HttpStatusCode status, string message)
+        {
+            // Return fixed codes only. An upstream error body is never sent to the client.
+            string detail = message.ToLowerInvariant();
+            if (detail.Contains("invalid api key") || detail.Contains("unknown api key"))
+                return "livekit_api_key_unknown";
+            if (detail.Contains("invalid authorization header") || detail.Contains("missing authorization"))
+                return "livekit_header_rejected";
+            if (detail.Contains("expired") || detail.Contains("not valid yet") ||
+                detail.Contains("not yet valid") || detail.Contains("not before"))
+                return "livekit_token_time_invalid";
+            if (detail.Contains("signature") || detail.Contains("error in cryptographic primitive"))
+                return "livekit_signature_invalid";
+            if (detail.Contains("permissions denied") || detail.Contains("permission denied"))
+                return "livekit_permissions_denied";
+            return status == System.Net.HttpStatusCode.Unauthorized ? "livekit_http_401" : "livekit_http_403";
+        }
+
+        public string Token(string subject, JObject videoGrant, long expiration)
+        {
+            long offset = GetClockOffset();
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + offset;
+            var claims = new JObject {
+                { "iss", key }, { "nbf", now - 5 }, { "exp", expiration + offset }, { "video", videoGrant }
+            };
+            if (subject != null) claims["sub"] = subject;
+            string unsigned = Encode(System.Text.Encoding.UTF8.GetBytes("{\"alg\":\"HS256\",\"typ\":\"JWT\"}")) + "." +
+                Encode(System.Text.Encoding.UTF8.GetBytes(claims.ToString(Newtonsoft.Json.Formatting.None)));
+            using (var hmac = new System.Security.Cryptography.HMACSHA256(System.Text.Encoding.UTF8.GetBytes(secret)))
+                return unsigned + "." + Encode(hmac.ComputeHash(System.Text.Encoding.ASCII.GetBytes(unsigned)));
+        }
+
+        private static string Encode(byte[] bytes)
+        {
+            return Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        }
+    }
+}

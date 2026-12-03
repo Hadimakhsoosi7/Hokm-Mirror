@@ -23,6 +23,10 @@ namespace Tetra.Voice.UI
         [SerializeField] private VoiceRoomItem roomItemPrefab;
         [SerializeField] private Button btnCreateVoiceChat;
         [SerializeField] private Button btnClose;
+        [SerializeField] private VoiceRoomPanel managedRoomPrefab;
+#if UNITY_EDITOR
+        [SerializeField] private bool previewManagedRoomsInEditor = true;
+#endif
 
         [Header("Active Room Panel (UX)")]
         [SerializeField] private GameObject activeRoomPanel;
@@ -54,6 +58,8 @@ namespace Tetra.Voice.UI
 
         private Coroutine _refreshCoroutine;
         private Coroutine _activeRoomRefreshCoroutine;
+        private VoiceRoomPanel managedRoomPanel;
+        private bool usingManagedRooms;
 
         private const string ENTITY_GROUP = "GameSetup";
         private const string ENTITY_NAME = "LiveKit";
@@ -181,6 +187,27 @@ namespace Tetra.Voice.UI
             try
             {
                 if (voicePanel != null) voicePanel.SetActive(true);
+                bool preview = false;
+#if UNITY_EDITOR
+                preview = previewManagedRoomsInEditor;
+#endif
+                if (preview || VoiceRoomsProtocol.IsSupportedVersion)
+                {
+                    usingManagedRooms = true;
+                    if (voicePanel != null)
+                        foreach (Transform child in voicePanel.transform)
+                            if (managedRoomPanel == null || child != managedRoomPanel.transform)
+                                child.gameObject.SetActive(false);
+                    if (managedRoomPrefab == null || voicePanel == null)
+                    {
+                        Debug.LogError("[Voice] LiveKitV2 lobby prefab or parent is missing.");
+                        return;
+                    }
+                    if (managedRoomPanel == null) managedRoomPanel = Instantiate(managedRoomPrefab, voicePanel.transform);
+                    managedRoomPanel.transform.SetAsLastSibling();
+                    managedRoomPanel.Open(preview, ShowPremiumPanel);
+                    return;
+                }
 
                 if (VoiceChatManager.Instance == null)
                 {
@@ -216,6 +243,14 @@ namespace Tetra.Voice.UI
 
         public void CloseMenu()
         {
+            if (usingManagedRooms)
+            {
+                usingManagedRooms = false;
+                if (managedRoomPanel != null) managedRoomPanel.Close();
+                if (voicePanel != null) voicePanel.SetActive(false);
+                return;
+            }
+
             if (_refreshCoroutine != null)
             {
                 StopCoroutine(_refreshCoroutine);
@@ -311,6 +346,14 @@ namespace Tetra.Voice.UI
         {
             if (!TetraServer.IsOnline || FooterMenu.Instance == null || FooterMenu.Instance.CurrentTab != 3) return;
             if (voicePanel != null && voicePanel.activeInHierarchy) return;
+            if (VoiceRoomsProtocol.IsSupportedVersion)
+            {
+                VoiceRoomsProtocol.Send(new VoiceRoomCommand { Action = "state" }, reply =>
+                {
+                    if (this != null) SetActiveVoiceRoomCount(reply.Ok ? reply.Rooms?.Length ?? 0 : 0);
+                });
+                return;
+            }
             Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
             if (entity == null) return;
             entity.RPC("GetActiveRooms", (RPCCallBack cb) =>
@@ -393,7 +436,7 @@ namespace Tetra.Voice.UI
             });
         }
 
-        private void OnCreateRoomClicked()
+        private bool HasCreationAccess()
         {
             bool isFreeEventActive = false;
             try
@@ -405,9 +448,18 @@ namespace Tetra.Voice.UI
                 PrintLogToUI("Event data check skipped: " + e.Message);
             }
 
-            bool hasAccess = GoldenPathManager.Instance.IsPremium || isFreeEventActive;
+            return (GoldenPathManager.Instance != null && GoldenPathManager.Instance.IsPremium) || isFreeEventActive;
+        }
 
-            if (!hasAccess)
+        private void OnCreateRoomClicked()
+        {
+            if (usingManagedRooms || VoiceRoomsProtocol.IsSupportedVersion)
+            {
+                if (managedRoomPanel != null) managedRoomPanel.ShowCreation();
+                return;
+            }
+
+            if (!HasCreationAccess())
             {
                 PrintLogToUI("Premium Required to Create Voice Chat!");
                 ShowPremiumPanel();
