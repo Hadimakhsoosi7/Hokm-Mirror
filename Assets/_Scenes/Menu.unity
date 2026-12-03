@@ -67669,18 +67669,6 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: 8576323063341800079, guid: 7ef1c29724c081c41b2324576f562292, type: 3}
-      propertyPath: m_SizeDelta.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8576323063341800079, guid: 7ef1c29724c081c41b2324576f562292, type: 3}
-      propertyPath: m_AnchoredPosition.x
-      value: 4.3320007
-      objectReference: {fileID: 0}
-    - target: {fileID: 8576323063341800079, guid: 7ef1c29724c081c41b2324576f562292, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: -4.331787
-      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -70423,6 +70411,7 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   coinRewardIcon: {fileID: 21300000, guid: b5db1f003b2fe4f40b9f13e2311f2f8d, type: 3}
+  palaceCardsVfx: {fileID: 664282441}
 --- !u!114 &1022938526
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -70462,6 +70451,7 @@ MonoBehaviour:
   magical: {fileID: 21300000, guid: 5122ef76a7d2ed74ea044af33a528a18, type: 3}
   readyFont: {fileID: 11400000, guid: c0cfbf9ec23245f4ebed6bb20ab1d578, type: 2}
   readyIdleController: {fileID: 9100000, guid: 6b7596a5a3d03c34fb95933680fad853, type: 2}
+  rewardAnimator: {fileID: 220023521}
 --- !u!114 &1022938527
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -88594,6 +88584,17 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 5504271373256333488, guid: c6b36dc91f1f75648a8965f01631b934, type: 3}
   m_PrefabInstance: {fileID: 8124034190549750344}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1307617396 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1762027262892317964, guid: c6b36dc91f1f75648a8965f01631b934, type: 3}
+  m_PrefabInstance: {fileID: 8124034190549750344}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c2a596c285748c2872ca9fa37e61c73, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::PalaceLevelPanelView
 --- !u!1 &1311362018
 GameObject:
   m_ObjectHideFlags: 0
@@ -108602,6 +108603,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6a14fecac4b5bc948a5d7ebc4f17bf9d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuRewardHandler
+  levelUpPanel: {fileID: 1356849456}
+  friendlyMatch: {fileID: 1943185793}
 --- !u!1 &1609658845
 GameObject:
   m_ObjectHideFlags: 0
@@ -145159,7 +145162,9 @@ MonoBehaviour:
   upgradeEffect: {fileID: 1224365777}
   footerBadge: {fileID: 981982421}
   footerBadgeCount: {fileID: 1988235532}
-  roomProgressFont: {fileID: 11400000, guid: 13c5bcd80fdd7754ba865d9177df6183, type: 2}
+  palaceLevelEntry: {fileID: 505604464}
+  palaceLevelLabel: {fileID: 1038234608}
+  palaceLevelPanel: {fileID: 1307617396}
 --- !u!1 &2141134411
 GameObject:
   m_ObjectHideFlags: 0
@@ -152221,14 +152226,6 @@ PrefabInstance:
     - target: {fileID: 921423281974557994, guid: c6b36dc91f1f75648a8965f01631b934, type: 3}
       propertyPath: m_AnchorMax.y
       value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 1762027262892317964, guid: c6b36dc91f1f75648a8965f01631b934, type: 3}
-      propertyPath: amountText
-      value: 
-      objectReference: {fileID: 0}
-    - target: {fileID: 1762027262892317964, guid: c6b36dc91f1f75648a8965f01631b934, type: 3}
-      propertyPath: messageText
-      value: 
       objectReference: {fileID: 0}
     - target: {fileID: 3138109184632408899, guid: c6b36dc91f1f75648a8965f01631b934, type: 3}
       propertyPath: m_SizeDelta.x

@@ -67,6 +67,10 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
     private int currentTab = 2;
     public int CurrentTab => currentTab;
+    internal bool IsPalaceTabSelected => currentTab == 1;
+    internal static event System.Action TabChanged;
+    private PalaceInventoryView palaceInventory;
+    private bool IsPalaceUpgradeRequired => palaceInventory && palaceInventory.IsUpgradeRequired;
     private float screenWidth;
     private float canvasScaleFactor;
 
@@ -91,6 +95,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
         homePanel.gameObject.SetActive(true);
         clanPanel.gameObject.SetActive(true);
         cosmeticsPanel.gameObject.SetActive(true);
+        palaceInventory = cosmeticsPanel.GetComponent<PalaceInventoryView>();
         socialPanel.gameObject.SetActive(true);
 
         if (gameHeader != null) headerHome = gameHeader.anchoredPosition;
@@ -151,7 +156,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
     public void OnBeginDrag(PointerEventData eventData)
     {
-        if (IsAnyBlockingPanelActive()) return;
+        if (IsPalaceUpgradeRequired || IsAnyBlockingPanelActive()) return;
 
         isDragging = true;
         dragStartTime = Time.time; // ثبت زمان شروع لمس
@@ -167,7 +172,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
     public void OnDrag(PointerEventData eventData)
     {
-        if (!isDragging || IsAnyBlockingPanelActive() || IsAnySubPanelOpen() || IsAnyAutoClosePanelOpen()) return;
+        if (!isDragging || IsPalaceUpgradeRequired || IsAnyBlockingPanelActive() || IsAnySubPanelOpen() || IsAnyAutoClosePanelOpen()) return;
 
         float dragDeltaX = (eventData.position.x - eventData.pressPosition.x) / canvasScaleFactor;
 
@@ -184,6 +189,11 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     {
         if (!isDragging) return;
         isDragging = false;
+        if (IsPalaceUpgradeRequired)
+        {
+            SnapToTab(currentTab);
+            return;
+        }
 
         float dragDeltaX = (eventData.position.x - eventData.pressPosition.x) / canvasScaleFactor;
         float dragDuration = Time.time - dragStartTime;
@@ -230,6 +240,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
         }
 
         SnapToTab(currentTab);
+        if (previousTab != currentTab) TabChanged?.Invoke();
     }
 
     // ==========================================
@@ -393,6 +404,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
     private void OpenTab(int tabIndex)
     {
+        if (IsPalaceUpgradeRequired) return;
         CloseAutoClosePanels();
         if (mainMenuButtons != null) mainMenuButtons.CloseAllSubPanels();
 
@@ -404,6 +416,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
         if (UIAudioManager.Instance != null)
             UIAudioManager.Instance.PlaySound("Swipe");
+        TabChanged?.Invoke();
     }
 
     private bool IsAnyBlockingPanelActive()

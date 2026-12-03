@@ -1237,13 +1237,14 @@ namespace Hokm.Clans
                 var nameLabel = row.transform.Find("PlayerName").GetComponent<RTLTMPro.RTLTextMeshPro>();
                 nameLabel.Farsi = nameLabel.ForceFix = nameLabel.FixTags = true;
                 nameLabel.text = member.Name;
-                string avatar = "Avatar01"; int level = 1;
+                string avatar = "Avatar01";
+                int? level = ProfileManager.GetRemoteLevel(null);
                 if (!string.IsNullOrEmpty(member.Avatar))
                 {
                     try {
                         var data = Tetra.Data.FlexData.Parse(member.Avatar);
                         avatar = data["Appearance"]["Selected"].asStringDef("Avatar01");
-                        level = ProgressManager.GetLevelFromTotalXP(data["Stats"][ProgressManager.XpField].asIntDef(0));
+                        level = ProfileManager.GetRemoteLevel(data);
                     } catch (Exception) { /* Missing appearance does not block reviewing a request. */ }
                 }
                 var database = MemberRowPrefab != null ? MemberRowPrefab.AvatarDatabase : null;
@@ -1251,7 +1252,7 @@ namespace Hokm.Clans
                 if (database != null)
                     row.transform.Find("ProfileIMG/ProfileIMG2ndBG/AvatarImage").GetComponent<Image>().sprite =
                         database.GetSprite(avatar) ?? database.GetSprite("Avatar01");
-                row.transform.Find("ProfileIMG/Level/LevelNumberTXT").GetComponent<TMP_Text>().text = level.ToString();
+                row.transform.Find("ProfileIMG/Level/LevelNumberTXT").GetComponent<TMP_Text>().text = level?.ToString() ?? "—";
                 if (row.TryGetComponent<ProfileButton>(out var profile))
                     profile.SetLeaderboardRow(new Tetra.LeaderboardRow { AccountId = member.Id, Nickname = member.Name, AvatarFlexData = member.Avatar });
                 bool full = service.Snapshot.Clan.Capacity > 0 && service.Snapshot.Clan.MemberCount >= service.Snapshot.Clan.Capacity;

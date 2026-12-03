@@ -16,6 +16,7 @@ namespace Tetra
         public string AccountId;
         public string UniqueId;
         public string Nickname;
+        public int? AccountXp;
 
         // صرفاً داده‌های نمایشی آواتار برای خواندن از سرور
         public string AvatarFlexData;
@@ -213,6 +214,10 @@ namespace Tetra
 
                             if (info == null) continue;
 
+                            int? accountXp = int.TryParse(info["AccountXP"]?.ToString(), out int xp) && xp >= 0 ? (int?)xp : null;
+                            JToken avatarData = info["AvatarFlexData"];
+                            if (avatarData == null || avatarData.Type == JTokenType.Null)
+                                avatarData = info["ProfileFlexData"];
                             targetList.Add(new LeaderboardRow
                             {
                                 Rank = row["Rank"]?.Value<int>() ?? 0,
@@ -221,7 +226,8 @@ namespace Tetra
                                 AccountId = info["AccountId"]?.ToString() ?? "",
                                 UniqueId = info["UniqueId"]?.ToString() ?? "",
                                 Nickname = info["Nickname"]?.ToString() ?? "Unknown",
-                                AvatarFlexData = info["AvatarFlexData"]?.ToString() ?? "{}"
+                                AccountXp = accountXp,
+                                AvatarFlexData = avatarData?.ToString() ?? "{}"
                             });
                         }
                     }

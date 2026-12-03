@@ -27,7 +27,6 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     private UnityEngine.UI.Button outsideButton;
     private Sprite defaultCardArt;
     private Color defaultCostColor;
-    private Vector2 levelPosition, sliderPosition, cardPosition;
 
     private void Init()
     {
@@ -37,9 +36,6 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         panelRect.anchorMin = panelRect.anchorMax = new Vector2(.5f, .5f);
         defaultCardArt = cardsIcon.sprite;
         defaultCostColor = costLabel.color;
-        levelPosition = currentLevelLabel.rectTransform.anchoredPosition;
-        sliderPosition = ((RectTransform)cardsSlider.transform).anchoredPosition;
-        cardPosition = cardsIcon.rectTransform.anchoredPosition;
         GachaText.DetachLocalization(nameLabel, currentLevelLabel, cardsLabel, upgradeLabel, costLabel);
         cardsSlider.interactable = false;
         upgradeButton.onClick.AddListener(Upgrade);
@@ -100,11 +96,9 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     public void Show(PalaceUpgradeItem target)
     {
-        if (busy || !target || !target.isActiveAndEnabled) return;
+        if (busy || !target || !target.isActiveAndEnabled || target.itemId == PalaceInventoryView.RoomViewId) return;
         var snapshot = GachaService.StateSnapshot;
-        bool unlocked = target.itemId == PalaceInventoryView.RoomViewId
-            ? ((int?)snapshot?["RoomStage"] ?? 0) > 0
-            : (bool?)snapshot?["Items"]?[target.itemId.ToString()]?["Owned"] == true;
+        bool unlocked = (bool?)snapshot?["Items"]?[target.itemId.ToString()]?["Owned"] == true;
         if (!unlocked) return;
 
         Init();
@@ -151,10 +145,6 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         center.y = Mathf.Clamp(center.y, bounds.yMin + margin + half.y, bounds.yMax - margin - half.y);
         panelRect.anchoredPosition = center - bounds.center;
 
-        float actionOffset = upgradeButton.gameObject.activeSelf ? size.y : 0f;
-        currentLevelLabel.rectTransform.anchoredPosition = levelPosition + Vector2.up * (.08f * actionOffset);
-        ((RectTransform)cardsSlider.transform).anchoredPosition = sliderPosition + Vector2.up * (.15f * actionOffset);
-        cardsIcon.rectTransform.anchoredPosition = cardPosition + Vector2.up * (.15f * actionOffset);
     }
 
     private static JObject Catalog(int id) =>
@@ -173,10 +163,9 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     {
         var snapshot = GachaService.StateSnapshot;
         int id = item.itemId;
-        bool isRoom = id == PalaceInventoryView.RoomViewId;
         var state = snapshot?["Items"]?[id.ToString()];
-        int level = (int?)(isRoom ? snapshot?["RoomStage"] : state?["Level"]) ?? 0;
-        if (isRoom ? level <= 0 : (bool?)state?["Owned"] != true)
+        int level = (int?)state?["Level"] ?? 0;
+        if ((bool?)state?["Owned"] != true)
         {
             Close();
             return;
@@ -186,20 +175,13 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         quote = null;
         SetAction(false);
         var catalog = Catalog(id);
-        nameLabel.text = GachaText.ItemTitle(catalog?["Title"], isRoom ? "اتاق" : "آیتم");
+        nameLabel.text = GachaText.ItemTitle(catalog?["Title"]);
         currentLevelLabel.text = "سطح " + level;
-        currentImage.sprite = isRoom ? Appearance(item, level) : Icon(item, level);
+        currentImage.sprite = Icon(item, level);
         currentImage.preserveAspect = true;
-        cardsIcon.gameObject.SetActive(!isRoom);
         string rarity = (string)catalog?["Rarity"];
         var rarityCard = cardArt ? cardArt.ForRarity(rarity) : null;
         cardsIcon.sprite = rarityCard ? rarityCard : defaultCardArt;
-
-        if (isRoom)
-        {
-            ShowRoomProgress(snapshot?["RoomProgress"]);
-            return;
-        }
 
         int cards = (int?)state?["Cards"] ?? 0;
         SetProgress(0f, cards + "/—");
@@ -234,14 +216,6 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         });
     }
 
-    private void ShowRoomProgress(JToken progress)
-    {
-        float percent = (float?)progress?["ItemPercent"] ?? 0f;
-        float? required = (float?)progress?["NextItemPercent"];
-        SetProgress(required > 0f ? percent / required.Value : 1f,
-            required.HasValue ? $"{percent:0.##}/{required:0.##}٪" : $"پیشرفت آیتم‌ها {percent:0.##}٪");
-    }
-
     private void ShowMaxLevel(int cards)
     {
         SetAction(false);
@@ -262,6 +236,8 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         else costLabel.color = defaultCostColor;
         upgradeButton.interactable = visible && !busy;
         upgradeButton.gameObject.SetActive(visible);
+        cardsSlider.gameObject.SetActive(!visible);
+        cardsIcon.gameObject.SetActive(!visible);
     }
 
     private void UpdateCostColor(int coins)
