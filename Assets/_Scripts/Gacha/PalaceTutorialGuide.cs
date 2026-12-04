@@ -156,8 +156,7 @@ public sealed class PalaceTutorialGuide : MonoBehaviour
             return footer.cosmeticsBackground.image ? footer.cosmeticsBackground.image.rectTransform : null;
         }
 
-        // The story has its own dimmer and artwork. Only forward input to its Next button.
-        if (palace.TutorialStoryTarget) return palace.TutorialStoryTarget;
+        if (palace.IsNarrativeShowing) return null;
         if (palace.TutorialPalaceLevelTarget)
         {
             message = confirmPalace;

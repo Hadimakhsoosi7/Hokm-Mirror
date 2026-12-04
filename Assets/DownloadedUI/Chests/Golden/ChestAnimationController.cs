@@ -3,10 +3,13 @@ using UnityEngine;
 
 public class ChestAnimationController : MonoBehaviour
 {
+    private const float ReadTime = .35f;
+
     public event System.Action<int> RewardRevealed;
     public event System.Action SequenceFinished;
     public event System.Action SummaryStarted;
     public bool IsPlaying => sequenceIsPlaying;
+    public bool CanAcceptInput => !skipRequested && Time.unscaledTime >= nextInputTime;
 
     public void ConfigureRewards(int count)
     {
@@ -67,179 +70,111 @@ public class ChestAnimationController : MonoBehaviour
     private int collectionClickCount;
     private bool sequenceIsPlaying;
     private bool finishSequencePlayed;
+    private bool opened;
+    private bool skipRequested;
+    private float nextInputTime;
 
     private void Start()
     {
         StartSparklesAudio();
     }
 
-    // Assign this method to the button's OnClick event.
     public void OnChestButtonPressed()
     {
-        if (sequenceIsPlaying || finishSequencePlayed)
-            return;
-
-        // After all card collections, the next click
-        // plays the finish animations.
-        if (collectionClickCount >= maxCardCollectionClicks)
+        if (!CanAcceptInput) return;
+        if (sequenceIsPlaying)
         {
-            StartCoroutine(FinishSequence());
+            skipRequested = true;
             return;
         }
+        if (finishSequencePlayed) return;
 
-        collectionClickCount++;
-
-        if (collectionClickCount == 1)
-            StartCoroutine(OpenAndThrowSequence());
-        else
-            StartCoroutine(ThrowSequence());
+        if (!opened) StartCoroutine(OpenSequence());
+        else if (collectionClickCount < maxCardCollectionClicks) StartCoroutine(ThrowSequence());
+        else StartCoroutine(FinishSequence());
     }
 
-    private IEnumerator OpenAndThrowSequence()
+    private IEnumerator OpenSequence()
     {
         sequenceIsPlaying = true;
-
-        // Stop and disable the sparkle sound on the exact
-        // frame that the chest opening animation begins.
         StopSparklesAudio();
-
         PlayAnimation(chestAnimator, chestOpeningAnimation);
         PlaySFX(chestOpeningSFX, openingSFXVolume);
 
-        float openingDuration = GetClipDuration(
-            chestOpeningAnimation,
-            chestAnimator
-        );
+        float endsAt = Time.unscaledTime + GetClipDuration(chestOpeningAnimation, chestAnimator);
+        while (!skipRequested && Time.unscaledTime < endsAt)
+            yield return null;
+        if (skipRequested) CompleteAnimation(chestAnimator, chestOpeningAnimation);
 
-        // Chest throw begins when opening finishes.
-        float chestStartTime = openingDuration;
-
-        // Negative offset lets the card start before the chest throw.
-        float cardStartTime = Mathf.Max(
-            0f,
-            openingDuration + cardThrowTimeOffset
-        );
-
-        yield return PlayThrowAnimations(
-            chestStartTime,
-            cardStartTime
-        );
-
-        sequenceIsPlaying = false;
+        opened = true;
+        EndStep();
     }
 
     private IEnumerator ThrowSequence()
     {
         sequenceIsPlaying = true;
-
-        CalculateRelativeStartTimes(
-            cardThrowTimeOffset,
-            out float chestStartTime,
-            out float cardStartTime
-        );
-
-        yield return PlayThrowAnimations(
-            chestStartTime,
-            cardStartTime
-        );
-
-        sequenceIsPlaying = false;
-    }
-
-    private IEnumerator PlayThrowAnimations(
-        float chestStartTime,
-        float cardStartTime)
-    {
-        bool chestStarted = false;
-        bool cardStarted = false;
-        float elapsedTime = 0f;
-
-        while (!chestStarted || !cardStarted)
-        {
-            if (!chestStarted && elapsedTime >= chestStartTime)
-            {
-                PlayAnimation(chestAnimator, chestThrowAnimation);
-                PlaySFX(chestThrowSFX, throwSFXVolume);
-
-                chestStarted = true;
-            }
-
-            if (!cardStarted && elapsedTime >= cardStartTime)
-            {
-                RewardRevealed?.Invoke(collectionClickCount - 1);
-                PlayAnimation(cardsAnimator, cardThrowAnimation);
-                cardStarted = true;
-            }
-
-            elapsedTime += Time.unscaledDeltaTime;
-            yield return null;
-        }
-
-        float chestEndTime =
-            chestStartTime +
-            GetClipDuration(chestThrowAnimation, chestAnimator);
-
-        float cardEndTime =
-            cardStartTime +
-            GetClipDuration(cardThrowAnimation, cardsAnimator);
-
-        float remainingTime =
-            Mathf.Max(chestEndTime, cardEndTime) - elapsedTime;
-
-        if (remainingTime > 0f)
-            yield return new WaitForSecondsRealtime(remainingTime);
+        int rewardIndex = collectionClickCount++;
+        yield return PlayPairedAnimations(chestThrowAnimation, cardThrowAnimation, cardThrowTimeOffset,
+            () => RewardRevealed?.Invoke(rewardIndex), chestThrowSFX);
+        EndStep();
     }
 
     private IEnumerator FinishSequence()
     {
         sequenceIsPlaying = true;
         finishSequencePlayed = true;
+        yield return PlayPairedAnimations(chestFinishAnimation, cardFinishAnimation, cardFinishTimeOffset,
+            () => SummaryStarted?.Invoke());
+        EndStep();
+        SequenceFinished?.Invoke();
+    }
 
-        CalculateRelativeStartTimes(
-            cardFinishTimeOffset,
-            out float chestStartTime,
-            out float cardStartTime
-        );
-
-        bool chestStarted = false;
-        bool cardStarted = false;
-        float elapsedTime = 0f;
-
-        while (!chestStarted || !cardStarted)
+    private IEnumerator PlayPairedAnimations(AnimationClip chestClip, AnimationClip cardClip, float offset,
+        System.Action showCards, AudioClip chestSound = null)
+    {
+        CalculateRelativeStartTimes(offset, out float chestDelay, out float cardDelay);
+        float startedAt = Time.unscaledTime;
+        float chestEndsAt = 0f, cardsEndAt = 0f;
+        bool chestStarted = false, cardStarted = false;
+        while (!skipRequested)
         {
-            if (!chestStarted && elapsedTime >= chestStartTime)
+            float now = Time.unscaledTime;
+            if (!chestStarted && now - startedAt >= chestDelay)
             {
-                PlayAnimation(chestAnimator, chestFinishAnimation);
                 chestStarted = true;
+                PlayAnimation(chestAnimator, chestClip);
+                PlaySFX(chestSound, throwSFXVolume);
+                chestEndsAt = now + GetClipDuration(chestClip, chestAnimator);
             }
-
-            if (!cardStarted && elapsedTime >= cardStartTime)
+            if (!cardStarted && now - startedAt >= cardDelay)
             {
-                SummaryStarted?.Invoke();
-                PlayAnimation(cardsAnimator, cardFinishAnimation);
                 cardStarted = true;
+                showCards();
+                PlayAnimation(cardsAnimator, cardClip);
+                cardsEndAt = now + GetClipDuration(cardClip, cardsAnimator);
             }
-
-            elapsedTime += Time.unscaledDeltaTime;
+            if (chestStarted && cardStarted && now >= Mathf.Max(chestEndsAt, cardsEndAt))
+                yield break;
             yield return null;
         }
 
-        float chestEndTime =
-            chestStartTime +
-            GetClipDuration(chestFinishAnimation, chestAnimator);
+        if (!cardStarted) showCards();
+        CompleteAnimation(chestAnimator, chestClip);
+        CompleteAnimation(cardsAnimator, cardClip);
+    }
 
-        float cardEndTime =
-            cardStartTime +
-            GetClipDuration(cardFinishAnimation, cardsAnimator);
-
-        float remainingTime =
-            Mathf.Max(chestEndTime, cardEndTime) - elapsedTime;
-
-        if (remainingTime > 0f)
-            yield return new WaitForSecondsRealtime(remainingTime);
-
+    private void EndStep()
+    {
         sequenceIsPlaying = false;
-        SequenceFinished?.Invoke();
+        skipRequested = false;
+        nextInputTime = Time.unscaledTime + ReadTime;
+    }
+
+    private static void CompleteAnimation(Animator target, AnimationClip clip)
+    {
+        if (!target || !clip) return;
+        target.Play(clip.name, 0, 1f);
+        target.Update(0f);
     }
 
     private static void CalculateRelativeStartTimes(
@@ -326,6 +261,9 @@ public class ChestAnimationController : MonoBehaviour
         collectionClickCount = 0;
         sequenceIsPlaying = false;
         finishSequencePlayed = false;
+        opened = false;
+        skipRequested = false;
+        nextInputTime = 0f;
 
         StartSparklesAudio();
     }
