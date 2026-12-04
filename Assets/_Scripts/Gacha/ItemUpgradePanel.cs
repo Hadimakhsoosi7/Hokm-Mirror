@@ -14,6 +14,10 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     [SerializeField] private Slider cardsSlider;
     [SerializeField] private UnityEngine.UI.Button upgradeButton;
     [SerializeField] private TMP_Text upgradeLabel, costLabel;
+    [SerializeField] private RectTransform coinShortagePanel;
+    [SerializeField] private TMP_Text coinShortageLabel;
+
+    private const int MinimumCoinReserve = 500;
 
     /// <summary>itemId, fromLevel, toLevel, cardsSpent. Raised after the server committed the upgrade.</summary>
     public event Action<int, int, int, int> Upgraded;
@@ -28,6 +32,14 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     private Sprite defaultCardArt;
     private Color defaultCostColor;
 
+    internal RectTransform TutorialUpgradeTarget(int itemId) =>
+        !closing && !busy && item && item.itemId == itemId && upgradeButton && upgradeButton.IsActive() &&
+        upgradeButton.interactable && (!coinShortagePanel || !coinShortagePanel.gameObject.activeInHierarchy) &&
+        (GachaService.HasPendingItemUpgrade(itemId) ||
+            ((int?)quote?["CoinCost"] is int cost && CanAffordUpgrade(CurrencyManager.Coin, cost)))
+            ? upgradeButton.transform as RectTransform
+            : null;
+
     private void Init()
     {
         if (outsideButton) return;
@@ -37,6 +49,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         defaultCardArt = cardsIcon.sprite;
         defaultCostColor = costLabel.color;
         GachaText.DetachLocalization(nameLabel, currentLevelLabel, cardsLabel, upgradeLabel, costLabel);
+        GachaText.DetachLocalization(coinShortageLabel);
         cardsSlider.interactable = false;
         upgradeButton.onClick.AddListener(Upgrade);
 
@@ -72,6 +85,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         CurrencyManager.OnCoinChanged -= UpdateCostColor;
         quoteGeneration++;
         if (outsideButton) outsideButton.gameObject.SetActive(false);
+        if (coinShortagePanel) coinShortagePanel.gameObject.SetActive(false);
     }
 
     private void OnDestroy()
@@ -114,6 +128,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     public void Close()
     {
+        if (coinShortagePanel) AutoPanelAnimator.ClosePopup(coinShortagePanel.gameObject);
         if (!gameObject.activeSelf || closing) return;
         closing = true;
         quoteGeneration++;
@@ -159,7 +174,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     public static Sprite Icon(PalaceUpgradeItem view, int level) => view.icon ? view.icon : Appearance(view, level);
 
-    private void RefreshQuote()
+    private void RefreshQuote(bool showCoinShortage = false)
     {
         var snapshot = GachaService.StateSnapshot;
         int id = item.itemId;
@@ -207,7 +222,9 @@ public sealed class ItemUpgradePanel : MonoBehaviour
             quote = result;
             int needed = (int)result["CardsCost"];
             SetProgress(needed == 0 ? 1f : (float)cards / needed, cards + "/" + needed);
-            SetAction(cards >= needed, "ارتقا", (int)result["CoinCost"]);
+            int cost = (int)result["CoinCost"];
+            SetAction(cards >= needed, "ارتقا", cost);
+            if (showCoinShortage) ShowCoinShortage(cost);
         }, code =>
         {
             if (!this || generation != quoteGeneration) return;
@@ -242,10 +259,13 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     private void UpdateCostColor(int coins)
     {
-        costLabel.color = coins < (int?)quote?["CoinCost"]
+        costLabel.color = (int?)quote?["CoinCost"] is int cost && !CanAffordUpgrade(coins, cost)
             ? new Color(1f, .32f, .32f, defaultCostColor.a)
             : defaultCostColor;
     }
+
+    private static bool CanAffordUpgrade(int coins, int cost) =>
+        (long)coins - cost >= MinimumCoinReserve;
 
     private void Upgrade()
     {
@@ -260,10 +280,9 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         }
         if (quote == null || GachaService.HasPendingOperation) return;
         int cost = (int)quote["CoinCost"];
-        int coins = CurrencyManager.Coin;
-        if (coins < cost)
+        if (!CanAffordUpgrade(CurrencyManager.Coin, cost))
         {
-            CoinShortage(cost, coins);
+            ShowCoinShortage(cost);
             return;
         }
 
@@ -272,34 +291,17 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         GachaService.UpgradeItem(id, (int)quote["FromLevel"], Success, Error);
     }
 
-    private void CoinShortage(int cost, int coins)
+    private void ShowCoinShortage(int cost)
     {
-        if (!NotEnoughCurrencyManager.Instance)
+        long required = (long)MinimumCoinReserve + cost;
+        if (!coinShortagePanel || !coinShortageLabel)
         {
-            upgradeLabel.text = "سکه کافی نداری";
+            upgradeLabel.text = $"حداقل {required:N0} سکه لازم است";
             return;
         }
 
-        var target = item;
-        Close();
-        NotEnoughCurrencyManager.Instance.HandleCoinShortage(cost, cash =>
-        {
-            if (!this || busy) return;
-            busy = true;
-            Close();
-            CurrencyManager.ExchangeCashForCoin(cash, () =>
-            {
-                if (!this) return;
-                busy = false;
-                Show(target);
-            }, code =>
-            {
-                if (!this) return;
-                busy = false;
-                Show(target);
-                GameLog.LogWarning("[Gacha] Coin exchange failed: " + code);
-            });
-        }, () => { }, confirmedCoinBalance: coins);
+        coinShortageLabel.text = $"هزینهٔ ارتقا {cost:N0} سکه است. بعد از ارتقا باید حداقل {MinimumCoinReserve:N0} سکه داشته باشی. برای این ارتقا به {required:N0} سکه نیاز داری.";
+        AutoPanelAnimator.OpenPopup(coinShortagePanel.gameObject);
     }
 
     private void Success(JObject receipt)
@@ -320,17 +322,16 @@ public sealed class ItemUpgradePanel : MonoBehaviour
             SetAction(true, "بررسی درخواست");
         else if (code == "StaleLevel" || code == "StaleRevision" || code == "InsufficientCards")
             RefreshState();
-        else if (code == "InsufficientCoin" && quote != null)
+        else if (code == "InsufficientCoin" || code == "PalaceCoinReserve")
         {
-            var rejectedQuote = quote;
-            CurrencyManager.Refresh(() =>
+            if (quote == null) RefreshQuote(showCoinShortage: true);
+            else
             {
-                if (!this || !isActiveAndEnabled || closing || quote != rejectedQuote) return;
-                int cost = (int)rejectedQuote["CoinCost"];
-                int coins = CurrencyManager.Coin;
-                if (coins < cost) CoinShortage(cost, coins);
-                else SetAction(true, "ارتقا", cost);
-            });
+                int cost = (int)quote["CoinCost"];
+                SetAction(true, "ارتقا", cost);
+                ShowCoinShortage(cost);
+            }
+            CurrencyManager.Refresh();
         }
         else
             SetAction(quote != null, "دوباره تلاش کن", (int?)quote?["CoinCost"]);
