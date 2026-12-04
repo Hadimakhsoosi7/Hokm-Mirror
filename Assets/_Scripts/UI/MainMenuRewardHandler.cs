@@ -13,6 +13,7 @@ public class MainMenuRewardHandler : MonoBehaviour
 
     [SerializeField] private RectTransform levelUpPanel;
     [SerializeField] private FriendlyMatchUIManager friendlyMatch;
+    [SerializeField] private Sprite friendlyMatchIcon, clanJoinIcon, palaceAccessIcon, clanCreateIcon, coinDonationIcon;
 
     private bool hasPendingRewards;
     private bool isWin;
@@ -24,8 +25,11 @@ public class MainMenuRewardHandler : MonoBehaviour
     private int displayedLevelUp = -1;
     private CurrencyUI currencyUI;
     private ProgressUI progressUI;
-    private TMP_Text newLevelLabel, unlockLabel;
-    private GameObject unlockMessage;
+    private TMP_Text newLevelLabel, palaceLevelLabel, unlockLabel;
+    private UnityEngine.UI.Image grantedIcon;
+    private UnityEngine.UI.Image grantTemplate;
+    private readonly List<UnityEngine.UI.Image> grantTiles = new();
+    private readonly List<(Sprite Icon, string Status, bool IsPalace)> unlocks = new();
     private bool ratePromptPending;
     private bool IsLevelUpOpen => levelUpPanel && levelUpPanel.gameObject.activeSelf;
 
@@ -76,17 +80,14 @@ public class MainMenuRewardHandler : MonoBehaviour
     private void ConfigureLevelUpPanel()
     {
         newLevelLabel = levelUpPanel.Find("LevelBadge_IMG/PlayerLevelTXT").GetComponent<TMP_Text>();
-        var message = levelUpPanel.Find("ResourcesCard");
-        unlockMessage = message.gameObject;
-        message.GetComponent<UnityEngine.UI.Image>().enabled = false;
-        message.Find("GoldIcon_IMG").gameObject.SetActive(false);
-        unlockLabel = message.GetComponentInChildren<TMP_Text>(true);
-        unlockLabel.enableAutoSizing = true;
-        unlockLabel.fontSizeMin = 20;
-        unlockLabel.fontSizeMax = 48;
-        unlockLabel.rectTransform.anchorMin = new Vector2(-1, .1f);
-        unlockLabel.rectTransform.anchorMax = new Vector2(2, 1);
-        GachaText.DetachLocalization(newLevelLabel, unlockLabel);
+        var grant = levelUpPanel.Find("GrantedIcon");
+        grantedIcon = grant.GetComponent<UnityEngine.UI.Image>();
+        palaceLevelLabel = grant.Find("PalaceLVL_TXT").GetComponent<TMP_Text>();
+        unlockLabel = grant.Find("StatuesTXT").GetComponent<TMP_Text>();
+        GachaText.DetachLocalization(newLevelLabel, palaceLevelLabel, unlockLabel);
+        grantTemplate = Instantiate(grantedIcon, levelUpPanel);
+        grantTemplate.name = "GrantTemplate";
+        grantTemplate.gameObject.SetActive(false);
 
         var close = levelUpPanel.Find("CloseBTN").GetComponent<UnityEngine.UI.Button>();
         close.onClick.AddListener(CloseLevelUp);
@@ -101,7 +102,7 @@ public class MainMenuRewardHandler : MonoBehaviour
 
     private void ShowLevelUp()
     {
-        if (!levelUpPanel || IsLevelUpOpen ||
+        if (!levelUpPanel ||
             !ProgressManager.TryTakeLevelUp(out int previous, out int level) ||
             level <= displayedLevelUp) return;
 
@@ -112,21 +113,75 @@ public class MainMenuRewardHandler : MonoBehaviour
     {
         displayedLevelUp = level;
         newLevelLabel.text = level.ToString();
-        var unlocked = new List<string>(5);
-        if (friendlyMatch && previous < friendlyMatch.requiredLevel && level >= friendlyMatch.requiredLevel)
-            unlocked.Add("ساخت میز دوستانه");
-        if (previous < ProgressManager.ClanJoinLevel && level >= ProgressManager.ClanJoinLevel)
-            unlocked.Add("عضویت در اتحاد");
-        if (previous < ProgressManager.PalaceLevel && level >= ProgressManager.PalaceLevel)
-            unlocked.Add("قصر");
-        if (previous < ProgressManager.ClanCreateLevel && level >= ProgressManager.ClanCreateLevel)
-            unlocked.Add("ساخت اتحاد");
-        if (previous < ProgressManager.CoinDonationLevel && level >= ProgressManager.CoinDonationLevel)
-            unlocked.Add("اهدای سکه");
-        unlockLabel.text = string.Join("\n", unlocked);
-        unlockMessage.SetActive(unlocked.Count > 0);
+        if (!IsLevelUpOpen) unlocks.Clear();
+        if (friendlyMatch)
+            AddUnlock(friendlyMatch.requiredLevel, friendlyMatchIcon, "ساخت میز دوستانه در دسترس قرار گرفت!");
+        AddUnlock(ProgressManager.ClanJoinLevel, clanJoinIcon, "عضویت در اتحاد در دسترس قرار گرفت!");
+        AddUnlock(ProgressManager.PalaceLevel, palaceAccessIcon, "قصر در دسترس قرار گرفت!", isPalace: true);
+        AddUnlock(ProgressManager.ClanCreateLevel, clanCreateIcon, "ساخت اتحاد در دسترس قرار گرفت!");
+        AddUnlock(ProgressManager.CoinDonationLevel, coinDonationIcon, "اهدای سکه در دسترس قرار گرفت!");
+        RenderUnlocks();
         levelUpPanel.SetAsLastSibling();
         levelUpPanel.gameObject.SetActive(true);
+
+        void AddUnlock(int requiredLevel, Sprite icon, string status, bool isPalace = false)
+        {
+            if (previous < requiredLevel && level >= requiredLevel)
+                unlocks.Add((icon, status, isPalace));
+        }
+    }
+
+    private void RenderUnlocks()
+    {
+        int count = unlocks.Count;
+        grantedIcon.gameObject.SetActive(count > 0);
+        foreach (var tile in grantTiles) tile.gameObject.SetActive(false);
+        if (count == 0) return;
+        if (count == 1)
+        {
+            unlockLabel.gameObject.SetActive(true);
+            SetGrant(grantedIcon, unlockLabel, palaceLevelLabel, unlocks[0]);
+            return;
+        }
+
+        // The original GrantedIcon remains the animated parent of the row.
+        grantedIcon.enabled = false;
+        unlockLabel.gameObject.SetActive(false);
+        palaceLevelLabel.gameObject.SetActive(false);
+        float spacing = 2.7f / count;
+        float width = Mathf.Min(.9f, spacing - .12f);
+        for (int i = 0; i < count; i++)
+        {
+            if (i == grantTiles.Count)
+            {
+                var copy = Instantiate(grantTemplate, grantedIcon.rectTransform);
+                copy.GetComponent<AspectRatioFitter>().enabled = false;
+                grantTiles.Add(copy);
+            }
+            var tile = grantTiles[i];
+            float center = .5f + ((count - 1) * .5f - i) * spacing;
+            var rect = tile.rectTransform;
+            rect.anchorMin = new Vector2(center - width * .5f, (1f - width) * .5f);
+            rect.anchorMax = new Vector2(center + width * .5f, (1f + width) * .5f);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            var status = rect.Find("StatuesTXT").GetComponent<TMP_Text>();
+            status.rectTransform.anchorMin = new Vector2(0f, -.65f);
+            status.rectTransform.anchorMax = new Vector2(1f, -.08f);
+            status.enableAutoSizing = true;
+            status.fontSizeMin = 18f;
+            SetGrant(tile, status, rect.Find("PalaceLVL_TXT").GetComponent<TMP_Text>(), unlocks[i]);
+            tile.gameObject.SetActive(true);
+        }
+    }
+
+    private static void SetGrant(UnityEngine.UI.Image icon, TMP_Text status, TMP_Text palaceLevel,
+        (Sprite Icon, string Status, bool IsPalace) unlock)
+    {
+        icon.sprite = unlock.Icon;
+        icon.enabled = unlock.Icon != null;
+        status.text = unlock.Status;
+        palaceLevel.gameObject.SetActive(unlock.IsPalace);
+        if (unlock.IsPalace) palaceLevel.text = "1";
     }
 
     private void CloseLevelUp()

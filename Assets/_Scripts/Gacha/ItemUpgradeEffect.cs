@@ -7,6 +7,8 @@ using UnityEngine.UI;
 /// <summary>Lives on ItemUpgradeEffect (scene instance). Plays the "level N to N+1" celebration after a committed upgrade.</summary>
 public sealed class ItemUpgradeEffect : MonoBehaviour
 {
+    private const float ReadTime = .35f;
+
     [SerializeField] private Animator animator;
     [SerializeField] private string stateName = "ItemUpgradeAnimation";
     [SerializeField] private Image itemImage;
@@ -17,26 +19,23 @@ public sealed class ItemUpgradeEffect : MonoBehaviour
     [SerializeField] private TMP_Text itemNameLabel, previousLevelLabel, newLevelLabel, cardsLabel;
     [Tooltip("Bar animated by the clip (full -> empty). The cards text follows its value.")]
     [SerializeField] private Slider cardsSlider;
-    [Tooltip("Full-screen tap-to-close button, enabled when the animation ends.")]
+    [Tooltip("Full-screen button to finish the current animation or close the completed effect.")]
     [SerializeField] private Button closeButton;
 
     private Action closed;
     private int spent, left, nextCost = -1; // nextCost: -1 unknown, 0 max level
     private bool counting, wasFull, drained;
+    private bool skipRequested, canClose;
 
     public void SetNextCost(int cost) { nextCost = cost; }
 
     public void Play(string itemName, Sprite sprite, string rarity, int fromLevel, int toLevel, int cardsSpent,
         int cardsLeft, Action onClosed)
     {
-        closed = onClosed;
         spent = cardsSpent; left = cardsLeft; nextCost = -1;
         counting = true; wasFull = drained = false;
         if (!cardsSlider && cardsLabel) cardsSlider = cardsLabel.GetComponentInParent<Slider>(true);
-        StopAllCoroutines();
-        gameObject.SetActive(true);
-        transform.SetAsLastSibling();
-        GachaText.DetachLocalization(itemNameLabel, previousLevelLabel, newLevelLabel, cardsLabel);
+        GachaText.DetachLocalization(itemNameLabel, cardsLabel);
         cardFrame.sprite = cardArt.ForRarity(rarity);
         foreach (var go in hiddenSubjects) if (go) go.SetActive(false);
         if (itemImage)
@@ -45,32 +44,77 @@ public sealed class ItemUpgradeEffect : MonoBehaviour
             itemImage.sprite = sprite; itemImage.enabled = sprite; itemImage.preserveAspect = true;
         }
         if (itemNameLabel) itemNameLabel.text = itemName;
-        if (previousLevelLabel) previousLevelLabel.text = "سطح " + fromLevel;
-        if (newLevelLabel) newLevelLabel.text = "سطح " + toLevel;
         if (cardsLabel) cardsLabel.text = spent + "/" + spent;
+        PlayEffect(fromLevel, toLevel, onClosed);
+    }
+
+    public void PlayLevels(int fromLevel, int toLevel, Action onClosed)
+    {
+        counting = false;
+        PlayEffect(fromLevel, toLevel, onClosed);
+    }
+
+    private void PlayEffect(int fromLevel, int toLevel, Action onClosed)
+    {
+        closed = onClosed;
+        skipRequested = canClose = false;
+        StopAllCoroutines();
+        GachaText.DetachLocalization(previousLevelLabel, newLevelLabel);
+        if (previousLevelLabel) previousLevelLabel.text = fromLevel == 0 ? "قصر قفل بود" : "سطح " + fromLevel;
+        if (newLevelLabel) newLevelLabel.text = "سطح " + toLevel;
         if (closeButton)
         {
-            closeButton.gameObject.SetActive(false);
+            closeButton.gameObject.SetActive(true);
+            closeButton.transform.SetAsLastSibling();
+            closeButton.interactable = true;
             closeButton.onClick = new Button.ButtonClickedEvent();
-            closeButton.onClick.AddListener(Close);
+            closeButton.onClick.AddListener(Advance);
         }
+        gameObject.SetActive(true);
+        transform.SetAsLastSibling();
         StartCoroutine(Run());
     }
 
     private IEnumerator Run()
     {
-        float length = 0;
         if (animator)
         {
             animator.updateMode = AnimatorUpdateMode.UnscaledTime;
+            animator.speed = 1f;
             animator.Rebind();
             animator.Play(stateName, 0, 0);
             yield return null;
-            length = animator.GetCurrentAnimatorStateInfo(0).length;
+            int stateHash = Animator.StringToHash(stateName);
+            var state = animator.GetCurrentAnimatorStateInfo(0);
+            while (!skipRequested && state.shortNameHash == stateHash && state.normalizedTime < 1f)
+            {
+                yield return null;
+                state = animator.GetCurrentAnimatorStateInfo(0);
+            }
+            if (skipRequested && state.shortNameHash == stateHash)
+            {
+                animator.Play(stateHash, 0, 1f);
+                animator.Update(0f);
+                drained = true;
+            }
         }
-        yield return new WaitForSecondsRealtime(Mathf.Max(.5f, length));
-        if (closeButton) closeButton.gameObject.SetActive(true);
+        if (closeButton) closeButton.interactable = false;
+        yield return new WaitForSecondsRealtime(ReadTime);
+        canClose = true;
+        if (closeButton) closeButton.interactable = true;
         else Close();
+    }
+
+    private void Advance()
+    {
+        if (!closeButton.interactable) return;
+        closeButton.interactable = false;
+        if (canClose) Close();
+        else
+        {
+            UIAudioManager.SuppressAutomaticFeedback();
+            skipRequested = true;
+        }
     }
 
     // Runs after the Animator wrote the bar value this frame: spent/spent counts down to 0/spent
@@ -94,6 +138,7 @@ public sealed class ItemUpgradeEffect : MonoBehaviour
     public void Close()
     {
         counting = false;
+        if (animator) animator.speed = 1f;
         StopAllCoroutines();
         gameObject.SetActive(false);
         var callback = closed; closed = null;

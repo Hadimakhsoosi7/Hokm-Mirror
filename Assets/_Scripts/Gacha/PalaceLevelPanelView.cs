@@ -1,9 +1,10 @@
 using Newtonsoft.Json.Linq;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-public sealed class PalaceLevelPanelView : MonoBehaviour
+public sealed class PalaceLevelPanelView : MonoBehaviour, IPointerClickHandler
 {
     [SerializeField] private TMP_Text palaceLevel, playerLevel;
     [SerializeField] private TMP_Text itemsProgressLabel, playerProgressLabel;
@@ -11,9 +12,10 @@ public sealed class PalaceLevelPanelView : MonoBehaviour
     [SerializeField] private UnityEngine.UI.Button upgradeReady, upgradeLocked;
     [SerializeField] private UnityEngine.UI.Button closeButton;
     [SerializeField] private TMP_Text readyLabel, lockedLabel;
-    [SerializeField] private GameObject cost, coin, lockIcon;
+    [SerializeField] private GameObject lockIcon;
 
     private int upgradeStage;
+    private RectTransform panelSurface;
     private System.Action<int> confirmUpgrade;
     internal bool RequiresUpgrade => upgradeStage > 0 && gameObject.activeInHierarchy;
     internal RectTransform TutorialTarget => RequiresUpgrade ? upgradeReady.transform as RectTransform : null;
@@ -29,17 +31,18 @@ public sealed class PalaceLevelPanelView : MonoBehaviour
         upgradeLocked.transition = Selectable.Transition.None;
         upgradeReady.interactable = false;
         upgradeLocked.interactable = false;
-        cost.SetActive(false);
-        coin.SetActive(false);
         readyLabel.text = "ارتقا";
         upgradeReady.onClick.AddListener(ConfirmUpgrade);
         if (closeButton) closeButton.onClick.AddListener(Close);
 
-        var backdrop = gameObject.AddComponent<UnityEngine.UI.Button>();
-        backdrop.targetGraphic = GetComponent<UnityEngine.UI.Image>();
-        backdrop.transition = Selectable.Transition.None;
-        backdrop.navigation = new Navigation { mode = Navigation.Mode.None };
-        backdrop.onClick.AddListener(Close);
+        panelSurface = (RectTransform)transform.Find("PanelBG");
+    }
+
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        if (eventData.button == PointerEventData.InputButton.Left && panelSurface &&
+            !RectTransformUtility.RectangleContainsScreenPoint(panelSurface, eventData.position, eventData.pressEventCamera))
+            Close();
     }
 
     internal void Open(JObject snapshot)
@@ -77,8 +80,10 @@ public sealed class PalaceLevelPanelView : MonoBehaviour
     private void ConfirmUpgrade()
     {
         if (!RequiresUpgrade) return;
-        confirmUpgrade?.Invoke(upgradeStage);
+        var confirm = confirmUpgrade;
+        int stage = upgradeStage;
         Dismiss();
+        confirm?.Invoke(stage);
     }
 
     internal void Render(JObject snapshot)

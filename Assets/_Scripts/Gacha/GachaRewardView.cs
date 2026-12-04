@@ -11,7 +11,7 @@ public sealed class GachaRewardView : MonoBehaviour
 {
     [SerializeField] private PalaceCardArt cardArt;
 
-    private sealed class Entry { public int Id, Count; }
+    private sealed class Entry { public int Id, Count; public bool IsNew; }
     private readonly List<Entry> entries = new List<Entry>();
     private ChestAnimationController animationController;
     private Transform cards, card, coins;
@@ -22,15 +22,16 @@ public sealed class GachaRewardView : MonoBehaviour
     private bool summaryVisible;
     private Transform collected;
     private bool finished;
-    private int revealedIndex;
+    private int revealedIndex = -1;
     private Transform chestParent;
     private string visibleChest;
     private bool openImmediately;
     private bool useRarityCardArt;
     private Sprite defaultCardImage;
-    private Button tutorialContinue;
+    private Button advanceButton, tutorialContinue;
     private bool dismissing;
-    internal RectTransform TutorialTarget => finished && tutorialContinue ? tutorialContinue.transform as RectTransform : null;
+    internal RectTransform TutorialTarget => finished && tutorialContinue && tutorialContinue.interactable
+        ? tutorialContinue.transform as RectTransform : null;
 
     public void Configure(JObject reward, string chestType, Sprite[] itemIcons, Sprite rewardCoinIcon,
         bool openImmediately, bool useRarityCardArt, PalaceCardsManagerVFX palaceCardsVfx, JObject tutorial = null)
@@ -49,16 +50,17 @@ public sealed class GachaRewardView : MonoBehaviour
         rarityLabel = cards.Find("ItemRarety").GetComponent<TMP_Text>();
         subjectLabel = cards.Find("ItemSubject").GetComponent<TMP_Text>();
         int tutorialItem = (int?)tutorial?["ItemId"] ?? 0;
+        var newItemIds = reward["NewItemIds"] as JArray;
         var rewardCards = (JObject)reward["Cards"];
         if (tutorialItem > 0 && (int?)rewardCards[tutorialItem.ToString()] is int tutorialCards && tutorialCards > 0)
-            entries.Add(new Entry { Id = tutorialItem, Count = tutorialCards });
+            AddCard(tutorialItem, tutorialCards);
         int coinCount = (int?)reward["Coin"] ?? 0;
         if (tutorialItem == 0 && coinCount > 0) entries.Add(new Entry { Id = 0, Count = coinCount });
         foreach (var property in rewardCards.Properties())
             if ((int)property.Value > 0 && int.Parse(property.Name) != tutorialItem)
-                entries.Add(new Entry { Id = int.Parse(property.Name), Count = (int)property.Value });
+                AddCard(int.Parse(property.Name), (int)property.Value);
         if (tutorialItem > 0 && coinCount > 0) entries.Add(new Entry { Id = 0, Count = coinCount });
-        if (openImmediately && entries.Count == 0) entries.Add(new Entry { Id = 0, Count = coinCount });
+        if (entries.Count == 0) entries.Add(new Entry { Id = 0, Count = coinCount });
 
         chestParent = transform.Find("GoldChestParent");
         visibleChest = ChestObjectNames.TryGetValue(chestType, out var name) ? name : "GoldeChest";
@@ -74,15 +76,21 @@ public sealed class GachaRewardView : MonoBehaviour
         animationController.SummaryStarted += ShowSummary;
         animationController.SequenceFinished += Finished;
         animationController.ConfigureRewards(entries.Count);
-        var button = transform.Find("Button").GetComponent<Button>();
-        button.onClick = new Button.ButtonClickedEvent();
-        button.onClick.AddListener(() =>
+        advanceButton = transform.Find("Button").GetComponent<Button>();
+        advanceButton.onClick = new Button.ButtonClickedEvent();
+        advanceButton.onClick.AddListener(() =>
         {
+            if (!animationController.CanAcceptInput)
+            {
+                UIAudioManager.SuppressAutomaticFeedback();
+                return;
+            }
             if (finished)
             {
                 if (!tutorialContinue) Dismiss(palaceCardsVfx);
                 return;
             }
+            if (animationController.IsPlaying) UIAudioManager.SuppressAutomaticFeedback();
             animationController.OnChestButtonPressed();
         });
         if (tutorialItem > 0)
@@ -97,7 +105,13 @@ public sealed class GachaRewardView : MonoBehaviour
         rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
         rect.offsetMin = rect.offsetMax = Vector2.zero;
         rect.localScale = Vector3.one;
-        Reveal(0);
+        card.gameObject.SetActive(false);
+
+        void AddCard(int id, int count)
+        {
+            bool isNew = newItemIds?.Any(token => token.Type == JTokenType.Integer && (int)token == id) == true;
+            entries.Add(new Entry { Id = id, Count = count, IsNew = isNew });
+        }
     }
 
     private void Dismiss(PalaceCardsManagerVFX palaceCardsVfx)
@@ -159,7 +173,11 @@ public sealed class GachaRewardView : MonoBehaviour
         Sprite art = entry.Id == 0 ? cardArt?.Resources :
             useRarityCardArt && cardArt ? cardArt.ForRarity(rarity) : null;
         target.GetComponent<Image>().sprite = art ? art : defaultCardImage;
-        target.GetComponentInChildren<TMP_Text>(true).text = "×" + entry.Count;
+        var amount = target.GetComponentInChildren<TMP_Text>(true);
+        amount.gameObject.SetActive(true);
+        amount.text = "×" + entry.Count;
+        var newLabel = target.Find("NewTXT");
+        if (newLabel) newLabel.gameObject.SetActive(entry.IsNew);
         foreach (Transform child in target)
             if (child.name.StartsWith("CardSubjectIMG")) child.gameObject.SetActive(child.name == "CardSubjectIMG");
         Image image = target.Find("CardSubjectIMG").GetComponent<Image>();
@@ -251,24 +269,21 @@ public sealed class GachaRewardView : MonoBehaviour
     private void LateUpdate()
     {
         if (!cards) return;
+        bool acceptsInput = animationController.CanAcceptInput;
+        advanceButton.interactable = acceptsInput && (!finished || !tutorialContinue);
+        if (tutorialContinue) tutorialContinue.interactable = finished && acceptsInput;
         cards.Find("HandSlider").gameObject.SetActive(false);
         foreach (Transform child in chestParent)
             if (child.name.EndsWith("Chest")) child.gameObject.SetActive(child.name == visibleChest);
         collected.gameObject.SetActive(summaryVisible);
-        if (summaryVisible)
-        {
-            nameLabel.gameObject.SetActive(false);
-            rarityLabel.gameObject.SetActive(false);
-            subjectLabel.gameObject.SetActive(false);
-            card.gameObject.SetActive(false);
-            coins.gameObject.SetActive(false);
-        }
-        else if (entries.Count > 0)
-        {
-            card.gameObject.SetActive(true);
-            coins.gameObject.SetActive(entries[revealedIndex].Id == 0);
-            if (entries[revealedIndex].Id == 0) UpdateCoinBalance();
-        }
+        bool showDetails = revealedIndex >= 0 && !summaryVisible;
+        nameLabel.gameObject.SetActive(showDetails);
+        rarityLabel.gameObject.SetActive(showDetails);
+        subjectLabel.gameObject.SetActive(showDetails);
+        card.gameObject.SetActive(showDetails);
+        bool showCoins = showDetails && entries[revealedIndex].Id == 0;
+        coins.gameObject.SetActive(showCoins);
+        if (showCoins) UpdateCoinBalance();
     }
 
     private void OnDestroy()
