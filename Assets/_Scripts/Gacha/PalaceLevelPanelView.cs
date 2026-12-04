@@ -21,8 +21,8 @@ public sealed class PalaceLevelPanelView : MonoBehaviour
         GachaText.DetachLocalization(readyLabel, lockedLabel);
         itemsSlider.interactable = false;
         playerSlider.interactable = false;
-        itemsProgressLabel.outlineColor = playerProgressLabel.outlineColor = new Color32(255, 230, 165, 255);
-        itemsProgressLabel.outlineWidth = playerProgressLabel.outlineWidth = .16f;
+     //   itemsProgressLabel.outlineColor = playerProgressLabel.outlineColor = new Color32(255, 230, 165, 255);
+      //  itemsProgressLabel.outlineWidth = playerProgressLabel.outlineWidth = .16f;
         upgradeReady.transition = Selectable.Transition.None;
         upgradeLocked.transition = Selectable.Transition.None;
         upgradeReady.interactable = false;
