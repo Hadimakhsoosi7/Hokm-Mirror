@@ -12,6 +12,8 @@ public sealed class PalaceInventoryView : MonoBehaviour
 {
     [SerializeField] private ItemUpgradePanel upgradePanel;
     [SerializeField] private ItemUpgradeEffect upgradeEffect;
+    [SerializeField] private ItemUpgradeEffect palaceUpgradeEffect;
+    [SerializeField] private GameObject palaceAccessPanel;
     [Tooltip("Footer palace button badge (Cosmetics_ICO/Badge); shown with the number of upgradable items.")]
     [SerializeField] private GameObject footerBadge;
     [SerializeField] private TMP_Text footerBadgeCount;
@@ -21,12 +23,14 @@ public sealed class PalaceInventoryView : MonoBehaviour
     [SerializeField] private PalaceNarrativeView narrative;
 
     private string narrativeAccountId;
+    private bool palaceAvailable;
 
     internal const int RoomViewId = 2;
-    internal bool IsUpgradeRequired => palaceLevelPanel && palaceLevelPanel.RequiresUpgrade;
+    private bool IsPalaceUpgradePlaying => palaceUpgradeEffect && palaceUpgradeEffect.gameObject.activeInHierarchy;
+    internal bool IsUpgradeRequired => IsPalaceUpgradePlaying || (palaceLevelPanel && palaceLevelPanel.RequiresUpgrade);
     private static bool IsPalaceTabSelected => FooterMenu.Instance && FooterMenu.Instance.IsPalaceTabSelected;
     internal TMP_Text TutorialTextStyle => narrative ? narrative.TextStyle : palaceLevelLabel;
-    internal RectTransform TutorialStoryTarget => narrative ? narrative.TutorialTarget : null;
+    internal bool IsNarrativeShowing => narrative && narrative.gameObject.activeInHierarchy;
     internal RectTransform TutorialPalaceLevelTarget => palaceLevelPanel ? palaceLevelPanel.TutorialTarget : null;
     private PalaceUpgradeItem[] items = new PalaceUpgradeItem[0];
     // Costs from GetUpgradeQuote. A negative card cost marks the max level.
@@ -50,7 +54,10 @@ public sealed class PalaceInventoryView : MonoBehaviour
             }
         }
         if (palaceLevelEntry && palaceLevelPanel)
-            BindClick(palaceLevelEntry, () => palaceLevelPanel.Open(GachaService.StateSnapshot));
+            BindClick(palaceLevelEntry, () =>
+            {
+                if (palaceAvailable) palaceLevelPanel.Open(GachaService.StateSnapshot);
+            });
         if (upgradePanel) upgradePanel.Upgraded += PlayUpgradeEffect;
         if (narrative) narrative.Completed += CompleteNarrative;
         if (footerBadge && !footerBadgeCount) footerBadgeCount = footerBadge.GetComponentInChildren<TMPro.TMP_Text>(true);
@@ -118,23 +125,29 @@ public sealed class PalaceInventoryView : MonoBehaviour
         int roomStage = earnedRoomStage;
         string accountId = Tetra.TetraServer.AccountId;
         var roomProgress = snapshot?["RoomProgress"] as JObject;
-        int accountLevel = (int?)snapshot?["AccountLevel"] ?? ProgressManager.CurrentLevel;
-        bool palaceAvailable = roomProgress != null && earnedRoomStage > 0 && !GachaService.IsLocked &&
-            accountLevel >= ProgressManager.PalaceLevel;
+        palaceAvailable = roomProgress != null && earnedRoomStage > 0 && !GachaService.IsLocked;
+        if (palaceAccessPanel) palaceAccessPanel.SetActive(!palaceAvailable);
+        if (!palaceAvailable)
+        {
+            if (upgradePanel) upgradePanel.Close();
+            if (palaceLevelPanel) palaceLevelPanel.Dismiss();
+        }
         bool waitingForFirstChest = PalaceTutorialGuide.IsFirstChestPending(snapshot);
         bool showingNarrative = UpdateNarrative(accountId, palaceAvailable && !waitingForFirstChest,
             PalaceTutorialGuide.PendingUpgradeItem(snapshot) > 0);
-        if (palaceLevelPanel && roomProgress != null && !string.IsNullOrEmpty(accountId))
+        if (palaceAvailable && palaceLevelPanel && !string.IsNullOrEmpty(accountId))
         {
             var confirmed = Tetra.TetraServer.ClientFlexData["UI"]["ConfirmedPalaceStage"];
             roomStage = Mathf.Clamp(confirmed.asIntDef(0), 0, earnedRoomStage);
-            if (IsPalaceTabSelected && !waitingForFirstChest && !showingNarrative && roomStage < earnedRoomStage)
+            if (IsPalaceTabSelected && !waitingForFirstChest && !showingNarrative && !IsPalaceUpgradePlaying &&
+                roomStage < earnedRoomStage)
             {
                 if (upgradePanel) upgradePanel.Close();
                 palaceLevelPanel.OpenUpgrade(snapshot, earnedRoomStage, stage =>
                 {
                     if (accountId != Tetra.TetraServer.AccountId) return;
                     confirmed.asInt = stage;
+                    if (palaceUpgradeEffect) palaceUpgradeEffect.PlayLevels(roomStage, stage, Changed);
                     Tetra.TetraServer.CheckSyncClientFlexData(null);
                     Changed();
                 });
@@ -142,13 +155,14 @@ public sealed class PalaceInventoryView : MonoBehaviour
         }
         var itemStates = snapshot?["Items"];
         if (palaceLevelLabel) palaceLevelLabel.text = roomStage > 0 ? $"سطح {roomStage}" : "—";
-        if (palaceLevelPanel && palaceLevelPanel.gameObject.activeSelf && (!IsUpgradeRequired || roomProgress == null))
+        if (palaceAvailable && palaceLevelPanel && palaceLevelPanel.gameObject.activeSelf &&
+            !palaceLevelPanel.RequiresUpgrade && !IsPalaceUpgradePlaying)
             palaceLevelPanel.Render(snapshot);
         foreach (var view in items)
         {
             bool isRoom = view.itemId == RoomViewId;
             var state = itemStates?[view.itemId.ToString()] as JObject;
-            bool unlocked = isRoom ? roomStage > 0 : (bool?)state?["Owned"] == true;
+            bool unlocked = palaceAvailable && (isRoom ? roomStage > 0 : (bool?)state?["Owned"] == true);
             int level = isRoom ? roomStage : ((int?)state?["Level"] ?? 0);
             if (view.levelSprites != null && view.levelSprites.Length > 0 && view.itemImage)
                 view.itemImage.sprite = unlocked ? ItemUpgradePanel.Appearance(view, level) : view.levelSprites[0];
@@ -189,7 +203,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     internal RectTransform GetTutorialTarget(int itemId, out bool isUpgradeButton)
     {
         isUpgradeButton = false;
-        if ((narrative && narrative.gameObject.activeInHierarchy) ||
+        if (!palaceAvailable || IsPalaceUpgradePlaying || (narrative && narrative.gameObject.activeInHierarchy) ||
             (palaceLevelPanel && palaceLevelPanel.gameObject.activeInHierarchy) ||
             (upgradeEffect && upgradeEffect.gameObject.activeInHierarchy)) return null;
 
@@ -234,7 +248,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     private void Open(PalaceUpgradeItem view)
     {
-        if (upgradePanel) upgradePanel.Show(view);
+        if (palaceAvailable && upgradePanel) upgradePanel.Show(view);
     }
 
     private void PlayUpgradeEffect(int itemId, int fromLevel, int toLevel, int cardsSpent)

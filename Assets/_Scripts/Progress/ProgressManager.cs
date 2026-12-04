@@ -142,7 +142,7 @@ public static class ProgressManager
         Version.TryParse(Application.version, out var version) && version >= MinimumAccountProgressionVersion;
 
     private static readonly int[] AccountXpThresholds =
-        { 3, 8, 15, 24, 38, 54, 74, 98, 128, 164, 209, 264, 333, 416, 519, 644, 798, 986, 1217, 1500 };
+        { 0, 8, 15, 24, 38, 54, 74, 98, 128, 164, 209, 264, 333, 416, 519, 644, 798, 986, 1217, 1500 };
 
     public static int GetTotalXpRequiredForLevel(int targetLevel)
     {

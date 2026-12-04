@@ -3,8 +3,9 @@ using System.Collections;
 using System.Globalization;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
-public sealed class PalaceNarrativeView : MonoBehaviour
+public sealed class PalaceNarrativeView : MonoBehaviour, IPointerClickHandler
 {
     [SerializeField] private TMP_Text bubble;
     [SerializeField] private UnityEngine.UI.Button nextButton, skipButton;
@@ -19,26 +20,32 @@ public sealed class PalaceNarrativeView : MonoBehaviour
 
     private int page;
     private Coroutine typing;
-    private bool guided;
     internal event Action Completed;
     internal TMP_Text TextStyle => bubble;
-    internal RectTransform TutorialTarget => guided && isActiveAndEnabled && nextButton
-        ? nextButton.transform as RectTransform
-        : null;
 
     private void Awake()
     {
         GachaText.DetachLocalization(bubble);
         nextButton.onClick.AddListener(Next);
         skipButton.onClick.AddListener(Finish);
+        var backdrop = gameObject.AddComponent<UnityEngine.UI.Image>();
+        backdrop.color = Color.clear;
+        backdrop.canvasRenderer.cullTransparentMesh = false;
+    }
+
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        if (eventData.button == PointerEventData.InputButton.Left) Next();
     }
 
     internal void Show(bool guided)
     {
-        this.guided = guided;
         if (skipButton) skipButton.gameObject.SetActive(!guided);
         if (gameObject.activeSelf) return;
         page = 0;
+        var canvas = GetComponentInParent<Canvas>(true);
+        if (canvas && transform.parent != canvas.rootCanvas.transform)
+            transform.SetParent(canvas.rootCanvas.transform, false);
         transform.SetAsLastSibling();
         gameObject.SetActive(true);
         ShowPage();
