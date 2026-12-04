@@ -242,7 +242,9 @@ public static class GachaSceneSetup
             var so = new SerializedObject(palace);
             Set(so, "upgradePanel", All(scene).Where(t => t.name == "ItemInfoAndUpgrade")
                 .Select(t => t.GetComponent<ItemUpgradePanel>()).FirstOrDefault(c => c));
-            Set(so, "upgradeEffect", All(scene).Select(t => t.GetComponent<ItemUpgradeEffect>()).FirstOrDefault(c => c));
+            Set(so, "upgradeEffect", GetSceneEffect("ItemUpgradeEffect"));
+            Set(so, "palaceUpgradeEffect", GetSceneEffect("PalaceUpgradeEffect"));
+            Set(so, "palaceAccessPanel", All(scene).FirstOrDefault(t => t.name == "PalaceAccessPanel")?.gameObject);
             var badge = All(scene).FirstOrDefault(t => t.name == "Badge" && t.parent && t.parent.name == "Cosmetics_ICO");
             if (!badge) log.AppendLine("  MISSING Cosmetics_ICO/Badge");
             else
@@ -252,6 +254,9 @@ public static class GachaSceneSetup
             }
             so.ApplyModifiedPropertiesWithoutUndo();
             log.AppendLine("wired PalaceInventoryView, items found: " + palace.GetComponentsInChildren<PalaceUpgradeItem>(true).Length);
+
+            ItemUpgradeEffect GetSceneEffect(string effectName) =>
+                All(scene).FirstOrDefault(t => t.name == effectName)?.GetComponent<ItemUpgradeEffect>();
         }
 
         EditorSceneManager.MarkSceneDirty(scene);
