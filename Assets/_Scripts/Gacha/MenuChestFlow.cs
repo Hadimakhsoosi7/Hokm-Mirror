@@ -229,9 +229,6 @@ public sealed class MenuChestFlow : MonoBehaviour
         var view = Instantiate(paymentConfirmationPrefab, panel.transform, false);
         paymentDialog = view.gameObject;
         paymentDialog.name = "ChestPaymentConfirmation";
-        var rect = (RectTransform)paymentDialog.transform;
-        rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
-        rect.offsetMin = rect.offsetMax = Vector2.zero; rect.localScale = Vector3.one;
         paymentDialog.transform.SetAsLastSibling();
         view.Configure(cost, parallel, () =>
         {
