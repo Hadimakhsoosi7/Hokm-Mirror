@@ -30,6 +30,8 @@ public sealed class MenuChestFlow : MonoBehaviour
     private bool busy, confirming, recovering;
     private float nextTick;
     private GachaRewardView rewards;
+    internal bool IsShowingChestUI => busy || rewards || (panel && panel.activeInHierarchy);
+    internal RectTransform TutorialRewardTarget => rewards ? rewards.TutorialTarget : null;
 
     private void Awake()
     {
@@ -251,17 +253,20 @@ public sealed class MenuChestFlow : MonoBehaviour
             if (reward != null && rewardPrefab)
             {
                 panel.SetActive(false);
-                ShowPurchasedReward(reward, (string)result["ChestType"] ?? chestType);
+                ShowChestReward(reward, (string)result["ChestType"] ?? chestType, result["PalaceTutorial"] as JObject);
             }
             else Render();
         }, Error);
     }
 
-    public void ShowPurchasedReward(JObject reward, string type)
+    public void ShowPurchasedReward(JObject reward, string type) => ShowChestReward(reward, type);
+
+    private void ShowChestReward(JObject reward, string type, JObject tutorial = null)
     {
         if (!rewardPrefab || reward == null) return;
         if (rewards) Destroy(rewards.gameObject);
-        rewards = ShowReward(reward, type, panel.transform.parent, openImmediately: false, useRarityCardArt: true);
+        rewards = ShowReward(reward, type, panel.transform.parent,
+            openImmediately: tutorial != null, useRarityCardArt: true, tutorial: tutorial);
     }
 
     internal void ShowGoldenPathReward(JObject contents, string type, Transform parent)
@@ -271,13 +276,13 @@ public sealed class MenuChestFlow : MonoBehaviour
     }
 
     private GachaRewardView ShowReward(JObject reward, string type, Transform parent, bool openImmediately,
-        bool useRarityCardArt)
+        bool useRarityCardArt, JObject tutorial = null)
     {
         var view = Instantiate(rewardPrefab, parent);
         var instance = view.gameObject;
         instance.name = "ChestReward";
         instance.SetActive(false);
-        view.Configure(reward, type, itemIcons, coinRewardIcon, openImmediately, useRarityCardArt, palaceCardsVfx);
+        view.Configure(reward, type, itemIcons, coinRewardIcon, openImmediately, useRarityCardArt, palaceCardsVfx, tutorial);
         instance.SetActive(true);
         instance.transform.SetAsLastSibling();
         return view;

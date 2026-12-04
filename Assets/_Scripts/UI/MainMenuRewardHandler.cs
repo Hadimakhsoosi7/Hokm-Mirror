@@ -9,6 +9,8 @@ using UnityEngine.UI;
 [DefaultExecutionOrder(-1000)]
 public class MainMenuRewardHandler : MonoBehaviour
 {
+    private const float ChestDelayAfterCoins = .3f;
+
     [SerializeField] private RectTransform levelUpPanel;
     [SerializeField] private FriendlyMatchUIManager friendlyMatch;
 
@@ -155,9 +157,6 @@ public class MainMenuRewardHandler : MonoBehaviour
                     yield return new WaitWhile(() => IsLevelUpOpen);
                 }
             }
-
-            if (displayedLevelUp < 0)
-                ReleaseMatchChest();
         }
 
         // نقطه شروع پرواز جوایز (مرکز صفحه)
@@ -296,6 +295,9 @@ public class MainMenuRewardHandler : MonoBehaviour
 
     private IEnumerator FinishWinRewards()
     {
+        if (coinReward > 0 && RewardTransitionData.DeferMatchChestAnimation)
+            yield return new WaitForSecondsRealtime(ChestDelayAfterCoins);
+
         float chestDuration = ReleaseMatchChest();
         if (chestDuration > 0f)
             yield return new WaitForSecondsRealtime(chestDuration);

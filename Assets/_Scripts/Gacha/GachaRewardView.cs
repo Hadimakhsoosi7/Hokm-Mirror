@@ -28,9 +28,12 @@ public sealed class GachaRewardView : MonoBehaviour
     private bool openImmediately;
     private bool useRarityCardArt;
     private Sprite defaultCardImage;
+    private Button tutorialContinue;
+    private bool dismissing;
+    internal RectTransform TutorialTarget => finished && tutorialContinue ? tutorialContinue.transform as RectTransform : null;
 
     public void Configure(JObject reward, string chestType, Sprite[] itemIcons, Sprite rewardCoinIcon,
-        bool openImmediately, bool useRarityCardArt, PalaceCardsManagerVFX palaceCardsVfx)
+        bool openImmediately, bool useRarityCardArt, PalaceCardsManagerVFX palaceCardsVfx, JObject tutorial = null)
     {
         this.openImmediately = openImmediately;
         this.useRarityCardArt = useRarityCardArt;
@@ -45,10 +48,16 @@ public sealed class GachaRewardView : MonoBehaviour
         nameLabel = cards.Find("ItemName").GetComponent<TMP_Text>();
         rarityLabel = cards.Find("ItemRarety").GetComponent<TMP_Text>();
         subjectLabel = cards.Find("ItemSubject").GetComponent<TMP_Text>();
+        int tutorialItem = (int?)tutorial?["ItemId"] ?? 0;
+        var rewardCards = (JObject)reward["Cards"];
+        if (tutorialItem > 0 && (int?)rewardCards[tutorialItem.ToString()] is int tutorialCards && tutorialCards > 0)
+            entries.Add(new Entry { Id = tutorialItem, Count = tutorialCards });
         int coinCount = (int?)reward["Coin"] ?? 0;
-        if (coinCount > 0) entries.Add(new Entry { Id = 0, Count = coinCount });
-        foreach (var property in ((JObject)reward["Cards"]).Properties())
-            if ((int)property.Value > 0) entries.Add(new Entry { Id = int.Parse(property.Name), Count = (int)property.Value });
+        if (tutorialItem == 0 && coinCount > 0) entries.Add(new Entry { Id = 0, Count = coinCount });
+        foreach (var property in rewardCards.Properties())
+            if ((int)property.Value > 0 && int.Parse(property.Name) != tutorialItem)
+                entries.Add(new Entry { Id = int.Parse(property.Name), Count = (int)property.Value });
+        if (tutorialItem > 0 && coinCount > 0) entries.Add(new Entry { Id = 0, Count = coinCount });
         if (openImmediately && entries.Count == 0) entries.Add(new Entry { Id = 0, Count = coinCount });
 
         chestParent = transform.Find("GoldChestParent");
@@ -71,27 +80,41 @@ public sealed class GachaRewardView : MonoBehaviour
         {
             if (finished)
             {
-                if (palaceCardsVfx)
-                {
-                    palaceCardsVfx.cards = entries.Where(entry => entry.Id > 0)
-                        .Select(entry => new PalaceCardsManagerVFX.CardVisual
-                        {
-                            cardImage = cardArt ? cardArt.ForRarity((string)CatalogItem(entry.Id)?["Rarity"]) : defaultCardImage,
-                            itemIcon = RewardIcon(entry.Id)
-                        }).ToArray();
-                    palaceCardsVfx.PlayAnimation();
-                }
-                Destroy(gameObject);
+                if (!tutorialContinue) Dismiss(palaceCardsVfx);
                 return;
             }
             animationController.OnChestButtonPressed();
         });
+        if (tutorialItem > 0)
+        {
+            var guide = FooterMenu.Instance ? FooterMenu.Instance.GetComponent<PalaceTutorialGuide>() : null;
+            string label = guide ? guide.ContinueLabel : "ادامه";
+            tutorialContinue = PalaceTutorialGuide.AddContinueButton(transform, nameLabel, label, () => Dismiss(palaceCardsVfx));
+            tutorialContinue.gameObject.SetActive(false);
+        }
         // Fit to the same full-screen parent canvas as the original popup.
         var rect = (RectTransform)transform;
         rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
         rect.offsetMin = rect.offsetMax = Vector2.zero;
         rect.localScale = Vector3.one;
         Reveal(0);
+    }
+
+    private void Dismiss(PalaceCardsManagerVFX palaceCardsVfx)
+    {
+        if (dismissing) return;
+        dismissing = true;
+        if (palaceCardsVfx)
+        {
+            palaceCardsVfx.cards = entries.Where(entry => entry.Id > 0)
+                .Select(entry => new PalaceCardsManagerVFX.CardVisual
+                {
+                    cardImage = cardArt ? cardArt.ForRarity((string)CatalogItem(entry.Id)?["Rarity"]) : defaultCardImage,
+                    itemIcon = RewardIcon(entry.Id)
+                }).ToArray();
+            palaceCardsVfx.PlayAnimation();
+        }
+        Destroy(gameObject);
     }
 
     private void Start()
@@ -215,7 +238,15 @@ public sealed class GachaRewardView : MonoBehaviour
         collected.gameObject.SetActive(true);
     }
 
-    private void Finished() { finished = true; }
+    private void Finished()
+    {
+        finished = true;
+        if (tutorialContinue)
+        {
+            tutorialContinue.transform.SetAsLastSibling();
+            tutorialContinue.gameObject.SetActive(true);
+        }
+    }
 
     private void LateUpdate()
     {

@@ -11,8 +11,9 @@ public partial class HokmGameSession
     public int? ConfirmedMatchXp { get; private set; }
     public string ConfirmedMatchChestType { get; private set; }
     internal bool IsMatchChestResolved { get; private set; }
-    internal bool CanReceiveMatchChest =>
-        TetraServer.IsOnline && ProgressManager.CurrentLevel >= ProgressManager.PalaceLevel;
+    internal static bool CanReachPalaceAfterMatch(int accountXp, int matchXp) =>
+        TetraServer.IsOnline &&
+        (long)accountXp + matchXp >= ProgressManager.GetTotalXpRequiredForLevel(ProgressManager.PalaceLevel);
 
     public override void OnFinishedGame(FinishResult result)
     {
@@ -30,12 +31,22 @@ public partial class HokmGameSession
 
     private IEnumerator RefreshMatchProgress(string sessionId)
     {
-        if (CanReceiveMatchChest)
+        int accountXp = ProgressManager.XP;
+        bool hasPalaceAccess = CanReachPalaceAfterMatch(accountXp, 0);
+        if (hasPalaceAccess)
+        {
             yield return RefreshMatchChest(sessionId);
+            IsMatchChestResolved = true;
+        }
 
+        if (!ConfirmedMatchXp.HasValue) yield return RefreshMatchXp(sessionId);
+        if (!hasPalaceAccess && ConfirmedMatchXp is int xp && CanReachPalaceAfterMatch(accountXp, xp))
+            yield return RefreshMatchChest(sessionId);
         IsMatchChestResolved = true;
-        if (ConfirmedMatchXp.HasValue) yield break;
+    }
 
+    private IEnumerator RefreshMatchXp(string sessionId)
+    {
         for (int attempt = 0; attempt < 4; attempt++)
         {
             bool answered = false;
@@ -83,6 +94,7 @@ public partial class HokmGameSession
 
     private void ConfirmMatchXp(int xp)
     {
+        if (ConfirmedMatchXp == xp) return;
         ConfirmedMatchXp = xp;
         OnMatchXpConfirmed?.Invoke(xp);
         ProgressManager.Refresh();

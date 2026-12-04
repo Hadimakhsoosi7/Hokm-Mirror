@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>ویرایشگر GachaSafe | حکم</title>
+<style>
+:root{font-family:Tahoma,Arial,sans-serif;line-height:1.65;color:#eaf0f7;background:#0c131b;--panel:#16212d;--field:#101923;--border:#344559;--muted:#adbccc;--gold:#f2c16d;--error:#ffb3ab}
+*{box-sizing:border-box} body{margin:0;min-width:290px} [hidden]{display:none!important}
+.shell{max-width:1216px;margin:auto;padding-inline:24px}
+header{background:#121c28;border-bottom:1px solid var(--border)}
+.heading{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:86px}
+.mark{display:flex;align-items:center;gap:14px}
+.mark>span{display:grid;place-items:center;background:var(--gold);color:#271a09;border-radius:11px;width:45px;height:45px;font-size:20px;font-weight:bold}
+h1,h2,h3,p{margin:0} h1{font-size:1.25rem} h2{font-size:1.12rem} h3{font-size:1rem}
+main{padding-block:22px 46px}
+.box{border:1px solid var(--border);border-radius:14px;background:var(--panel);padding:16px 18px;min-width:0}
+.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.spread{justify-content:space-between}
+small,.muted{color:var(--muted);font-size:.88rem}.note{margin:4px 0 13px}
+button,input,textarea,select{font:inherit}
+button,input:not([type=checkbox]),textarea,select{border:1px solid var(--border);border-radius:7px;color:inherit;background:var(--field);padding:6px 9px;min-width:0}
+button{background:#243348;padding:6px 12px;cursor:pointer;min-height:37px}
+button.primary{background:var(--gold);border-color:var(--gold);color:#281a07;font-weight:bold}
+button.quiet{background:transparent} button.erase{color:var(--error)}
+button:hover{border-color:var(--gold)} button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+textarea{display:block;width:100%;min-height:126px;margin:10px 0;resize:vertical}
+code,textarea,.code{font-family:Consolas,monospace;direction:ltr;text-align:left;unicode-bidi:isolate;font-size:.94rem}
+code{overflow-wrap:anywhere}
+input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:var(--gold);cursor:pointer}
+.tag{border:1px solid #46596e;border-radius:999px;padding:0 8px;color:var(--muted);font-size:.83rem;white-space:nowrap}
+#status{min-height:27px;margin:6px 2px;color:#a3e5c1;font-size:.88rem}
+#status[data-error=true]{color:var(--error)}
+#workspace{display:grid;grid-template-columns:190px minmax(0,1fr);gap:13px;margin-bottom:14px}
+nav{align-self:start;position:sticky;top:12px}
+nav button{display:block;width:100%;margin-top:7px;text-align:right;background:transparent}
+nav button[aria-pressed=true]{background:#29394e;color:var(--gold);border-color:#718198;font-weight:bold}
+.fields,.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-top:12px}
+.slots{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.field,.slot{padding:10px;border:1px solid var(--border);border-radius:9px;min-width:0}
+.slot label{display:block;margin:7px 0}
+.field input:not([type=checkbox]),.slot input:not([type=checkbox]){width:100%}
+.field code,.slot label code{display:block;color:var(--muted);font-size:.81rem}
+.table-wrap{overflow:auto;margin-bottom:12px}
+table{width:100%;border-collapse:collapse;min-width:570px}
+th,td{text-align:right;padding:7px 8px;border-bottom:1px solid #2c3b4e}
+th{color:var(--muted);font-weight:normal}td input:not([type=checkbox]){width:79px}
+.tree details,.leaf{border:1px solid #354557;border-radius:7px;margin:6px 0;padding:5px 8px;min-width:0}
+summary{cursor:pointer;overflow-wrap:anywhere}summary code{margin-inline:6px}
+.tree-children{margin-block:6px;margin-inline-start:8px;padding-inline-start:7px;border-inline-start:1px solid #46566a}
+.tree input:not([type=checkbox]){flex:1;min-width:100px}
+.mini{font-size:.84rem;min-height:31px;padding:3px 8px}
+#issues{color:#ffca89;font-size:.92rem}
+dialog{border:1px solid var(--border);border-radius:12px;background:var(--panel);color:inherit;max-width:calc(100vw - 30px);width:380px}
+dialog::backdrop{background:#000b}dialog input{width:100%;margin:7px 0 10px}
+@media(max-width:700px){.shell{padding-inline:12px}.heading{min-height:70px}#workspace{grid-template-columns:minmax(0,1fr)}nav{position:static;display:flex;flex-wrap:wrap;gap:7px}nav button{width:auto;margin:0}.box{padding:12px}}
+</style>
+</head>
+<body>
+<header><div class="shell heading"><div class="mark"><span aria-hidden="true">ح</span><div><h1>ویرایشگر GachaSafe</h1><small>ابزار تست ذخیرهٔ قصر</small></div></div><span class="tag">آفلاین</span></div></header>
+<main class="shell">
+  <section class="box">
+    <div class="row spread"><h2>ورودی JSON</h2><button id="toggle" type="button" hidden>باز کردن ورودی</button></div>
+    <div id="import-body">
+      <p class="muted note">مقدار <code>InventoryJson</code> را بچسبان، فایل را باز کن یا با دادهٔ نمونه شروع کن.</p>
+      <textarea id="source" aria-label="ورودی JSON" spellcheck="false" placeholder='{"Version":3,"Items":{"1":{"Owned":true,"Level":1,"Cards":2}}}'></textarea>
+      <div class="row">
+        <button type="button" class="primary" id="load">بارگذاری JSON</button>
+        <button type="button" id="open-file">باز کردن فایل</button>
+        <input id="file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
+        <button type="button" id="sample" class="quiet">دادهٔ نمونه</button>
+      </div>
+    </div>
+  </section>
+  <div id="status" role="status" aria-live="polite"></div>
+  <div id="workspace" hidden>
+    <nav class="box" aria-label="بخش‌های ویرایش">
+      <button type="button" data-tab="overview" aria-pressed="false">خلاصه</button>
+      <button type="button" data-tab="items" aria-pressed="true">آیتم‌ها</button>
+      <button type="button" data-tab="slots" aria-pressed="false">صندوق‌ها</button>
+      <button type="button" data-tab="tree" aria-pressed="false">همهٔ فیلدها</button>
+    </nav>
+    <section id="view" class="box" aria-label="ویرایش داده"></section>
+  </div>
+  <section id="export-panel" class="box" hidden>
+    <div class="row spread"><h2>خروجی JSON</h2><span class="tag" id="format-label"></span></div>
+    <textarea id="output" readonly spellcheck="false" aria-label="خروجی JSON"></textarea>
+    <div class="row spread">
+      <div class="row"><button type="button" id="copy" class="primary">کپی خروجی</button><button type="button" id="download">دانلود JSON</button><button type="button" id="check" class="quiet">بررسی داده‌ها</button></div>
+      <div class="row"><label><input type="checkbox" id="pretty" checked> خوانا</label><label><input type="checkbox" id="quoted"> رشتهٔ JSON</label></div>
+    </div>
+    <div id="issues" aria-live="polite"></div>
+  </section>
+</main>
+<dialog id="key-dialog"><form method="dialog">
+  <h2 id="key-title">نام فیلد</h2>
+  <label for="key-name">نام</label><input id="key-name" class="code" required>
+  <div class="row"><button value="save" class="primary">تأیید</button><button value="cancel" formnovalidate>انصراف</button></div>
+</form></dialog>
+<script>
+"use strict";
+
+class JsonNumber {
+  constructor(text) { this.text = text; }
+}
+const numberPattern = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/;
+const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value) && !(value instanceof JsonNumber);
+const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+const fa = new Intl.NumberFormat("fa-IR");
+
+function parseLossless(text) {
+  // Store numeric literals as text so .NET UTC ticks and other Int64 values never round.
+  const tokens = /[ \t\r\n]*(?:("(?:[^"\\\x00-\x1f]|\\.)*")|(-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)|(true|false|null)|([{}\[\],:]))/gy;
+  let cursor = 0;
+  let token;
+  const invalid = () => { throw new SyntaxError(`JSON نامعتبر است (نزدیک کاراکتر ${fa.format(cursor + 1)}).`); };
+  function next() {
+    tokens.lastIndex = cursor;
+    token = tokens.exec(text);
+    if (token) cursor = tokens.lastIndex;
+  }
+  function consume(symbol) {
+    if (token?.[4] !== symbol) invalid();
+    next();
+  }
+  function value() {
+    if (!token) invalid();
+    const [, string, number, literal, symbol] = token;
+    if (string !== undefined) { next(); return JSON.parse(string); }
+    if (number !== undefined) { next(); return new JsonNumber(number); }
+    if (literal !== undefined) { next(); return JSON.parse(literal); }
+    if (symbol === "{") {
+      const result = Object.create(null);
+      next();
+      if (token?.[4] !== "}") {
+        for (;;) {
+          if (token?.[1] === undefined) invalid();
+          const key = JSON.parse(token[1]);
+          if (has(result, key)) throw new SyntaxError(`نام فیلد تکراری است: ${key}`);
+          next();
+          consume(":");
+          result[key] = value();
+          if (token?.[4] !== ",") break;
+          next();
+        }
+      }
+      consume("}");
+      return result;
+    }
+    if (symbol === "[") {
+      const result = [];
+      next();
+      if (token?.[4] !== "]") {
+        for (;;) {
+          result.push(value());
+          if (token?.[4] !== ",") break;
+          next();
+        }
+      }
+      consume("]");
+      return result;
+    }
+    return invalid();
+  }
+  next();
+  const result = value();
+  if (token || /[^ \t\r\n]/.test(text.slice(cursor))) invalid();
+  return result;
+}
+
+function stringifyLossless(value, pretty = false, depth = 0) {
+  if (value instanceof JsonNumber) return value.text;
+  if (!isRecord(value) && !Array.isArray(value)) return JSON.stringify(value);
+  const array = Array.isArray(value);
+  const entries = array
+    ? value.map(child => stringifyLossless(child, pretty, depth + 1))
+    : Object.entries(value).map(([key, child]) =>
+      JSON.stringify(key) + (pretty ? ": " : ":") + stringifyLossless(child, pretty, depth + 1));
+  const [start, end] = array ? ["[", "]"] : ["{", "}"];
+  if (!entries.length || !pretty) return start + entries.join(",") + end;
+  const indent = "  ".repeat(depth + 1);
+  return start + "\n" + indent + entries.join(",\n" + indent) + "\n" + "  ".repeat(depth) + end;
+}
+
+function readDocument(text) {
+  let root = parseLossless(text.replace(/^\uFEFF/, ""));
+  const quoted = typeof root === "string";
+  if (quoted) root = parseLossless(root);
+  if (!isRecord(root) && !Array.isArray(root)) throw new TypeError("ریشهٔ JSON باید آبجکت یا آرایه باشد.");
+  const encoded = new Set();
+  if (isRecord(root) && has(root, "InventoryJson")) {
+    for (const key of ["InventoryJson", "JournalJson"]) {
+      if (typeof root[key] !== "string" || !root[key].trim()) continue;
+      const decoded = parseLossless(root[key]);
+      if (!isRecord(decoded)) throw new TypeError(`مقدار ${key} باید یک آبجکت JSON باشد.`);
+      root[key] = decoded;
+      encoded.add(key);
+    }
+  }
+  return {root, quoted, encoded};
+}
+
+function writeDocument(data, pretty, quoted) {
+  let root = data.root;
+  if (data.encoded.size) {
+    root = Object.assign(Object.create(null), root);
+    for (const key of data.encoded) {
+      if (isRecord(root[key]) || Array.isArray(root[key])) root[key] = stringifyLossless(root[key]);
+    }
+  }
+  const raw = stringifyLossless(root, pretty && !quoted);
+  return quoted ? JSON.stringify(raw) : raw;
+}
+
+const sample = `{
+  "Version": 3, "Revision": 7, "RoomStage": 1, "CycleIndex": 1, "FirstChestEarned": true,
+  "Items": {
+    "1": {"Owned": true, "Level": 1, "Cards": 2},
+    "3": {"Owned": true, "Level": 1, "Cards": 2},
+    "6": {"Owned": false, "Level": 0, "Cards": 0}
+  },
+  "Slots": [
+    {"ChestId": "sample-chest", "ChestType": "Wooden", "EarnedUtcTicks": 639004563876543219,
+     "StartedUtcTicks": 639004563876543219, "ReadyUtcTicks": 639004563876543219,
+     "UnlockMinutes": 0, "FirstChest": true, "FirstTableCopies": 2,
+     "IsParallelUnlock": false, "SnapshotAccountLevel": 4, "SnapshotRoomStage": 1,
+     "RewardRow": {"totalCards": 4, "minCoin": 21, "maxCoin": 24, "minDiffCards": 1, "maxDiffCards": 2,
+      "rareCards": 0, "epicCards": 0, "legendaryCards": 0, "newCharacters": 0},
+     "Pool": [{"Id":1,"Rarity":0},{"Id":3,"Rarity":0}], "Factors": [12,500,10000], "ConfigSource": "sample"},
+    null, null, null
+  ],
+  "SelectedItems": {}, "Receipts": {}, "ProcessedMatches": {}
+}`;
+const names = {"1":"میز","2":"قصر قدیمی","3":"فرش","4":"گیاه","5":"گلدان","6":"تخت پادشاهی","7":"صندوقچه",
+  "8":"شیر","9":"گرامافون","10":"ساعت","11":"کتابخانه","12":"آتشدان","13":"صندلی‌های میز","14":"چرخ چایی"};
+const chestNames = {Wooden:"چوبی", Silver:"نقره‌ای", Golden:"طلایی", Magical:"جادویی"};
+const types = {number:"عدد", string:"متن", boolean:"بله/خیر", null:"خالی", object:"آبجکت", array:"آرایه"};
+const settings = {Version:"نسخه", Revision:"بازبینی", RoomStage:"مرحلهٔ قصر", CycleIndex:"چرخهٔ صندوق", FirstChestEarned:"صندوق اول دریافت شده"};
+const $ = id => document.getElementById(id);
+let data, pendingKeyEdit;
+let tab = "items", searched = "", changed = false;
+const expanded = new Set();
+const invalidInputs = new Set();
+
+function elem(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  Object.assign(node, props);
+  node.append(...children);
+  return node;
+}
+function button(label, action, className = "") {
+  const node = elem("button", {type:"button", textContent:label, className});
+  node.addEventListener("click", action);
+  return node;
+}
+const note = text => elem("p",{className:"muted note",textContent:text});
+const code = text => elem("code",{textContent:text});
+const badge = text => elem("span",{className:"tag",textContent:text});
+const normalizeDigits = text => text.replace(/[۰-۹٠-٩]/g, digit => String(digit.charCodeAt(0) & 15));
+
+function report(message = "", error = false) {
+  $("status").dataset.error = String(error);
+  $("status").textContent = message;
+}
+function inventory() {
+  const root = data.root;
+  if (isRecord(root) && has(root, "InventoryJson"))
+    return {state:isRecord(root.InventoryJson) ? root.InventoryJson : null, path:["InventoryJson"], label:"GachaSafe"};
+  if (isRecord(root?.State) && (has(root, "Before") || has(root, "After")))
+    return {state:root.State, path:["State"], label:"JournalJson"};
+  return {state:isRecord(root) ? root : null, path:[], label:"InventoryJson"};
+}
+function valueType(value) {
+  return value instanceof JsonNumber ? "number" : value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
+}
+function defaultValue(type) {
+  switch (type) {
+    case "object": return Object.create(null);
+    case "array": return [];
+    case "boolean": return false;
+    case "number": return new JsonNumber("0");
+    case "null": return null;
+    default: return "";
+  }
+}
+function readNumber(input, whole) {
+  const value = normalizeDigits(input.trim());
+  if (whole) {
+    if (!/^\d+$/.test(value)) throw new Error("عدد صحیح نامنفی وارد کن.");
+    return new JsonNumber(BigInt(value).toString());
+  }
+  if (!numberPattern.test(value)) throw new Error("عدد معتبر وارد کن.");
+  return new JsonNumber(value);
+}
+function updateExport() {
+  if (!data) return;
+  $("output").value = writeDocument(data, $("pretty").checked, $("quoted").checked);
+  $("format-label").textContent = $("quoted").checked ? "رشتهٔ JSON" : inventory().label;
+}
+function edited() {
+  changed = true;
+  $("issues").replaceChildren();
+  updateExport();
+  report("ویرایش در خروجی اعمال شد.");
+}
+function primitive(value, save, label, whole = false) {
+  const numeric = value instanceof JsonNumber || whole;
+  const checkbox = typeof value === "boolean";
+  const multiline = typeof value === "string" && !numeric && (/\r|\n/.test(value) || value.length > 160);
+  const input = multiline ? elem("textarea",{value,rows:3,spellcheck:false}) :
+    elem("input", checkbox ? {type:"checkbox",checked:value} :
+    {type:"text",value:value instanceof JsonNumber ? value.text : value ?? "",
+      dir:numeric ? "ltr" : "auto",className:numeric ? "code" : "",inputMode:numeric ? "decimal" : "text"});
+  input.setAttribute("aria-label",label);
+  input.addEventListener("change", () => {
+    try {
+      save(checkbox ? input.checked : numeric ? readNumber(input.value,whole) : input.value);
+      invalidInputs.delete(input);
+      input.setCustomValidity("");
+      edited();
+    } catch (error) {
+      invalidInputs.add(input);
+      input.setCustomValidity(error.message);
+      input.reportValidity();
+      report(error.message,true);
+    }
+  });
+  return input;
+}
+function field(parent,key,title,whole = false,fallback = null) {
+  const value = has(parent,key) ? parent[key] : fallback;
+  const input = isRecord(value) || Array.isArray(value) ? note("در همهٔ فیلدها ویرایش کن.") :
+    primitive(value,next => { parent[key] = next; },title,whole);
+  return elem("label",{className:"field"},elem("span",{textContent:title}),code(key),input);
+}
+function checkInputs() {
+  for (const input of invalidInputs) {
+    if (!input.isConnected) { invalidInputs.delete(input); continue; }
+    input.reportValidity();
+    return false;
+  }
+  return true;
+}
+function chooseTab(next) {
+  if (!checkInputs()) return;
+  tab = next;
+  render();
+}
+function jump(path) {
+  if (!checkInputs()) return;
+  for (let i = 0; i <= path.length; i++) expanded.add(JSON.stringify(path.slice(0,i)));
+  chooseTab("tree");
+  if (path.length) document.getElementById("tree-" + JSON.stringify(path))?.scrollIntoView({block:"nearest"});
+}
+function askKey(title,initial,edit) {
+  if (!checkInputs()) return;
+  pendingKeyEdit = edit;
+  $("key-title").textContent = title;
+  $("key-name").value = initial;
+  $("key-dialog").returnValue = "";
+  $("key-dialog").showModal();
+  $("key-name").select();
+}
+function render() {
+  const view = $("view");
+  view.replaceChildren();
+  for (const nav of document.querySelectorAll("[data-tab]")) nav.setAttribute("aria-pressed",String(nav.dataset.tab === tab));
+  const info = inventory();
+  if (tab === "overview") renderOverview(view,info);
+  if (tab === "items") renderItems(view,info);
+  if (tab === "slots") renderSlots(view,info);
+  if (tab === "tree") renderTree(view);
+}
+function renderOverview(view,{state,path,label}) {
+  view.append(elem("h2",{textContent:"خلاصهٔ ذخیره"}));
+  if (!state) { view.append(note("برای این ساختار از بخش همهٔ فیلدها استفاده کن.")); return; }
+  const count = isRecord(state.Items) ? Object.keys(state.Items).length : 0;
+  const slots = Array.isArray(state.Slots) ? state.Slots : [];
+  view.append(elem("div",{className:"row note"},badge(label),badge(`${fa.format(count)} آیتم`),
+    badge(`${fa.format(slots.filter(isRecord).length)} از ${fa.format(slots.length)} اسلات پر`)));
+  const fields = elem("div",{className:"fields"});
+  for (const [key,title] of Object.entries(settings)) {
+    const flag = key === "FirstChestEarned";
+    fields.append(field(state,key,title,!flag,flag ? false : null));
+  }
+  view.append(fields);
+  const advanced = elem("div",{className:"row note",style:"margin-top:14px"});
+  for (const key of ["PalaceTutorial","SelectedItems","LastMatch","LastUpgrade","Receipts","ProcessedMatches"])
+    if (has(state,key)) advanced.append(button(key,() => jump([...path,key]),"mini code"));
+  view.append(advanced);
+}
+function renderItems(view,{state,path}) {
+  const search = elem("input",{type:"search",value:searched,placeholder:"نام یا شناسهٔ آیتم",dir:"auto"});
+  search.setAttribute("aria-label","جست‌وجوی آیتم");
+  view.append(elem("div",{className:"row spread"},elem("h2",{textContent:"آیتم‌های قصر"}),search));
+  view.append(note("لول، تعداد کارت و مالکیت را تغییر بده. سرور لول را طبق محدودهٔ کاتالوگ تنظیم می‌کند."));
+  if (!isRecord(state?.Items)) {
+    view.append(note("در این داده جدول Items وجود ندارد."),button("همهٔ فیلدها",() => jump(path)));
+    return;
+  }
+  const header = elem("tr",{},...["آیتم","شناسه","مالکیت","لول","کارت","جزئیات"].map(text => elem("th",{textContent:text})));
+  const rows = elem("tbody");
+  const empty = note("آیتم منطبق پیدا نشد.");
+  view.append(elem("div",{className:"table-wrap"},elem("table",{},elem("thead",{},header),rows)),empty);
+  function fill() {
+    rows.replaceChildren();
+    const term = normalizeDigits(searched.trim());
+    for (const [id,item] of Object.entries(state.Items)) {
+      const name = has(names,id) ? names[id] : `آیتم ${id}`;
+      if (term && !name.includes(term) && !id.includes(term)) continue;
+      const row = elem("tr",{},elem("td",{textContent:name}),elem("td",{},code(id)));
+      if (isRecord(item)) {
+        for (const [key,label,whole] of [["Owned","مالکیت",false],["Level","لول",true],["Cards","کارت",true]]) {
+          const current = has(item,key) ? item[key] : whole ? null : false;
+          const input = isRecord(current) || Array.isArray(current) ? code(types[valueType(current)]) :
+            primitive(current,next => { item[key] = next; },`${label} ${name}`,whole);
+          row.append(elem("td",{},input));
+        }
+      } else row.append(elem("td",{colSpan:3,textContent:"ساختار سفارشی"}));
+      row.append(elem("td",{},button("جزئیات",() => jump([...path,"Items",id]),"mini quiet")));
+      rows.append(row);
+    }
+    empty.hidden = !!rows.children.length;
+  }
+  search.addEventListener("input", () => { if (checkInputs()) { searched = search.value; fill(); } });
+  fill();
+  view.append(button("افزودن آیتم",() => askKey("شناسهٔ آیتم جدید","",id => {
+    if (!/^[1-9]\d*$/.test(id) || has(state.Items,id)) throw new Error("شناسهٔ عددی یکتا وارد کن.");
+    state.Items[id] = {Owned:true,Level:new JsonNumber("1"),Cards:new JsonNumber("0")};
+    searched = "";
+    edited(); render();
+  })));
+}
+function renderSlots(view,{state,path}) {
+  view.append(elem("h2",{textContent:"اسلات‌های صندوق"}));
+  if (!Array.isArray(state?.Slots)) {
+    view.append(note("در این داده آرایهٔ Slots وجود ندارد."),button("همهٔ فیلدها",() => jump(path)));
+    return;
+  }
+  const list = elem("div",{className:"slots"});
+  state.Slots.forEach((chest,index) => {
+    const title = isRecord(chest) ? (typeof chest.ChestType === "string" && has(chestNames,chest.ChestType) ? chestNames[chest.ChestType] : "صندوق") :
+      chest === null ? "خالی" : "دادهٔ سفارشی";
+    const card = elem("article",{className:"slot"},elem("div",{className:"row spread"},
+      elem("h3",{textContent:`اسلات ${fa.format(index+1)}`}),badge(title)));
+    if (isRecord(chest)) {
+      for (const [key,name,whole,fallback] of [
+        ["ChestType","نوع صندوق",false,""],["UnlockMinutes","انتظار (دقیقه)",true,null],
+        ["ReadyUtcTicks","زمان آماده شدن (تیک UTC)",true,null],["FirstChest","صندوق اول",false,false]
+      ]) card.append(field(chest,key,name,whole,fallback));
+    }
+    const actions = elem("div",{className:"row"},button("جزئیات اسلات",() => jump([...path,"Slots",String(index)]),"mini"));
+    if (isRecord(chest)) actions.append(
+      button("آمادهٔ باز کردن",() => {
+        if (!checkInputs()) return;
+        const now = new JsonNumber((621355968000000000n + BigInt(Date.now()) * 10000n).toString());
+        chest.StartedUtcTicks = now;
+        chest.ReadyUtcTicks = now;
+        edited(); render();
+      },"mini quiet"),
+      button("خالی کردن",() => {
+        if (!checkInputs() || !window.confirm("این اسلات در خروجی خالی شود؟")) return;
+        state.Slots[index] = null;
+        edited(); render();
+      },"mini quiet erase"));
+    card.append(actions);
+    list.append(card);
+  });
+  view.append(note("اعداد تیک UTC دقیق حفظ می‌شوند. جزئیات پاداش و تایمر در فرم کامل هر اسلات قابل تغییرند."),list);
+}
+
+function renderTree(view) {
+  view.append(elem("div",{className:"row spread"},elem("h2",{textContent:"همهٔ فیلدها"}),
+    button("نمایش ریشهٔ JSON",() => { expanded.clear(); jump([]); },"mini quiet")));
+  view.append(note("آبجکت‌ها و آرایه‌ها را با زدن روی عنوان باز کن. می‌توانی فیلدها را اضافه کنی، نامشان را عوض کنی یا نوعشان را تغییر بدهی."));
+  view.append(elem("div",{className:"tree"},treeNode({root:data.root},"root",[],true)));
+}
+function treeNode(parent,key,path,root = false) {
+  const value = parent[key];
+  const type = valueType(value);
+  const container = type === "object" || type === "array";
+  const pathId = JSON.stringify(path);
+  const tools = elem("div",{className:"row"});
+  if (!root) {
+    const selector = elem("select",{title:"نوع مقدار"});
+    selector.setAttribute("aria-label",`نوع ${key}`);
+    for (const [id,label] of Object.entries(types)) selector.append(elem("option",{value:id,textContent:label}));
+    selector.value = type;
+    selector.addEventListener("change",() => {
+      if (!checkInputs() || (container && Object.keys(value).length &&
+          !window.confirm("با تغییر نوع، محتوای این بخش جایگزین می‌شود. ادامه می‌دهی؟"))) {
+        selector.value = type;
+        return;
+      }
+      parent[key] = defaultValue(selector.value);
+      edited(); render();
+    });
+    tools.append(selector);
+    if (!Array.isArray(parent)) {
+      tools.append(button("تغییر نام",() => askKey("نام جدید فیلد",key,newKey => {
+        if (newKey === key) return;
+        if (has(parent,newKey)) throw new Error("این نام از قبل وجود دارد.");
+        Object.defineProperty(parent,newKey,{value:parent[key],writable:true,enumerable:true,configurable:true});
+        delete parent[key];
+        if (parent === data.root && data.encoded.delete(key)) data.encoded.add(newKey);
+        edited(); render();
+      }),"mini quiet"));
+    }
+    const array = Array.isArray(parent);
+    tools.append(button(array ? "حذف خانه" : "حذف",() => {
+      if (!checkInputs() || !window.confirm("این بخش از خروجی حذف شود؟")) return;
+      if (array) parent.splice(Number(key),1);
+      else {
+        delete parent[key];
+        if (parent === data.root) data.encoded.delete(key);
+      }
+      edited(); render();
+    },"mini quiet erase"));
+  }
+  if (!container) {
+    const line = elem("div",{className:"leaf",id:"tree-"+pathId});
+    const heading = code(key);
+    tools.prepend(heading);
+    if (value !== null) {
+      heading.after(primitive(value,next => { parent[key] = next; },key));
+    }
+    line.append(tools);
+    return line;
+  }
+  const section = elem("details",{id:"tree-"+pathId,open:root || expanded.has(pathId)});
+  section.append(elem("summary",{},code(root ? inventory().label : key),
+    badge(`${types[type]} · ${fa.format(Object.keys(value).length)}`)));
+  const children = elem("div",{className:"tree-children"});
+  function fill() {
+    if (children.childElementCount || !section.open) return;
+    tools.append(button(type === "array" ? "افزودن خانه" : "افزودن فیلد",() => {
+      if (!checkInputs()) return;
+      if (type === "array") { value.push(null); edited(); render(); }
+      else askKey("نام فیلد جدید","",name => {
+        if (has(value,name)) throw new Error("این نام از قبل وجود دارد.");
+        Object.defineProperty(value,name,{value:null,writable:true,enumerable:true,configurable:true});
+        edited(); render();
+      });
+    },"mini"));
+    children.append(tools);
+    for (const childKey of Object.keys(value)) children.append(treeNode(value,childKey,[...path,childKey]));
+  }
+  section.append(children);
+  section.addEventListener("toggle",() => {
+    if (section.open) expanded.add(pathId); else expanded.delete(pathId);
+    fill();
+  });
+  fill();
+  return section;
+}
+
+function inspect() {
+  const {state,label} = inventory();
+  const issues = [];
+  if (!state) return ["این ریشه یک ذخیرهٔ InventoryJson قابل تشخیص نیست."];
+  if (label === "JournalJson" || (label === "GachaSafe" && data.root.JournalJson))
+    issues.push("JournalJson فعال می‌تواند هنگام بازیابی سرور، InventoryJson را بازنویسی کند.");
+  if (!isRecord(state.Items)) issues.push("Items وجود ندارد یا آبجکت نیست.");
+  if (!Array.isArray(state.Slots)) issues.push("Slots وجود ندارد یا آرایه نیست.");
+  const isInt32 = value => value instanceof JsonNumber && /^\d+$/.test(value.text) && BigInt(value.text) <= 2147483647n;
+  for (const [id,item] of Object.entries(isRecord(state.Items) ? state.Items : {})) {
+    if (!isRecord(item) || typeof item.Owned !== "boolean") { issues.push(`مالکیت آیتم ${id} معتبر نیست.`); continue; }
+    if (item.Owned === false && item.Level instanceof JsonNumber && item.Level.text !== "0")
+      issues.push(`لول آیتم قفل‌شدهٔ ${id} در سرور صفر می‌شود.`);
+    for (const key of ["Level","Cards"])
+      if (!isInt32(item[key])) issues.push(`${key} آیتم ${id} باید عدد صحیح نامنفی در بازهٔ Int32 باشد.`);
+  }
+  const ids = new Set();
+  for (const chest of Array.isArray(state.Slots) ? state.Slots : []) {
+    if (!isRecord(chest)) continue;
+    if (typeof chest.ChestId !== "string" || !chest.ChestId || ids.has(chest.ChestId))
+      issues.push("یکی از شناسه‌های صندوق خالی، نامعتبر یا تکراری است.");
+    ids.add(chest.ChestId);
+  }
+  return issues;
+}
+function loadText(text,isSample = false) {
+  try {
+    const next = readDocument(text);
+    if (changed && !window.confirm("ویرایش‌های فعلی با این ورودی جایگزین شوند؟")) return;
+    data = next;
+    changed = false;
+    searched = "";
+    expanded.clear(); invalidInputs.clear();
+    $("source").value = text;
+    $("quoted").checked = data.quoted;
+    $("workspace").hidden = $("export-panel").hidden = $("toggle").hidden = false;
+    $("toggle").textContent = "باز کردن ورودی";
+    $("import-body").hidden = true;
+    $("issues").replaceChildren();
+    tab = isRecord(inventory().state?.Items) ? "items" : "tree";
+    render(); updateExport();
+    report(isSample ? "دادهٔ نمونه بارگذاری شد." : "JSON بارگذاری شد.");
+  } catch (error) { report(error.message,true); }
+}
+
+$("load").addEventListener("click",() => loadText($("source").value));
+$("sample").addEventListener("click",() => loadText(sample,true));
+$("toggle").addEventListener("click",() => {
+  $("import-body").hidden = !$("import-body").hidden;
+  $("toggle").textContent = $("import-body").hidden ? "باز کردن ورودی" : "جمع کردن ورودی";
+});
+$("open-file").addEventListener("click",() => $("file").click());
+$("file").addEventListener("change",async () => {
+  const file = $("file").files[0];
+  if (file) {
+    try { loadText(await file.text()); }
+    catch (error) { report(error.message,true); }
+  }
+  $("file").value = "";
+});
+for (const nav of document.querySelectorAll("[data-tab]")) nav.addEventListener("click",() => chooseTab(nav.dataset.tab));
+$("pretty").addEventListener("change",updateExport);
+$("quoted").addEventListener("change",updateExport);
+$("check").addEventListener("click",() => {
+  if (!checkInputs()) return;
+  const issues = inspect();
+  $("issues").replaceChildren();
+  if (issues.length) $("issues").append(elem("ul",{},...issues.map(text => elem("li",{textContent:text}))));
+  else report("در بررسی ساختاری این ابزار ایرادی پیدا نشد.");
+});
+$("copy").addEventListener("click",async () => {
+  if (!checkInputs()) return;
+  updateExport();
+  try { await navigator.clipboard.writeText($("output").value); }
+  catch {
+    $("output").select();
+    if (!document.execCommand("copy")) { report("خروجی انتخاب شد. با Ctrl+C کپی کن.",true); return; }
+  }
+  report("خروجی کپی شد.");
+});
+$("download").addEventListener("click",() => {
+  if (!checkInputs()) return;
+  updateExport();
+  const url = URL.createObjectURL(new Blob([$("output").value],{type:"application/json;charset=utf-8"}));
+  const link = elem("a",{href:url,download:`${inventory().label}-edited.json`});
+  link.click(); setTimeout(() => URL.revokeObjectURL(url),1000);
+  report("فایل خروجی دانلود شد.");
+});
+$("key-dialog").addEventListener("close",() => {
+  if ($("key-dialog").returnValue !== "save") return;
+  const key = $("key-name").value.trim();
+  if (!key) return;
+  try { pendingKeyEdit(key); } catch (error) { report(error.message,true); }
+});
+</script>
+</body>
+</html>
