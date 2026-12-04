@@ -1,0 +1,5 @@
+            int afterLevel=AccountLevel(user,I(after,"XP"));
+            bool palaceIsOpen=afterLevel>=GetRoomConfig(user).AccountLevels[0];
+            UnlockRoomItems(user,state,afterLevel);
+            bool first=!(bool)state["FirstChestEarned"];
+            if(HasAccess(user)&&palaceIsOpen&&(winner||first)){

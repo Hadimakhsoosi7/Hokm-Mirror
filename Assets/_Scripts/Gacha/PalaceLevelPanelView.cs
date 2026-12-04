@@ -9,12 +9,14 @@ public sealed class PalaceLevelPanelView : MonoBehaviour
     [SerializeField] private TMP_Text itemsProgressLabel, playerProgressLabel;
     [SerializeField] private Slider itemsSlider, playerSlider;
     [SerializeField] private UnityEngine.UI.Button upgradeReady, upgradeLocked;
+    [SerializeField] private UnityEngine.UI.Button closeButton;
     [SerializeField] private TMP_Text readyLabel, lockedLabel;
     [SerializeField] private GameObject cost, coin, lockIcon;
 
     private int upgradeStage;
     private System.Action<int> confirmUpgrade;
     internal bool RequiresUpgrade => upgradeStage > 0 && gameObject.activeInHierarchy;
+    internal RectTransform TutorialTarget => RequiresUpgrade ? upgradeReady.transform as RectTransform : null;
 
     private void Awake()
     {
@@ -31,6 +33,7 @@ public sealed class PalaceLevelPanelView : MonoBehaviour
         coin.SetActive(false);
         readyLabel.text = "ارتقا";
         upgradeReady.onClick.AddListener(ConfirmUpgrade);
+        if (closeButton) closeButton.onClick.AddListener(Close);
 
         var backdrop = gameObject.AddComponent<UnityEngine.UI.Button>();
         backdrop.targetGraphic = GetComponent<UnityEngine.UI.Image>();
@@ -115,5 +118,6 @@ public sealed class PalaceLevelPanelView : MonoBehaviour
         upgradeReady.interactable = ready;
         upgradeReady.gameObject.SetActive(ready);
         upgradeLocked.gameObject.SetActive(!ready);
+        if (closeButton) closeButton.gameObject.SetActive(!ready);
     }
 }

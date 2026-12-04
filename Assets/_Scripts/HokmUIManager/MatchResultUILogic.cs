@@ -276,7 +276,9 @@ public class MatchResultUILogic
         {
             if (!didIWin)
                 ui.winPanel.SetActive(false);
-            else if (modern && givesRewards && session.CanReceiveMatchChest && !session.IsMatchChestResolved)
+            else if (modern && givesRewards && !session.IsMatchChestResolved &&
+                HokmGameSession.CanReachPalaceAfterMatch(accountXpBeforeMatch ?? ProgressManager.XP,
+                    session.ConfirmedMatchXp ?? ProgressManager.GetMatchAccountXp(mode)))
                 ui.StartCoroutine(ShowWinAfterChestResult());
             else
                 ShowWinPanel();

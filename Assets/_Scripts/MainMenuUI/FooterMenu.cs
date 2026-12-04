@@ -68,8 +68,11 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     private int currentTab = 2;
     public int CurrentTab => currentTab;
     internal bool IsPalaceTabSelected => currentTab == 1;
+    internal bool IsHomeTabSelected => currentTab == 2;
+    internal bool IsTutorialBlocked => IsAnyBlockingPanelActive() || IsAnySubPanelOpen() || IsAnyAutoClosePanelOpen();
     internal static event System.Action TabChanged;
     private PalaceInventoryView palaceInventory;
+    private PalaceTutorialGuide tutorialGuide;
     private bool IsPalaceUpgradeRequired => palaceInventory && palaceInventory.IsUpgradeRequired;
     private float screenWidth;
     private float canvasScaleFactor;
@@ -96,6 +99,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
         clanPanel.gameObject.SetActive(true);
         cosmeticsPanel.gameObject.SetActive(true);
         palaceInventory = cosmeticsPanel.GetComponent<PalaceInventoryView>();
+        tutorialGuide = GetComponent<PalaceTutorialGuide>();
         socialPanel.gameObject.SetActive(true);
 
         if (gameHeader != null) headerHome = gameHeader.anchoredPosition;
@@ -156,7 +160,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
     public void OnBeginDrag(PointerEventData eventData)
     {
-        if (IsPalaceUpgradeRequired || IsAnyBlockingPanelActive()) return;
+        if ((tutorialGuide && tutorialGuide.IsShowing) || IsPalaceUpgradeRequired || IsAnyBlockingPanelActive()) return;
 
         isDragging = true;
         dragStartTime = Time.time; // ثبت زمان شروع لمس
@@ -172,7 +176,8 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
     public void OnDrag(PointerEventData eventData)
     {
-        if (!isDragging || IsPalaceUpgradeRequired || IsAnyBlockingPanelActive() || IsAnySubPanelOpen() || IsAnyAutoClosePanelOpen()) return;
+        if (!isDragging || (tutorialGuide && tutorialGuide.IsShowing) || IsPalaceUpgradeRequired ||
+            IsAnyBlockingPanelActive() || IsAnySubPanelOpen() || IsAnyAutoClosePanelOpen()) return;
 
         float dragDeltaX = (eventData.position.x - eventData.pressPosition.x) / canvasScaleFactor;
 
@@ -189,7 +194,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     {
         if (!isDragging) return;
         isDragging = false;
-        if (IsPalaceUpgradeRequired)
+        if ((tutorialGuide && tutorialGuide.IsShowing) || IsPalaceUpgradeRequired)
         {
             SnapToTab(currentTab);
             return;

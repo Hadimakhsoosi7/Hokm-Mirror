@@ -36,6 +36,23 @@ public sealed class MenuChestSlots : MonoBehaviour
     private long loggedRevision = -1;
     private float fastRefreshUntil;
     private string deferredMatchChestId;
+    private float showTutorialAfter;
+
+    internal RectTransform TutorialTarget
+    {
+        get
+        {
+            if (RewardTransitionData.DeferMatchChestAnimation || Time.unscaledTime < showTutorialAfter) return null;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                var chest = ChestAt(i);
+                if ((bool?)chest?["FirstChest"] == true && (long?)chest["ReadyUtcTicks"] is long ready &&
+                    ready > 0 && ready <= GachaService.EstimatedServerUtcTicks)
+                    return slots[i].chest.transform.parent as RectTransform;
+            }
+            return null;
+        }
+    }
 
     private void Awake()
     {
@@ -176,6 +193,7 @@ public sealed class MenuChestSlots : MonoBehaviour
         if (!slot.chest.sprite || !slot.rewardAnimation || !rewardAnimator) return 0f;
         rewardAnimator.enabled = true;
         rewardAnimator.Play("Base Layer." + slot.rewardAnimation.name, 0, 0f);
+        showTutorialAfter = Time.unscaledTime + slot.rewardAnimation.length;
         return slot.rewardAnimation.length;
     }
 
