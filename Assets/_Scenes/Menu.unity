@@ -50096,6 +50096,7 @@ GameObject:
   - component: {fileID: 730800080}
   - component: {fileID: 730800082}
   - component: {fileID: 730800081}
+  - component: {fileID: 730800083}
   m_Layer: 0
   m_Name: FooterMenu
   m_TagString: Untagged
@@ -50127,6 +50128,33 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &730800083
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 730800076}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1c79efa4ecea438c931004d570accf73, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::PalaceTutorialGuide
+  overlayOpacity: 0.83
+  outlineColor: {r: 0.9647059, g: 0.7490196, b: 0.3215686, a: 1}
+  outlineWidth: 4
+  instructionGap: 24
+  instructionFontSize: 42
+  instructionFont: {fileID: 0}
+  visitHome: "\u0628\u0631\u0627\u06cc \u0628\u0627\u0632 \u06a9\u0631\u062f\u0646 \u0635\u0646\u062f\u0648\u0642 \u0627\u0648\u0644\u060c \u0631\u0648\u06cc \u062e\u0627\u0646\u0647 \u0628\u0632\u0646."
+  openChest: "\u0627\u0648\u0644\u06cc\u0646 \u0635\u0646\u062f\u0648\u0642\u062a \u0622\u0645\u0627\u062f\u0647\u200c\u0633\u062a. \u0631\u0648\u06cc \u0635\u0646\u062f\u0648\u0642 \u0628\u0632\u0646 \u062a\u0627 \u0628\u0627\u0632\u0634 \u06a9\u0646\u06cc."
+  continueLabel: "\u0627\u062f\u0627\u0645\u0647"
+  chestRewards: "\u06a9\u0627\u0631\u062a\u200c\u0647\u0627\u06cc \u0627\u0648\u0644\u06cc\u0646 \u0627\u0631\u062a\u0642\u0627 \u0631\u0648 \u06af\u0631\u0641\u062a\u06cc. \u0631\u0648\u06cc \u0627\u062f\u0627\u0645\u0647 \u0628\u0632\u0646."
+  visitPalace: "\u0631\u0648\u06cc \u0642\u0635\u0631 \u0628\u0632\u0646 \u062a\u0627 \u0627\u0632 \u06a9\u0627\u0631\u062a\u200c\u0647\u0627\u062a \u0627\u0633\u062a\u0641\u0627\u062f\u0647 \u06a9\u0646\u06cc\u0645."
+  confirmPalace: "\u0631\u0648\u06cc \u0627\u0631\u062a\u0642\u0627 \u0628\u0632\u0646 \u062a\u0627 \u0633\u0637\u062d \u0642\u0635\u0631 \u0631\u0648 \u062a\u0623\u06cc\u06cc\u062f \u06a9\u0646\u06cc."
+  selectTable: "\u06a9\u0627\u0631\u062a\u200c\u0647\u0627\u06cc \u0645\u06cc\u0632 \u0622\u0645\u0627\u062f\u0647\u200c\u0627\u0646. \u0631\u0648\u06cc \u0645\u06cc\u0632 \u0628\u0632\u0646."
+  selectRug: "\u06a9\u0627\u0631\u062a\u200c\u0647\u0627\u06cc \u0641\u0631\u0634 \u0622\u0645\u0627\u062f\u0647\u200c\u0627\u0646. \u0631\u0648\u06cc \u0641\u0631\u0634 \u0628\u0632\u0646."
+  upgradeItem: "\u062d\u0627\u0644\u0627 \u0631\u0648\u06cc \u062f\u06a9\u0645\u0647\u0654 \u0627\u0631\u062a\u0642\u0627 \u0628\u0632\u0646."
 --- !u!114 &730800078
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -53340,6 +53368,17 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 576681267285369491, guid: ee8e4f96cec6620489b2580f5e94c56a, type: 3}
   m_PrefabInstance: {fileID: 1741294241577202785}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1941000201 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 5968356617469714373, guid: ee8e4f96cec6620489b2580f5e94c56a, type: 3}
+  m_PrefabInstance: {fileID: 1741294241577202785}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b9839c2d141529145a431aef4d757ff3, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
 --- !u!114 &782836240 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 715434507084508597, guid: 98f5125de9097084fa6b49d2118db5b2, type: 3}
@@ -75019,13 +75058,14 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1082540024}
+  - component: {fileID: 1941000200}
   m_Layer: 5
   m_Name: NarrativePanel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1082540024
 RectTransform:
   m_ObjectHideFlags: 0
@@ -75050,6 +75090,21 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1941000200
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1082540023}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6df47c9a04af44ca93612ac1c7610b75, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::PalaceNarrativeView
+  bubble: {fileID: 1321893333}
+  nextButton: {fileID: 1886527276}
+  skipButton: {fileID: 1935685214}
 --- !u!1 &1083489640
 GameObject:
   m_ObjectHideFlags: 0
@@ -90449,10 +90504,10 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 60
-  m_fontSizeBase: 36
+  m_fontSize: 52
+  m_fontSizeBase: 52
   m_fontWeight: 400
-  m_enableAutoSizing: 1
+  m_enableAutoSizing: 0
   m_fontSizeMin: 18
   m_fontSizeMax: 60
   m_fontStyle: 0
@@ -146466,6 +146521,7 @@ MonoBehaviour:
   palaceLevelEntry: {fileID: 505604464}
   palaceLevelLabel: {fileID: 1038234608}
   palaceLevelPanel: {fileID: 1307617396}
+  narrative: {fileID: 1941000200}
 --- !u!1 &2141134411
 GameObject:
   m_ObjectHideFlags: 0
@@ -149295,6 +149351,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 392424503}
     m_Modifications:
+    - target: {fileID: 7194191394073151020, guid: 4e0cbbb2a04f7de4bb78025e9c4dc95f, type: 3}
+      propertyPath: coinShortagePanel
+      value:
+      objectReference: {fileID: 781214454}
+    - target: {fileID: 7194191394073151020, guid: 4e0cbbb2a04f7de4bb78025e9c4dc95f, type: 3}
+      propertyPath: coinShortageLabel
+      value:
+      objectReference: {fileID: 1941000201}
     - target: {fileID: 555642155946678655, guid: 4e0cbbb2a04f7de4bb78025e9c4dc95f, type: 3}
       propertyPath: m_SizeDelta.x
       value: 0

@@ -18,10 +18,16 @@ public sealed class PalaceInventoryView : MonoBehaviour
     [SerializeField] private GameObject palaceLevelEntry;
     [SerializeField] private TMP_Text palaceLevelLabel;
     [SerializeField] private PalaceLevelPanelView palaceLevelPanel;
+    [SerializeField] private PalaceNarrativeView narrative;
+
+    private string narrativeAccountId;
 
     internal const int RoomViewId = 2;
     internal bool IsUpgradeRequired => palaceLevelPanel && palaceLevelPanel.RequiresUpgrade;
     private static bool IsPalaceTabSelected => FooterMenu.Instance && FooterMenu.Instance.IsPalaceTabSelected;
+    internal TMP_Text TutorialTextStyle => narrative ? narrative.TextStyle : palaceLevelLabel;
+    internal RectTransform TutorialStoryTarget => narrative ? narrative.TutorialTarget : null;
+    internal RectTransform TutorialPalaceLevelTarget => palaceLevelPanel ? palaceLevelPanel.TutorialTarget : null;
     private PalaceUpgradeItem[] items = new PalaceUpgradeItem[0];
     // Costs from GetUpgradeQuote. A negative card cost marks the max level.
     private readonly Dictionary<long, int> upgradeCardCosts = new();
@@ -46,11 +52,16 @@ public sealed class PalaceInventoryView : MonoBehaviour
         if (palaceLevelEntry && palaceLevelPanel)
             BindClick(palaceLevelEntry, () => palaceLevelPanel.Open(GachaService.StateSnapshot));
         if (upgradePanel) upgradePanel.Upgraded += PlayUpgradeEffect;
+        if (narrative) narrative.Completed += CompleteNarrative;
         if (footerBadge && !footerBadgeCount) footerBadgeCount = footerBadge.GetComponentInChildren<TMPro.TMP_Text>(true);
         SetFooterBadge(0);
     }
 
-    private void OnDestroy() { if (upgradePanel) upgradePanel.Upgraded -= PlayUpgradeEffect; }
+    private void OnDestroy()
+    {
+        if (upgradePanel) upgradePanel.Upgraded -= PlayUpgradeEffect;
+        if (narrative) narrative.Completed -= CompleteNarrative;
+    }
 
     private static void BindClick(GameObject go, System.Action click)
     {
@@ -78,13 +89,16 @@ public sealed class PalaceInventoryView : MonoBehaviour
         FooterMenu.TabChanged -= OnTabChanged;
         if (upgradePanel) upgradePanel.Close();
         if (palaceLevelPanel) palaceLevelPanel.Dismiss();
+        if (narrative) narrative.Hide();
     }
 
     private void OnTabChanged()
     {
         if (!IsPalaceTabSelected)
         {
+            if (upgradePanel) upgradePanel.Close();
             if (palaceLevelPanel) palaceLevelPanel.Dismiss();
+            if (narrative) narrative.Hide();
             return;
         }
 
@@ -104,11 +118,17 @@ public sealed class PalaceInventoryView : MonoBehaviour
         int roomStage = earnedRoomStage;
         string accountId = Tetra.TetraServer.AccountId;
         var roomProgress = snapshot?["RoomProgress"] as JObject;
+        int accountLevel = (int?)snapshot?["AccountLevel"] ?? ProgressManager.CurrentLevel;
+        bool palaceAvailable = roomProgress != null && earnedRoomStage > 0 && !GachaService.IsLocked &&
+            accountLevel >= ProgressManager.PalaceLevel;
+        bool waitingForFirstChest = PalaceTutorialGuide.IsFirstChestPending(snapshot);
+        bool showingNarrative = UpdateNarrative(accountId, palaceAvailable && !waitingForFirstChest,
+            PalaceTutorialGuide.PendingUpgradeItem(snapshot) > 0);
         if (palaceLevelPanel && roomProgress != null && !string.IsNullOrEmpty(accountId))
         {
             var confirmed = Tetra.TetraServer.ClientFlexData["UI"]["ConfirmedPalaceStage"];
             roomStage = Mathf.Clamp(confirmed.asIntDef(0), 0, earnedRoomStage);
-            if (IsPalaceTabSelected && roomStage < earnedRoomStage)
+            if (IsPalaceTabSelected && !waitingForFirstChest && !showingNarrative && roomStage < earnedRoomStage)
             {
                 if (upgradePanel) upgradePanel.Close();
                 palaceLevelPanel.OpenUpgrade(snapshot, earnedRoomStage, stage =>
@@ -140,6 +160,47 @@ public sealed class PalaceInventoryView : MonoBehaviour
             if (hasRequiredCards) upgradable++;
         }
         SetFooterBadge(upgradable);
+    }
+
+    private bool UpdateNarrative(string accountId, bool palaceAvailable, bool guided)
+    {
+        if (!narrative) return false;
+        if (narrativeAccountId != accountId) narrative.Hide();
+        if (!IsPalaceTabSelected || !palaceAvailable || string.IsNullOrEmpty(accountId) ||
+            Tetra.TetraServer.ClientFlexData["UI"]["PalaceNarrativeSeen"].asIntDef(0) != 0)
+        {
+            narrative.Hide();
+            return false;
+        }
+
+        narrativeAccountId = accountId;
+        narrative.Show(guided);
+        return true;
+    }
+
+    private void CompleteNarrative()
+    {
+        if (narrativeAccountId != Tetra.TetraServer.AccountId) return;
+        Tetra.TetraServer.ClientFlexData["UI"]["PalaceNarrativeSeen"].asInt = 1;
+        Tetra.TetraServer.CheckSyncClientFlexData(null);
+        Changed();
+    }
+
+    internal RectTransform GetTutorialTarget(int itemId, out bool isUpgradeButton)
+    {
+        isUpgradeButton = false;
+        if ((narrative && narrative.gameObject.activeInHierarchy) ||
+            (palaceLevelPanel && palaceLevelPanel.gameObject.activeInHierarchy) ||
+            (upgradeEffect && upgradeEffect.gameObject.activeInHierarchy)) return null;
+
+        if (upgradePanel && upgradePanel.gameObject.activeInHierarchy)
+        {
+            isUpgradeButton = true;
+            return upgradePanel.TutorialUpgradeTarget(itemId);
+        }
+
+        var target = items.FirstOrDefault(view => view.itemId == itemId);
+        return target && target.itemImage ? target.itemImage.rectTransform : null;
     }
 
     private void SetFooterBadge(int count)
