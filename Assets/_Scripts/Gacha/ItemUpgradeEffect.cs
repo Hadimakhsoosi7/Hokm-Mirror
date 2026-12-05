@@ -79,27 +79,30 @@ public sealed class ItemUpgradeEffect : MonoBehaviour
     {
         if (animator)
         {
+            int stateHash = Animator.StringToHash("Base Layer." + stateName);
             animator.updateMode = AnimatorUpdateMode.UnscaledTime;
             animator.speed = 1f;
             animator.Rebind();
-            animator.Play(stateName, 0, 0);
-            yield return null;
-            int stateHash = Animator.StringToHash(stateName);
+            animator.Play(stateHash, 0, 0f);
+            animator.Update(0f);
             var state = animator.GetCurrentAnimatorStateInfo(0);
-            while (!skipRequested && state.shortNameHash == stateHash && state.normalizedTime < 1f)
+            while (!skipRequested && state.fullPathHash == stateHash && state.normalizedTime < 1f)
             {
                 yield return null;
                 state = animator.GetCurrentAnimatorStateInfo(0);
             }
-            if (skipRequested && state.shortNameHash == stateHash)
+            if (skipRequested)
             {
+                // Hold the final pose until a separate tap dismisses the effect.
                 animator.Play(stateHash, 0, 1f);
                 animator.Update(0f);
+                animator.speed = 0f;
                 drained = true;
             }
         }
         if (closeButton) closeButton.interactable = false;
-        yield return new WaitForSecondsRealtime(ReadTime);
+        if (skipRequested) yield return null;
+        else yield return new WaitForSecondsRealtime(ReadTime);
         canClose = true;
         if (closeButton) closeButton.interactable = true;
         else Close();
