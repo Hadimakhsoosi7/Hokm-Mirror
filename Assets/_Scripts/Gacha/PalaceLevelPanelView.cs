@@ -105,13 +105,12 @@ public sealed class PalaceLevelPanelView : MonoBehaviour, IPointerClickHandler
 
         palaceLevel.text = $"سطح {stage}";
         playerLevel.text = accountLevel.ToString();
-        int accountXp = (int?)snapshot["Wallet"]?["XP"] ?? ProgressManager.XP;
         int previousRoomXp = (int?)room["PreviousRoomXp"] ?? 0;
         int targetLevel = ready
             ? (previousRoomXp > 0 ? ProgressManager.GetLevelFromTotalXP(previousRoomXp) : accountLevel)
             : nextLevel ?? accountLevel;
-        int targetXp = (int?)room["NextAccountXp"] ?? ProgressManager.GetTotalXpRequiredForLevel(targetLevel);
-        playerSlider.normalizedValue = levelMet ? 1f : Mathf.InverseLerp(previousRoomXp, targetXp, accountXp);
+        // Ease the displayed level ratio while keeping the upgrade requirement exact.
+        playerSlider.normalizedValue = levelMet ? 1f : Mathf.Sqrt(Mathf.InverseLerp(0, targetLevel, accountLevel));
         playerProgressLabel.text = $"{accountLevel}/{targetLevel}";
 
         itemsSlider.normalizedValue = itemsMet ? 1f : (float)(itemPercent / requiredPercent);
