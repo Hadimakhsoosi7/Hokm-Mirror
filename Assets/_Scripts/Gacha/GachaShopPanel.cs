@@ -9,6 +9,7 @@ public sealed class GachaShopPanel : MonoBehaviour
     [SerializeField] private MenuChestFlow rewardView;
     [SerializeField] private ShopChestSlotView[] slots;
     [SerializeField] private GameObject sectionTitle;
+    [SerializeField] private GameObject sectionPanel;
     [SerializeField] private ShopChestDetailsView detailsPrefab;
     [SerializeField] private Transform popupParent;
     [SerializeField] private ScrollRect shopScroll;
@@ -26,13 +27,6 @@ public sealed class GachaShopPanel : MonoBehaviour
 
     private void Awake()
     {
-        if (!ProgressManager.UsesAccountProgression)
-        {
-            sectionTitle.SetActive(false);
-            gameObject.SetActive(false);
-            return;
-        }
-
         foreach (var slot in slots)
             slot.Bind(() => Open(slot));
     }
@@ -169,6 +163,15 @@ public sealed class GachaShopPanel : MonoBehaviour
     private void Render()
     {
         int level = ProgressManager.CurrentLevel;
+        bool showChests = ProgressManager.UsesAccountProgression && level >= ProgressManager.PalaceLevel;
+        sectionTitle.SetActive(showChests);
+        sectionPanel.SetActive(showChests);
+        if (!showChests)
+        {
+            Close();
+            return;
+        }
+
         foreach (var slot in slots)
         {
             var offer = FindOffer(slot.Offer);
