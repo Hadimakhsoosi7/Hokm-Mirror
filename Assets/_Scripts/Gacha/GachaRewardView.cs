@@ -26,6 +26,7 @@ public sealed class GachaRewardView : MonoBehaviour
     private Transform chestParent;
     private string visibleChest;
     private bool openImmediately;
+    private bool openingStarted;
     private bool useRarityCardArt;
     private Sprite defaultCardImage;
     private Button advanceButton, tutorialContinue;
@@ -90,8 +91,14 @@ public sealed class GachaRewardView : MonoBehaviour
                 if (!tutorialContinue) Dismiss(palaceCardsVfx);
                 return;
             }
-            if (animationController.IsPlaying) UIAudioManager.SuppressAutomaticFeedback();
-            animationController.OnChestButtonPressed();
+            if (!openingStarted)
+            {
+                StartCoroutine(OpenAndRevealFirstReward());
+                return;
+            }
+            bool isPlaying = animationController.IsPlaying;
+            if (isPlaying || revealedIndex < 0) UIAudioManager.SuppressAutomaticFeedback();
+            if (isPlaying || revealedIndex >= 0) animationController.OnChestButtonPressed();
         });
         if (tutorialItem > 0)
         {
@@ -139,6 +146,15 @@ public sealed class GachaRewardView : MonoBehaviour
     private IEnumerator OpenOnNextFrame()
     {
         yield return null;
+        if (!openingStarted) yield return OpenAndRevealFirstReward();
+    }
+
+    private IEnumerator OpenAndRevealFirstReward()
+    {
+        openingStarted = true;
+        animationController.OnChestButtonPressed();
+        while (animationController.IsPlaying || !animationController.CanAcceptInput)
+            yield return null;
         animationController.OnChestButtonPressed();
     }
 

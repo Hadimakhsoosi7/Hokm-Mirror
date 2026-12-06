@@ -6621,7 +6621,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &72201960
 RectTransform:
   m_ObjectHideFlags: 0
@@ -10382,6 +10382,7 @@ GameObject:
   - component: {fileID: 115735466}
   - component: {fileID: 115735465}
   - component: {fileID: 115735464}
+  - component: {fileID: 873014295012841099}
   m_Layer: 5
   m_Name: PanelsContainer
   m_TagString: Untagged
@@ -88375,14 +88376,13 @@ GameObject:
   - component: {fileID: 1288129487}
   - component: {fileID: 1288129486}
   - component: {fileID: 1288129485}
-  - component: {fileID: 873014295012841099}
   m_Layer: 5
   m_Name: ChestsStorePanel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1288129484
 RectTransform:
   m_ObjectHideFlags: 0
@@ -150008,14 +150008,6 @@ PrefabInstance:
       propertyPath: m_SizeDelta.x
       value: -0.0000117821
       objectReference: {fileID: 0}
-    - target: {fileID: 7194191394073151020, guid: 4e0cbbb2a04f7de4bb78025e9c4dc95f, type: 3}
-      propertyPath: coinShortageLabel
-      value: 
-      objectReference: {fileID: 1941000201}
-    - target: {fileID: 7194191394073151020, guid: 4e0cbbb2a04f7de4bb78025e9c4dc95f, type: 3}
-      propertyPath: coinShortagePanel
-      value: 
-      objectReference: {fileID: 781214454}
     - target: {fileID: 7422172440048402242, guid: 4e0cbbb2a04f7de4bb78025e9c4dc95f, type: 3}
       propertyPath: m_SizeDelta.x
       value: 11.401946
@@ -150043,7 +150035,7 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1288129483}
+  m_GameObject: {fileID: 115735462}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cba439fd425e48cc87dc6eeb40eafddd, type: 3}
@@ -150055,6 +150047,7 @@ MonoBehaviour:
   - {fileID: 7950900812401038011}
   - {fileID: 7950900812401038012}
   sectionTitle: {fileID: 72201959}
+  sectionPanel: {fileID: 1288129483}
   detailsPrefab: {fileID: 7950900812401038001, guid: ddd6d41c26ff89345833ff07e11568ce, type: 3}
   popupParent: {fileID: 1187142607}
   shopScroll: {fileID: 100303942}

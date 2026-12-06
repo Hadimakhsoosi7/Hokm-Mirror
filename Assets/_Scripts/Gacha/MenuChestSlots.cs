@@ -74,7 +74,11 @@ public sealed class MenuChestSlots : MonoBehaviour
             {
                 int index = Array.IndexOf(slots, captured);
                 var chest = ChestAt(index);
-                if (chest == null) return;
+                if (chest == null)
+                {
+                    UIAudioManager.SuppressAutomaticFeedback();
+                    return;
+                }
                 var flow = GetComponent<MenuChestFlow>();
                 long started = (long?)chest["StartedUtcTicks"] ?? 0, ready = (long?)chest["ReadyUtcTicks"] ?? 0;
                 if (started > 0 && ready <= GachaService.EstimatedServerUtcTicks) flow.OpenReady((string)chest["ChestId"], captured.chest.sprite);
