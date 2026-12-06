@@ -14,8 +14,6 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     [SerializeField] private Slider cardsSlider;
     [SerializeField] private UnityEngine.UI.Button upgradeButton;
     [SerializeField] private TMP_Text upgradeLabel, costLabel;
-    [SerializeField] private RectTransform coinShortagePanel;
-    [SerializeField] private TMP_Text coinShortageLabel;
 
     private const int MinimumCoinReserve = 500;
 
@@ -34,7 +32,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     internal RectTransform TutorialUpgradeTarget(int itemId) =>
         !closing && !busy && item && item.itemId == itemId && upgradeButton && upgradeButton.IsActive() &&
-        upgradeButton.interactable && (!coinShortagePanel || !coinShortagePanel.gameObject.activeInHierarchy) &&
+        upgradeButton.interactable &&
         (GachaService.HasPendingItemUpgrade(itemId) ||
             ((int?)quote?["CoinCost"] is int cost && CanAffordUpgrade(CurrencyManager.Coin, cost)))
             ? upgradeButton.transform as RectTransform
@@ -49,7 +47,6 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         defaultCardArt = cardsIcon.sprite;
         defaultCostColor = costLabel.color;
         GachaText.DetachLocalization(nameLabel, currentLevelLabel, cardsLabel, upgradeLabel, costLabel);
-        GachaText.DetachLocalization(coinShortageLabel);
         cardsSlider.interactable = false;
         upgradeButton.onClick.AddListener(Upgrade);
 
@@ -85,7 +82,6 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         CurrencyManager.OnCoinChanged -= UpdateCostColor;
         quoteGeneration++;
         if (outsideButton) outsideButton.gameObject.SetActive(false);
-        if (coinShortagePanel) coinShortagePanel.gameObject.SetActive(false);
     }
 
     private void OnDestroy()
@@ -128,7 +124,6 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     public void Close()
     {
-        if (coinShortagePanel) AutoPanelAnimator.ClosePopup(coinShortagePanel.gameObject);
         if (!gameObject.activeSelf || closing) return;
         closing = true;
         quoteGeneration++;
@@ -293,15 +288,12 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     private void ShowCoinShortage(int cost)
     {
-        long required = (long)MinimumCoinReserve + cost;
-        if (!coinShortagePanel || !coinShortageLabel)
-        {
-            upgradeLabel.text = $"حداقل {required:N0} سکه لازم است";
-            return;
-        }
-
-        coinShortageLabel.text = $"هزینهٔ ارتقا {cost:N0} سکه است. بعد از ارتقا باید حداقل {MinimumCoinReserve:N0} سکه داشته باشی. برای این ارتقا به {required:N0} سکه نیاز داری.";
-        AutoPanelAnimator.OpenPopup(coinShortagePanel.gameObject);
+        int requiredCoins = cost + MinimumCoinReserve;
+        if (NotEnoughCurrencyManager.Instance)
+            NotEnoughCurrencyManager.Instance.HandleCoinShortage(requiredCoins,
+                cash => CurrencyManager.ExchangeCashForCoin(cash, null,
+                    error => GameLog.LogWarning("[Gacha] Coin exchange failed: " + error)),
+                Close);
     }
 
     private void Success(JObject receipt)
@@ -324,14 +316,14 @@ public sealed class ItemUpgradePanel : MonoBehaviour
             RefreshState();
         else if (code == "InsufficientCoin" || code == "PalaceCoinReserve")
         {
-            if (quote == null) RefreshQuote(showCoinShortage: true);
-            else
+            SetAction(quote != null, "ارتقا", (int?)quote?["CoinCost"]);
+            int generation = quoteGeneration;
+            CurrencyManager.Refresh(() =>
             {
-                int cost = (int)quote["CoinCost"];
-                SetAction(true, "ارتقا", cost);
-                ShowCoinShortage(cost);
-            }
-            CurrencyManager.Refresh();
+                if (!this || generation != quoteGeneration) return;
+                if (quote == null) RefreshQuote(showCoinShortage: true);
+                else ShowCoinShortage((int)quote["CoinCost"]);
+            });
         }
         else
             SetAction(quote != null, "دوباره تلاش کن", (int?)quote?["CoinCost"]);
