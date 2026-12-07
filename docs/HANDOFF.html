@@ -255,9 +255,9 @@ mark{background:var(--gold-soft);color:inherit;border-radius:3px}
       <div class="fa">
         <div class="tw"><table><thead><tr><th>قانون</th><th>چرا</th></tr></thead><tbody>
           <tr><td>هرگز چیزی زیر <code>Assets/TetraSDK/</code> تغییر نده</td><td>SDK شخص ثالث است؛ فقط بخوان</td></tr>
-          <tr><td><code>Assets/_SampleForCodex/HokmbazServer/</code> فقط <b>کپی محلی</b> سرور است</td><td>تغییر آن روی سرور واقعی اثر ندارد</td></tr>
+          <tr><td><code>ServerReference/HokmbazServer/</code> فقط <b>کپی محلی</b> سرور است</td><td>تغییر آن روی سرور واقعی اثر ندارد</td></tr>
           <tr><td>فایل‌های <code>HokmbazServer/Data/*.db</code> و بکاپ‌ها را بدون اجازه دست نزن</td><td>داده واقعی سرور در آن است</td></tr>
-          <tr><td><code>Assets/_SampleForCodex/BezanBahadorServer/</code> مال بازی دیگری است</td><td>فقط مرجع</td></tr>
+          <tr><td><code>ServerReference/BezanBahadorServer/</code> مال بازی دیگری است</td><td>فقط مرجع</td></tr>
           <tr><td><code>GachaDevelopment/.../GachaRuntime</code> منسوخ است</td><td>کد فعلی گاچا: <code>GachaAdditive</code></td></tr>
           <tr><td>پوشه‌های third-party (TextMesh Pro، RTLTMPro، LeanTween، EnhancedScroller، UI Kitها، Plugins، GooglePackages، GA-SDK) را تغییر نده</td><td>آپدیت پکیج خرابشان می‌کند</td></tr>
           <tr><td>منطق <code>Net_*</code> را در آپدیت عادی عوض نکن</td><td>نسخه قدیم و جدید در یک میز desync می‌شوند</td></tr>
@@ -268,9 +268,9 @@ mark{background:var(--gold-soft);color:inherit;border-radius:3px}
       <div class="en">
         <div class="tw"><table><thead><tr><th>Rule</th><th>Why</th></tr></thead><tbody>
           <tr><td>Never modify anything under <code>Assets/TetraSDK/</code></td><td>Third-party SDK; read only</td></tr>
-          <tr><td><code>Assets/_SampleForCodex/HokmbazServer/</code> is only a <b>local copy</b> of the server</td><td>Edits there do not reach the live server</td></tr>
+          <tr><td><code>ServerReference/HokmbazServer/</code> is only a <b>local copy</b> of the server</td><td>Edits there do not reach the live server</td></tr>
           <tr><td>Do not touch <code>HokmbazServer/Data/*.db</code> or backups without permission</td><td>They hold real server data</td></tr>
-          <tr><td><code>Assets/_SampleForCodex/BezanBahadorServer/</code> belongs to another game</td><td>Reference only</td></tr>
+          <tr><td><code>ServerReference/BezanBahadorServer/</code> belongs to another game</td><td>Reference only</td></tr>
           <tr><td><code>GachaDevelopment/.../GachaRuntime</code> is obsolete</td><td>Current gacha code: <code>GachaAdditive</code></td></tr>
           <tr><td>Do not edit third-party folders (TextMesh Pro, RTLTMPro, LeanTween, EnhancedScroller, UI kits, Plugins, GooglePackages, GA-SDK)</td><td>Package updates would break them</td></tr>
           <tr><td>Do not change <code>Net_*</code> logic in a normal update</td><td>Old and new versions at one table would desync</td></tr>
@@ -346,7 +346,7 @@ GameScene ── HokmGameSession (GameSessionBase) + HokmUIManager + CardDealAni
 e.RPC("LoginOrRegister", (RPCCallBack cb) =&gt; { if (cb.Success) ... });</code></pre>
         <ul>
           <li>داده بازیکن (سکه، XP، ...) در <code>TetraServer.ClientFlexData</code> است و با event تغییر می‌کند.</li>
-          <li>کد Entityها روی سرور است (در کپی محلی، داخل <code>Setup.db</code>). سرور ~۳۰ Entity، ۱۳ Match config و ۷ Leaderboard دارد.</li>
+          <li>کد Entityها روی سرور است (در کپی محلی، داخل <code>Setup.db</code>). سرور ۸۹ Entity، ۱۳ Match config و ۳ Leaderboard دارد.</li>
           <li>Entityهایی که کلاینت صدا می‌زند: <code>Economy</code>، <code>MatchEconomy</code>، <code>DailyReward</code>، <code>Profile</code>، <code>Avatar</code>، <code>SocialMedia</code>، <code>Leaderboard</code>، <code>ClanAccess</code>، <code>GachaInventory</code>، <code>GoldenPath</code>، <code>Booster</code>، <code>Donation</code>، <code>Promo</code>، <code>QuickChat</code>، <code>ThrowableManager</code>، <code>SkinShop</code>، <code>TablesConfig</code>، <code>FreeCompetition</code>، <code>FriendlyMatch</code>، <code>LiveKit</code>، <code>Announcement</code>، <code>SpecialOffersV2</code>، <code>Settings/ChatAccess</code>، <code>Global/GameSetup</code>.</li>
         </ul>
         <div class="callout danger"><span>⚑</span><div><b>قانون انتشار:</b> تغییر سرور فوری روی همه اثر دارد، تغییر کلاینت فقط بعد از آپدیت. پس برای مود یا قابلیت جدید <b>اول سرور</b> منتشر شود (مثلاً <code>ClaimMatchReward</code> مود ناشناخته را <code>IsCheater</code> می‌کند).</div></div>
@@ -375,7 +375,7 @@ GameScene ── HokmGameSession (GameSessionBase) + HokmUIManager + CardDealAni
 e.RPC("LoginOrRegister", (RPCCallBack cb) =&gt; { if (cb.Success) ... });</code></pre>
         <ul>
           <li>Player data (coins, XP, …) lives in <code>TetraServer.ClientFlexData</code> and changes through events.</li>
-          <li>Entity code runs on the server (the local copy stores it in <code>Setup.db</code>). The server has ~30 Entities, 13 Match configs and 7 Leaderboards.</li>
+          <li>Entity code runs on the server (the local copy stores it in <code>Setup.db</code>). The server has 89 Entities, 13 Match configs and 3 Leaderboards.</li>
           <li>Entities the client calls: <code>Economy</code>, <code>MatchEconomy</code>, <code>DailyReward</code>, <code>Profile</code>, <code>Avatar</code>, <code>SocialMedia</code>, <code>Leaderboard</code>, <code>ClanAccess</code>, <code>GachaInventory</code>, <code>GoldenPath</code>, <code>Booster</code>, <code>Donation</code>, <code>Promo</code>, <code>QuickChat</code>, <code>ThrowableManager</code>, <code>SkinShop</code>, <code>TablesConfig</code>, <code>FreeCompetition</code>, <code>FriendlyMatch</code>, <code>LiveKit</code>, <code>Announcement</code>, <code>SpecialOffersV2</code>, <code>Settings/ChatAccess</code>, <code>Global/GameSetup</code>.</li>
         </ul>
         <div class="callout danger"><span>⚑</span><div><b>Release rule:</b> a server change reaches everyone at once; a client change only after players update. So for a new mode or feature, <b>ship the server first</b> (e.g. <code>ClaimMatchReward</code> flags an unknown mode as <code>IsCheater</code>).</div></div>
@@ -560,24 +560,24 @@ e.RPC("LoginOrRegister", (RPCCallBack cb) =&gt; { if (cb.Success) ... });</code>
       <div class="fa">
         <div class="tw"><table><thead><tr><th>مورد</th><th>توضیح</th></tr></thead><tbody>
           <tr><td>کد زنده</td><td>روی سرور Tetra؛ از پنل Tetra ویرایش می‌شود</td></tr>
-          <tr><td>کپی محلی</td><td><code>Assets/_SampleForCodex/HokmbazServer/Data/Setup.db</code> (LiteDB) — فقط برای خواندن</td></tr>
-          <tr><td>تغییرات آماده نصب</td><td><code>ServerUpdates/&lt;feature&gt;/</code> هر کدام با <code>README-fa.md</code> و مراحل نصب</td></tr>
+          <tr><td>کپی محلی</td><td><code>ServerReference/HokmbazServer/Data/Setup.db</code> (LiteDB) — فقط برای خواندن</td></tr>
+          <tr><td>سورس توسعه</td><td><code>ServerUpdates/</code> بر اساس گروه و نام</td></tr>
           <tr><td>ابزار تعمیر</td><td><code>ServerChanges/TrophyRepair/</code></td></tr>
-          <tr><td>روش کار</td><td>تغییر را به‌صورت فایل + README بنویس، صاحب پروژه دستی نصب می‌کند، بعد لاگ سرور را چک کنید</td></tr>
+          <tr><td>روش کار سرور</td><td>فایل اصلی را در ServerUpdates ویرایش کنید. صاحب پروژه دستی منتشر می‌کند و لاگ را بررسی می‌کند.</td></tr>
           <tr><td>تاریخ پنل</td><td>فرمت <code>MM/DD/YYYY</code> است؛ اشتباه خواندنش شبیه باگ «پک غیرفعال» می‌شود</td></tr>
         </tbody></table></div>
-        <p>تغییرهای فعلی <code>ServerUpdates</code>: <code>ClanGoldenPassGift</code>، <code>ClanWeeklyLeaderboard</code>، <code>MonthlyLeaderboardPrize</code>، <code>SwearWordDetector</code>، <code>SwearWordSync</code>. وضعیت نصب هرکدام را از صاحب پروژه بپرس.</p>
+          <p><code>ServerUpdates/README.md</code> · <code>docs/ServerArchitecture-fa.md</code></p>
       </div>
       <div class="en">
         <div class="tw"><table><thead><tr><th>Item</th><th>Details</th></tr></thead><tbody>
           <tr><td>Live code</td><td>On the Tetra server; edited from the Tetra panel</td></tr>
-          <tr><td>Local copy</td><td><code>Assets/_SampleForCodex/HokmbazServer/Data/Setup.db</code> (LiteDB) — read only</td></tr>
-          <tr><td>Changes ready to install</td><td><code>ServerUpdates/&lt;feature&gt;/</code>, each with a <code>README-fa.md</code> and install steps</td></tr>
+          <tr><td>Local copy</td><td><code>ServerReference/HokmbazServer/Data/Setup.db</code> (LiteDB) — read only</td></tr>
+          <tr><td>Development source</td><td><code>ServerUpdates/</code> by group and name</td></tr>
           <tr><td>Repair tool</td><td><code>ServerChanges/TrophyRepair/</code></td></tr>
-          <tr><td>Workflow</td><td>Write the change as files + README, the project owner installs it manually, then check the server log</td></tr>
+          <tr><td>Server workflow</td><td>Edit the original files in ServerUpdates directly. The owner deploys manually and checks logs.</td></tr>
           <tr><td>Panel dates</td><td>Format is <code>MM/DD/YYYY</code>; misreading it looks like an "inactive pack" bug</td></tr>
         </tbody></table></div>
-        <p>Current <code>ServerUpdates</code>: <code>ClanGoldenPassGift</code>, <code>ClanWeeklyLeaderboard</code>, <code>MonthlyLeaderboardPrize</code>, <code>SwearWordDetector</code>, <code>SwearWordSync</code>. Ask the project owner which are installed.</p>
+          <p><code>ServerUpdates/README.md</code> · <code>docs/ServerArchitecture-fa.md</code></p>
       </div>
     </section>
 
@@ -765,7 +765,7 @@ e.RPC("LoginOrRegister", (RPCCallBack cb) =&gt; { if (cb.Success) ... });</code>
           <tr><td>۲</td><td>یک بازی کامل با ۲ دستگاه + یک reconnect؛ دنبال کردن یک کارت از <code>RequestPlayCard</code> تا UI در کد</td></tr>
           <tr><td>۳</td><td>ساخت build یک مارکت از برنچش و شناخت تفاوتش با <code>main</code></td></tr>
           <tr><td>۴</td><td>شروع از P0 شماره ۳ (تست تغییرات آماده) — کم‌ریسک‌ترین راه آشنایی با کد</td></tr>
-          <tr><td>۵</td><td>با صاحب پروژه: وضعیت نصب <code>ServerUpdates</code> و تصمیم P0 شماره ۱، ۲ و ۵</td></tr>
+          <tr><td>۵</td><td>با صاحب پروژه: مقایسه سورس محلی با پنل تترا و تصمیم P0 شماره ۱، ۲ و ۵</td></tr>
         </tbody></table></div>
       </div>
       <div class="en">
@@ -774,7 +774,7 @@ e.RPC("LoginOrRegister", (RPCCallBack cb) =&gt; { if (cb.Success) ... });</code>
           <tr><td>2</td><td>Play a full match on 2 devices + one reconnect; trace one card from <code>RequestPlayCard</code> to the UI in code</td></tr>
           <tr><td>3</td><td>Build one store version from its branch and learn how it differs from <code>main</code></td></tr>
           <tr><td>4</td><td>Start with P0 #3 (test the ready changes) — the lowest-risk way into the code</td></tr>
-          <tr><td>5</td><td>With the project owner: which <code>ServerUpdates</code> are installed, and decisions on P0 #1, #2 and #5</td></tr>
+          <tr><td>5</td><td>With the project owner: review local changes against Tetra, and decisions on P0 #1, #2 and #5</td></tr>
         </tbody></table></div>
       </div>
     </section>
@@ -789,7 +789,7 @@ e.RPC("LoginOrRegister", (RPCCallBack cb) =&gt; { if (cb.Success) ... });</code>
           <tr><td><code>docs/AddGameMode-fa.md</code></td><td>راهنمای کامل افزودن مود (مثال شلم)</td></tr>
           <tr><td><code>docs/NewModes-Checklist-fa.md</code></td><td>قدم‌های Unity و سرور برای مودهای جدید</td></tr>
           <tr><td><code>docs/LiarsMode-fa.md</code>، <code>Palace-fa.md</code>، <code>SearchBots-fa.md</code>، <code>FreeCompetition-fa.md</code>، <code>AnnouncementsV2-fa.md</code></td><td>مستندات هر قابلیت</td></tr>
-          <tr><td><code>ServerUpdates/*/README-fa.md</code></td><td>نصب هر تغییر سرور</td></tr>
+          <tr><td>روش کار سرور</td><td>ServerUpdates/README.md</td></tr>
           <tr><td><code>CLAUDE.md</code>، <code>AGENTS.md</code></td><td>قوانین پروژه و نقشه سریع</td></tr>
         </tbody></table></div>
       </div>
@@ -800,7 +800,7 @@ e.RPC("LoginOrRegister", (RPCCallBack cb) =&gt; { if (cb.Success) ... });</code>
           <tr><td><code>docs/AddGameMode-fa.md</code></td><td>Complete guide to adding a mode (Shelem example)</td></tr>
           <tr><td><code>docs/NewModes-Checklist-fa.md</code></td><td>Unity and server steps for the new modes</td></tr>
           <tr><td><code>docs/LiarsMode-fa.md</code>, <code>Palace-fa.md</code>, <code>SearchBots-fa.md</code>, <code>FreeCompetition-fa.md</code>, <code>AnnouncementsV2-fa.md</code></td><td>Per-feature docs</td></tr>
-          <tr><td><code>ServerUpdates/*/README-fa.md</code></td><td>Install steps for each server change</td></tr>
+          <tr><td>Server workflow</td><td>ServerUpdates/README.md</td></tr>
           <tr><td><code>CLAUDE.md</code>, <code>AGENTS.md</code></td><td>Project rules and quick map</td></tr>
         </tbody></table></div>
         <p class="lead">Most linked docs are written in Persian; paste them into an LLM and ask for a translation if needed.</p>
