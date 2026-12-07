@@ -36,6 +36,7 @@ public sealed class GachaShopPanel : MonoBehaviour
         GachaService.StateChanged += ReadCatalog;
         GachaService.CatalogChanged += ReadCatalog;
         ProgressManager.OnXpChanged += OnProgressChanged;
+        ProgressManager.OnTrophyChanged += OnProgressChanged;
         CurrencyManager.OnCashChanged += OnCashChanged;
         ReadCatalog();
     }
@@ -45,6 +46,7 @@ public sealed class GachaShopPanel : MonoBehaviour
         GachaService.StateChanged -= ReadCatalog;
         GachaService.CatalogChanged -= ReadCatalog;
         ProgressManager.OnXpChanged -= OnProgressChanged;
+        ProgressManager.OnTrophyChanged -= OnProgressChanged;
         CurrencyManager.OnCashChanged -= OnCashChanged;
         Close();
     }
@@ -97,7 +99,7 @@ public sealed class GachaShopPanel : MonoBehaviour
         Render();
         AutoPanelAnimator.OpenPopup(details.gameObject);
 
-        if (!Tetra.TetraServer.IsOnline || ProgressManager.CurrentLevel < ProgressManager.PalaceLevel) return;
+        if (!Tetra.TetraServer.IsOnline || !ProgressManager.IsPalaceUnlocked) return;
         if (catalog == null || catalogNeedsRefresh) LoadCatalog();
         if (!GachaService.IsReady && !GachaService.IsLocked) GachaService.Refresh(null, ShowLoadError);
     }
@@ -148,22 +150,18 @@ public sealed class GachaShopPanel : MonoBehaviour
 
     private static int Cost(JObject offer) => (int?)offer?["CashCost"] ?? 0;
 
-    private static int UnlockLevel(JObject offer)
+    private bool CanConfirmOffer(int cost, JObject row)
     {
-        return Mathf.Max(ProgressManager.PalaceLevel, (int?)offer?["UnlockAccountLevel"] ?? 0);
-    }
-
-    private bool CanConfirmOffer(int level, int unlockLevel, int cost, JObject row)
-    {
-        return level >= unlockLevel && !GachaService.IsLocked && !catalogNeedsRefresh && cost > 0 && row != null;
+        return ProgressManager.IsPalaceUnlocked && !GachaService.IsLocked &&
+            !catalogNeedsRefresh && cost > 0 && row != null;
     }
 
     private bool HasCashShortage(int cost) => CurrencyManager.Cash < cost || rejectedCashBalance.HasValue;
 
     private void Render()
     {
-        int level = ProgressManager.CurrentLevel;
-        bool showChests = ProgressManager.UsesAccountProgression && level >= ProgressManager.PalaceLevel;
+        int level = ProgressManager.ChestRewardLevel;
+        bool showChests = ProgressManager.IsPalaceUnlocked;
         sectionTitle.SetActive(showChests);
         sectionPanel.SetActive(showChests);
         if (!showChests)
@@ -175,26 +173,24 @@ public sealed class GachaShopPanel : MonoBehaviour
         foreach (var slot in slots)
         {
             var offer = FindOffer(slot.Offer);
-            slot.Render(Cost(offer), UnlockLevel(offer), level, !buying);
+            slot.Render(Cost(offer), !buying && !GachaService.IsLocked);
         }
 
         if (!selection || !details) return;
 
         var selectedOffer = FindOffer(selection.Offer);
         int cost = Cost(selectedOffer);
-        int unlockLevel = UnlockLevel(selectedOffer);
         var row = RewardRow(selectedOffer, level);
         bool retry = GachaService.HasPendingChestPurchase(selection.Offer);
         bool online = Tetra.TetraServer.IsOnline;
-        bool unlocked = level >= unlockLevel && !GachaService.IsLocked;
+        bool unlocked = !GachaService.IsLocked;
         bool cashShort = !retry && cost > 0 && HasCashShortage(cost);
-        bool canConfirm = CanConfirmOffer(level, unlockLevel, cost, row) &&
+        bool canConfirm = CanConfirmOffer(cost, row) &&
             (cashShort || GachaService.IsReady && !GachaService.HasPendingOperation);
 
         string message = status;
         if (buying) message = "در حال بررسی خرید…";
         else if (!online) message = "برای خرید به اینترنت وصل شو.";
-        else if (level < unlockLevel) message = $"در سطح {unlockLevel} حساب باز می‌شود.";
         else if (!unlocked) message = "فروشگاه صندوق هنوز در دسترس نیست.";
         else if (retry && string.IsNullOrEmpty(message)) message = "خرید قبلی هنوز در انتظار بررسی است.";
         else if (cashShort && string.IsNullOrEmpty(message)) message = "اسکناس کافی نیست.";
@@ -217,8 +213,8 @@ public sealed class GachaShopPanel : MonoBehaviour
         int cost = Cost(config);
         if (!retry)
         {
-            int level = ProgressManager.CurrentLevel;
-            if (!CanConfirmOffer(level, UnlockLevel(config), cost, RewardRow(config, level)))
+            int level = ProgressManager.ChestRewardLevel;
+            if (!CanConfirmOffer(cost, RewardRow(config, level)))
                 return;
 
             if (HasCashShortage(cost))

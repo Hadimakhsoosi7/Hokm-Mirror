@@ -15,6 +15,7 @@ public static class GachaService
     public static event Action StateChanged;
     public static event Action CatalogChanged;
     public static event Action<string> RequestFailed;
+    public static int CurrentArena => (int?)state?["RoomStage"] ?? 0;
     public static bool IsReady { get { return state != null; } }
     public static bool HasPendingOperation { get { return pending != null; } }
     public static bool IsBusy { get { return inFlight; } }
@@ -45,6 +46,8 @@ public static class GachaService
         TetraServer.OnLoginToServer += LoggedIn;
         TetraServer.OnDisconnect -= Disconnected;
         TetraServer.OnDisconnect += Disconnected;
+        ProgressManager.OnTrophyChanged -= TrophyChanged;
+        ProgressManager.OnTrophyChanged += TrophyChanged;
         ProgressManager.OnXpChanged -= ProgressChanged;
         ProgressManager.OnXpChanged += ProgressChanged;
     }
@@ -63,12 +66,21 @@ public static class GachaService
         LoadCatalog(null, NotifyError);
     }
 
+    private static void TrophyChanged(int trophy)
+    {
+        if (!TetraServer.IsOnline || !ProgressManager.IsPalaceUnlocked) return;
+        if (CurrentArena >= Math.Max(1, ProgressManager.MaxArenaUnlocked) && !serverLocked &&
+            (int?)state?["RoomProgress"]?["Trophy"] == trophy) return;
+        Refresh(null, NotifyError);
+        if (catalog == null) LoadCatalog(null, NotifyError);
+    }
+
     private static void ProgressChanged(int xp)
     {
         int level = ProgressManager.GetLevelFromTotalXP(xp);
         if (level == lastProgressLevel) return;
         lastProgressLevel = level;
-        if (level < ProgressManager.PalaceLevel || !TetraServer.IsOnline) return;
+        if (!ProgressManager.IsPalaceUnlocked || !TetraServer.IsOnline) return;
         Refresh(null, NotifyError);
         if (catalog == null) LoadCatalog(null, NotifyError);
     }
@@ -133,6 +145,9 @@ public static class GachaService
         pending?.Action == "UpgradeItem" && (int?)JObject.Parse(pending.Payload)["ItemId"] == itemId;
     public static void UpgradeItem(int itemId, int expectedLevel, Action<JObject> success, Action<string> error)
     { Mutate("UpgradeItem", new JObject { ["ItemId"] = itemId, ["ExpectedLevel"] = expectedLevel }, success, error); }
+    public static void ClaimPrestige(int threshold, Action<JObject> success, Action<string> error)
+    { Mutate("ClaimPrestige", new JObject { ["Threshold"] = threshold }, success, error); }
+
     public static void SelectAppearance(int itemId, int level, Action<JObject> success, Action<string> error)
     { Mutate("SelectAppearance", new JObject { ["ItemId"] = itemId, ["Level"] = level }, success, error); }
 

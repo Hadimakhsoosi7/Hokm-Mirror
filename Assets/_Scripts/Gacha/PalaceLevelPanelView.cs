@@ -22,11 +22,29 @@ public sealed class PalaceLevelPanelView : MonoBehaviour, IPointerClickHandler
 
     private void Awake()
     {
-        GachaText.DetachLocalization(readyLabel, lockedLabel);
-        itemsSlider.interactable = false;
+        GachaText.DetachLocalization(readyLabel, lockedLabel, palaceLevel, playerLevel, playerProgressLabel);
         playerSlider.interactable = false;
-     //   itemsProgressLabel.outlineColor = playerProgressLabel.outlineColor = new Color32(255, 230, 165, 255);
-      //  itemsProgressLabel.outlineWidth = playerProgressLabel.outlineWidth = .16f;
+        var row = playerSlider.transform.parent as RectTransform;
+        var itemRow = itemsSlider.transform.parent as RectTransform;
+        if (itemRow && row && itemRow != row && itemRow.parent == row.parent)
+        {
+            var offset = (itemRow.anchorMin - row.anchorMin) * .5f;
+            row.anchorMin += offset;
+            row.anchorMax += offset;
+            itemRow.gameObject.SetActive(false);
+        }
+        var title = row.Find("PlayerLevelWordTXT")?.GetComponent<TMP_Text>();
+        if (title)
+        {
+            GachaText.DetachLocalization(title);
+            title.text = "کاپ";
+        }
+        var percentage = row.Find("PlayerRequireedLevelPercentageBG");
+        if (percentage) percentage.gameObject.SetActive(false);
+        playerLevel.enableAutoSizing = true;
+        playerLevel.fontSizeMin = 12;
+        playerProgressLabel.enableAutoSizing = true;
+        playerProgressLabel.fontSizeMin = 12;
         upgradeReady.transition = Selectable.Transition.None;
         upgradeLocked.transition = Selectable.Transition.None;
         upgradeReady.interactable = false;
@@ -95,30 +113,17 @@ public sealed class PalaceLevelPanelView : MonoBehaviour, IPointerClickHandler
         }
 
         int stage = (int?)room["Stage"] ?? 0;
-        int accountLevel = (int?)snapshot["AccountLevel"] ?? ProgressManager.CurrentLevel;
-        int? nextLevel = (int?)room["NextAccountLevel"];
+        int trophy = (int?)room["Trophy"] ?? ProgressManager.Trophy;
+        int? next = (int?)room["NextArenaTrophy"];
+        int floor = (int?)room["CurrentArenaTrophy"] ?? 0;
         bool ready = RequiresUpgrade;
-        int requiredPercent = (int?)room["NextItemPercent"] ?? 0;
-        double itemPercent = (double?)room["ItemPercent"] ?? 0d;
-        bool levelMet = ready || !nextLevel.HasValue || accountLevel >= nextLevel.Value;
-        bool itemsMet = ready || !nextLevel.HasValue || itemPercent + 1e-9 >= requiredPercent;
 
-        palaceLevel.text = $"سطح {stage}";
-        playerLevel.text = accountLevel.ToString();
-        int previousRoomXp = (int?)room["PreviousRoomXp"] ?? 0;
-        int targetLevel = ready
-            ? (previousRoomXp > 0 ? ProgressManager.GetLevelFromTotalXP(previousRoomXp) : accountLevel)
-            : nextLevel ?? accountLevel;
-        // Ease the displayed level ratio while keeping the upgrade requirement exact.
-        playerSlider.normalizedValue = levelMet ? 1f : Mathf.Sqrt(Mathf.InverseLerp(0, targetLevel, accountLevel));
-        playerProgressLabel.text = $"{accountLevel}/{targetLevel}";
-
-        itemsSlider.normalizedValue = itemsMet ? 1f : (float)(itemPercent / requiredPercent);
-        int itemsProgress = itemsMet ? 100 : Mathf.Min(99, Mathf.FloorToInt(itemsSlider.normalizedValue * 100f));
-        itemsProgressLabel.text = $"{itemsProgress}%";
-
-        lockIcon.SetActive(!ready && nextLevel.HasValue);
-        lockedLabel.text = nextLevel.HasValue ? "ارتقا پس از تکمیل شرایط" : "بالاترین سطح قصر";
+        palaceLevel.text = $"آرنا {stage}";
+        playerLevel.text = trophy.ToString();
+        playerProgressLabel.text = next.HasValue ? $"{trophy}/{next.Value}" : $"{trophy} کاپ";
+        playerSlider.normalizedValue = next.HasValue ? Mathf.InverseLerp(floor, next.Value, trophy) : 1f;
+        lockIcon.SetActive(!ready && next.HasValue);
+        lockedLabel.text = next.HasValue ? $"آرنای بعدی در {next.Value} کاپ" : "بالاترین آرنا";
         upgradeReady.interactable = ready;
         upgradeReady.gameObject.SetActive(ready);
         upgradeLocked.gameObject.SetActive(!ready);

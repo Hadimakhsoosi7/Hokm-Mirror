@@ -2,7 +2,7 @@
   {
     "name": "SchemaVersion",
     "type": "Int",
-    "data": "7"
+    "data": "8"
   },
   {
     "name": "MaxLevel",
@@ -52,7 +52,7 @@
   {
     "name": "RewardLookup",
     "type": "String",
-    "data": "Exact account-level row; levels above the last row reuse its rewards."
+    "data": "Account level with minimum reward row 4; access from arena 1."
   },
   {
     "name": "UpgradeLookup",
@@ -72,12 +72,12 @@
   {
     "name": "Overflow",
     "type": "String",
-    "data": "KeepCards"
+    "data": "ExcludeMaxLevelAtEarnAndOpenNoCompensation"
   },
   {
     "name": "SnapshotPolicy",
     "type": "String",
-    "data": "Capture account level, room stage, reward row and item pool when earned or purchased."
+    "data": "Freeze arena pool and level row when issued. Exclude max-level items again on redemption."
   },
   {
     "name": "SelectionPolicy",
@@ -87,7 +87,7 @@
   {
     "name": "FirstChestAllocation",
     "type": "String",
-    "data": "ReplaceWithinTotal: guarantee 2 Table copies within totalCards"
+    "data": "Fixed: Table x2, Carpet x1, Gramophone x1"
   },
   {
     "name": "PremiumQueueEnabled",
@@ -102,7 +102,7 @@
   {
     "name": "RuntimeImplemented",
     "type": "Bool",
-    "data": "false"
+    "data": "true"
   },
   {
     "name": "GachaEnabled",
@@ -133,5 +133,10 @@
     "name": "RewardTableProfiles",
     "type": "String",
     "data": "{\"Table_2\":\"main\",\"Table_1_v2\":\"match_table_1_v2\",\"Table_2_v2\":\"match_table_2_v2\",\"Table_3\":\"match_table_3\",\"Table_4\":\"match_table_4\"}"
+  },
+  {
+    "name": "FirstChestItems",
+    "type": "String",
+    "data": "{\"1\":2,\"3\":1,\"9\":1}"
   }
 ]
