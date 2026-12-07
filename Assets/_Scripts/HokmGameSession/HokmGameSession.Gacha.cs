@@ -55,8 +55,8 @@ public partial class HokmGameSession
                 OnTrophyResult?.Invoke(ConfirmedTrophyChange);
                 CurrencyManager.Refresh(() => ProgressManager.Refresh());
             }, request);
-            float until = Time.realtimeSinceStartup + 3f;
-            yield return new WaitUntil(() => answered || Time.realtimeSinceStartup >= until);
+            float until = UnityEngine.Time.realtimeSinceStartup + 3f;
+            yield return new WaitUntil(() => answered || UnityEngine.Time.realtimeSinceStartup >= until);
             if (MatchReceipt == null) yield return new WaitForSecondsRealtime(.5f);
         }
         if (MatchReceipt == null) OnTrophyResult?.Invoke(null);
