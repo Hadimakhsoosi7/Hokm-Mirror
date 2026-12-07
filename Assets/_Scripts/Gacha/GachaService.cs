@@ -60,7 +60,7 @@ public static class GachaService
         if (account != current) { pending = null; catalog = null; }
         account = current; state = null; inFlight = false; serverLocked = false;
         lastProgressLevel = ProgressManager.CurrentLevel;
-        StateChanged?.Invoke();
+        NotifyListeners(StateChanged);
         // Entity initialization is lazy; welcome-resource initialization remains owned by Economy.
         Refresh(null, NotifyError);
         LoadCatalog(null, NotifyError);
@@ -86,7 +86,7 @@ public static class GachaService
     }
 
     private static void Disconnected(DisconnectReason reason)
-    { epoch++; CancelRequests(); state = null; inFlight = false; StateChanged?.Invoke(); }
+    { epoch++; CancelRequests(); state = null; inFlight = false; NotifyListeners(StateChanged); }
 
     private static void CancelRequests()
     { var callbacks = cancellations.ToArray(); cancellations.Clear(); foreach (var cancel in callbacks) cancel(); }
@@ -99,7 +99,7 @@ public static class GachaService
             {
                 state = (JObject)result.DeepClone();
                 serverTicks = (long)result["ServerUtcTicks"]; syncTime = Time.realtimeSinceStartupAsDouble;
-                StateChanged?.Invoke();
+                NotifyListeners(StateChanged);
             }
             success?.Invoke((JObject)result.DeepClone());
         }, error);
@@ -108,7 +108,7 @@ public static class GachaService
     public static void LoadCatalog(Action<JObject> success = null, Action<string> error = null)
     {
         Send("GetCatalog", result =>
-        { catalog = (JObject)result.DeepClone(); CatalogChanged?.Invoke(); success?.Invoke((JObject)result.DeepClone()); }, error);
+        { catalog = (JObject)result.DeepClone(); NotifyListeners(CatalogChanged); success?.Invoke((JObject)result.DeepClone()); }, error);
     }
 
     public static void GetMatchXp(string sessionId, Action<int> success, Action<string> error)
@@ -194,6 +194,17 @@ public static class GachaService
         }, request);
     }
 
+    // A broken view must not interrupt the mutation receipt or leave inFlight set.
+    private static void NotifyListeners(Action listeners)
+    {
+        if (listeners == null) return;
+        foreach (Action listener in listeners.GetInvocationList())
+        {
+            try { listener(); }
+            catch (Exception error) { Debug.LogException(error); }
+        }
+    }
+
     private static void NotifyError(string code) { RequestFailed?.Invoke(code); }
     private static void Send(string method, Action<JObject> success, Action<string> error, params object[] args)
     {
@@ -227,10 +238,10 @@ public static class GachaService
             if ((string)result["Status"] != "Success")
             {
                 string code = (string)result["Code"] ?? "GachaRequestFailed";
-                if (code == "GachaLocked" && !serverLocked) { serverLocked = true; StateChanged?.Invoke(); }
+                if (code == "GachaLocked" && !serverLocked) { serverLocked = true; NotifyListeners(StateChanged); }
                 error?.Invoke(code); return;
             }
-            if (serverLocked && (method == "GetState" || method == "GetCatalog")) { serverLocked = false; StateChanged?.Invoke(); }
+            if (serverLocked && (method == "GetState" || method == "GetCatalog")) { serverLocked = false; NotifyListeners(StateChanged); }
             success?.Invoke(result);
         }, args);
     }
