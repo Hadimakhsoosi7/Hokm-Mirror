@@ -20,9 +20,9 @@ public sealed class ShopChestSlotView : MonoBehaviour
         openButton.onClick.AddListener(() => open());
     }
 
-    public void Render(int cost, int unlockLevel, int level, bool canOpen)
+    public void Render(int cost, bool canOpen)
     {
-        priceText.text = level < unlockLevel ? $"سطح {unlockLevel}" : cost > 0 ? cost.ToString() : "—";
+        priceText.text = cost > 0 ? cost.ToString() : "—";
         openButton.interactable = canOpen;
     }
 }

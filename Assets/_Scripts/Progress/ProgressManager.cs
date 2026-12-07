@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 using Tetra;
 using Tetra.Data;
@@ -69,7 +69,7 @@ public static class ProgressManager
         {
             PublishXp();
         }
-        else if (key == "Trophy" && TetraServer.ProfileFlexData["Progress"]["Trophy"].asIntDef(-1) >= 0)
+        else if ((key == "Trophy" || key == "MaxArenaUnlocked") && TetraServer.ProfileFlexData["Progress"]["Trophy"].asIntDef(-1) >= 0)
         {
             OnTrophyChanged?.Invoke(Trophy);
         }
@@ -117,7 +117,12 @@ public static class ProgressManager
 
     public const int MaxLevel = 20;
     public const int ClanJoinLevel = 3;
-    public const int PalaceLevel = 4;
+    public const int PalaceUnlockTrophy = 200;
+    public static int MaxArenaUnlocked => BindProgress()["MaxArenaUnlocked"].asIntDef(0);
+    public static bool IsPalaceUnlocked => UsesAccountProgression &&
+        (MaxArenaUnlocked > 0 || Trophy >= PalaceUnlockTrophy || GachaService.CurrentArena > 0);
+    public static int ChestRewardLevel => Math.Max(4, CurrentLevel);
+    public static int PalacePrestige => BindProgress()["PalacePrestige"].asIntDef(0);
     public const int ClanCreateLevel = 5;
     public const int CoinDonationLevel = 7;
 

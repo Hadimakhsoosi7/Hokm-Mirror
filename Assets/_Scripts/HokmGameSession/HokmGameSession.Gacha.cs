@@ -12,13 +12,14 @@ public partial class HokmGameSession
     public string ConfirmedMatchChestType { get; private set; }
     internal bool IsMatchChestResolved { get; private set; }
     internal static bool CanReachPalaceAfterMatch(int accountXp, int matchXp) =>
-        TetraServer.IsOnline &&
-        (long)accountXp + matchXp >= ProgressManager.GetTotalXpRequiredForLevel(ProgressManager.PalaceLevel);
+        TetraServer.IsOnline && ProgressManager.IsPalaceUnlocked;
 
     public override void OnFinishedGame(FinishResult result)
     {
         base.OnFinishedGame(result);
         CurrencyManager.Refresh(() => ProgressManager.Refresh());
+        if (result != null && !string.IsNullOrEmpty(result.SessionId) && !MatchmakingManager.IsFriendlyMatch)
+            StartCoroutine(RefreshSettlement(result.SessionId));
         if (ProgressManager.UsesAccountProgression && result != null && !string.IsNullOrEmpty(result.SessionId) &&
             !MatchmakingManager.IsFriendlyMatch &&
             ProgressManager.IsRewardTable(PlayerPrefs.GetString(HokmMatchConfig.ActiveModePrefKey, string.Empty)))
@@ -29,19 +30,43 @@ public partial class HokmGameSession
         }
     }
 
+    public JObject MatchReceipt { get; private set; }
+    public event Action<int?> OnTrophyResult;
+    public int? ConfirmedTrophyChange => (int?)MatchReceipt?["TrophyChange"];
+
+    private IEnumerator RefreshSettlement(string sessionId)
+    {
+        var economy = TetraServer.EntityManager.GetEntity(ServerEntities.Economy, ServerEntities.Manager);
+        if (economy == null) { OnTrophyResult?.Invoke(null); yield break; }
+        var request = new Tetra.Data.FlexData();
+        request["SessionId"].asString = sessionId;
+        for (int attempt = 0; attempt < 5 && MatchReceipt == null; attempt++)
+        {
+            bool answered = false;
+            economy.RPC("ClaimMatchReward", callback =>
+            {
+                answered = true;
+                if (!this || !callback.Success || MatchReceipt != null) return;
+                JObject receipt;
+                try { receipt = JObject.Parse(callback.Value); }
+                catch (Newtonsoft.Json.JsonException) { return; }
+                if ((string)receipt["SessionId"] != sessionId || (string)receipt["Status"] != "Success") return;
+                MatchReceipt = receipt;
+                OnTrophyResult?.Invoke(ConfirmedTrophyChange);
+                CurrencyManager.Refresh(() => ProgressManager.Refresh());
+            }, request);
+            float until = Time.realtimeSinceStartup + 3f;
+            yield return new WaitUntil(() => answered || Time.realtimeSinceStartup >= until);
+            if (MatchReceipt == null) yield return new WaitForSecondsRealtime(.5f);
+        }
+        if (MatchReceipt == null) OnTrophyResult?.Invoke(null);
+    }
+
     private IEnumerator RefreshMatchProgress(string sessionId)
     {
-        int accountXp = ProgressManager.XP;
-        bool hasPalaceAccess = CanReachPalaceAfterMatch(accountXp, 0);
-        if (hasPalaceAccess)
-        {
-            yield return RefreshMatchChest(sessionId);
-            IsMatchChestResolved = true;
-        }
-
-        if (!ConfirmedMatchXp.HasValue) yield return RefreshMatchXp(sessionId);
-        if (!hasPalaceAccess && ConfirmedMatchXp is int xp && CanReachPalaceAfterMatch(accountXp, xp))
-            yield return RefreshMatchChest(sessionId);
+        yield return RefreshMatchXp(sessionId);
+        // The synced profile can lag the settlement that unlocked arena one.
+        yield return RefreshMatchChest(sessionId);
         IsMatchChestResolved = true;
     }
 

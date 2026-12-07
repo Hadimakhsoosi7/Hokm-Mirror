@@ -1,4 +1,4 @@
-﻿using Hokm;
+using Hokm;
 using System.Collections;
 using System.Collections.Generic;
 using Tetra;
@@ -352,17 +352,6 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         // exit below is skipped when a late packet arrives after the match ended.
         if (playerIndex == MyPlayerIndex && currentPhase != GamePhase.MatchOver)
         {
-            bool isFriendlyMatch = MatchmakingManager.IsFriendlyMatch ||
-                PlayerPrefs.GetString(HokmMatchConfig.ActiveModePrefKey, string.Empty) == "Friendly";
-
-            if (!isFriendlyMatch && MatchmakingManager.CurrentMode != null)
-            {
-                int myPoints = 0;
-
-                RequestMatchReward(MatchmakingManager.CurrentMode, false, myPoints);
-
-            }
-
             Giveup();
 
             UnityEngine.SceneManagement.SceneManager.LoadScene("Menu");

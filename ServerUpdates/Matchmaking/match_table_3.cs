@@ -128,14 +128,44 @@ public class MatchCode
     public void OnSessionStart(GameSession session)
     {
         session.ClientFlexData["Scenario"]["id"].asInt = 1; 
-        session.ClientFlexData["MatchInfo"]["ChatRoomId"].asString = session.Id.ToString(); 
+        session.ClientFlexData["MatchInfo"]["ChatRoomId"].asString = session.Id.ToString();
+        if (session.Memebers == null) return;
+        foreach (var seat in session.Memebers)
+        {
+            if (seat.Type.ToString() != "Player" || seat.User == null) continue;
+            try
+            {
+                seat.User.GetEntity("MatchSettlement", "Manager").Invoke("Begin",
+                    new object[] { seat.User, session, seat });
+            }
+            catch (Exception error)
+            {
+                Debug.Log("Settlement Begin " + session.Id + ": " + error.Message);
+            }
+        }
     }
 
     public void UpdateUserMatchInterval(User user, RuntimeMatchData matchData, float elapsedTime)
     { }
 
     public void OnGiveupMember(GameSession session, SessionMember member)
-    { }
+    {
+        if (session.Memebers == null) return;
+        foreach (var seat in session.Memebers)
+        {
+            if (seat.Type.ToString() != "Player" || seat.User == null) continue;
+            if (seat.PlayerId != member.PlayerId) continue;
+            try
+            {
+                seat.User.GetEntity("MatchSettlement", "Manager").Invoke("GiveUp",
+                    new object[] { seat.User, session, seat });
+            }
+            catch (Exception error)
+            {
+                Debug.Log("Settlement GiveUp " + session.Id + ": " + error.Message);
+            }
+        }
+    }
 
     public void OnEnterMember(GameSession session, SessionMember member)
     { }
@@ -145,24 +175,18 @@ public class MatchCode
 
     public void OnFinishedGame(GameSession session)
     {
-        if (session.Teams == null || session.Teams.Count == 0 || session.Memebers == null) return;
-        float bestScore = session.Teams.Max(team => team.Score);
-        if (bestScore <= 0) return;
-        foreach (var member in session.Memebers)
+        if (session.Memebers == null) return;
+        foreach (var seat in session.Memebers)
         {
-            var user = member.User;
-            if (user == null || !(user.Version >= 1.81) || member.IsGiveup || member.IsLeft) continue;
-            string mode = member.MatchMakeInputFlexData["ModeName"].asStringDef("");
-            if (mode != "Table_3") continue;
+            if (seat.Type.ToString() != "Player" || seat.User == null) continue;
             try
             {
-                var gacha = user.GetEntity("GachaInventory", "Manager");
-                if (gacha != null)
-                    gacha.Invoke("RecordCompletedMatch", new object[] { user, session.Id, mode, member.TeamScore == bestScore });
+                seat.User.GetEntity("MatchSettlement", "Manager").Invoke("Finish",
+                    new object[] { seat.User, session, seat });
             }
             catch (Exception error)
             {
-                Debug.Log("Account progression settlement failed for session " + session.Id + ": " + error.Message);
+                Debug.Log("Settlement Finish " + session.Id + ": " + error.Message);
             }
         }
     }
