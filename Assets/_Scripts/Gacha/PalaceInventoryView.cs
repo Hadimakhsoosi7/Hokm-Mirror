@@ -22,6 +22,28 @@ public sealed class PalaceInventoryView : MonoBehaviour
     [SerializeField] private PalaceLevelPanelView palaceLevelPanel;
     [SerializeField] private PalaceNarrativeView narrative;
 
+    [Header("Palace Item Layers")]
+    [SerializeField] private RectTransform palaceItemsRoot;
+    [Tooltip("Item roots ordered from back to front. Drag entries to reorder; Room always stays behind other items. Use the component context menu to capture or apply the order in Edit Mode.")]
+    [SerializeField] private Transform[] itemLayers = new Transform[0];
+
+    [Header("Selected Item Overlay")]
+    [Tooltip("Full-size dark image directly under Palace Items Root, beside the item prefabs.")]
+    [SerializeField] private Image darkOverlay;
+    [Tooltip("Target image alpha in Unity's 0-255 color scale.")]
+    [SerializeField, Range(0f, 255f)] private float darkOverlayAlpha = 80f;
+    [Tooltip("Seconds to fade in before opening the item panel. Zero opens immediately.")]
+    [SerializeField, Min(0f)] private float darkOverlayFadeInDuration = .2f;
+    [Tooltip("Seconds to fade out after the item panel has closed.")]
+    [SerializeField, Min(0f)] private float darkOverlayFadeOutDuration = .2f;
+
+    private enum ItemFocusState { None, FadingIn, Showing, FadingOut }
+    private ItemFocusState itemFocusState;
+    private PalaceUpgradeItem focusedItem;
+    private Transform focusedItemTransform;
+    private int focusedSiblingIndex;
+    private float overlayElapsed, overlayStartAlpha;
+
     private string narrativeAccountId;
     private bool palaceAvailable;
 
@@ -40,6 +62,18 @@ public sealed class PalaceInventoryView : MonoBehaviour
     private void Awake()
     {
         items = GetComponentsInChildren<PalaceUpgradeItem>(true);
+        ApplyItemLayers();
+        if (darkOverlay)
+        {
+            BindClick(darkOverlay.gameObject, CloseItemFocus);
+            var overlayButton = darkOverlay.GetComponent<Button>();
+            overlayButton.transition = Selectable.Transition.None;
+            overlayButton.navigation = new Navigation { mode = Navigation.Mode.None };
+            SetOverlayAlpha(0f);
+            darkOverlay.gameObject.SetActive(false);
+            if (!palaceItemsRoot || darkOverlay.transform.parent != palaceItemsRoot)
+                Debug.LogWarning("[Gacha] Dark Overlay must be a direct child of Palace Items Root for item highlighting.", this);
+        }
         if (!upgradePanel) Debug.LogError("[Gacha] PalaceInventoryView: upgradePanel is not assigned. Run Tools > Gacha > Setup Menu Scene.", this);
         if (items.Length == 0) Debug.LogWarning("[Gacha] PalaceInventoryView: no PalaceUpgradeItem found under " + name, this);
         foreach (var item in items)
@@ -58,7 +92,11 @@ public sealed class PalaceInventoryView : MonoBehaviour
             {
                 if (palaceAvailable) palaceLevelPanel.Open(GachaService.StateSnapshot);
             });
-        if (upgradePanel) upgradePanel.Upgraded += PlayUpgradeEffect;
+        if (upgradePanel)
+        {
+            upgradePanel.Upgraded += PlayUpgradeEffect;
+            upgradePanel.Closed += OnUpgradePanelClosed;
+        }
         if (narrative) narrative.Completed += CompleteNarrative;
         if (footerBadge && !footerBadgeCount) footerBadgeCount = footerBadge.GetComponentInChildren<TMPro.TMP_Text>(true);
         SetFooterBadge(0);
@@ -66,7 +104,12 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (upgradePanel) upgradePanel.Upgraded -= PlayUpgradeEffect;
+        if (upgradePanel)
+        {
+            upgradePanel.Upgraded -= PlayUpgradeEffect;
+            upgradePanel.Closed -= OnUpgradePanelClosed;
+        }
+        ResetItemFocus();
         if (narrative) narrative.Completed -= CompleteNarrative;
     }
 
@@ -94,6 +137,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         GachaService.StateChanged -= Changed;
         GachaService.CatalogChanged -= Changed;
         FooterMenu.TabChanged -= OnTabChanged;
+        ResetItemFocus();
         if (upgradePanel) upgradePanel.Close();
         if (palaceLevelPanel) palaceLevelPanel.Dismiss();
         if (narrative) narrative.Hide();
@@ -103,6 +147,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     {
         if (!IsPalaceTabSelected)
         {
+            ResetItemFocus();
             if (upgradePanel) upgradePanel.Close();
             if (palaceLevelPanel) palaceLevelPanel.Dismiss();
             if (narrative) narrative.Hide();
@@ -203,6 +248,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     internal RectTransform GetTutorialTarget(int itemId, out bool isUpgradeButton)
     {
         isUpgradeButton = false;
+        if (itemFocusState == ItemFocusState.FadingIn || itemFocusState == ItemFocusState.FadingOut) return null;
         if (!palaceAvailable || IsPalaceUpgradePlaying || (narrative && narrative.gameObject.activeInHierarchy) ||
             (palaceLevelPanel && palaceLevelPanel.gameObject.activeInHierarchy) ||
             (upgradeEffect && upgradeEffect.gameObject.activeInHierarchy)) return null;
@@ -248,7 +294,136 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     private void Open(PalaceUpgradeItem view)
     {
-        if (palaceAvailable && upgradePanel) upgradePanel.Show(view);
+        if (focusedItem == view && itemFocusState != ItemFocusState.None)
+        {
+            CloseItemFocus();
+            return;
+        }
+        if (itemFocusState != ItemFocusState.None || !CanOpenItem(view)) return;
+        if (!darkOverlay || !palaceItemsRoot || darkOverlay.transform.parent != palaceItemsRoot ||
+            view.transform.parent != palaceItemsRoot)
+        {
+            upgradePanel.Show(view);
+            return;
+        }
+
+        darkOverlay.transform.SetAsLastSibling();
+        focusedItem = view;
+        focusedItemTransform = view.transform;
+        focusedSiblingIndex = focusedItemTransform.GetSiblingIndex();
+        focusedItemTransform.SetAsLastSibling();
+        SetOverlayAlpha(0f);
+        darkOverlay.gameObject.SetActive(true);
+        overlayElapsed = 0f;
+        itemFocusState = ItemFocusState.FadingIn;
+    }
+
+    private bool CanOpenItem(PalaceUpgradeItem view) =>
+        palaceAvailable && !IsUpgradeRequired && !IsNarrativeShowing &&
+        (!upgradeEffect || !upgradeEffect.gameObject.activeInHierarchy) && upgradePanel && upgradePanel.CanShow(view);
+
+    private void Update()
+    {
+        if (itemFocusState == ItemFocusState.None) return;
+        if (!darkOverlay || !upgradePanel || !focusedItem || !focusedItem.isActiveAndEnabled || !palaceAvailable)
+        {
+            ResetItemFocus();
+            if (upgradePanel) upgradePanel.Close();
+            return;
+        }
+        if (itemFocusState == ItemFocusState.FadingIn &&
+            (Input.GetKeyDown(KeyCode.Escape) || !CanOpenItem(focusedItem)))
+            CloseItemFocus();
+        if (itemFocusState != ItemFocusState.FadingIn && itemFocusState != ItemFocusState.FadingOut) return;
+
+        bool opening = itemFocusState == ItemFocusState.FadingIn;
+        float duration = opening ? darkOverlayFadeInDuration : darkOverlayFadeOutDuration;
+        overlayElapsed += Time.unscaledDeltaTime;
+        float t = duration <= 0f ? 1f : Mathf.Clamp01(overlayElapsed / duration);
+        SetOverlayAlpha(Mathf.Lerp(opening ? 0f : overlayStartAlpha,
+            opening ? Mathf.Clamp01(darkOverlayAlpha / 255f) : 0f, t));
+        if (t < 1f) return;
+
+        if (opening)
+        {
+            itemFocusState = ItemFocusState.Showing;
+            upgradePanel.Show(focusedItem);
+            if (!upgradePanel.gameObject.activeSelf) OnUpgradePanelClosed();
+        }
+        else ResetItemFocus();
+    }
+
+    private void CloseItemFocus()
+    {
+        if (itemFocusState == ItemFocusState.None || itemFocusState == ItemFocusState.FadingOut) return;
+        if (upgradePanel && upgradePanel.gameObject.activeSelf) upgradePanel.Close();
+        else OnUpgradePanelClosed();
+    }
+
+    private void OnUpgradePanelClosed()
+    {
+        if (itemFocusState == ItemFocusState.None || itemFocusState == ItemFocusState.FadingOut) return;
+        if (!isActiveAndEnabled || !darkOverlay)
+        {
+            ResetItemFocus();
+            return;
+        }
+        overlayStartAlpha = darkOverlay.color.a;
+        overlayElapsed = 0f;
+        itemFocusState = ItemFocusState.FadingOut;
+    }
+
+    private void ResetItemFocus()
+    {
+        // Keep the selected item above the overlay until fading out is complete.
+        if (focusedItemTransform && focusedItemTransform.parent == palaceItemsRoot)
+            focusedItemTransform.SetSiblingIndex(focusedSiblingIndex);
+        focusedItem = null;
+        focusedItemTransform = null;
+        itemFocusState = ItemFocusState.None;
+        if (darkOverlay)
+        {
+            SetOverlayAlpha(0f);
+            darkOverlay.gameObject.SetActive(false);
+        }
+    }
+
+    private void SetOverlayAlpha(float alpha)
+    {
+        var color = darkOverlay.color;
+        color.a = alpha;
+        darkOverlay.color = color;
+    }
+
+    [ContextMenu("Capture Item Layers From Hierarchy")]
+    private void CaptureItemLayers()
+    {
+        if (!palaceItemsRoot || itemFocusState != ItemFocusState.None) return;
+#if UNITY_EDITOR
+        if (!Application.isPlaying) UnityEditor.Undo.RecordObject(this, "Capture Palace Item Layers");
+#endif
+        itemLayers = palaceItemsRoot.Cast<Transform>().Where(t => t.GetComponent<PalaceUpgradeItem>()).ToArray();
+    }
+
+    [ContextMenu("Apply Item Layers To Hierarchy")]
+    private void ApplyItemLayers()
+    {
+        if (!palaceItemsRoot || itemFocusState != ItemFocusState.None) return;
+        var children = palaceItemsRoot.Cast<Transform>().ToArray();
+        var siblings = children.Where(t => t.GetComponent<PalaceUpgradeItem>()).ToArray();
+        var slots = siblings.Select(t => t.GetSiblingIndex()).ToArray();
+        // Unlisted items retain their relative order; non-item children keep their slots.
+        var ordered = siblings.Where(t => t.GetComponent<PalaceUpgradeItem>().itemId == RoomViewId)
+            .Concat((itemLayers ?? new Transform[0]).Where(t => t && t.parent == palaceItemsRoot && t.GetComponent<PalaceUpgradeItem>()))
+            .Concat(siblings).Distinct().ToArray();
+#if UNITY_EDITOR
+        if (!Application.isPlaying)
+            UnityEditor.Undo.RegisterFullObjectHierarchyUndo(palaceItemsRoot.gameObject, "Apply Palace Item Layers");
+#endif
+        for (int i = 0; i < ordered.Length; i++) children[slots[i]] = ordered[i];
+        for (int i = 0; i < children.Length; i++) children[i].SetSiblingIndex(i);
+        if (darkOverlay && darkOverlay.transform.parent == palaceItemsRoot)
+            darkOverlay.transform.SetAsLastSibling();
     }
 
     private void PlayUpgradeEffect(int itemId, int fromLevel, int toLevel, int cardsSpent)
