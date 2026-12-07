@@ -22,7 +22,7 @@
 | اجرا | بازی اجرا نشد؛ این نتیجه‌ها از خواندن کد است |
 | زمان‌ها | تخمین هستند، برای یک برنامه‌نویس آشنا با این کد |
 
-`ServerReference/HokmbazServer/` کپی محلی برای بررسی است و `ServerReference/BezanBahadorServer/` فقط مرجع و فقط‌خواندنی است. هر دو پوشه باید بیرون از `Assets/` بمانند تا Unity فایل‌های سرور، از جمله DLLهای موقت، را وارد نکند. فایل‌ها و یادداشت‌های تغییرات سمت سرور در `ServerUpdates/` قرار می‌گیرند و صاحب پروژه آن‌ها را دستی روی سرور اصلی اعمال می‌کند.
+`ServerReference/HokmbazServer/` کپی محلی برای بررسی است و `ServerReference/BezanBahadorServer/` فقط مرجع و فقط‌خواندنی است. هر دو پوشه باید بیرون از `Assets/` بمانند تا Unity فایل‌های سرور، از جمله DLLهای موقت، را وارد نکند. فایل اصلی هر اسکریپت و تنظیمات را مستقیم در `ServerUpdates/` ویرایش می‌کنیم و صاحب پروژه آن‌ها را دستی روی سرور اصلی اعمال می‌کند.
 
 ---
 
@@ -65,7 +65,7 @@
 
 ## ۳. جای کد هر تسک
 
-| # | کلاینت | سرور (داخل `ServerReference/HokmbazServer/Data/Setup.db`) |
+| # | کلاینت | سرور (سورس در `ServerUpdates/`) |
 |---|---|---|
 | 1 | ندارد | Entity با نام `Economy`، متد `ClaimMatchReward` |
 | 2 | `HokmGameSession.Rounds.cs` (`EndMatch`) | `ClaimMatchReward` و `OnFinishedGame` |

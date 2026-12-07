@@ -1,0 +1,21 @@
+{
+  "_id": {
+    "$oid": "6a17dce9fd73343d2401acd0"
+  },
+  "Name": "FriendlyMatch",
+  "Teams": 4,
+  "TeamMembers": 1,
+  "TimeOut": 10,
+  "SessionTimeout": 60,
+  "RepetitiveUserTimeLimit": 0,
+  "RepetitiveBotTimeLimit": 0,
+  "HasBot": true,
+  "CodeScript": {
+    "$source": "Matchmaking/FriendlyMatch.cs"
+  },
+  "MMRByResource": "Trophy",
+  "ConfigVersion": 0.1,
+  "DontStoreSessionObjectData": false,
+  "NetworkMode": "TurnBase_deterministic",
+  "KeyEntitys": []
+}
