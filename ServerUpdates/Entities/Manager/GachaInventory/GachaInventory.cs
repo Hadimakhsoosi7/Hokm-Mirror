@@ -21,20 +21,20 @@ public class EntityCode
         var thresholds = AccountThresholds(user);
         return Array.FindLastIndex(thresholds, minimum => xp >= minimum) + 1;
     }
-    private sealed class RoomConfig
+    private int[] ArenaGates(User user)
     {
-        public int[] AccountLevels, ItemThresholds;
+        var gates=user.GetEntity("Main","GachaRoom")["TrophyRequirements"].AsString.Split(',').Select(int.Parse).ToArray();
+        if(gates.Length==0 || gates[0]<=0 || !gates.SequenceEqual(gates.Distinct().OrderBy(x=>x)))throw Fail("InvalidRoomConfig");
+        return gates;
     }
-    private RoomConfig GetRoomConfig(User user)
+    private int Arena(User user)
     {
-        var room=user.GetEntity("Main","GachaRoom");
-        if(room==null)throw Fail("MissingRoomConfig");
-        var config=new RoomConfig {
-            AccountLevels=room["AccountLevelRequirements"].AsString.Split(',').Select(int.Parse).ToArray(),
-            ItemThresholds=room["ItemProgressRequirements"].AsString.Split(',').Select(int.Parse).ToArray()
-        };
-        if(config.AccountLevels.Length!=6||config.ItemThresholds.Length!=6)throw Fail("InvalidRoomConfig");
-        return config;
+        var progress=user.ProfileFlexData["Progress"];
+        int old=progress["MaxArenaUnlocked"].asIntDef(0);
+        int trophy=progress["Trophy"].asIntDef(0);
+        int stage=Math.Max(old,ArenaGates(user).Count(t=>t<=trophy));
+        if(stage!=old)progress["MaxArenaUnlocked"].asInt=stage;
+        return stage;
     }
     private double ItemProgress(User user,JObject items,int stage)
     {
@@ -55,24 +55,15 @@ public class EntityCode
     }
     private JObject RoomProgress(User user,JObject state,int accountLevel)
     {
-        var config=GetRoomConfig(user);
-        var items=Obj(state,"Items");
-        int stage=state["RoomStage"]==null?0:I(state,"RoomStage");
-        if(stage>config.AccountLevels.Length)throw Fail("InvalidRoomState");
-        double percent=ItemProgress(user,items,stage);
-        while(stage<config.AccountLevels.Length&&accountLevel>=config.AccountLevels[stage]&&
-            percent+1e-9>=config.ItemThresholds[stage]){
-            stage++;
-            percent=ItemProgress(user,items,stage);
-        }
-        var result=new JObject{{"Stage",stage},{"ItemPercent",percent}};
-        if(stage<config.AccountLevels.Length){
-            var thresholds=AccountThresholds(user);
-            result["NextAccountLevel"]=config.AccountLevels[stage];
-            result["NextAccountXp"]=thresholds[config.AccountLevels[stage]-1];
-            result["PreviousRoomXp"]=stage==0?0:thresholds[config.AccountLevels[stage-1]-1];
-            result["NextItemPercent"]=config.ItemThresholds[stage];
-        }
+        var gates=ArenaGates(user);
+        int stage=Arena(user);
+        var result=new JObject{
+            {"Stage",stage},{"Trophy",user.ProfileFlexData["Progress"]["Trophy"].asIntDef(0)},
+            {"ItemPercent",ItemProgress(user,Obj(state,"Items"),stage)},
+            {"CurrentArenaTrophy",stage==0?0:gates[Math.Min(stage,gates.Length)-1]},
+            {"EndgameGate",gates.Last()},{"ArenaTrophies",new JArray(gates)}
+        };
+        if(stage<gates.Length) result["NextArenaTrophy"]=gates[stage];
         return result;
     }
     private void UpdateRoomStage(User user, JObject state, int accountLevel)
@@ -131,7 +122,10 @@ public class EntityCode
    else if(k=="Cash") RecordCashChange(u,I(current,k),I(after,k),(string)j["CashReason"]??"Gacha recovery");
    else u.ClientFlexData["Resource"][k].asInt=I(after,k);
  }
- Save(u,Obj(j,"State"));
+ var committed=Obj(j,"State");
+ Save(u,committed);
+ u.ProfileFlexData["Progress"]["PalacePrestige"].asInt=(int)Math.Floor(ItemProgress(u,Obj(committed,"Items"),I(committed,"RoomStage"))+1e-9);
+ if(committed["PrestigeClaims"]!=null)u.ProfileFlexData["Progress"]["PalaceUnlocks"].asString=committed["PrestigeClaims"].ToString(Newtonsoft.Json.Formatting.None);
  RecoverGoldenPathV2Claim(u,j);
  u.ServerFlexData["GachaSafe"]["JournalJson"].asString="";
 
@@ -218,7 +212,9 @@ public class EntityCode
             visibleItems[id.ToString()]["Owned"]=false;
             visibleItems[id.ToString()]["Level"]=0;
         }
-        var result=new JObject{{"Version",2},{"Revision",s["Revision"].DeepClone()},{"Items",visibleItems},{"SelectedItems",s["SelectedItems"].DeepClone()},{"AccountLevel",accountLevel},{"RoomStage",stage},{"RoomProgress",room},{"Wallet",Wallet(u)},{"ServerUtcTicks",Now()}};
+        var result=new JObject{{"Version",2},{"Revision",s["Revision"].DeepClone()},{"Items",visibleItems},{"SelectedItems",s["SelectedItems"].DeepClone()},{"AccountLevel",accountLevel},{"RoomStage",stage},{"MaxArenaUnlocked",stage},{"RoomProgress",room},{"Wallet",Wallet(u)},{"ServerUtcTicks",Now()}};
+        result["PrestigeClaims"]=s["PrestigeClaims"]??new JObject();
+        result["PrestigeThresholds"]=new JArray(PrestigeThresholds(u));
         result["GoldenPath"]=new JObject{{"SeasonId",u.ClientFlexData["GoldenPath"]["SeasonId"].asStringDef("")},{"HandsWon",u.ClientFlexData["GoldenPath"]["HandsWon"].asIntDef(0)}};
         var slots=new JArray();foreach(var token in (JArray)s["Slots"]){if(token.Type==JTokenType.Null){slots.Add(JValue.CreateNull());continue;}var c=(JObject)token;slots.Add(new JObject{{"ChestId",c["ChestId"]},{"ChestType",c["ChestType"]},{"EarnedUtcTicks",c["EarnedUtcTicks"]},{"UnlockMinutes",c["UnlockMinutes"]},{"StartedUtcTicks",c["StartedUtcTicks"]},{"ReadyUtcTicks",c["ReadyUtcTicks"]},{"IsParallelUnlock",(bool?)c["IsParallelUnlock"]??false},{"FirstChest",c["FirstChest"]},{"RewardRow",c["RewardRow"].DeepClone()}});}
         result["PalaceTutorialEnabled"]=true;
@@ -268,7 +264,7 @@ public class EntityCode
         if(!settings.HasProperty("GachaAccountIds"))return false;
         return settings["GachaAccountIds"].AsString.Split(new[]{',',';','\n','\r'},StringSplitOptions.RemoveEmptyEntries).Any(x=>string.Equals(x.Trim(),u.Id,StringComparison.Ordinal));
     }
-    private void RequireAccess(User u){if(!HasAccess(u)||AccountLevel(u,I(Wallet(u),"XP"))<GetRoomConfig(u).AccountLevels[0])throw Fail("GachaLocked");}
+    private void RequireAccess(User u){if(!HasAccess(u)||Arena(u)==0)throw Fail("GachaLocked");}
     [RPC] public void GetMatchXp(RPCResponse response,User user,string sessionId)
     {
         lock(Gate(user))try{
@@ -283,7 +279,7 @@ public class EntityCode
         }catch(Exception error){Error(response,error);}
     }
     [RPC] public void GetInventory(RPCResponse response,User user){GetState(response,user);}
-    [RPC] public void GetState(RPCResponse response,User user){lock(Gate(user))try{RequireAccess(user);var s=Load(user);Reply(response,PublicState(user,s));}catch(Exception e){Error(response,e);}}
+    [RPC] public void GetState(RPCResponse response,User user){lock(Gate(user))try{RequireAccess(user);var s=Load(user);EnsureFirstChest(user,s);Reply(response,PublicState(user,s));}catch(Exception e){Error(response,e);}}
     [RPC] public void GetUpgradeQuote(RPCResponse response,User user,int itemId){lock(Gate(user))try{RequireAccess(user);Reply(response,Quote(user,Load(user),itemId));}catch(Exception e){Error(response,e);}}
     [RPC] public void GetCatalog(RPCResponse response,User user)
     {
@@ -294,12 +290,12 @@ public class EntityCode
             foreach(string name in ChestNames){
                 var e=Chest(user,name);
                 var rows=new JArray();
-                for(int level=e["UnlockAccountLevel"].AsInt;level<=AccountThresholds(user).Length;level++){
+                for(int level=0;level<=AccountThresholds(user).Length;level++){
                     var row=new JObject{{"AccountLevel",level}};
-                    foreach(string key in RewardKeys)row[key]=Exact(e[key].AsCurve.Evalulate(level));
+                    foreach(string key in RewardKeys)row[key]=Exact(e[key].AsCurve.Evalulate(Math.Max(4,level)));
                     rows.Add(row);
                 }
-                var c=new JObject{{"Name",name},{"Title",e["Title"].AsString},{"UnlockAccountLevel",e["UnlockAccountLevel"].AsInt},{"ParallelStartCashCost",e.HasProperty("ParallelStartCashCost")?e["ParallelStartCashCost"].AsInt:0},{"UnlockMinutes",e["UnlockMinutes"].AsInt},{"Rows",rows},{"RareFactor",e["rareFactor"].AsFloat},{"EpicFactor",e["epicFactor"].AsFloat},{"LegendaryFactor",e["legendaryFactor"].AsFloat}};
+                var c=new JObject{{"Name",name},{"Title",e["Title"].AsString},{"UnlockAccountLevel",0},{"UnlockArena",1},{"ParallelStartCashCost",e.HasProperty("ParallelStartCashCost")?e["ParallelStartCashCost"].AsInt:0},{"UnlockMinutes",e["UnlockMinutes"].AsInt},{"Rows",rows},{"RareFactor",e["rareFactor"].AsFloat},{"EpicFactor",e["epicFactor"].AsFloat},{"LegendaryFactor",e["legendaryFactor"].AsFloat}};
                 if(name.StartsWith("Shop"))c["CashCost"]=user.GetEntity(name,"GachaShop")["GemCost"].AsInt;
                 chests.Add(c);
             }
@@ -328,6 +324,7 @@ public class EntityCode
             if(receipts[id]!=null){var cached=(JObject)receipts[id];if((string)cached["Signature"]!=signature)throw Fail("RequestIdConflict");var replay=(JObject)cached["Result"].DeepClone();replay["Replayed"]=true;Reply(response,replay);return;}
             if(revision!=(long)s["Revision"])throw Fail("StaleRevision");var before=Wallet(user);var after=(JObject)before.DeepClone();JObject result;
             switch(action){
+                case "ClaimPrestige":result=ClaimPrestige(user,s,I(p,"Threshold"));break;
                 case "GrantTestChest":result=GrantTestChest(user,s,(string)p["ChestType"],(bool?)p["ReadyImmediately"]??true);break;
                 case "StartParallelChest":result=StartParallel(user,s,after,(string)p["ChestId"],p["MaxCashCost"]==null?-1:I(p,"MaxCashCost"));break;
                 case "StartChest":result=Start(user,s,(string)p["ChestId"]);break;
@@ -342,6 +339,33 @@ public class EntityCode
             while(receipts.Count>64){var first=receipts.Properties().First();first.Remove();}
             Commit(user,s,before,after,"Gacha_"+action+"_"+id);Reply(response,result);
         }catch(Exception e){Error(response,e);}
+    }
+    private int[] PrestigeThresholds(User user)
+    {
+        return user.GetEntity("Main","GachaRoom")["ItemProgressRequirements"].AsString.Split(',').Select(int.Parse).ToArray();
+    }
+    private JObject ClaimPrestige(User user,JObject state,int threshold)
+    {
+        int index=Array.IndexOf(PrestigeThresholds(user),threshold);
+        if(index<0 || index>=6)throw Fail("InvalidPrestige");
+        if(state["PrestigeClaims"]==null)state["PrestigeClaims"]=new JObject();
+        var claimed=Obj(state,"PrestigeClaims");
+        string key=threshold.ToString();
+        if(claimed[key]!=null)throw Fail("AlreadyClaimed");
+        if(ItemProgress(user,Obj(state,"Items"),I(state,"RoomStage"))+1e-9<threshold)throw Fail("PrestigeLocked");
+        string reward=new[]{"Silver","PalaceFrame","Golden","PalaceEntrance","Magical","PalaceThemeAndBadge"}[index];
+        var receipt=new JObject{{"Threshold",threshold},{"Reward",reward}};
+        if(index%2==0){
+            var slots=(JArray)state["Slots"];
+            int slot=-1;
+            for(int i=0;i<slots.Count;i++)if(slots[i].Type==JTokenType.Null){slot=i;break;}
+            if(slot<0)throw Fail("NoFreeSlot");
+            if(!HasEligible(user,state))throw Fail("NoEligibleCards");
+            slots[slot]=Snapshot(user,state,reward,false);
+            receipt["Slot"]=slot;
+        }
+        claimed[key]=receipt.DeepClone();
+        return receipt;
     }
     private JObject UpgradeAction(User u,JObject s,JObject wallet,int id,int level)
     {
@@ -361,6 +385,7 @@ public class EntityCode
         int index;var c=Find(s,id,out index);long ready=(long)c["ReadyUtcTicks"],now=Now();int cost=0;
         if(ready==0)throw Fail("ChestNotStarted");if(ready>now){if(!speed)throw Fail("ChestNotReady");int unit=Config(u)["SpeedupMinutesPerCash"].AsInt;if(unit<1)throw Fail("InvalidConfig");cost=checked((int)Math.Ceiling((ready-now)/(double)TimeSpan.TicksPerMinute/unit));if(maxCashCost>=0&&cost>maxCashCost)throw Fail("PriceChanged");Delta(wallet,"Cash",-cost);}
         bool first=(bool?)c["FirstChest"]==true;
+        if(!first)FilterPool(u,s,c);
         var reward=first?FirstPalaceChestReward(u,s,wallet,c):Roll(c);
         ApplyReward(u,s,wallet,reward);
         ((JArray)s["Slots"])[index]=JValue.CreateNull();
@@ -374,7 +399,9 @@ public class EntityCode
     private JObject FirstPalaceChestReward(User user,JObject state,JObject wallet,JObject chest)
     {
         const int tableId=1, rugId=3;
-        var cards=new JObject{{tableId.ToString(),2},{rugId.ToString(),2}};
+        var cards=JObject.Parse(Config(user)["FirstChestItems"].AsString);
+        foreach(var entry in cards.Properties().ToList())
+            if(!Eligible(user,state,Item(user,int.Parse(entry.Name))))cards.Remove(entry.Name);
         var row=Obj(chest,"RewardRow");
         int coin=RandomInt(I(row,"minCoin"),I(row,"maxCoin"));
         int tutorialBonus=0;
@@ -382,6 +409,7 @@ public class EntityCode
         foreach(int id in new[]{tableId,rugId})
         {
             if(state["PalaceTutorial"]!=null)break;
+            if(cards[id.ToString()]==null)continue;
             var definition = Item(user, id);
             if (definition["UnlockRoomLevel"].AsInt > roomStage) continue;
             string key = id.ToString();
@@ -392,7 +420,7 @@ public class EntityCode
 
             int cardsCost, coinCost;
             GetUpgradeCosts(definition, start, out cardsCost, out coinCost);
-            cards[key] = Math.Max(I(cards, key), cardsCost);
+            if(I(cards,key)<cardsCost)continue;
             long required = (long)MinimumPalaceCoinReserve + coinCost;
             if(required>int.MaxValue)throw Fail("InvalidFirstChestConfig");
             long shortfall=Math.Max(0L,required-I(wallet,"Coin")-coin);
@@ -405,16 +433,17 @@ public class EntityCode
     }
     private JObject Buy(User u,JObject s,JObject wallet,string offer,int maxCashCost)
     {
-        if(offer!="ShopGiant"&&offer!="ShopLegendary"&&offer!="ShopRoyal")throw Fail("InvalidOffer");var e=u.GetEntity(offer,"GachaShop");if(e==null)throw Fail("MissingShopConfig");if(AccountLevel(u,I(wallet,"XP"))<e["UnlockAccountLevel"].AsInt)throw Fail("OfferLocked");
+        if(offer!="ShopGiant"&&offer!="ShopLegendary"&&offer!="ShopRoyal")throw Fail("InvalidOffer");var e=u.GetEntity(offer,"GachaShop");if(e==null)throw Fail("MissingShopConfig");if(Arena(u)<1)throw Fail("OfferLocked");if(((JArray)s["Slots"]).OfType<JObject>().Any(x=>(bool?)x["FirstChest"]==true))throw Fail("TutorialPending");
         int cost=e["GemCost"].AsInt;if(cost<1)throw Fail("InvalidConfig");if(maxCashCost>=0&&cost>maxCashCost)throw Fail("PriceChanged");Delta(wallet,"Cash",-cost);var c=Snapshot(u,s,offer,false);var reward=Roll(c);ApplyReward(u,s,wallet,reward);return new JObject{{"Offer",offer},{"CashSpent",cost},{"Reward",reward}};
     }
     private JObject Snapshot(User u,JObject state,string name,bool first,int accountLevel=0)
     {
         var c=Chest(u,name);var cfg=Config(u);int level=accountLevel>0?accountLevel:AccountLevel(u,I(Wallet(u),"XP"));
         int room=I(RoomProgress(u,state,level),"Stage");
-        var row=new JObject();foreach(string k in RewardKeys)row[k]=Exact(c[k].AsCurve.Evalulate(level));
+        var row=new JObject();foreach(string k in RewardKeys)row[k]=Exact(c[k].AsCurve.Evalulate(Math.Max(4,level)));
+        if(first){row["totalCards"]=4;row["minDiffCards"]=3;row["maxDiffCards"]=3;row["GuaranteedRareCards"]=1;row["GuaranteedEpicCards"]=0;row["GuaranteedLegendaryCards"]=0;}
         if(I(row,"totalCards")<1||I(row,"minCoin")>I(row,"maxCoin")||I(row,"minDiffCards")>I(row,"maxDiffCards")||I(row,"maxDiffCards")<1)throw Fail("InvalidConfig");
-        var pool=new JArray();foreach(var e in Items(u)){int id=e["ItemId"].AsInt;if(e["UnlockRoomLevel"].AsInt<=room){int rarity=Array.IndexOf(RarityNames,e["Type"].AsEntity._Entity.name);if(rarity<0)throw Fail("InvalidRarity");pool.Add(new JObject{{"Id",id},{"Rarity",rarity}});}}
+        var pool=new JArray();foreach(var e in Items(u)){int id=e["ItemId"].AsInt;if(e["UnlockRoomLevel"].AsInt<=room && Eligible(u,state,e)){int rarity=Array.IndexOf(RarityNames,e["Type"].AsEntity._Entity.name);if(rarity<0)throw Fail("InvalidRarity");pool.Add(new JObject{{"Id",id},{"Rarity",rarity}});}}
         var factors=new JArray();foreach(string k in new[]{"rareFactor","epicFactor","legendaryFactor"}){float f=c[k].AsFloat;if(float.IsNaN(f)||float.IsInfinity(f)||f<=0)throw Fail("InvalidConfig");factors.Add(f);}
         int minutes=c["UnlockMinutes"].AsInt;if(minutes<0)throw Fail("InvalidConfig");if(first)minutes=0;
         long now=Now();return new JObject{{"ChestId",Guid.NewGuid().ToString("N")},{"ChestType",name},{"EarnedUtcTicks",now},{"UnlockMinutes",minutes},{"StartedUtcTicks",first&&minutes==0?now:0},{"ReadyUtcTicks",first&&minutes==0?now:0},{"FirstChest",first},{"FirstTableCopies",first?cfg["FirstChestTableCards"].AsInt:0},{"RewardRow",row},{"Pool",pool},{"Factors",factors},{"SnapshotAccountLevel",level},{"SnapshotRoomStage",room},{"ConfigSource",cfg["SourceSHA256"].AsString}};
@@ -426,12 +455,28 @@ public class EntityCode
     {
         return id==LegacyRoomItemId||(bool)state["Items"][id.ToString()]["Owned"];
     }
+    private bool Eligible(User u,JObject state,Entity item)
+    {
+        return (int)state["Items"][item["ItemId"].AsInt.ToString()]["Level"]<MaxItemLevel(u,item);
+    }
+    private bool HasEligible(User u,JObject state)
+    {
+        int stage=I(state,"RoomStage");
+        return Items(u).Any(e=>e["UnlockRoomLevel"].AsInt<=stage && Eligible(u,state,e));
+    }
+    private void FilterPool(User u,JObject state,JObject chest)
+    {
+        var pool=(JArray)chest["Pool"];
+        for(int i=pool.Count-1;i>=0;i--)
+            if(!Eligible(u,state,Item(u,(int)pool[i]["Id"])))pool.RemoveAt(i);
+    }
     private JObject Roll(JObject c)
     {
-        var row=Obj(c,"RewardRow");int total=I(row,"totalCards");var pool=(JArray)c["Pool"];if(pool.Count==0||pool.Count>20)throw Fail("InvalidPool");int[] n=new int[4],size=new int[4];foreach(JObject v in pool)size[(int)v["Rarity"]]++;
+        var row=Obj(c,"RewardRow");int total=I(row,"totalCards");var pool=(JArray)c["Pool"];if(pool.Count==0)throw Fail("NoEligibleCards");if(pool.Count>20)throw Fail("InvalidPool");int[] n=new int[4],size=new int[4];foreach(JObject v in pool)size[(int)v["Rarity"]]++;
         string[] guaranteed={"","GuaranteedRareCards","GuaranteedEpicCards","GuaranteedLegendaryCards"};
         int[] floors=new int[4];
         for(int k=1;k<4;k++){
+            if(((string)c["ChestType"]).StartsWith("Shop") && size[k]==0 && I(row,guaranteed[k])>0)throw Fail("UnavailableGuarantee");
             double mean=size[k]==0?0:Math.Max(I(row,guaranteed[k]),k==3?(size[0]>0?total*(double)size[3]/size[0]/(double)c["Factors"][k-1]:0):total/(double)c["Factors"][k-1]);
             if(mean>total)throw Fail("InvalidRarityConfig");
             floors[k]=(int)Math.Floor(mean);
@@ -442,6 +487,7 @@ public class EntityCode
         // Tutorial copies take priority over fractional extras, never over a guaranteed floor.
         for(int k=1;k<4&&n[0]<table;k++)if(n[k]>floors[k]){n[k]--;n[0]++;}
         if(n[0]<table)throw Fail("InvalidFirstChestConfig");
+        if(size[0]==0 && n[0]>0) { int fallback=Array.FindIndex(size,x=>x>0); n[fallback]+=n[0]; n[0]=0; }
         // Reserve tutorial copies within the common allocation, never add cards above total.
         n[0]-=table;var rewards=new JObject();if(table>0)rewards["1"]=table;
         var candidates=new List<int[]>();int max=I(row,"maxDiffCards"),min=I(row,"minDiffCards");
@@ -527,6 +573,32 @@ public class EntityCode
         return new JObject{{"TestChest",true},{"Slot",index},{"ChestId",chest["ChestId"]},{"ChestType",type},{"ReadyImmediately",readyImmediately}};
     }
 
+    public void InitializeArena(User user)
+    {
+        lock(Gate(user)){
+            if(HasAccess(user) && Arena(user)>0)EnsureFirstChest(user,Load(user));
+        }
+    }
+    private void EnsureFirstChest(User user,JObject state)
+    {
+        if((bool)state["FirstChestEarned"] || !HasEligible(user,state))return;
+        var slots=(JArray)state["Slots"];
+        for(int i=0;i<slots.Count;i++){
+            if(slots[i].Type!=JTokenType.Null)continue;
+            var cycle=user.GetEntity("Main","GachaCycle");
+            var sequence=cycle["Sequence"].AsString.Split(new[]{','},StringSplitOptions.RemoveEmptyEntries);
+            int ix=I(state,"CycleIndex");
+            string address=sequence[ix%sequence.Length];
+            if(!address.StartsWith("GachaChest>",StringComparison.Ordinal))throw Fail("InvalidCycle");
+            slots[i]=Snapshot(user,state,address.Substring("GachaChest>".Length),true);
+            state["FirstChestEarned"]=true;
+            state["CycleIndex"]=(ix+1)%sequence.Length;
+            state["Revision"]=(long)state["Revision"]+1;
+            Save(user,state);
+            return;
+        }
+    }
+
     private int RewardTableXp(User user,string mode)
     {
         if(string.IsNullOrEmpty(mode))return 0;
@@ -542,7 +614,10 @@ public class EntityCode
             if(!(user.Version>=MinimumClientVersion))return new JObject{{"Status","Ignored"}};
             if(string.IsNullOrEmpty(sessionId)||sessionId.Length>128)throw Fail("MissingMatchIdentity");
             int xp=RewardTableXp(user,mode);
-            if(xp==0)return new JObject{{"Status","Ignored"}};
+            if(xp==0){
+                InitializeArena(user);
+                return new JObject{{"Status","Ignored"}};
+            }
             var state=Load(user);
             var processed=Obj(state,"ProcessedMatches");
             if(processed[sessionId]!=null)return (JObject)processed[sessionId].DeepClone();
@@ -551,10 +626,10 @@ public class EntityCode
             Delta(after,"XP",xp);
             JObject earned=null;
             int afterLevel=AccountLevel(user,I(after,"XP"));
-            bool palaceIsOpen=afterLevel>=GetRoomConfig(user).AccountLevels[0];
+            bool palaceIsOpen=Arena(user)>0;
             UpdateRoomStage(user,state,afterLevel);
             bool first=!(bool)state["FirstChestEarned"];
-            if(HasAccess(user)&&palaceIsOpen&&(winner||first)){
+            if(HasAccess(user)&&palaceIsOpen&&(winner||first)&&HasEligible(user,state)){
                 var slots=(JArray)state["Slots"];
                 int slot=-1;
                 for(int i=0;i<slots.Count;i++)if(slots[i].Type==JTokenType.Null){slot=i;break;}
@@ -896,12 +971,12 @@ public class EntityCode
     private JObject RollGoldenPathChest(User user, JObject state, string type, int accountXp)
     {
         int accountLevel = AccountLevel(user, accountXp);
-        if (HasAccess(user) && accountLevel >= GetRoomConfig(user).AccountLevels[0])
+        if (HasAccess(user) && Arena(user)>0 && HasEligible(user,state))
             return Roll(Snapshot(user, state, type, false, accountLevel));
 
         var config = Chest(user, type);
-        int minCoin = Exact(config["minCoin"].AsCurve.Evalulate(accountLevel));
-        int maxCoin = Exact(config["maxCoin"].AsCurve.Evalulate(accountLevel));
+        int minCoin = Exact(config["minCoin"].AsCurve.Evalulate(Math.Max(4,accountLevel)));
+        int maxCoin = Exact(config["maxCoin"].AsCurve.Evalulate(Math.Max(4,accountLevel)));
         return new JObject
         {
             { "Coin", RandomInt(minCoin, maxCoin) }, { "Cards", new JObject() }, { "TotalCards", 0 }
@@ -945,7 +1020,7 @@ public class EntityCode
             string key = "Step" + step.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (receipts[key] is JObject) return (JObject)receipts[key].DeepClone();
 
-            if (!HasAccess(user))
+            if (!HasAccess(user) || Arena(user)==0)
                 return new JObject { { "Status", "Error" }, { "Code", "GachaLocked" } };
 
             JObject before = Wallet(user);

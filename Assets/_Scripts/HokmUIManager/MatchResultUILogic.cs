@@ -1,4 +1,4 @@
-﻿using Hokm;
+using Hokm;
 using System;
 using System.Collections;
 using Tetra;
@@ -32,6 +32,7 @@ public class MatchResultUILogic
         }
         session.OnMatchOver += HandleMatchOver;
         session.OnMatchXpConfirmed += ShowConfirmedXp;
+        session.OnTrophyResult += ShowTrophyResult;
         if (ui.winPanel)
         {
             var panel = ui.winPanel.transform.Find("GameWonPanel");
@@ -57,6 +58,7 @@ public class MatchResultUILogic
     {
         session.OnMatchOver -= HandleMatchOver;
         session.OnMatchXpConfirmed -= ShowConfirmedXp;
+        session.OnTrophyResult -= ShowTrophyResult;
 
         if (ui.backToMenuButtons != null)
         {
@@ -78,6 +80,14 @@ public class MatchResultUILogic
         if (wonChest && sprite) wonChest.sprite = sprite;
         if (wonChestBackground) wonChestBackground.SetActive(sprite != null);
         if (wonChestRay) wonChestRay.SetActive(sprite != null);
+    }
+
+    private void ShowTrophyResult(int? delta)
+    {
+        actualTrophyChange = delta ?? 0;
+        string value = delta.HasValue ? delta.Value.ToString("+0;-0;0") : "—";
+        if (ui.winTrophyText) ui.winTrophyText.text = value;
+        if (ui.loseTrophyText) ui.loseTrophyText.text = value;
     }
 
     private void ShowConfirmedXp(int xp)
@@ -144,7 +154,8 @@ public class MatchResultUILogic
         string mode = PlayerPrefs.GetString(HokmMatchConfig.ActiveModePrefKey, string.Empty);
         bool modern = ProgressManager.UsesAccountProgression;
         bool isFriendly = MatchmakingManager.IsFriendlyMatch || (modern && mode == "Friendly");
-        bool givesRewards = !isFriendly && (!modern || ProgressManager.IsRewardTable(mode));
+        bool givesRewards = !isFriendly;
+        bool givesAccountXp = !modern || ProgressManager.IsRewardTable(mode);
 
         if (didIWin)
         {
@@ -157,12 +168,10 @@ public class MatchResultUILogic
                 // === منطق بازی عادی (برد) ===
                 GameModeConfig activeMode = TableConfigManager.GetActiveMode();
                 int baseCoin = 0;
-                int baseTrophy = 0;
 
                 if (activeMode != null)
                 {
                     baseCoin = activeMode.rewardAmount;
-                    baseTrophy = activeMode.winTrophy;
                 }
                 else
                 {
@@ -186,7 +195,6 @@ public class MatchResultUILogic
                 }
 
                 actualCoinChange = (int)(baseCoin * multiplier);
-                actualTrophyChange = baseTrophy;
 
                 if (ui.winCoinsText != null) ui.winCoinsText.text = $"+{actualCoinChange}";
                 if (ProgressManager.UsesAccountProgression)
@@ -194,7 +202,6 @@ public class MatchResultUILogic
                     if (ui.winXpText != null) ui.winXpText.text = "در حال ثبت XP…";
                 }
                 else ShowConfirmedXp((int)((activeMode != null ? activeMode.xpReward : 0) * multiplier));
-                if (ui.winTrophyText != null) ui.winTrophyText.text = $"+{actualTrophyChange}";
             }
         }
         else
@@ -206,29 +213,7 @@ public class MatchResultUILogic
             if (givesRewards)
             {
                 // === منطق بازی عادی (باخت) ===
-                int basePenalty = 0;
-
                 GameModeConfig activeMode = TableConfigManager.GetActiveMode();
-                if (activeMode != null)
-                {
-                    basePenalty = activeMode.loseTrophyPenalty;
-                }
-                else Debug.LogError("[Result] Active table reward config is unavailable after reconnect.");
-
-                int finalPenalty = basePenalty;
-                int currentTrophies = TetraServer.ProfileFlexData["Progress"]["Trophy"].asIntDef(0);
-
-                if (currentTrophies <= 500)
-                {
-                    finalPenalty = 0;
-                }
-                else if (currentTrophies < 1000)
-                {
-                    float multiplier = (currentTrophies - 500) / 500f;
-                    finalPenalty = (int)(basePenalty * multiplier);
-                }
-
-                actualTrophyChange = Math.Min(currentTrophies, finalPenalty);
                 actualCoinChange = 0;
 
                 if (ProgressManager.UsesAccountProgression)
@@ -236,7 +221,21 @@ public class MatchResultUILogic
                     if (ui.loseXpText != null) ui.loseXpText.text = "در حال ثبت XP…";
                 }
                 else ShowConfirmedXp(activeMode != null ? activeMode.xpReward : 0);
-                if (ui.loseTrophyText != null) ui.loseTrophyText.text = $"-{actualTrophyChange}";
+            }
+        }
+
+        if (givesRewards)
+        {
+            if (!givesAccountXp)
+            {
+                if (ui.winXpText) ui.winXpText.text = string.Empty;
+                if (ui.loseXpText) ui.loseXpText.text = string.Empty;
+            }
+            if (session.ConfirmedTrophyChange.HasValue) ShowTrophyResult(session.ConfirmedTrophyChange);
+            else
+            {
+                if (ui.winTrophyText) ui.winTrophyText.text = "…";
+                if (ui.loseTrophyText) ui.loseTrophyText.text = "…";
             }
         }
 
@@ -276,7 +275,7 @@ public class MatchResultUILogic
         {
             if (!didIWin)
                 ui.winPanel.SetActive(false);
-            else if (modern && givesRewards && !session.IsMatchChestResolved &&
+            else if (modern && givesRewards && givesAccountXp && !session.IsMatchChestResolved &&
                 HokmGameSession.CanReachPalaceAfterMatch(accountXpBeforeMatch ?? ProgressManager.XP,
                     session.ConfirmedMatchXp ?? ProgressManager.GetMatchAccountXp(mode)))
                 ui.StartCoroutine(ShowWinAfterChestResult());
