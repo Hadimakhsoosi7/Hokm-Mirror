@@ -27,6 +27,9 @@ public sealed class GachaShopPanel : MonoBehaviour
 
     private void Awake()
     {
+        if (!sectionPanel)
+            sectionPanel = transform.Find("ChestsStorePanel")?.gameObject;
+
         foreach (var slot in slots)
             slot.Bind(() => Open(slot));
     }
@@ -162,8 +165,11 @@ public sealed class GachaShopPanel : MonoBehaviour
     {
         int level = ProgressManager.ChestRewardLevel;
         bool showChests = ProgressManager.IsPalaceUnlocked;
-        sectionTitle.SetActive(showChests);
-        sectionPanel.SetActive(showChests);
+        if (sectionTitle) sectionTitle.SetActive(showChests);
+        if (sectionPanel) sectionPanel.SetActive(showChests);
+        else
+            foreach (var slot in slots)
+                if (slot) slot.gameObject.SetActive(showChests);
         if (!showChests)
         {
             Close();
