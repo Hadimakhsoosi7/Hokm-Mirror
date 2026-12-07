@@ -19,6 +19,8 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     /// <summary>itemId, fromLevel, toLevel, cardsSpent. Raised after the server committed the upgrade.</summary>
     public event Action<int, int, int, int> Upgraded;
+    /// <summary>Raised after the panel is hidden, including external deactivation.</summary>
+    public event Action Closed;
 
     private PalaceUpgradeItem item;
     private JObject quote;
@@ -82,6 +84,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         CurrencyManager.OnCoinChanged -= UpdateCostColor;
         quoteGeneration++;
         if (outsideButton) outsideButton.gameObject.SetActive(false);
+        Closed?.Invoke();
     }
 
     private void OnDestroy()
@@ -104,12 +107,16 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         if (anchor) PositionBesideMarker();
     }
 
+    internal bool CanShow(PalaceUpgradeItem target)
+    {
+        if (busy || !target || !target.isActiveAndEnabled || target.itemId == PalaceInventoryView.RoomViewId) return false;
+        var snapshot = GachaService.StateSnapshot;
+        return (bool?)snapshot?["Items"]?[target.itemId.ToString()]?["Owned"] == true;
+    }
+
     public void Show(PalaceUpgradeItem target)
     {
-        if (busy || !target || !target.isActiveAndEnabled || target.itemId == PalaceInventoryView.RoomViewId) return;
-        var snapshot = GachaService.StateSnapshot;
-        bool unlocked = (bool?)snapshot?["Items"]?[target.itemId.ToString()]?["Owned"] == true;
-        if (!unlocked) return;
+        if (!CanShow(target)) return;
 
         Init();
         item = target;
