@@ -1,1 +1,0 @@
-        try { var clanAccess = user.GetEntity("ClanAccess", "Manager"); if (clanAccess != null) clanAccess.Invoke("AnnounceGoldenPassPurchase", new object[] { user, "season_" + currentSeason }); } catch (System.Exception e) { Debug.Log("ClanGoldenPassGift announce failed: " + e.Message); }

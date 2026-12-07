@@ -103,7 +103,7 @@ e.RPC("LoginOrRegister", (RPCCallBack cb) => { if (cb.Success) ... });
 ```
 
 - داده بازیکن (سکه، XP، ...) در `TetraServer.ClientFlexData` است و با event تغییر می‌کند.
-- کد Entityها روی سرور است (در کپی محلی، داخل `ServerReference/HokmbazServer/Data/Setup.db` ذخیره شده). سرور ~۳۰ Entity، ۱۳ Match config و ۷ Leaderboard دارد.
+- کد Entityها روی سرور است (در کپی محلی، داخل `ServerReference/HokmbazServer/Data/Setup.db` ذخیره شده). سرور ۸۹ Entity، ۱۳ Match config و ۳ Leaderboard دارد.
 - Entityهایی که کلاینت صدا می‌زند: `Economy`، `MatchEconomy`، `DailyReward`، `Profile`، `Avatar`، `SocialMedia`، `Leaderboard`، `ClanAccess`، `GachaInventory`، `GoldenPath`، `Booster`، `Donation`، `Promo`، `QuickChat`، `ThrowableManager`، `SkinShop`، `TablesConfig`، `FreeCompetition`، `FriendlyMatch`، `LiveKit`، `Announcement`، `SpecialOffersV2`، `Settings/ChatAccess`، `Global/GameSetup`.
 - **قانون انتشار:** تغییر سرور فوری روی همه اثر دارد، تغییر کلاینت فقط بعد از آپدیت. پس برای مود یا قابلیت جدید **اول سرور** منتشر شود (مثلاً `ClaimMatchReward` مود ناشناخته را `IsCheater` می‌کند).
 
@@ -199,11 +199,11 @@ e.RPC("LoginOrRegister", (RPCCallBack cb) => { if (cb.Success) ... });
 | کد زنده | روی سرور Tetra؛ از پنل Tetra ویرایش می‌شود |
 | دیتابیس تنظیمات کپی حکم‌باز | `ServerReference/HokmbazServer/Data/Setup.db` (LiteDB)، برای بررسی |
 | دیتابیس‌های کپی بزن‌بهادر | `ServerReference/BezanBahadorServer/Data/*.db`، فقط برای مراجعه |
-| فایل‌ها و یادداشت‌های تغییرات سرور | `ServerUpdates/<قابلیت>/` همراه با `README-fa.md` و مراحل اعمال |
+| سورس توسعه سرور | فایل اصلی را در `ServerUpdates/` ویرایش کن. پوشهٔ جدا برای هر تغییر نساز. |
 | روش اعمال | صاحب پروژه تغییرات را دستی روی سرور اصلی اعمال می‌کند. پس از اعمال، لاگ سرور بررسی می‌شود. |
 | تاریخ پنل | فرمت `MM/DD/YYYY` است؛ اشتباه خواندنش شبیه باگ «پک غیرفعال» می‌شود |
 
-تغییرهای فعلی `ServerUpdates`: `ClanGoldenPassGift`، `ClanWeeklyLeaderboard`، `MonthlyLeaderboardPrize`، `SwearWordDetector`، `SwearWordSync`. وضعیت نصب هرکدام را از صاحب پروژه بپرس.
+[گزارش معماری سرور](ServerArchitecture-fa.md) و [روش مقایسه با نسخه پنل](../ServerUpdates/README.md)
 
 ---
 
@@ -299,7 +299,7 @@ P0 = قبل از انتشار بعدی / ریسک پول و امنیت · P1 = �
 | ۲ | اجرای یک بازی کامل با ۲ دستگاه + یک reconnect؛ دنبال کردن یک کارت از `RequestPlayCard` تا UI در کد |
 | ۳ | ساخت build یک مارکت از برنچش و شناخت تفاوتش با `main` |
 | ۴ | شروع از P0 شماره ۳ (تست تغییرات آماده) — کم‌ریسک‌ترین راه آشنایی با کد |
-| ۵ | با صاحب پروژه: وضعیت نصب `ServerUpdates` و تصمیم P0 شماره ۱، ۲ و ۵ |
+| ۵ | با صاحب پروژه: مقایسه سورس محلی با پنل تترا و تصمیم P0 شماره ۱، ۲ و ۵ |
 
 ---
 
@@ -312,5 +312,5 @@ P0 = قبل از انتشار بعدی / ریسک پول و امنیت · P1 = �
 | `docs/AddGameMode-fa.md` | راهنمای کامل افزودن مود (مثال شلم) |
 | `docs/NewModes-Checklist-fa.md` | قدم‌های Unity و سرور برای مودهای جدید |
 | `docs/LiarsMode-fa.md`، `Palace-fa.md`، `SearchBots-fa.md`، `FreeCompetition-fa.md`، `AnnouncementsV2-fa.md` | مستندات هر قابلیت |
-| `ServerUpdates/*/README-fa.md` | نصب هر تغییر سرور |
+| [راهنمای سرور](../ServerUpdates/README.md) | استخراج و مقایسه با پنل |
 | `CLAUDE.md`، `AGENTS.md` | قوانین پروژه و نقشه سریع |
