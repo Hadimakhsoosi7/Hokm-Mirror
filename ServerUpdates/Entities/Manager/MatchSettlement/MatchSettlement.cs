@@ -1,0 +1,236 @@
+public class EntityCode
+{
+    private object Gate(User user)
+    {
+        return string.Intern("Hokm.CashHistory.Gate." + ((user.Id.GetHashCode() & 0x7fffffff) % 128));
+    }
+
+    private int Round(double value)
+    {
+        return (int)Math.Round(value, MidpointRounding.AwayFromZero);
+    }
+
+    private int[] Gates(User user)
+    {
+        return user.GetEntity("Main","GachaRoom")["TrophyRequirements"].AsString.Split(',').Select(int.Parse).ToArray();
+    }
+
+    // Tetra uses one team per seat. Partners occupy opposite seats.
+    public void Begin(User user, GameSession session, SessionMember seat)
+    {
+        var previous=user.ServerFlexData["MatchReward"];
+        if(previous["LastSessionId"].asStringDef("")==session.Id ||
+            JObject.Parse(previous["Starts"].asStringDef("{}"))[session.Id]!=null)return;
+        var members = session.Memebers.Where(x=>x.Type.ToString()!="Viewer").ToList();
+        int index = members.FindIndex(x=>x.PlayerId==seat.PlayerId);
+        if (members.Count != 4 || index < 0) throw new Exception("Invalid roster");
+        var cfg = user.GetEntity("MatchSettlement","Manager");
+        string mode = seat.MatchMakeInputFlexData["ModeName"].asStringDef("");
+        bool legacyTable=mode=="Table_1" && user.Version<1.81 && (session.Name=="main" || session.Name=="match_table_1_v2");
+        if (string.IsNullOrEmpty(mode) || (!legacyTable && (string)JObject.Parse(cfg["Profiles"].AsString)[mode] != session.Name))
+            throw new Exception("Invalid reward profile");
+        var roster = new JArray();
+        foreach (var member in members)
+        {
+            bool bot = member.Type.ToString()=="Bot";
+            if (!bot && member.User == null) throw new Exception("Missing session user");
+            int trophy = 0;
+            if (!bot)
+            {
+                var player = member.User;
+                lock (Gate(player))
+                {
+                    player.GetEntity("Economy","Manager").Invoke("PrepareMonthlySeasonForMatch",new object[]{player});
+                    trophy = player.ProfileFlexData["Progress"]["Trophy"].asIntDef(0);
+                }
+            }
+            roster.Add(new JObject{{"Player",member.PlayerId},{"Team",member.TeamId},{"Bot",bot},{"Trophy",trophy}});
+        }
+        lock (Gate(user))
+        {
+            var ledger = user.ServerFlexData["MatchReward"];
+            var snapshots = JObject.Parse(ledger["Starts"].asStringDef("{}"));
+            if (snapshots[session.Id]!=null) return;
+            snapshots[session.Id] = new JObject {
+                {"Mode",mode},{"Seat",index},{"Roster",roster},{"Modern",user.Version>=1.81},
+                {"Season",ledger["ConvertedMonth"].asStringDef("")},{"Gates",new JArray(Gates(user))},
+                {"Min",legacyTable?13:(int)JObject.Parse(cfg["WinMinimum"].AsString)[mode]},
+                {"Model",JObject.Parse(cfg["Model"].AsString)}
+            };
+            while(snapshots.Count>8) snapshots.Properties().First().Remove();
+            ledger["Starts"].asString=snapshots.ToString(Newtonsoft.Json.Formatting.None);
+        }
+    }
+
+    private int TrophyDelta(JObject start, bool win)
+    {
+        if ((string)start["Mode"]=="Liars") return 0;
+        var players=(JArray)start["Roster"];
+        var gates=start["Gates"].Values<int>().ToArray();
+        var model=(JObject)start["Model"];
+        int i=(int)start["Seat"], current=(int)players[i]["Trophy"];
+        var mate=players[(i+2)%4];
+        double own=(bool)mate["Bot"] ? current : (current+(double)mate["Trophy"])/2;
+        var rivals=new[]{players[(i+1)%4],players[(i+3)%4]}.Where(x=>!(bool)x["Bot"]).ToArray();
+        int min=(int)start["Min"], width=(int)model["width"], gap=current-gates.Last();
+        double factor=rivals.Length==0 ? -1 : Math.Max(-1d,Math.Min(1d,
+            (rivals.Average(x=>(double)x["Trophy"])-own)/(double)model["diffScale"]));
+        if(win) return Round(min+width*(1+factor)/2);
+        if(current<((int?)model["noLossThreshold"]??500)) return 0;
+        int raw=rivals.Length==0 && gap<0 ? min : Round(min+width*(1-factor)/2);
+        string tier=gap<0?"road":gap<(int)model["masterOffset"]?"competitive":gap<(int)model["legendOffset"]?"master":"legend";
+        int floor=gates.Where(v=>v<=current).DefaultIfEmpty(0).Max();
+        return -Math.Min(current-floor,Round(raw*(double)model[tier]));
+    }
+
+    public void GiveUp(User user,GameSession session,SessionMember seat)
+    {
+        Begin(user,session,seat);
+        Settle(user,session,seat,true);
+    }
+
+    public void Finish(User user,GameSession session,SessionMember seat)
+    {
+        // Recover pre-deployment sessions when the original roster is still available.
+        Begin(user,session,seat);
+        Settle(user,session,seat,seat.IsGiveup || seat.IsLeft);
+    }
+
+    private void Settle(User user,GameSession session,SessionMember seat,bool quit)
+    {
+        lock(Gate(user))
+        {
+            var ledger=user.ServerFlexData["MatchReward"];
+            string id=session.Id;
+            var receipts=JObject.Parse(ledger["Receipts"].asStringDef("{}"));
+            var start=JObject.Parse(ledger["Starts"].asStringDef("{}"))[id] as JObject;
+            if(start==null || (int)start["Roster"][(int)start["Seat"]]["Player"]!=seat.PlayerId) return;
+            string mode=(string)start["Mode"];
+            bool modern=(bool)start["Modern"];
+            var receipt=receipts[id] as JObject;
+            if(receipt==null)
+            {
+                if(ledger["LastSessionId"].asStringDef("")==id) return;
+                // A result without a valid winner never creates a paid receipt.
+                var economy=user.GetEntity("Economy","Manager");
+                economy.Invoke("PrepareMonthlySeasonForMatch",new object[]{user});
+                bool win=false;
+                int points=0;
+                if(!quit)
+                {
+                    if(session.Teams==null || session.Teams.Count!=4) return;
+                    float best=session.Teams.Max(x=>x.Score);
+                    if(best<=0 || float.IsInfinity(best) || float.IsNaN(best)) return;
+                    if(session.Teams.Any(x=>float.IsNaN(x.Score)||float.IsInfinity(x.Score)||x.Score<0))return;
+                    int winners=session.Teams.Count(x=>x.Score==best);
+                    if(winners==4 || (mode=="Liars" && winners!=1))return;
+                    win=seat.TeamScore==best;
+                    points=mode.StartsWith("Table_")?Math.Max(0,Math.Min(7,(int)seat.TeamScore)):(seat.TeamScore>0?1:0);
+                }
+                int coins=150, xp=15;
+                switch(mode)
+                {
+                    case "Table_2_v2": coins=1700; xp=25; break;
+                    case "Table_2": coins=4500; xp=30; break;
+                    case "Table_3": coins=4700; xp=30; break;
+                    case "Table_4": coins=30000; xp=35; break;
+                    case "Liars": coins=300; break;
+                }
+                float boost=1;
+                if(win && DateTime.UtcNow<user.ClientFlexData["Booster"]["ExpiryTime"].asDatetimeDef(DateTime.MinValue))
+                    boost=user.ClientFlexData["Booster"]["Multiplier"].asFloatDef(1f);
+                coins=win?(int)(coins*boost):0;
+                xp=modern||quit?0:(int)(xp*boost);
+                var progress=user.ProfileFlexData["Progress"];
+                var stats=user.ProfileFlexData["Stats"];
+                int before=progress["Trophy"].asIntDef(0);
+                int change=TrophyDelta(start,win);
+                int floor=Gates(user).Where(v=>v<=before).DefaultIfEmpty(0).Max();
+                change=Math.Max(change,floor-before);
+                int after=(int)Math.Min(int.MaxValue,Math.Max(0L,(long)before+change));
+                var money=user.ClientFlexData["Resource"];
+                receipt=new JObject{
+                    {"Status","Applying"},{"Modern",modern},{"SessionId",id},
+                    {"CoinBefore",money["Coin"].asIntDef(0)},{"XpBefore",progress["XP"].asIntDef(0)},
+                    {"GamesBefore",stats["TotalGames"].asIntDef(0)},{"WinsBefore",stats["TotalWins"].asIntDef(0)},{"Mode",mode},{"IsWinner",win},{"Quit",quit},
+                    {"CoinsGiven",coins},{"XpGiven",xp},{"BoosterMultiplier",boost},{"Points",points},
+                    {"TrophyBefore",before},{"TrophyAfter",after},{"TrophyChange",after-before},
+                    {"CoinTarget",Math.Min(int.MaxValue,(long)money["Coin"].asIntDef(0)+coins)},
+                    {"XpTarget",Math.Min(int.MaxValue,(long)progress["XP"].asIntDef(0)+xp)},
+                    {"GamesTarget",stats["TotalGames"].asIntDef(0)+1},
+                    {"WinsTarget",stats["TotalWins"].asIntDef(0)+(win?1:0)}
+                };
+                receipts[id]=receipt;
+                while(receipts.Count>64){
+                    var oldest=receipts.Properties().FirstOrDefault(x=>(string)x.Value["Status"]=="Success");
+                    if(oldest==null)break;
+                    oldest.Remove();
+                }
+                ledger["Receipts"].asString=receipts.ToString(Newtonsoft.Json.Formatting.None);
+            }
+            Complete(user,id,receipts,receipt);
+        }
+    }
+
+    public void RecoverPending(User user)
+    {
+        lock(Gate(user))
+        {
+            var ledger=user.ServerFlexData["MatchReward"];
+            var receipts=JObject.Parse(ledger["Receipts"].asStringDef("{}"));
+            foreach(var entry in receipts.Properties().ToList())
+            {
+                var receipt=(JObject)entry.Value;
+                if((string)receipt["Status"]!="Success")Complete(user,entry.Name,receipts,receipt);
+            }
+        }
+    }
+
+    private void CheckValue(int current,int before,int after)
+    {
+        if(before!=after && current!=before && current!=after)throw new Exception("Settlement conflict");
+    }
+
+    private void Complete(User user,string id,JObject receipts,JObject receipt)
+    {
+        var ledger=user.ServerFlexData["MatchReward"];
+        string mode=(string)receipt["Mode"];
+        if((string)receipt["Status"]=="Applying")
+        {
+            var money=user.ClientFlexData["Resource"];
+            var progress=user.ProfileFlexData["Progress"];
+            var stats=user.ProfileFlexData["Stats"];
+            int coins=(int)receipt["CoinsGiven"],xp=(int)receipt["XpGiven"],change=(int)receipt["TrophyChange"];
+            int after=(int)receipt["TrophyAfter"];
+            CheckValue(money["Coin"].asIntDef(0),(int)receipt["CoinBefore"],(int)receipt["CoinTarget"]);
+            CheckValue(progress["XP"].asIntDef(0),(int)receipt["XpBefore"],(int)receipt["XpTarget"]);
+            CheckValue(progress["Trophy"].asIntDef(0),(int)receipt["TrophyBefore"],after);
+            CheckValue(stats["TotalGames"].asIntDef(0),(int)receipt["GamesBefore"],(int)receipt["GamesTarget"]);
+            CheckValue(stats["TotalWins"].asIntDef(0),(int)receipt["WinsBefore"],(int)receipt["WinsTarget"]);
+            if(coins>0)money["Coin"].asInt=(int)receipt["CoinTarget"];
+            if(xp>0)progress["XP"].asInt=(int)receipt["XpTarget"];
+            if(change!=0)progress["Trophy"].asInt=after;
+            progress["MaxArenaUnlocked"].asInt=Math.Max(progress["MaxArenaUnlocked"].asIntDef(0),Gates(user).Count(x=>x<=after));
+            stats["TotalGames"].asInt=(int)receipt["GamesTarget"];
+            if((bool)receipt["IsWinner"])stats["TotalWins"].asInt=(int)receipt["WinsTarget"];
+            receipt["Status"]="Paid";
+            ledger["LastSessionId"].asString=id;
+            ledger["Receipts"].asString=receipts.ToString(Newtonsoft.Json.Formatting.None);
+            try {
+                if(coins>0) user.Analytics("source_resource",coins,"coin_Match Win_"+mode);
+                if(change!=0) user.Analytics(change>0?"source_resource":"drain_resource",Math.Abs(change),"trophy_Match_"+mode);
+            } catch(Exception e){ Debug.Log("Analytics "+e.Message); }
+        }
+        if((string)receipt["Status"]!="Paid") return;
+        if((bool)receipt["Modern"] && !(bool)receipt["Quit"])
+        {
+            var reward=user.GetEntity("GachaInventory","Manager").Invoke("RecordCompletedMatch",
+                new object[]{user,id,mode,(bool)receipt["IsWinner"]}) as JObject;
+            if(reward!=null) { receipt["XpGiven"]=(int?)reward["XpGiven"]??0; receipt["Chest"]=reward["Chest"]; }
+        }
+        receipt["Status"]="Success";
+        ledger["Receipts"].asString=receipts.ToString(Newtonsoft.Json.Formatting.None);
+        user.GetEntity("Economy","Manager").Invoke("PublishMatch",
+            new object[]{user,id,(int)receipt["TrophyChange"],(int)receipt["Points"]});
+    }
+}

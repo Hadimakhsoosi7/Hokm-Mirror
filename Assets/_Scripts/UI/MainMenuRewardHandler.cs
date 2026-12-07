@@ -117,7 +117,6 @@ public class MainMenuRewardHandler : MonoBehaviour
         if (friendlyMatch)
             AddUnlock(friendlyMatch.requiredLevel, friendlyMatchIcon, "ساخت میز دوستانه در دسترس قرار گرفت!");
         AddUnlock(ProgressManager.ClanJoinLevel, clanJoinIcon, "عضویت در اتحاد در دسترس قرار گرفت!");
-        AddUnlock(ProgressManager.PalaceLevel, palaceAccessIcon, "قصر در دسترس قرار گرفت!", isPalace: true);
         AddUnlock(ProgressManager.ClanCreateLevel, clanCreateIcon, "ساخت اتحاد در دسترس قرار گرفت!");
         AddUnlock(ProgressManager.CoinDonationLevel, coinDonationIcon, "اهدای سکه در دسترس قرار گرفت!");
         RenderUnlocks();

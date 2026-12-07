@@ -604,13 +604,11 @@ public partial class HokmGameSession
         int myTeam = players[MyPlayerIndex].TeamIndex;
         bool isWinner = (myTeam == winnerTeam);
 
-        int myPoints = gameRules.GetRewardPoints((myTeam == 0) ? team0MatchScore : team1MatchScore);
 
         if (IsLiarsMode)
         {
             // Last player standing: one winner, three losers.
             isWinner = MyPlayerIndex == liarsGame.Winner;
-            myPoints = isWinner ? 1 : 0;
         }
 
         RunPresentationSafely(() =>
@@ -623,26 +621,7 @@ public partial class HokmGameSession
         }, "MatchResultAudio");
 
         string activeModeName = PlayerPrefs.GetString(HokmMatchConfig.ActiveModePrefKey, string.Empty);
-        GameModeConfig activeMode = TableConfigManager.GetActiveMode();
-
         bool isFriendlyMatch = MatchmakingManager.IsFriendlyMatch || activeModeName == "Friendly";
-
-        if (!isFriendlyMatch &&
-            HokmMatchConfig.TryGetWinsNeededForMode(activeModeName, out _))
-        {
-            if (activeMode != null)
-                RequestMatchReward(activeMode, isWinner, myPoints);
-            else
-                RequestMatchReward(activeModeName, CurrencyType.Coin, isWinner, myPoints);
-        }
-        else if (isFriendlyMatch)
-        {
-            GameLog.Log("[MATCH] بازی دوستانه به پایان رسید. بدون تخصیص پاداش یا کسر سکه/کاپ.");
-        }
-        else
-        {
-            Debug.LogError("[Reward] Could not resolve the active table mode after reconnect; reward request was not sent.");
-        }
 
         InvokeGameEventSafely(OnMatchOver, nameof(OnMatchOver), winnerTeam);
 
@@ -697,42 +676,8 @@ public partial class HokmGameSession
         FinishGame(finishInfo);
     }
 
-    public void RequestMatchReward(GameModeConfig modeConfig, bool isWinner, int myPoints)
-    {
-        if (modeConfig == null) return;
-
-        RequestMatchReward(modeConfig.modeName, modeConfig.rewardType, isWinner, myPoints, modeConfig);
-    }
-
-    private void RequestMatchReward(
-        string modeName,
-        CurrencyType rewardType,
-        bool isWinner,
-        int myPoints,
-        GameModeConfig modeConfig = null)
-    {
-        if (ProgressManager.UsesAccountProgression &&
-            (MatchmakingManager.IsFriendlyMatch || !ProgressManager.IsRewardTable(modeName))) return;
-
-        Entity economy = TetraServer.EntityManager.GetEntity(ServerEntities.Economy, ServerEntities.Manager);
-        if (economy == null) return;
-        FlexData request = new FlexData();
-        request["ModeName"].asString = modeName;
-        request["IsWinner"].asBool = isWinner;
-        request["MyPoints"].asInt = myPoints;
-        request["RewardType"].asInt = (int)rewardType;
-        if (modeConfig != null)
-        {
-            request["RewardAmount"].asInt = modeConfig.rewardAmount;
-            request["XpReward"].asInt = modeConfig.xpReward;
-            request["WinTrophy"].asInt = modeConfig.winTrophy;
-            request["LoseTrophyPenalty"].asInt = modeConfig.loseTrophyPenalty;
-        }
-        economy.RPC("ClaimMatchReward", callback =>
-        {
-            if (callback.Success) CurrencyManager.Refresh();
-        }, request);
-    }
+    // Existing exit UI calls this immediately before Giveup(). The server settles that event.
+    public void RequestMatchReward(GameModeConfig modeConfig, bool isWinner, int myPoints) { }
 
     private void CommitNextTurnState(int nextPlayerIndex)
     {

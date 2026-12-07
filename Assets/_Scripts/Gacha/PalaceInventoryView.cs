@@ -61,6 +61,15 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     private void Awake()
     {
+        if (palaceAccessPanel)
+        {
+            foreach (var label in palaceAccessPanel.GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (label.name != "PalaceAccessText") continue;
+                GachaText.DetachLocalization(label);
+                label.text = $"قصر با {ProgressManager.PalaceUnlockTrophy} کاپ باز می‌شود";
+            }
+        }
         items = GetComponentsInChildren<PalaceUpgradeItem>(true);
         ApplyItemLayers();
         if (darkOverlay)

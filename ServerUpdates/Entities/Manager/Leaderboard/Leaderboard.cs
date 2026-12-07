@@ -234,7 +234,7 @@ public class EntityCode
 
     private string GetMonthlyLeaderboardId()
     {
-        return GetMonthlyLeaderboardIdForDate(GetIranTime());
+        return GetMonthlyLeaderboardIdForDate(System.DateTime.UtcNow.AddMinutes(210));
     }
 
     private string GetMonthlyLeaderboardIdForDate(System.DateTime date)
@@ -249,7 +249,7 @@ public class EntityCode
 
     private string GetPreviousMonthlyLeaderboardId()
     {
-        System.DateTime now       = GetIranTime();
+        System.DateTime now       = System.DateTime.UtcNow.AddMinutes(210);
         System.DateTime lastMonth = pc.AddMonths(now, -1);
         return GetMonthlyLeaderboardIdForDate(lastMonth);
     }
@@ -257,7 +257,7 @@ public class EntityCode
     private System.Collections.Generic.List<string> GetPreviousMonthlyLeaderboardIds(int monthsToCheck)
     {
         var list = new System.Collections.Generic.List<string>();
-        System.DateTime now = GetIranTime();
+        System.DateTime now = System.DateTime.UtcNow.AddMinutes(210);
         for (int i = 1; i <= monthsToCheck; i++)
         {
             System.DateTime pastMonth = pc.AddMonths(now, -i);
@@ -669,7 +669,7 @@ public class EntityCode
     private System.Collections.Generic.List<string> GetUnclaimedMonthlyPrizeBoards(User user)
     {
         var boards = new System.Collections.Generic.List<string>();
-        System.DateTime settledTime = GetIranTime().AddMinutes(-MonthlyPrizeSettleMinutes);
+        System.DateTime settledTime = System.DateTime.UtcNow.AddMinutes(210-MonthlyPrizeSettleMinutes);
 
         // Prizes never expire: walk back through every closed month down to the first paid one.
         for (int i = 1; ; i++)
