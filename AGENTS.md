@@ -3,7 +3,7 @@
 ## 1. Hard Rules & Boundaries
 - **NEVER modify** `Assets/TetraSDK/` or `Assets/TetraSDK.zip` (third-party Tetra SDK; read-only when strictly needed).
 - **Server References:** Keep both copies under `ServerReference/`, outside `Assets/`, to prevent Unity from importing server files such as temporary DLLs that can cause assembly load errors.
-- **Hokmbaz:** Use `ServerReference/HokmbazServer/` as a local copy for inspection. Place server change files and instructions in `ServerUpdates/`. The project owner applies them manually to the live server.
+- **Hokmbaz:** Treat `ServerReference/HokmbazServer/` as read-only. Edit canonical C# and metadata in `ServerUpdates/` directly by collection and entity group/name. Never create per-update copies. See `ServerUpdates/README.md` and `docs/ServerArchitecture-fa.md`. Include ignored local scripts when inspecting dependencies. Never stage secrets. Compare new snapshots in a separate directory and preserve local edits. The project owner applies them manually to the live server.
 - **BezanBahador:** `ServerReference/BezanBahadorServer/` is a read-only reference. Never modify it.
 - **Database & Backups:** Never edit `ServerReference/HokmbazServer/Data/*.db` or delete backups (`*.bak`, `Archive/`) without explicit permission.
 - **Gacha:** `GachaDevelopment/ServerScripts/GachaRuntime` is obsolete. Active gacha system is `GachaAdditive` (`Assets/_Scripts/Gacha/`, `HokmGameSession.Gacha.cs`).

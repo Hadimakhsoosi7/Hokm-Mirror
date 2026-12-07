@@ -358,7 +358,7 @@ public void Net_DiscardKitty(int playerIndex, int card0, int card1, int card2, i
 
 `ServerReference/HokmbazServer/` کپی محلی برای بررسی است و تنظیمات مچ و کد Entityها در `ServerReference/HokmbazServer/Data/Setup.db` قرار دارند. `ServerReference/BezanBahadorServer/` فقط مرجع و فقط‌خواندنی است. هر دو پوشه باید بیرون از `Assets/` بمانند تا Unity فایل‌های سرور، از جمله DLLهای موقت، را وارد نکند.
 
-فایل‌ها و یادداشت‌های تغییرات مود را در `ServerUpdates/<نام مود>/` بگذار. صاحب پروژه این تغییرها را دستی از پنل روی سرور اصلی اعمال می‌کند، **پیش از** انتشار کلاینت.
+کد و تنظیمات هر مچ را در `ServerUpdates/Matchmaking/` و Entityهای وابسته را در `ServerUpdates/Entities/<group>/<name>/` ویرایش کن. برای هر آپدیت پوشه نساز. [راهنمای سرور](../ServerUpdates/README.md) را ببین. صاحب پروژه این تغییرها را دستی از پنل روی سرور اصلی اعمال می‌کند، **پیش از** انتشار کلاینت.
 
 | # | کار | جا |
 |---|---|---|
