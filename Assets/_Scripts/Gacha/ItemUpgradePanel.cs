@@ -15,6 +15,22 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     [SerializeField] private UnityEngine.UI.Button upgradeButton;
     [SerializeField] private TMP_Text upgradeLabel, costLabel;
 
+    [Header("Panel Placement")]
+    [Tooltip("Panel boundary. If empty, uses the selected item's parent (PalaceItems).")]
+    [SerializeField] private RectTransform placementBounds;
+    [Tooltip("Inset from all PalaceItems borders, in that RectTransform's local UI units.")]
+    [SerializeField, Min(0f)] private float borderMargin = 20f;
+
+    [Header("Badge Connector")]
+    [SerializeField] private bool showBadgeConnector = true;
+    [Tooltip("UI Image prefab used for the line. Its sprite, material and color are preserved.")]
+    [SerializeField] private UnityEngine.UI.Image connectorPrefab;
+    [SerializeField, Min(0f)] private float connectorWidth = 3f;
+    [Tooltip("Empty space between the line and each rectangle, in parent canvas units.")]
+    [SerializeField, Min(0f)] private float connectorEndGap = 8f;
+    [Tooltip("Preferred visible line length, excluding the empty space at both ends. Bounds and item visibility take priority when space is limited.")]
+    [SerializeField, Min(0f)] private float connectorMinLength = 64f;
+
     private const int MinimumCoinReserve = 500;
 
     /// <summary>itemId, fromLevel, toLevel, cardsSpent. Raised after the server committed the upgrade.</summary>
@@ -31,6 +47,11 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     private UnityEngine.UI.Button outsideButton;
     private Sprite defaultCardArt;
     private Color defaultCostColor;
+    private bool costColorInitialized;
+    private Color defaultConnectorColor;
+    private UnityEngine.UI.Image badgeConnector;
+    private CanvasGroup panelCanvasGroup;
+    private readonly Vector3[] corners = new Vector3[4];
 
     internal RectTransform TutorialUpgradeTarget(int itemId) =>
         !closing && !busy && item && item.itemId == itemId && upgradeButton && upgradeButton.IsActive() &&
@@ -45,9 +66,10 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         if (outsideButton) return;
 
         panelRect = (RectTransform)transform;
-        panelRect.anchorMin = panelRect.anchorMax = new Vector2(.5f, .5f);
+        // Keep the scene's authored anchors and dimensions; only move the panel.
+        panelCanvasGroup = GetComponent<CanvasGroup>();
         defaultCardArt = cardsIcon.sprite;
-        defaultCostColor = costLabel.color;
+        CacheDefaultCostColor();
         GachaText.DetachLocalization(nameLabel, currentLevelLabel, cardsLabel, upgradeLabel, costLabel);
         cardsSlider.interactable = false;
         upgradeButton.onClick.AddListener(Upgrade);
@@ -68,10 +90,35 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         outsideButton.navigation = new Navigation { mode = Navigation.Mode.None };
         outsideButton.onClick.AddListener(Close);
         backdrop.SetActive(false);
+
+        if (connectorPrefab)
+        {
+            badgeConnector = Instantiate(connectorPrefab, transform.parent, false);
+            badgeConnector.name = "ItemInfoBadgeConnector";
+            badgeConnector.gameObject.layer = gameObject.layer;
+            badgeConnector.raycastTarget = false;
+            badgeConnector.preserveAspect = false;
+            badgeConnector.type = UnityEngine.UI.Image.Type.Simple;
+            badgeConnector.useSpriteMesh = false;
+            // Decorative line dimensions must not be driven by square-prefab layout settings.
+            var aspect = badgeConnector.GetComponent<AspectRatioFitter>();
+            if (aspect) aspect.enabled = false;
+            var content = badgeConnector.GetComponent<ContentSizeFitter>();
+            if (content) content.enabled = false;
+            var layout = badgeConnector.GetComponent<LayoutElement>() ?? badgeConnector.gameObject.AddComponent<LayoutElement>();
+            layout.ignoreLayout = true;
+            defaultConnectorColor = badgeConnector.color;
+            var lineRect = badgeConnector.rectTransform;
+            lineRect.anchorMin = lineRect.anchorMax = new Vector2(.5f, .5f);
+            lineRect.pivot = new Vector2(.5f, .5f);
+            lineRect.localScale = Vector3.one;
+            badgeConnector.gameObject.SetActive(false);
+        }
     }
 
     private void OnEnable()
     {
+        CacheDefaultCostColor();
         GachaService.StateChanged += Changed;
         GachaService.CatalogChanged += Changed;
         CurrencyManager.OnCoinChanged += UpdateCostColor;
@@ -84,12 +131,14 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         CurrencyManager.OnCoinChanged -= UpdateCostColor;
         quoteGeneration++;
         if (outsideButton) outsideButton.gameObject.SetActive(false);
+        if (badgeConnector) badgeConnector.gameObject.SetActive(false);
         Closed?.Invoke();
     }
 
     private void OnDestroy()
     {
         if (outsideButton) Destroy(outsideButton.gameObject);
+        if (badgeConnector) Destroy(badgeConnector.gameObject);
     }
 
     private void Changed()
@@ -105,6 +154,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     private void LateUpdate()
     {
         if (anchor) PositionBesideMarker();
+        else if (badgeConnector) badgeConnector.gameObject.SetActive(false);
     }
 
     internal bool CanShow(PalaceUpgradeItem target)
@@ -124,7 +174,9 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         anchor = (RectTransform)(target.upgradeBadge ? target.upgradeBadge.transform : target.transform);
         outsideButton.transform.SetAsLastSibling();
         outsideButton.gameObject.SetActive(true);
+        if (badgeConnector) badgeConnector.transform.SetAsLastSibling();
         AutoPanelAnimator.OpenPopup(gameObject);
+        Canvas.ForceUpdateCanvases();
         PositionBesideMarker();
         RefreshQuote();
     }
@@ -140,28 +192,76 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     private void PositionBesideMarker()
     {
         var parent = (RectTransform)transform.parent;
-        Rect bounds = parent.rect;
-        Vector2 marker = parent.InverseTransformPoint(anchor.TransformPoint(anchor.rect.center));
+        var space = placementBounds ? placementBounds : (item ? item.transform.parent as RectTransform : parent);
+        if (!space) space = parent;
+        Rect bounds = space.rect;
+        if (bounds.width <= 0f || bounds.height <= 0f) return;
+        Rect marker = BoundsInParent(anchor, space);
+        Rect selectedImage = item && item.itemImage ? BoundsInParent(item.itemImage.rectTransform, space) : marker;
+        Rect panel = BoundsInParent(panelRect, space);
         float unit = Mathf.Min(bounds.width, bounds.height);
-        float margin = unit * .018f;
-        float gap = unit * .03f;
-        float width = Mathf.Min(bounds.width * .36f, bounds.height * .38f);
-        Vector2 size = new Vector2(width, width / 1.18f);
-        panelRect.sizeDelta = size;
-        Vector2 half = size * .5f;
+        float margin = ItemInfoPlacement.SafeMargin(bounds, borderMargin);
+        float fit = ItemInfoPlacement.FitScale(bounds, panel.size, margin);
+        if (fit < 1f)
+        {
+            // Keep the authored dimensions; only shrink visually if they cannot fit inside the boundary.
+            panelRect.localScale *= fit;
+            panel = BoundsInParent(panelRect, space);
+        }
+        // Connector settings use the popup parent's units; placement uses the PalaceItems space.
+        float connectorScale = Mathf.Max(
+            space.InverseTransformVector(parent.TransformVector(Vector3.right)).magnitude,
+            space.InverseTransformVector(parent.TransformVector(Vector3.up)).magnitude);
+        float padding = (connectorEndGap + connectorWidth * .5f) * connectorScale;
+        float gap = Mathf.Max(unit * .03f, padding * 2f + 12f * connectorScale);
+        float preferredLength = showBadgeConnector && badgeConnector ? connectorMinLength * connectorScale : 0f;
+        Vector2 center = ItemInfoPlacement.CenterBeside(bounds, marker, selectedImage, panel.size, margin, gap,
+            preferredLength, padding);
+        panelRect.position += space.TransformVector((Vector3)(center - panel.center));
+        UpdateBadgeConnector(parent, BoundsInParent(anchor, parent));
+    }
 
-        float right = bounds.xMax - margin - marker.x;
-        float left = marker.x - bounds.xMin - margin;
-        Vector2 center = marker;
-        if (Mathf.Max(right, left) >= size.x + gap)
-            center.x += (right >= left ? 1f : -1f) * (half.x + gap);
-        else
-            center.y += (bounds.yMax - marker.y >= marker.y - bounds.yMin ? 1f : -1f) * (half.y + gap);
+    private Rect BoundsInParent(RectTransform target, RectTransform parent)
+    {
+        target.GetWorldCorners(corners);
+        Vector2 min = parent.InverseTransformPoint(corners[0]);
+        Vector2 max = min;
+        for (int i = 1; i < corners.Length; i++)
+        {
+            Vector2 point = parent.InverseTransformPoint(corners[i]);
+            min = Vector2.Min(min, point);
+            max = Vector2.Max(max, point);
+        }
+        return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+    }
 
-        center.x = Mathf.Clamp(center.x, bounds.xMin + margin + half.x, bounds.xMax - margin - half.x);
-        center.y = Mathf.Clamp(center.y, bounds.yMin + margin + half.y, bounds.yMax - margin - half.y);
-        panelRect.anchoredPosition = center - bounds.center;
-
+    private void UpdateBadgeConnector(RectTransform parent, Rect marker)
+    {
+        if (!badgeConnector) return;
+        Rect panel = BoundsInParent(panelRect, parent);
+        if (!showBadgeConnector || connectorWidth <= 0f ||
+            !ItemInfoPlacement.TryGetConnector(marker, panel, connectorEndGap + connectorWidth * .5f,
+                out Vector2 start, out Vector2 end))
+        {
+            badgeConnector.gameObject.SetActive(false);
+            return;
+        }
+        Vector2 delta = end - start;
+        // Avoid rendering a tiny square or dot when there is no readable connector space.
+        if (delta.magnitude < Mathf.Max(connectorWidth * 2f, Mathf.Min(connectorMinLength * .25f, 16f)))
+        {
+            badgeConnector.gameObject.SetActive(false);
+            return;
+        }
+        badgeConnector.gameObject.SetActive(true);
+        var lineRect = badgeConnector.rectTransform;
+        lineRect.localPosition = (start + end) * .5f;
+        lineRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, delta.magnitude);
+        lineRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, connectorWidth);
+        lineRect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+        var color = defaultConnectorColor;
+        color.a *= panelCanvasGroup ? panelCanvasGroup.alpha : 1f;
+        badgeConnector.color = color;
     }
 
     private static JObject Catalog(int id) =>
@@ -190,7 +290,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
         int generation = ++quoteGeneration;
         quote = null;
-        SetAction(false);
+        SetAction(true, "در حال بررسی…");
         var catalog = Catalog(id);
         nameLabel.text = GachaText.ItemTitle(catalog?["Title"]);
         currentLevelLabel.text = "سطح " + level;
@@ -237,7 +337,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     private void ShowMaxLevel(int cards)
     {
-        SetAction(false);
+        SetAction(false, "بالاترین سطح");
         SetProgress(1f, cards + " · بالاترین سطح");
     }
 
@@ -247,20 +347,28 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         cardsLabel.text = label;
     }
 
-    private void SetAction(bool visible, string label = "", int? cost = null)
+    private void SetAction(bool interactable, string label = "", int? cost = null)
     {
         upgradeLabel.text = label;
         costLabel.text = cost?.ToString("N0") ?? string.Empty;
         if (cost.HasValue) UpdateCostColor(CurrencyManager.Coin);
         else costLabel.color = defaultCostColor;
-        upgradeButton.interactable = visible && !busy;
-        upgradeButton.gameObject.SetActive(visible);
-        cardsSlider.gameObject.SetActive(!visible);
-        cardsIcon.gameObject.SetActive(!visible);
+        upgradeButton.gameObject.SetActive(true);
+        upgradeButton.interactable = interactable && !busy;
+    }
+
+    private void CacheDefaultCostColor()
+    {
+        if (costColorInitialized || !costLabel) return;
+        // Coin events can arrive before Show/Init when the scene starts with this panel active.
+        defaultCostColor = costLabel.color;
+        costColorInitialized = true;
     }
 
     private void UpdateCostColor(int coins)
     {
+        CacheDefaultCostColor();
+        if (!costLabel) return;
         costLabel.color = (int?)quote?["CoinCost"] is int cost && !CanAffordUpgrade(coins, cost)
             ? new Color(1f, .32f, .32f, defaultCostColor.a)
             : defaultCostColor;
