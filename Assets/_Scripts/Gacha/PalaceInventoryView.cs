@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
@@ -21,6 +22,24 @@ public sealed class PalaceInventoryView : MonoBehaviour
     [SerializeField] private TMP_Text palaceLevelLabel;
     [SerializeField] private PalaceLevelPanelView palaceLevelPanel;
     [SerializeField] private PalaceNarrativeView narrative;
+
+    [Header("Item Upgrade Reveal")]
+    [Tooltip("Seconds after the item's PalaceUpgradeEffect.Play before switching to its upgraded sprite. Uses unscaled time.")]
+    [SerializeField, Min(0f)] private float itemUpgradeImageDelay = .1f;
+    [Tooltip("Scene AudioSource used for the small upgrade effect on palace items.")]
+    [SerializeField] private AudioSource itemUpgradeAudioSource;
+    [SerializeField] private AudioClip itemUpgradeSound;
+
+    private sealed class PendingItemReveal
+    {
+        public string accountId;
+        public int previousLevel;
+        public Coroutine routine;
+        public bool playingLocalEffect;
+        public readonly Dictionary<PalaceUpgradeItem, Sprite> previousSprites = new();
+    }
+
+    private readonly Dictionary<int, PendingItemReveal> pendingItemReveals = new();
 
     [Header("Palace Item Layers")]
     [SerializeField] private RectTransform palaceItemsRoot;
@@ -104,6 +123,8 @@ public sealed class PalaceInventoryView : MonoBehaviour
         if (upgradePanel)
         {
             upgradePanel.Upgraded += PlayUpgradeEffect;
+            upgradePanel.UpgradeRequested += HoldItemAppearance;
+            upgradePanel.UpgradeFailed += CancelItemReveal;
             upgradePanel.Closed += OnUpgradePanelClosed;
         }
         if (narrative) narrative.Completed += CompleteNarrative;
@@ -116,9 +137,12 @@ public sealed class PalaceInventoryView : MonoBehaviour
         if (upgradePanel)
         {
             upgradePanel.Upgraded -= PlayUpgradeEffect;
+            upgradePanel.UpgradeRequested -= HoldItemAppearance;
+            upgradePanel.UpgradeFailed -= CancelItemReveal;
             upgradePanel.Closed -= OnUpgradePanelClosed;
         }
         ResetItemFocus();
+        CancelItemReveals(false);
         if (narrative) narrative.Completed -= CompleteNarrative;
     }
 
@@ -146,6 +170,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         GachaService.StateChanged -= Changed;
         GachaService.CatalogChanged -= Changed;
         FooterMenu.TabChanged -= OnTabChanged;
+        CancelItemReveals(true);
         ResetItemFocus();
         if (upgradePanel) upgradePanel.Close();
         if (palaceLevelPanel) palaceLevelPanel.Dismiss();
@@ -156,6 +181,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     {
         if (!IsPalaceTabSelected)
         {
+            CancelItemReveals(true);
             ResetItemFocus();
             if (upgradePanel) upgradePanel.Close();
             if (palaceLevelPanel) palaceLevelPanel.Dismiss();
@@ -180,6 +206,9 @@ public sealed class PalaceInventoryView : MonoBehaviour
         string accountId = Tetra.TetraServer.AccountId;
         var roomProgress = snapshot?["RoomProgress"] as JObject;
         palaceAvailable = roomProgress != null && earnedRoomStage > 0 && !GachaService.IsLocked;
+        if (pendingItemReveals.Count > 0 && (!palaceAvailable ||
+            pendingItemReveals.Values.Any(reveal => reveal.accountId != accountId)))
+            CancelItemReveals(false);
         if (palaceAccessPanel) palaceAccessPanel.SetActive(!palaceAvailable);
         if (!palaceAvailable)
         {
@@ -218,7 +247,8 @@ public sealed class PalaceInventoryView : MonoBehaviour
             var state = itemStates?[view.itemId.ToString()] as JObject;
             bool unlocked = palaceAvailable && (isRoom ? roomStage > 0 : (bool?)state?["Owned"] == true);
             int level = isRoom ? roomStage : ((int?)state?["Level"] ?? 0);
-            if (view.levelSprites != null && view.levelSprites.Length > 0 && view.itemImage)
+            if (!pendingItemReveals.ContainsKey(view.itemId) &&
+                view.levelSprites != null && view.levelSprites.Length > 0 && view.itemImage)
                 view.itemImage.sprite = unlocked ? ItemUpgradePanel.Appearance(view, level) : view.levelSprites[0];
             if (view.levelLabel)
                 view.levelLabel.text = unlocked ? (isRoom ? "مرحلهٔ " : "سطح ") + level : string.Empty;
@@ -438,17 +468,124 @@ public sealed class PalaceInventoryView : MonoBehaviour
     private void PlayUpgradeEffect(int itemId, int fromLevel, int toLevel, int cardsSpent)
     {
         var view = items.FirstOrDefault(i => i.itemId == itemId);
-        if (!upgradeEffect || !view) { Changed(); return; }
+        if (!view || itemId == RoomViewId) { CancelItemReveal(itemId); return; }
+        if (!pendingItemReveals.TryGetValue(itemId, out var reveal))
+        {
+            HoldItemAppearance(itemId);
+            reveal = pendingItemReveals[itemId];
+        }
+        // A retried receipt can arrive after another refresh already showed the new level.
+        if (reveal.previousLevel != fromLevel)
+            foreach (var target in reveal.previousSprites.Keys.ToArray())
+                if (target) reveal.previousSprites[target] = ItemUpgradePanel.Appearance(target, fromLevel);
+        foreach (var pair in reveal.previousSprites)
+            if (pair.Key && pair.Key.itemImage) pair.Key.itemImage.sprite = pair.Value;
+        if (!upgradeEffect)
+        {
+            BeginItemReveal(itemId, reveal);
+            return;
+        }
         var catalogItem = Catalog(itemId);
         string title = GachaText.ItemTitle(catalogItem?["Title"]);
         string rarity = (string)catalogItem?["Rarity"];
         // State was refreshed before the upgrade callback, so Cards is what is left after spending.
         int left = (int?)GachaService.StateSnapshot?["Items"]?[itemId.ToString()]?["Cards"] ?? 0;
-        upgradeEffect.Play(title, ItemUpgradePanel.Icon(view, toLevel), rarity, fromLevel, toLevel, cardsSpent, left, Changed);
+        upgradeEffect.Play(title, ItemUpgradePanel.Icon(view, toLevel), rarity, fromLevel, toLevel, cardsSpent, left,
+            () => BeginItemReveal(itemId, reveal));
         // Next level requirement for the "left/next" text shown after the bar drains.
         GachaService.GetUpgradeQuote(itemId,
             quote => { if (upgradeEffect) upgradeEffect.SetNextCost((int?)quote["CardsCost"] ?? 0); },
             code => { if (upgradeEffect) upgradeEffect.SetNextCost(0); if (code != "MaxLevel") LogError(code); });
+    }
+
+    private void HoldItemAppearance(int itemId)
+    {
+        if (itemId == RoomViewId) return;
+        CancelItemReveal(itemId);
+        var reveal = new PendingItemReveal
+        {
+            accountId = Tetra.TetraServer.AccountId,
+            previousLevel = (int?)GachaService.StateSnapshot?["Items"]?[itemId.ToString()]?["Level"] ?? 0
+        };
+        foreach (var view in items)
+            if (view && view.itemId == itemId && view.itemImage)
+                reveal.previousSprites[view] = view.itemImage.sprite;
+        pendingItemReveals[itemId] = reveal;
+    }
+
+    private void BeginItemReveal(int itemId, PendingItemReveal reveal)
+    {
+        if (!this || !pendingItemReveals.TryGetValue(itemId, out var current) || current != reveal) return;
+        if (!isActiveAndEnabled || !IsPalaceTabSelected || reveal.accountId != Tetra.TetraServer.AccountId)
+        {
+            CancelItemReveal(itemId);
+            return;
+        }
+        if (reveal.playingLocalEffect) return;
+        reveal.routine = StartCoroutine(RevealItemAppearance(itemId, reveal));
+    }
+
+    private IEnumerator RevealItemAppearance(int itemId, PendingItemReveal reveal)
+    {
+        reveal.playingLocalEffect = true;
+        bool playedEffect = false;
+        foreach (var pair in reveal.previousSprites)
+        {
+            var view = pair.Key;
+            if (!view || !view.itemImage) continue;
+            view.itemImage.sprite = pair.Value;
+            var effect = view.itemImage.GetComponent<PalaceUpgradeEffect>();
+            if (effect && effect.isActiveAndEnabled)
+            {
+                effect.Play(null);
+                playedEffect = true;
+            }
+        }
+        // One sound per upgraded item, even when it has multiple visuals (e.g. four chairs).
+        if (playedEffect && itemUpgradeAudioSource && itemUpgradeSound && itemUpgradeAudioSource.isActiveAndEnabled)
+            itemUpgradeAudioSource.PlayOneShot(itemUpgradeSound);
+        if (itemUpgradeImageDelay > 0f) yield return new WaitForSecondsRealtime(itemUpgradeImageDelay);
+        if (!pendingItemReveals.TryGetValue(itemId, out var current) || current != reveal) yield break;
+        if (reveal.accountId != Tetra.TetraServer.AccountId)
+        {
+            CancelItemReveal(itemId);
+            yield break;
+        }
+        reveal.routine = null;
+        pendingItemReveals.Remove(itemId);
+        Changed();
+    }
+
+    private void CancelItemReveal(int itemId)
+    {
+        CancelItemReveal(itemId, true);
+    }
+
+    private void CancelItemReveal(int itemId, bool restoreImages)
+    {
+        if (!pendingItemReveals.TryGetValue(itemId, out var reveal)) return;
+        pendingItemReveals.Remove(itemId);
+        if (reveal.routine != null) StopCoroutine(reveal.routine);
+        foreach (var pair in reveal.previousSprites)
+        {
+            var view = pair.Key;
+            if (!view || !view.itemImage) continue;
+            if (reveal.playingLocalEffect)
+            {
+                var effect = view.itemImage.GetComponent<PalaceUpgradeEffect>();
+                if (effect) effect.CancelUpgrade();
+            }
+            if (!restoreImages) continue;
+            var state = GachaService.StateSnapshot?["Items"]?[itemId.ToString()];
+            if (view.levelSprites != null && view.levelSprites.Length > 0)
+                view.itemImage.sprite = (bool?)state?["Owned"] == true
+                    ? ItemUpgradePanel.Appearance(view, (int?)state?["Level"] ?? 0) : view.levelSprites[0];
+        }
+    }
+
+    private void CancelItemReveals(bool restoreImages)
+    {
+        foreach (int itemId in pendingItemReveals.Keys.ToArray()) CancelItemReveal(itemId, restoreImages);
     }
 
     private void LogError(string code) { GameLog.LogWarning("[Gacha] Palace: " + code); }

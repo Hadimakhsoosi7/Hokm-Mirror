@@ -35,12 +35,15 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     /// <summary>itemId, fromLevel, toLevel, cardsSpent. Raised after the server committed the upgrade.</summary>
     public event Action<int, int, int, int> Upgraded;
+    public event Action<int> UpgradeRequested;
+    public event Action<int> UpgradeFailed;
     /// <summary>Raised after the panel is hidden, including external deactivation.</summary>
     public event Action Closed;
 
     private PalaceUpgradeItem item;
     private JObject quote;
     private int quoteGeneration;
+    private int upgradeRequestItemId;
     private bool busy, closing;
     private RectTransform panelRect;
     private RectTransform anchor;
@@ -383,8 +386,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         int id = item.itemId;
         if (GachaService.HasPendingItemUpgrade(id))
         {
-            busy = true;
-            upgradeButton.interactable = false;
+            BeginUpgradeRequest(id);
             GachaService.RetryPending(Success, Error);
             return;
         }
@@ -396,9 +398,17 @@ public sealed class ItemUpgradePanel : MonoBehaviour
             return;
         }
 
-        busy = true;
-        upgradeButton.interactable = false;
+        BeginUpgradeRequest(id);
         GachaService.UpgradeItem(id, (int)quote["FromLevel"], Success, Error);
+    }
+
+    private void BeginUpgradeRequest(int itemId)
+    {
+        busy = true;
+        upgradeRequestItemId = itemId;
+        upgradeButton.interactable = false;
+        // Hold the old palace appearance before the service refreshes the committed state.
+        UpgradeRequested?.Invoke(itemId);
     }
 
     private void ShowCoinShortage(int cost)
@@ -424,6 +434,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         if (!this) return;
         busy = false;
         GameLog.LogWarning("[Gacha] Upgrade failed: " + code);
+        UpgradeFailed?.Invoke(upgradeRequestItemId);
         if (!isActiveAndEnabled || closing) return;
         if (GachaService.HasPendingItemUpgrade(item.itemId))
             SetAction(true, "بررسی درخواست");

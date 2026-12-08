@@ -161,6 +161,7 @@ GameObject:
   - component: {fileID: 890863626182948072}
   - component: {fileID: 4886223568519650478}
   - component: {fileID: 1561572363258667939}
+  - component: {fileID: 9003043276532551311}
   m_Layer: 5
   m_Name: TableItemImage
   m_TagString: Untagged
@@ -225,6 +226,34 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &9003043276532551311
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7987726609243176344}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8483522927f894a4e971c0b7b17e685a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PalaceUpgradeEffect
+  effectMaterial: {fileID: 2100000, guid: fb9dcfa570054f946be6a9aedc25e2ae, type: 2}
+  riseDuration: 0.22
+  holdDuration: 0.14
+  fadeDuration: 0.55
+  flashColor: {r: 1, g: 0.96, b: 0.8, a: 1}
+  useUnscaledTime: 1
+  enableGlow: 1
+  glowColor: {r: 1, g: 0.75, b: 0.25, a: 1}
+  glowRadius: 16
+  glowIntensity: 2
+  onPeak:
+    m_PersistentCalls:
+      m_Calls: []
+  onFinished:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!1 &8383600449788367900
 GameObject:
   m_ObjectHideFlags: 0
