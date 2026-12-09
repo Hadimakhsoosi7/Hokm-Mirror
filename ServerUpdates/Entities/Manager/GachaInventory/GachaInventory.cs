@@ -74,7 +74,7 @@ public class EntityCode
     {
         var item=Item(user,id);
         int level=AccountLevel(user,I(Wallet(user),"XP"));
-        if(I(RoomProgress(user,state,level),"Stage")<item["UnlockRoomLevel"].AsInt)throw Fail("ItemLocked");
+        if(I(RoomProgress(user,state,level),"Stage")<item["UnlockRoomLevel"].AsInt && !(bool)state["Items"][id.ToString()]["Owned"])throw Fail("ItemLocked");
     }
 
     private IEnumerable<Entity> Items(User user)
@@ -209,6 +209,7 @@ public class EntityCode
         foreach(var item in Items(u)){
             if(item["UnlockRoomLevel"].AsInt<=stage)continue;
             int id=item["ItemId"].AsInt;
+            if((bool)visibleItems[id.ToString()]["Owned"])continue;
             visibleItems[id.ToString()]["Owned"]=false;
             visibleItems[id.ToString()]["Level"]=0;
         }
@@ -433,7 +434,7 @@ public class EntityCode
     }
     private JObject Buy(User u,JObject s,JObject wallet,string offer,int maxCashCost)
     {
-        if(offer!="ShopGiant"&&offer!="ShopLegendary"&&offer!="ShopRoyal")throw Fail("InvalidOffer");var e=u.GetEntity(offer,"GachaShop");if(e==null)throw Fail("MissingShopConfig");if(Arena(u)<1)throw Fail("OfferLocked");if(((JArray)s["Slots"]).OfType<JObject>().Any(x=>(bool?)x["FirstChest"]==true))throw Fail("TutorialPending");
+        if(offer!="ShopGiant"&&offer!="ShopLegendary"&&offer!="ShopRoyal")throw Fail("InvalidOffer");var e=u.GetEntity(offer,"GachaShop");if(e==null)throw Fail("MissingShopConfig");if(Arena(u)<1)throw Fail("OfferLocked");
         int cost=e["GemCost"].AsInt;if(cost<1)throw Fail("InvalidConfig");if(maxCashCost>=0&&cost>maxCashCost)throw Fail("PriceChanged");Delta(wallet,"Cash",-cost);var c=Snapshot(u,s,offer,false);var reward=Roll(c);ApplyReward(u,s,wallet,reward);return new JObject{{"Offer",offer},{"CashSpent",cost},{"Reward",reward}};
     }
     private JObject Snapshot(User u,JObject state,string name,bool first,int accountLevel=0)
@@ -443,7 +444,17 @@ public class EntityCode
         var row=new JObject();foreach(string k in RewardKeys)row[k]=Exact(c[k].AsCurve.Evalulate(Math.Max(4,level)));
         if(first){row["totalCards"]=4;row["minDiffCards"]=3;row["maxDiffCards"]=3;row["GuaranteedRareCards"]=1;row["GuaranteedEpicCards"]=0;row["GuaranteedLegendaryCards"]=0;}
         if(I(row,"totalCards")<1||I(row,"minCoin")>I(row,"maxCoin")||I(row,"minDiffCards")>I(row,"maxDiffCards")||I(row,"maxDiffCards")<1)throw Fail("InvalidConfig");
-        var pool=new JArray();foreach(var e in Items(u)){int id=e["ItemId"].AsInt;if(e["UnlockRoomLevel"].AsInt<=room && Eligible(u,state,e)){int rarity=Array.IndexOf(RarityNames,e["Type"].AsEntity._Entity.name);if(rarity<0)throw Fail("InvalidRarity");pool.Add(new JObject{{"Id",id},{"Rarity",rarity}});}}
+        bool shop=name.StartsWith("Shop",StringComparison.Ordinal);
+        var pool=new JArray();foreach(var e in Items(u)){int id=e["ItemId"].AsInt;bool owned=(bool)state["Items"][id.ToString()]["Owned"];if((e["UnlockRoomLevel"].AsInt<=room||shop&&owned)&&Eligible(u,state,e)){int rarity=Array.IndexOf(RarityNames,e["Type"].AsEntity._Entity.name);if(rarity<0)throw Fail("InvalidRarity");pool.Add(new JObject{{"Id",id},{"Rarity",rarity}});}}
+        if(shop)for(int rarity=1;rarity<RarityNames.Length;rarity++){
+            if(I(row,"Guaranteed"+RarityNames[rarity]+"Cards")==0||pool.OfType<JObject>().Any(x=>(int)x["Rarity"]==rarity))continue;
+            int missingRarity=rarity;
+            var fallback=Items(u).Where(e=>e["Type"].AsEntity._Entity.name==RarityNames[missingRarity])
+                .OrderBy(e=>(bool)state["Items"][e["ItemId"].AsInt.ToString()]["Owned"])
+                .ThenBy(e=>e["UnlockRoomLevel"].AsInt).FirstOrDefault();
+            if(fallback==null)throw Fail("UnavailableGuarantee");
+            pool.Add(new JObject{{"Id",fallback["ItemId"].AsInt},{"Rarity",missingRarity}});
+        }
         var factors=new JArray();foreach(string k in new[]{"rareFactor","epicFactor","legendaryFactor"}){float f=c[k].AsFloat;if(float.IsNaN(f)||float.IsInfinity(f)||f<=0)throw Fail("InvalidConfig");factors.Add(f);}
         int minutes=c["UnlockMinutes"].AsInt;if(minutes<0)throw Fail("InvalidConfig");if(first)minutes=0;
         long now=Now();return new JObject{{"ChestId",Guid.NewGuid().ToString("N")},{"ChestType",name},{"EarnedUtcTicks",now},{"UnlockMinutes",minutes},{"StartedUtcTicks",first&&minutes==0?now:0},{"ReadyUtcTicks",first&&minutes==0?now:0},{"FirstChest",first},{"FirstTableCopies",first?cfg["FirstChestTableCards"].AsInt:0},{"RewardRow",row},{"Pool",pool},{"Factors",factors},{"SnapshotAccountLevel",level},{"SnapshotRoomStage",room},{"ConfigSource",cfg["SourceSHA256"].AsString}};
