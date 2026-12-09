@@ -12,6 +12,8 @@ namespace Hokm.Clans
         [SerializeField] private FooterMenu footer;
         [SerializeField] private ClanMenuView view;
         [SerializeField] private RectTransform overlayPanelsRoot;
+        [SerializeField] private GameObject voicePremiumPurchasePanel;
+        [SerializeField] private ComingSoonController createLevelNotice;
         [SerializeField] private TMP_FontAsset placeholderFont;
         [SerializeField] private GameObject unreadBadge;
         [SerializeField] private TMP_Text unreadCountText;
@@ -62,7 +64,7 @@ namespace Hokm.Clans
             }
             view.gameObject.SetActive(true);
             view.AttachOverlayPanels(overlayPanelsRoot);
-            view.Bind(service);
+            view.Bind(service, voicePremiumPurchasePanel, createLevelNotice);
             ClanAccessClient.Reset();
             view.SetAllianceAccess(false, ClanAccessClient.Message);
             view.GameInviteRequested += JoinGame;
