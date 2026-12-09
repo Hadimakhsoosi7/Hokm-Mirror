@@ -111,6 +111,8 @@ namespace Hokm.Clans
         private readonly List<ClanListItemView> memberItems = new List<ClanListItemView>();
         private readonly List<ClanListItemView> searchItems = new List<ClanListItemView>();
         private ClanService service;
+        private ComingSoonController createLevelNotice;
+        private GameObject chatMessagesObject, chatComposerObject;
         private Action confirmed;
         private int page;
         private bool editing, initialized;
@@ -121,7 +123,9 @@ namespace Hokm.Clans
         private bool scrollAfterOwnSend;
         private float savedScrollPosition;
         public event Action<string> GameInviteRequested;
-        public bool ChatVisible => allianceAccessAllowed && page == 1 && !detailsOpen && !FormPanel.activeSelf && !ConfirmationPanel.activeSelf && (RequestsPanel == null || !RequestsPanel.activeSelf) && ChatPanel != null && ChatPanel.activeInHierarchy;
+        private bool ChatPageAvailable => allianceAccessAllowed && page == 1 && !detailsOpen && !FormPanel.activeSelf && !ConfirmationPanel.activeSelf && (RequestsPanel == null || !RequestsPanel.activeSelf) && ChatPanel != null && ChatPanel.activeInHierarchy;
+        public bool ChatVisible => ChatPageAvailable && clanVoiceLobby?.IsOpen != true;
+        [SerializeField] private Tetra.Voice.UI.VoiceLobbyMenu clanVoiceLobby;
 
         [Header("Server alliance access")]
         public GameObject AllianceAccessPanel;
@@ -183,6 +187,7 @@ namespace Hokm.Clans
             AllianceAccessPanel.SetActive(!allowed);
             if (!allowed)
             {
+                UpdateClanVoice();
                 HideAllianceContent();
                 AllianceAccessPanel.transform.SetAsLastSibling();
             }
@@ -211,9 +216,11 @@ namespace Hokm.Clans
             overlayHost.GetComponent<ClanPortraitLayout>().Refresh();
         }
 
-        public void Bind(ClanService value)
+        public void Bind(ClanService value, GameObject voicePremiumPurchasePanel = null, ComingSoonController createLevelNotice = null)
         {
             Unbind(); service = value;
+            this.createLevelNotice = createLevelNotice;
+            if (clanVoiceLobby != null) clanVoiceLobby.SetClanPremiumPanel(voicePremiumPurchasePanel);
             if (!initialized) { Wire(); initialized = true; }
             if (MobileMessageInput != null) MobileMessageInput.IsManualHideControl = true;
             nativeInputs = GetComponentsInChildren<MobileInputField>(true)
@@ -226,7 +233,34 @@ namespace Hokm.Clans
             Render();
         }
         public void Unbind()
-        { if (service != null) { service.Changed -= Render; service.OperationSucceeded -= OperationCompleted; } service = null; }
+        {
+            if (service != null) { service.Changed -= Render; service.OperationSucceeded -= OperationCompleted; }
+            service = null;
+            UpdateClanVoice();
+        }
+
+        private void UpdateClanVoice()
+        {
+            if (clanVoiceLobby == null) return;
+            var clan = service?.Snapshot.Clan;
+            bool activeMembership = clan != null && ClanPermissions.CanChat(service.Role);
+            bool available = foreground && ChatPageAvailable && activeMembership && service.Online;
+            clanVoiceLobby.SetClanContext(available ? clan.Id : null);
+            UpdateChatContentVisibility(activeMembership);
+        }
+
+        private void UpdateChatContentVisibility(bool activeMembership)
+        {
+            bool visible = activeMembership && clanVoiceLobby?.IsOpen != true;
+            if (chatMessagesObject != null) chatMessagesObject.SetActive(visible);
+            if (chatComposerObject != null) chatComposerObject.SetActive(visible);
+            if (TypingLabel != null) TypingLabel.gameObject.SetActive(visible);
+        }
+
+        private void OnDisable()
+        {
+            if (clanVoiceLobby != null) clanVoiceLobby.SetClanContext(null);
+        }
         private void OperationCompleted(ClanOperation operation)
         {
             if (operation == ClanOperation.Settings) { FormPanel.SetActive(false); if (detailsOpen) RenderDetails(); }
@@ -240,6 +274,7 @@ namespace Hokm.Clans
         }
         private void LateUpdate()
         {
+            UpdateClanVoice();
             if (detailsLayoutFrames > 0 && MembersPanel != null && MembersPanel.activeInHierarchy)
             {
                 detailsLayoutFrames--; RebuildDetailsLayout();
@@ -294,6 +329,9 @@ namespace Hokm.Clans
         private void Wire()
         {
             var composer = SendButton.GetComponentInParent<ChatComposerView>(true);
+            chatComposerObject = composer != null ? composer.gameObject : SendButton.transform.parent.gameObject;
+            var messagesPanel = clanVoiceLobby != null ? ChatPanel.transform.Find("GlobalChatScrollView") : null;
+            chatMessagesObject = messagesPanel != null ? messagesPanel.gameObject : MessageScroll?.gameObject;
             if (composer != null) composer.BindSticker((message, completed) => {
                 scrollAfterOwnSend = true;
                 bool success = service != null && service.Send(message);
@@ -526,6 +564,7 @@ namespace Hokm.Clans
                 ContextPanel.SetActive(false); ConfirmationPanel.SetActive(false);
                 confirmed = null;
             }
+            UpdateClanVoice();
             SyncNativeInputs();
         }
         private void SyncNativeInputs()
@@ -535,7 +574,7 @@ namespace Hokm.Clans
             {
                 if (input == null) continue;
                 bool visible = allianceAccessAllowed && foreground && input.gameObject.activeInHierarchy;
-                if (RequestsPanel != null && RequestsPanel.activeSelf) visible = false;
+                if (clanVoiceLobby?.IsOpen == true || (RequestsPanel != null && RequestsPanel.activeSelf)) visible = false;
                 else if (ContextPanel.activeSelf || (MessageContextMenuUI.Instance != null && MessageContextMenuUI.Instance.IsOpen)) visible = false;
                 else if (ConfirmationPanel.activeSelf) visible &= input.transform.IsChildOf(ConfirmationPanel.transform);
                 else if (FormPanel.activeSelf) visible &= input.transform.IsChildOf(FormPanel.transform);
@@ -667,7 +706,8 @@ namespace Hokm.Clans
             if (!settings && service.Snapshot.Exists) return;
             if (!settings && ProgressManager.UsesAccountProgression && ProgressManager.CurrentLevel < ProgressManager.ClanCreateLevel)
             {
-                ShowNotice(ClanAccessClient.ErrorText("CreateLevelRequired"));
+                if (createLevelNotice != null) createLevelNotice.CheckFeatureAccess(ProgressManager.ClanCreateLevel);
+                else ShowNotice(ClanAccessClient.ErrorText("CreateLevelRequired"));
                 return;
             }
             if (settings && (!service.Snapshot.Exists || !ClanPermissions.CanManage(service.Role) || service.Busy)) return;
@@ -858,12 +898,7 @@ namespace Hokm.Clans
             bool pendingMembership = clan != null && service.Role == ClanRole.Pending;
             bool activeMembership = clan != null && ClanPermissions.CanChat(service.Role);
             ChatPanel.SetActive(page == 1);
-            // Keep the authored panel and its other controls visible for applicants.
-            if (MessageScroll != null) MessageScroll.gameObject.SetActive(activeMembership);
-            var composer = SendButton.GetComponentInParent<ChatComposerView>(true);
-            var composerObject = composer != null ? composer.gameObject : SendButton.transform.parent.gameObject;
-            composerObject.SetActive(activeMembership);
-            if (TypingLabel != null) TypingLabel.gameObject.SetActive(activeMembership);
+            if (clanVoiceLobby == null) UpdateChatContentVisibility(activeMembership);
             ClanBanner.SetActive(clan != null && page == 1);
             if (BannerEmblem != null) BannerEmblem.text = "نماد " + ((clan?.EmblemIndex ?? 0) + 1);
             BannerScore.text = clan?.TotalScore.ToString("N0", CultureInfo.InvariantCulture) ?? "";
@@ -904,6 +939,8 @@ namespace Hokm.Clans
                 SendButton.transform.parent.SetAsLastSibling();
                 SendButton.transform.SetAsLastSibling();
             }
+            UpdateClanVoice();
+            if (clanVoiceLobby?.IsOpen == true) clanVoiceLobby.BringToFront();
             if (page == 0) RenderSearch();
             if (page == 1 && activeMembership) RenderMessages();
             if (detailsOpen) RenderDetails();
