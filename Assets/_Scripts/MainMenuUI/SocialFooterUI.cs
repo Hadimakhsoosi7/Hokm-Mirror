@@ -143,10 +143,14 @@ public sealed class SocialFooterUI : MonoBehaviour
             globalPage.SetActive(true);
             RequestGlobalJoin();
         }
-        if (!foreground && wasForeground) globalJoinRequested = false;
+        if (!foreground && wasForeground)
+        {
+            globalJoinRequested = false;
+            if (globalSelected) chat.SetEmbeddedGlobalVisible(false);
+        }
         wasForeground = foreground;
         SetInputVisible(friendSearchInput, foreground && friendsPage.activeInHierarchy && !requestsPanel.activeSelf);
-        SyncPhoneGate();
+        if (foreground) SyncPhoneGate();
         SetInputVisible(globalMessageInput, foreground && globalPage.activeInHierarchy && !requestsPanel.activeSelf && !ChatPhoneAccess.RequiresPhoneRegistration);
         if (!globalJoinRequested && footer != null && footer.CurrentTab == 3 && globalPage.activeInHierarchy)
             RequestGlobalJoin();
@@ -191,8 +195,8 @@ public sealed class SocialFooterUI : MonoBehaviour
         globalSelected = !friends && !voice;
         if (friends || voice) globalJoinRequested = false;
         if (!voice && voicePage.activeSelf) voiceLobby.CloseMenu();
-        chat.SetEmbeddedGlobalVisible(!friends && !voice);
         globalPage.SetActive(!friends && !voice);
+        chat.SetEmbeddedGlobalVisible(!friends && !voice && (footer == null || footer.CurrentTab == 3));
         voicePage.SetActive(voice);
         friendsPage.SetActive(friends);
         globalTabShade.SetActive(friends);

@@ -157,13 +157,17 @@ public class ChatScrollerController : MonoBehaviour, IEnhancedScrollerDelegate
     {
         bool first = messages.Count == 0;
         string lastId = messages.Count > 0 ? messages[messages.Count - 1].Id : null;
+        int unchangedCount = messages.Count;
+        if (incoming == null || incoming.Count <= unchangedCount) unchangedCount = 0;
+        for (int i = 0; i < unchangedCount; i++)
+            if (!ReferenceEquals(messages[i], incoming[i])) { unchangedCount = 0; break; }
         MarkStandardDirty();
         messages = incoming ?? new List<TetraServer.ChatRoom.Message>();
         bool own = followSentMessage && messages.Count > 0 && messages[messages.Count - 1].Id != lastId &&
             messages[messages.Count - 1].User?.AccountId == TetraServer.AccountId;
         if (first || own) standardBottom = true;
         if (own || messages.Count == 0) followSentMessage = false;
-        for (int i = 0; i < messages.Count; i++)
+        for (int i = unchangedCount; i < messages.Count; i++)
         {
             if (i == standardRows.Count)
             {
