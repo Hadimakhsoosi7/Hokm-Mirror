@@ -34,6 +34,7 @@ public class ChatRoomUI : MonoBehaviour
     [SerializeField] private Button globalOverlaySendButton;
     private bool globalOverlayOpen;
     private bool embeddedGlobalVisible;
+    private bool globalListDirty;
     private Hokm.Clans.ClanKeyboardLayout globalKeyboardLayout, overlayKeyboardLayout;
     private TMP_Text embeddedTyping;
 
@@ -42,6 +43,14 @@ public class ChatRoomUI : MonoBehaviour
         embeddedGlobalVisible = visible;
         if (!visible && globalMessageInput != null) globalMessageInput.SetFocus(false);
         if (globalChatPanel != null) globalChatPanel.SetActive(visible);
+        if (globalListDirty && IsGlobalChatVisible() && ChatRoomManager.Instance != null)
+            UpdateCurrentList(ChatRoomManager.Instance.Messages);
+    }
+
+    private bool IsGlobalChatVisible()
+    {
+        return globalChatPanel != null && globalChatPanel.activeInHierarchy && embeddedGlobalVisible &&
+            (socialFooter == null || FooterMenu.Instance == null || FooterMenu.Instance.CurrentTab == 3);
     }
 
     [Header("Private Chat Panel (PV)")]
@@ -309,7 +318,9 @@ public class ChatRoomUI : MonoBehaviour
             if (globalChatMenuUI != null && globalOverlayOpen) AutoPanelAnimator.OpenPopup(globalChatMenuUI);
         }
 
-        UpdateCurrentList(ChatRoomManager.Instance.Messages);
+        if (isPV || isMatch || IsGlobalChatVisible() || globalOverlayOpen)
+            UpdateCurrentList(ChatRoomManager.Instance.Messages);
+        else globalListDirty = true;
 
         StartCoroutine(ApplyPendingTextRoutine());
     }
@@ -321,6 +332,13 @@ public class ChatRoomUI : MonoBehaviour
 
     private void OnNewMessage(TetraServer.ChatRoom.Message msg)
     {
+        if (ChatRoomManager.Instance == null) return;
+        if (!ChatRoomManager.Instance.IsPrivateChat && !ChatRoomManager.Instance.IsMatchChat &&
+            !IsGlobalChatVisible() && !globalOverlayOpen)
+        {
+            globalListDirty = true;
+            return;
+        }
         UpdateCurrentList(ChatRoomManager.Instance.Messages);
     }
 
@@ -342,6 +360,7 @@ public class ChatRoomUI : MonoBehaviour
         {
             if (globalAdapter != null) globalAdapter.SetMessages(messagesCopy);
             if (globalOverlayOpen && globalOverlayAdapter != null) globalOverlayAdapter.SetMessages(messagesCopy);
+            globalListDirty = false;
         }
     }
 
