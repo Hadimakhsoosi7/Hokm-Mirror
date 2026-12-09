@@ -64,6 +64,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     private Vector2 headerHome;
     private bool headerHidden;
     private int headerTween = -1;
+    private Coroutine panelWindowRoutine;
 
     private int currentTab = 2;
     public int CurrentTab => currentTab;
@@ -104,6 +105,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
         if (gameHeader != null) headerHome = gameHeader.anchoredPosition;
         UpdatePanelsPosition(0);
+        UpdateActivePanels(currentTab, currentTab);
 
         if (homeAnimator) homeAnimator.enabled = false;
         if (shopAnimator) shopAnimator.enabled = false;
@@ -167,10 +169,14 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
         if (!IsAnySubPanelOpen() && !IsAnyAutoClosePanelOpen())
         {
+            if (panelWindowRoutine != null) StopCoroutine(panelWindowRoutine);
+            panelWindowRoutine = null;
             LeanTween.cancel(shopPanel);
             LeanTween.cancel(homePanel);
             LeanTween.cancel(clanPanel);
             LeanTween.cancel(cosmeticsPanel); LeanTween.cancel(socialPanel);
+            UpdatePanelsPosition(0);
+            UpdateActivePanels(currentTab, currentTab);
         }
     }
 
@@ -244,7 +250,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
                 UIAudioManager.Instance.PlaySound("Swipe");
         }
 
-        SnapToTab(currentTab);
+        SnapToTab(currentTab, previousTab);
         if (previousTab != currentTab) TabChanged?.Invoke();
     }
 
@@ -327,20 +333,55 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
         cosmeticsPanel.anchoredPosition = new Vector2((1 - currentTab) * screenWidth + offset, 0);
     }
 
-    private void SnapToTab(int tabIndex)
+    private RectTransform GetPanel(int index)
     {
-        float targetShopX = (0 - tabIndex) * screenWidth;
-        float targetHomeX = (2 - tabIndex) * screenWidth;
-        float targetClanX = (4 - tabIndex) * screenWidth;
-        float targetSocialX = (3 - tabIndex) * screenWidth;
-        float targetCosmeticsX = (1 - tabIndex) * screenWidth;
+        switch (index)
+        {
+            case 0: return shopPanel;
+            case 1: return cosmeticsPanel;
+            case 2: return homePanel;
+            case 3: return socialPanel;
+            default: return clanPanel;
+        }
+    }
 
-        // تغییر نوع Ease به easeOutQuint برای انیمیشن بسیار روان‌تر و طبیعی‌تر
-        LeanTween.moveX(shopPanel, targetShopX, slideDuration).setEase(LeanTweenType.easeOutQuint);
-        LeanTween.moveX(homePanel, targetHomeX, slideDuration).setEase(LeanTweenType.easeOutQuint);
-        LeanTween.moveX(clanPanel, targetClanX, slideDuration).setEase(LeanTweenType.easeOutQuint);
-        LeanTween.moveX(socialPanel, targetSocialX, slideDuration).setEase(LeanTweenType.easeOutQuint);
-        LeanTween.moveX(cosmeticsPanel, targetCosmeticsX, slideDuration).setEase(LeanTweenType.easeOutQuint);
+    private void UpdateActivePanels(int tabIndex, int previousTab)
+    {
+        int first = Mathf.Min(tabIndex - 1, previousTab);
+        int last = Mathf.Max(tabIndex + 1, previousTab);
+        for (int index = 0; index < 5; index++)
+        {
+            RectTransform panelTransform = GetPanel(index);
+            GameObject panel = panelTransform.gameObject;
+            bool active = index >= first && index <= last;
+            if (panel.activeSelf == active) continue;
+            if (active) panelTransform.anchoredPosition = new Vector2((index - previousTab) * screenWidth, 0);
+            panel.SetActive(active);
+        }
+    }
+
+    private void SnapToTab(int tabIndex, int previousTab = -1)
+    {
+        if (previousTab < 0) previousTab = tabIndex;
+        if (panelWindowRoutine != null) StopCoroutine(panelWindowRoutine);
+        UpdateActivePanels(tabIndex, previousTab);
+        for (int index = 0; index < 5; index++)
+        {
+            RectTransform panel = GetPanel(index);
+            LeanTween.cancel(panel);
+            float targetX = (index - tabIndex) * screenWidth;
+            if (panel.gameObject.activeSelf)
+                LeanTween.moveX(panel, targetX, slideDuration).setEase(LeanTweenType.easeOutQuint);
+            else panel.anchoredPosition = new Vector2(targetX, 0);
+        }
+        panelWindowRoutine = StartCoroutine(FinishPanelWindow(tabIndex));
+    }
+
+    private System.Collections.IEnumerator FinishPanelWindow(int tabIndex)
+    {
+        yield return new WaitForSeconds(slideDuration);
+        if (currentTab == tabIndex) UpdateActivePanels(tabIndex, tabIndex);
+        panelWindowRoutine = null;
     }
 
     private void TriggerAnimators(int oldIndex, int newIndex)
@@ -415,9 +456,10 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
         if (currentTab == tabIndex) return;
 
-        TriggerAnimators(currentTab, tabIndex);
+        int previousTab = currentTab;
+        TriggerAnimators(previousTab, tabIndex);
         currentTab = tabIndex;
-        SnapToTab(currentTab);
+        SnapToTab(currentTab, previousTab);
 
         if (UIAudioManager.Instance != null)
             UIAudioManager.Instance.PlaySound("Swipe");
