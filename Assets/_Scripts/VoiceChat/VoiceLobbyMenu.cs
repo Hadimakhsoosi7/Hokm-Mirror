@@ -23,6 +23,7 @@ namespace Tetra.Voice.UI
         [SerializeField] private VoiceRoomItem roomItemPrefab;
         [SerializeField] private Button btnCreateVoiceChat;
         [SerializeField] private Button btnClose;
+        [SerializeField] private bool enableManagedRooms;
         [SerializeField] private VoiceRoomPanel managedRoomPrefab;
 #if UNITY_EDITOR
         [SerializeField] private bool previewManagedRoomsInEditor = true;
@@ -60,6 +61,7 @@ namespace Tetra.Voice.UI
         private Coroutine _activeRoomRefreshCoroutine;
         private VoiceRoomPanel managedRoomPanel;
         private bool usingManagedRooms;
+        private bool UseManagedRooms => enableManagedRooms && VoiceRoomsProtocol.IsSupportedVersion;
 
         private const string ENTITY_GROUP = "GameSetup";
         private const string ENTITY_NAME = "LiveKit";
@@ -189,9 +191,9 @@ namespace Tetra.Voice.UI
                 if (voicePanel != null) voicePanel.SetActive(true);
                 bool preview = false;
 #if UNITY_EDITOR
-                preview = previewManagedRoomsInEditor;
+                preview = enableManagedRooms && previewManagedRoomsInEditor;
 #endif
-                if (preview || VoiceRoomsProtocol.IsSupportedVersion)
+                if (preview || UseManagedRooms)
                 {
                     usingManagedRooms = true;
                     if (voicePanel != null)
@@ -346,7 +348,7 @@ namespace Tetra.Voice.UI
         {
             if (!TetraServer.IsOnline || FooterMenu.Instance == null || FooterMenu.Instance.CurrentTab != 3) return;
             if (voicePanel != null && voicePanel.activeInHierarchy) return;
-            if (VoiceRoomsProtocol.IsSupportedVersion)
+            if (UseManagedRooms)
             {
                 VoiceRoomsProtocol.Send(new VoiceRoomCommand { Action = "state" }, reply =>
                 {
@@ -453,7 +455,7 @@ namespace Tetra.Voice.UI
 
         private void OnCreateRoomClicked()
         {
-            if (usingManagedRooms || VoiceRoomsProtocol.IsSupportedVersion)
+            if (usingManagedRooms || UseManagedRooms)
             {
                 if (managedRoomPanel != null) managedRoomPanel.ShowCreation();
                 return;
