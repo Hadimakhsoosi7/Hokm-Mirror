@@ -151,10 +151,14 @@ public static class ProfileManager
     public static int? GetRemoteLevel(FlexData data)
     {
         int xp = GetRemoteXp(data, ProgressManager.XpField);
-        if (xp < 0 && ProgressManager.UsesAccountProgression)
-            return null;
+        if (xp >= 0)
+            return ProgressManager.GetLevelFromTotalXP(xp);
 
-        return ProgressManager.GetLevelFromTotalXP(Math.Max(0, xp));
+        if (!ProgressManager.UsesAccountProgression)
+            return ProgressManager.GetLegacyLevelFromTotalXP(0);
+
+        int legacyXp = GetRemoteXp(data, "XP");
+        return legacyXp >= 0 ? ProgressManager.GetLegacyLevelFromTotalXP(legacyXp) : (int?)null;
     }
 
     internal static int GetRemoteXp(FlexData data, string xpField)
