@@ -73,14 +73,12 @@ public sealed class GachaShopPanel : MonoBehaviour
         var snapshot = GachaService.CatalogSnapshot;
         catalog = snapshot?["Chests"] as JArray;
         availableRarities.Clear();
-        int? roomStage = (int?)GachaService.StateSnapshot?["RoomStage"];
-        if (roomStage.HasValue && snapshot?["Items"] is JArray items)
+        if (snapshot?["Items"] is JArray items)
         {
             foreach (var item in items.OfType<JObject>())
             {
                 string rarity = (string)item["Rarity"];
-                int? unlockStage = (int?)item["UnlockRoomLevel"];
-                if (rarity != null && unlockStage <= roomStage)
+                if (rarity != null)
                     availableRarities.Add(rarity);
             }
         }
