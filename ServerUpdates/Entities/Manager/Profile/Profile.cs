@@ -25,8 +25,11 @@ public class EntityCode
                 result["user"]["profile"]["Progress"]["Trophy"].asInt =
                     targetUser.ProfileFlexData["Progress"]["Trophy"].asIntDef(0);
 
-                result["user"]["profile"]["Progress"]["XP"].asInt =
-                    targetUser.ProfileFlexData["Progress"]["XP"].asIntDef(0);
+                int legacyXp = targetUser.ProfileFlexData["Progress"]["XP"].asIntDef(-1);
+                if (legacyXp < 0)
+                    legacyXp = targetUser.ProfileFlexData["Stats"]["XP"].asIntDef(-1);
+                if (legacyXp >= 0)
+                    result["user"]["profile"]["Progress"]["XP"].asInt = legacyXp;
 
                 int accountXp = targetUser.ProfileFlexData["Progress"]["AccountXP"].asIntDef(-1);
                 if (accountXp >= 0)
@@ -103,7 +106,24 @@ public class EntityCode
                     }
                 }
 
-                response.Echo(result);
+                var payload = result.ToJObject();
+                try
+                {
+                    var inventory = targetUser.GetEntity("GachaInventory", "Manager");
+                    if (inventory != null)
+                    {
+                        var palace = inventory.Invoke("GetProfilePalace", new object[] { targetUser })
+                            as Newtonsoft.Json.Linq.JObject;
+                        if (palace != null)
+                            payload["user"]["profile"]["Palace"] = palace;
+                    }
+                }
+                catch (Exception error)
+                {
+                    Debug.Log("Profile palace unavailable: " + error.GetType().Name);
+                }
+
+                response.Echo(payload);
             }
             else
             {

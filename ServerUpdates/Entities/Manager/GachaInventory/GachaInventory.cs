@@ -31,10 +31,14 @@ public class EntityCode
     {
         var progress=user.ProfileFlexData["Progress"];
         int old=progress["MaxArenaUnlocked"].asIntDef(0);
-        int trophy=progress["Trophy"].asIntDef(0);
-        int stage=Math.Max(old,ArenaGates(user).Count(t=>t<=trophy));
+        int stage=ReadArenaStage(user,old);
         if(stage!=old)progress["MaxArenaUnlocked"].asInt=stage;
         return stage;
+    }
+    private int ReadArenaStage(User user, int savedStage)
+    {
+        int trophy = user.ProfileFlexData["Progress"]["Trophy"].asIntDef(0);
+        return Math.Max(savedStage, ArenaGates(user).Count(gate => gate <= trophy));
     }
     private double ItemProgress(User user,JObject items,int stage)
     {
@@ -159,15 +163,7 @@ public class EntityCode
         }
         Obj(s,"SelectedItems").Remove(retiredKey);
         int accountLevel=AccountLevel(u,I(Wallet(u),"XP"));
-        foreach(var e in Items(u)){
-            int id=e["ItemId"].AsInt;
-            int start=e["Type"].AsEntity["Start_level"].AsInt;int max=e["MaxLevel"].AsInt;
-            var it=items[id.ToString()] as JObject;
-            if(it==null||it["Owned"]==null||it["Owned"].Type!=JTokenType.Boolean){bool owned=e["InitialOwned"].AsBool;it=new JObject{{"Owned",owned},{"Level",owned?start:0},{"Cards",0}};items[id.ToString()]=it;}
-            if(it["Cards"]==null||it["Cards"].Type!=JTokenType.Integer||(long)it["Cards"]<0||(long)it["Cards"]>int.MaxValue)it["Cards"]=0;
-            if(!(bool)it["Owned"])it["Level"]=0;
-            else{long level=it["Level"]!=null&&it["Level"].Type==JTokenType.Integer?(long)it["Level"]:start;it["Level"]=(int)Math.Max((long)start,Math.Min((long)max,level));}
-        }
+        NormalizeItems(u, items);
         UpdateRoomStage(u,s,accountLevel);
         var slots=s["Slots"] as JArray;if(slots==null){slots=new JArray();s["Slots"]=slots;}
         int count=Config(u)["ChestSlots"].AsInt;
@@ -181,6 +177,36 @@ public class EntityCode
         }
         while(slots.Count<count)slots.Add(JValue.CreateNull());
         for(int i=slots.Count-1;i>=count&&slots[i].Type==JTokenType.Null;i--)slots.RemoveAt(i);
+    }
+    private void NormalizeItems(User user, JObject items)
+    {
+        foreach (var config in Items(user))
+        {
+            string key = config["ItemId"].AsInt.ToString();
+            int start = config["Type"].AsEntity["Start_level"].AsInt;
+            int max = config["MaxLevel"].AsInt;
+            var item = items[key] as JObject;
+            if (item == null || item["Owned"] == null || item["Owned"].Type != JTokenType.Boolean)
+            {
+                bool owned = config["InitialOwned"].AsBool;
+                item = new JObject { { "Owned", owned }, { "Level", owned ? start : 0 }, { "Cards", 0 } };
+                items[key] = item;
+            }
+
+            var cards = item["Cards"];
+            if (cards == null || cards.Type != JTokenType.Integer || (long)cards < 0 || (long)cards > int.MaxValue)
+                item["Cards"] = 0;
+
+            if (!(bool)item["Owned"])
+            {
+                item["Level"] = 0;
+                continue;
+            }
+
+            var storedLevel = item["Level"];
+            long level = storedLevel != null && storedLevel.Type == JTokenType.Integer ? (long)storedLevel : start;
+            item["Level"] = (int)Math.Max(start, Math.Min(max, level));
+        }
     }
     private void ValidateState(User u,JObject s)
     {
@@ -266,6 +292,46 @@ public class EntityCode
         return settings["GachaAccountIds"].AsString.Split(new[]{',',';','\n','\r'},StringSplitOptions.RemoveEmptyEntries).Any(x=>string.Equals(x.Trim(),u.Id,StringComparison.Ordinal));
     }
     private void RequireAccess(User u){if(!HasAccess(u)||Arena(u)==0)throw Fail("GachaLocked");}
+
+    // Called by Manager > Profile. Project the saved inventory without recovery or writes.
+    public JObject GetProfilePalace(User user)
+    {
+        lock (Gate(user))
+        {
+            int savedStage = user.ProfileFlexData["Progress"]["MaxArenaUnlocked"].asIntDef(0);
+            int stage = ReadArenaStage(user, savedStage);
+            var publicItems = new JObject();
+            var result = new JObject
+            {
+                { "RoomStage", stage },
+                { "ItemPercent", 0d },
+                { "Items", publicItems }
+            };
+            if (stage == 0) return result;
+
+            string raw = user.ServerFlexData["GachaSafe"]["InventoryJson"].asStringDef("");
+            var items = (string.IsNullOrEmpty(raw) ? null : JObject.Parse(raw)["Items"] as JObject)
+                ?? new JObject();
+            NormalizeItems(user, items);
+
+            foreach (var config in Items(user))
+            {
+                string key = config["ItemId"].AsInt.ToString();
+                var item = (JObject)items[key];
+                publicItems[key] = new JObject
+                {
+                    { "Owned", (bool)item["Owned"] },
+                    { "Level", (int)item["Level"] },
+                    { "StartLevel", config["Type"].AsEntity["Start_level"].AsInt },
+                    { "MaxLevel", config["MaxLevel"].AsInt }
+                };
+            }
+
+            result["ItemPercent"] = ItemProgress(user, items, stage);
+            return result;
+        }
+    }
+
     [RPC] public void GetMatchXp(RPCResponse response,User user,string sessionId)
     {
         lock(Gate(user))try{
