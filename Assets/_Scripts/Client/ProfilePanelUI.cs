@@ -66,6 +66,7 @@ public class ProfilePanelUI : MonoBehaviour
     [SerializeField] private RTLTextMeshPro clanNameText;
     [SerializeField] private RTLTextMeshPro clanTrophyText;
     private int profileLoadVersion;
+    private ProfilePalaceDrawer palaceDrawer;
 
     // 🟢 متغیرهای جدید برای سیستم گزارش تخلف
     [Header("Report System")]
@@ -87,6 +88,8 @@ public class ProfilePanelUI : MonoBehaviour
     private void Awake()
     {
         Instance = this;
+        if (profilePanel != null)
+            palaceDrawer = profilePanel.GetComponentInChildren<ProfilePalaceDrawer>(true);
         ResolveOptionalPanels();
     }
 
@@ -188,6 +191,7 @@ public class ProfilePanelUI : MonoBehaviour
         if (string.IsNullOrEmpty(accountId)) return;
 
         int loadVersion = ++profileLoadVersion;
+        if (palaceDrawer) palaceDrawer.ShowPalace(null);
         LoadClanData(accountId, loadVersion);
 
         profilePanel.transform.SetAsLastSibling();
@@ -234,6 +238,7 @@ public class ProfilePanelUI : MonoBehaviour
                 RefreshButtons(state, isSelfProfile);
 
                 if (contentObj != null) contentObj.SetActive(true);
+                if (palaceDrawer) palaceDrawer.ShowPalace(profileFlex["Palace"]);
             }
             else
             {
@@ -245,7 +250,10 @@ public class ProfilePanelUI : MonoBehaviour
 
     public void ShowSelfProfile()
     {
-        LoadClanData(TetraServer.AccountId, ++profileLoadVersion);
+        string accountId = TetraServer.AccountId;
+        int loadVersion = ++profileLoadVersion;
+        if (palaceDrawer) palaceDrawer.ShowPalace(null);
+        LoadClanData(accountId, loadVersion);
         isSelfProfile = true;
         targetAccountId = TetraServer.AccountId;
 
@@ -275,6 +283,15 @@ public class ProfilePanelUI : MonoBehaviour
         RefreshButtons(FriendState.NotRelate, true);
         profilePanel.transform.SetAsLastSibling();
         AutoPanelAnimator.OpenPopup(profilePanel);
+
+        if (palaceDrawer && !string.IsNullOrEmpty(accountId))
+        {
+            ProfileManager.FetchUserProfileNetwork(accountId, networkData =>
+            {
+                if (this == null || loadVersion != profileLoadVersion || !profilePanel.activeInHierarchy) return;
+                if (palaceDrawer) palaceDrawer.ShowPalace(networkData?["user"]["profile"]["Palace"]);
+            });
+        }
     }
 
     private void OnClick_Telegram()
@@ -476,6 +493,7 @@ public class ProfilePanelUI : MonoBehaviour
     public void CloseImmediately()
     {
         ++profileLoadVersion;
+        if (palaceDrawer) palaceDrawer.ShowPalace(null);
         if (optionsMenu != null) optionsMenu.SetActive(false);
         if (profilePanel == null) return;
         LeanTween.cancel(profilePanel);
@@ -485,6 +503,7 @@ public class ProfilePanelUI : MonoBehaviour
     public void Close()
     {
         ++profileLoadVersion;
+        if (palaceDrawer) palaceDrawer.ShowPalace(null);
         if (profilePanel != null)
         {
             AutoPanelAnimator animator = profilePanel.GetComponent<AutoPanelAnimator>();
