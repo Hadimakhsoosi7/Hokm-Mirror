@@ -141,6 +141,11 @@ public class ChatRoomUI : MonoBehaviour
             globalOverlaySendButton.onClick.AddListener(() => OnSendClicked(globalOverlayInput, globalOverlaySendButton));
         }
         BindComposer(globalSendButton, globalAdapter);
+        if (socialFooter != null && globalSendButton != null)
+            globalSendButton.GetComponentInParent<ChatComposerView>(true)?.BindVoiceChat(() =>
+            {
+                if (FooterMenu.Instance?.CurrentTab == 3) socialFooter.OpenVoice();
+            });
         BindComposer(globalOverlaySendButton, globalOverlayAdapter);
         BindComposer(privateSendButton, privateAdapter);
         BindComposer(matchSendButton, matchAdapter);
