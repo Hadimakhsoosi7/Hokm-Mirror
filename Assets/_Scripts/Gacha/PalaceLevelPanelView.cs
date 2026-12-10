@@ -118,12 +118,12 @@ public sealed class PalaceLevelPanelView : MonoBehaviour, IPointerClickHandler
         int floor = (int?)room["CurrentArenaTrophy"] ?? 0;
         bool ready = RequiresUpgrade;
 
-        palaceLevel.text = $"آرنا {stage}";
+        palaceLevel.text = $"سطح {stage}";
         playerLevel.text = trophy.ToString();
         playerProgressLabel.text = next.HasValue ? $"{trophy}/{next.Value}" : $"{trophy} کاپ";
         playerSlider.normalizedValue = next.HasValue ? Mathf.InverseLerp(floor, next.Value, trophy) : 1f;
         lockIcon.SetActive(!ready && next.HasValue);
-        lockedLabel.text = next.HasValue ? $"آرنای بعدی در {next.Value} کاپ" : "بالاترین آرنا";
+        lockedLabel.text = next.HasValue ? $"ارتقای قصر در {next.Value} کاپ" : "بالاترین سطح قصر";
         upgradeReady.interactable = ready;
         upgradeReady.gameObject.SetActive(ready);
         upgradeLocked.gameObject.SetActive(!ready);

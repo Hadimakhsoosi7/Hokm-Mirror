@@ -285,9 +285,8 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     public static Sprite Appearance(PalaceUpgradeItem view, int level)
     {
-        if (view.levelSprites == null || view.levelSprites.Length == 0) return view.itemImage ? view.itemImage.sprite : null;
         int start = (int?)Catalog(view.itemId)?["StartLevel"] ?? 1;
-        return view.levelSprites[Mathf.Clamp(level - start, 0, view.levelSprites.Length - 1)];
+        return view.GetAppearance(level, start);
     }
 
     public static Sprite Icon(PalaceUpgradeItem view, int level) => view.icon ? view.icon : Appearance(view, level);
