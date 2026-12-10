@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 /// <summary>Attach to the object containing an Image OR SpriteRenderer.</summary>
 [DisallowMultipleComponent]
-public sealed class PalaceUpgradeEffect : MonoBehaviour
+public sealed class PalaceItemFlashUpgradeEffect : MonoBehaviour
 {
     [Tooltip("A material using Palace/UpgradeFlash. Assign it here; the script creates a private copy.")]
     [SerializeField] private Material effectMaterial;

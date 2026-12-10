@@ -1,15 +1,15 @@
 using UnityEditor;
 using UnityEngine;
 
-[CustomEditor(typeof(PalaceUpgradeEffect))]
-public sealed class PalaceUpgradeEffectEditor : Editor
+[CustomEditor(typeof(PalaceItemFlashUpgradeEffect))]
+public sealed class PalaceItemFlashUpgradeEffectEditor : Editor
 {
     public override void OnInspectorGUI()
     {
         DrawDefaultInspector();
 
         EditorGUILayout.Space();
-        var effect = (PalaceUpgradeEffect)target;
+        var effect = (PalaceItemFlashUpgradeEffect)target;
         if (!Application.isPlaying)
         {
             EditorGUILayout.HelpBox("Enter Play Mode to test the upgrade effect.", MessageType.Info);
