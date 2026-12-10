@@ -25,6 +25,7 @@ public sealed class MenuChestSlots : MonoBehaviour
     }
 
     [SerializeField] private SlotView[] slots;
+    [SerializeField] private GameObject trophyNeededPanel;
     [SerializeField] private Animator rewardAnimator;
     [SerializeField] private Sprite wooden, silver, golden, magical;
     [SerializeField] private TMP_FontAsset readyFont;
@@ -151,8 +152,10 @@ public sealed class MenuChestSlots : MonoBehaviour
     internal float RenderSlots()
     {
         // Hide the slot row (not this component's GameObject, so refreshes keep running) until gacha is opened.
-        foreach (var view in slots) view.chest.transform.parent.gameObject.SetActive(!GachaService.IsLocked);
-        if (GachaService.IsLocked) return 0f;
+        bool locked = GachaService.IsLocked;
+        foreach (var view in slots) view.chest.transform.parent.gameObject.SetActive(!locked);
+        if (trophyNeededPanel) trophyNeededPanel.SetActive(locked);
+        if (locked) return 0f;
         var state = GachaService.StateSnapshot;
         snapshot = state?["Slots"] as JArray;
         var match = state?["LastMatch"] as JObject;
