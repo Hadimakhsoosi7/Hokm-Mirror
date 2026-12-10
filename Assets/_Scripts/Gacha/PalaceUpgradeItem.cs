@@ -28,6 +28,37 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
 
     internal Image LockedOverlay => lockedOverlay;
 
+    private Color? profileItemColor;
+
+    internal void ShowInProfile(int level, int startLevel, bool locked)
+    {
+        bool showOverlay = locked && lockedOverlay && lockedOverlay.sprite;
+        if (itemImage)
+        {
+            profileItemColor ??= itemImage.color;
+            itemImage.sprite = GetAppearance(level, startLevel);
+            itemImage.enabled = !showOverlay;
+            // Some furniture has no lock artwork. Dim its base sprite so it still appears in the layout.
+            itemImage.color = locked && !showOverlay
+                ? profileItemColor.Value * new Color(0.45f, 0.45f, 0.45f, 1f)
+                : profileItemColor.Value;
+        }
+
+        if (unlockPalaceLevelLabel) unlockPalaceLevelLabel.transform.parent.gameObject.SetActive(false);
+        if (lockedOverlay) lockedOverlay.gameObject.SetActive(showOverlay);
+        if (upgradeBadge) upgradeBadge.SetActive(false);
+        if (levelLabel) levelLabel.gameObject.SetActive(false);
+        gameObject.SetActive(true);
+    }
+
+    internal Sprite GetAppearance(int level, int startLevel)
+    {
+        if (levelSprites == null || levelSprites.Length == 0)
+            return itemImage ? itemImage.sprite : null;
+
+        return levelSprites[Mathf.Clamp(level - startLevel, 0, levelSprites.Length - 1)];
+    }
+
     private CanvasGroup inputGroup;
     private Transform badgeDot, badgeArrow;
     private static System.Collections.Generic.Dictionary<int, Sprite> icons;

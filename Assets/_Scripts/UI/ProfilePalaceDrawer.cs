@@ -1,3 +1,4 @@
+using Tetra.Data;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -12,6 +13,7 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
     [SerializeField] private RectTransform arrowIcon;
     [SerializeField] private ScrollRect profileScroll;
     [SerializeField] private CanvasGroup profileInput;
+    [SerializeField] private RectTransform palaceItemsRoot;
     [Tooltip("Part of the full-size palace sheet visible below the profile when closed.")]
     [SerializeField, Range(0.1f, 0.6f)] private float peekFraction = 0.3f;
     [SerializeField, Min(0.05f)] private float animationDuration = 0.3f;
@@ -33,9 +35,40 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
     private float dragVelocity;
     private bool originalInteractable;
     private bool originalBlocksRaycasts;
+    private PalaceUpgradeItem[] palaceItems;
 
     public bool IsOpen => target > 0.5f;
     public float OpenFraction => progress;
+
+    public void ShowPalace(FlexData palace)
+    {
+        int roomStage = palace?["RoomStage"].asIntDef(-1) ?? -1;
+        if (roomStage < 0 || !palaceItemsRoot)
+        {
+            gameObject.SetActive(false);
+            return;
+        }
+
+        palaceItems ??= palaceItemsRoot.GetComponentsInChildren<PalaceUpgradeItem>(true);
+        FlexData items = palace["Items"];
+        foreach (var view in palaceItems)
+        {
+            if (view.itemId == PalaceInventoryView.RoomViewId)
+            {
+                // Stage zero uses the first room sprite as the background for the locked furnishing.
+                view.ShowInProfile(Mathf.Max(1, roomStage), 1, locked: false);
+                continue;
+            }
+
+            FlexData item = items[view.itemId];
+            bool owned = roomStage > 0 && item["Owned"].asBoolDef(false);
+            int startLevel = item["StartLevel"].asIntDef(1);
+            int level = owned ? item["Level"].asIntDef(startLevel) : startLevel;
+            view.ShowInProfile(level, startLevel, locked: !owned);
+        }
+
+        gameObject.SetActive(true);
+    }
 
     private void Awake()
     {
