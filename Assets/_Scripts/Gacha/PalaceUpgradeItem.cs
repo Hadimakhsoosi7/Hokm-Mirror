@@ -23,6 +23,11 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
     [Tooltip("Topmost image shown while the item is locked. Assign its Source Image on the prefab.")]
     [SerializeField] private UnityEngine.UI.Image lockedOverlay;
 
+    [Tooltip("UnlockPalaceLVL_TXT under LockedOverlay. Shows the required palace level or undiscovered status.")]
+    [SerializeField] private TMP_Text unlockPalaceLevelLabel;
+
+    internal Image LockedOverlay => lockedOverlay;
+
     private CanvasGroup inputGroup;
     private Transform badgeDot, badgeArrow;
     private static System.Collections.Generic.Dictionary<int, Sprite> icons;
@@ -30,13 +35,26 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
     public void SetLocked(bool locked)
     {
         if (!inputGroup) inputGroup = gameObject.AddComponent<CanvasGroup>();
-        inputGroup.interactable = !locked;
-        inputGroup.blocksRaycasts = !locked;
+        bool isRoom = itemId == PalaceInventoryView.RoomViewId;
+        bool canInspect = !isRoom && lockedOverlay && lockedOverlay.sprite;
+        inputGroup.interactable = !locked || canInspect;
+        inputGroup.blocksRaycasts = !locked || canInspect;
+        // Disable only the graphic, keeping any child lock overlay available for clicks.
+        if (itemImage && !isRoom) itemImage.enabled = !locked;
+        if (locked && upgradeBadge) upgradeBadge.SetActive(false);
 
         if (lockedOverlay)
             lockedOverlay.gameObject.SetActive(locked && lockedOverlay.sprite != null);
 
         gameObject.SetActive(true);
+    }
+
+    public void SetUnlockRequirement(int palaceLevel, int? requiredLevel)
+    {
+        if (!unlockPalaceLevelLabel) return;
+        GachaText.DetachLocalization(unlockPalaceLevelLabel);
+        unlockPalaceLevelLabel.text = !requiredLevel.HasValue ? string.Empty :
+            palaceLevel < requiredLevel.Value ? $"Lvl.{requiredLevel.Value}" : "کشف نشده";
     }
 
     public void SetUpgradeBadge(bool unlocked, bool canUpgrade)
@@ -45,8 +63,8 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
         if (!badgeDot) badgeDot = upgradeBadge.transform.Find("GlowingDot");
         if (!badgeArrow) badgeArrow = upgradeBadge.transform.Find("UpgradeUP_ARROW_IMG");
 
-        if (badgeDot) badgeDot.gameObject.SetActive(!canUpgrade);
-        if (badgeArrow) badgeArrow.gameObject.SetActive(canUpgrade);
+        if (badgeDot) badgeDot.gameObject.SetActive(unlocked && !canUpgrade);
+        if (badgeArrow) badgeArrow.gameObject.SetActive(unlocked && canUpgrade);
         upgradeBadge.SetActive(unlocked);
     }
 

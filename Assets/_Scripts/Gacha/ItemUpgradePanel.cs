@@ -8,6 +8,16 @@ using UnityEngine.UI;
 /// <summary>Shows palace item details beside its marker and submits upgrades through GachaService.</summary>
 public sealed class ItemUpgradePanel : MonoBehaviour
 {
+    [Header("Item Sections")]
+    [SerializeField] private GameObject unlockedItems;
+    [SerializeField] private GameObject lockedItems;
+
+    [Header("Locked Item Details")]
+    [SerializeField] private TMP_Text lockedNameLabel, itemAvailabilityStatus;
+    [SerializeField] private UnityEngine.UI.Image lockedItemImage, lockedCardsIcon;
+    [SerializeField] private UnityEngine.UI.Button chestBuyViaStoreButton;
+
+    [Header("Unlocked Item Details")]
     [SerializeField] private TMP_Text nameLabel, currentLevelLabel, cardsLabel;
     [SerializeField] private UnityEngine.UI.Image currentImage, cardsIcon;
     [SerializeField] private PalaceCardArt cardArt;
@@ -48,7 +58,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     private RectTransform panelRect;
     private RectTransform anchor;
     private UnityEngine.UI.Button outsideButton;
-    private Sprite defaultCardArt;
+    private Sprite defaultCardArt, defaultLockedCardArt;
     private Color defaultCostColor;
     private bool costColorInitialized;
     private Color defaultConnectorColor;
@@ -72,10 +82,13 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         // Keep the scene's authored anchors and dimensions; only move the panel.
         panelCanvasGroup = GetComponent<CanvasGroup>();
         defaultCardArt = cardsIcon.sprite;
+        defaultLockedCardArt = lockedCardsIcon ? lockedCardsIcon.sprite : defaultCardArt;
         CacheDefaultCostColor();
-        GachaText.DetachLocalization(nameLabel, currentLevelLabel, cardsLabel, upgradeLabel, costLabel);
+        GachaText.DetachLocalization(nameLabel, currentLevelLabel, cardsLabel, upgradeLabel, costLabel,
+            lockedNameLabel, itemAvailabilityStatus);
         cardsSlider.interactable = false;
         upgradeButton.onClick.AddListener(Upgrade);
+        if (chestBuyViaStoreButton) chestBuyViaStoreButton.onClick.AddListener(GoToChestStore);
 
         var backdrop = new GameObject("ItemInfoOutsideClick", typeof(RectTransform),
             typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
@@ -164,7 +177,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     {
         if (busy || !target || !target.isActiveAndEnabled || target.itemId == PalaceInventoryView.RoomViewId) return false;
         var snapshot = GachaService.StateSnapshot;
-        return (bool?)snapshot?["Items"]?[target.itemId.ToString()]?["Owned"] == true;
+        return snapshot?["Items"]?[target.itemId.ToString()] != null;
     }
 
     public void Show(PalaceUpgradeItem target)
@@ -174,14 +187,14 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         Init();
         item = target;
         closing = false;
-        anchor = (RectTransform)(target.upgradeBadge ? target.upgradeBadge.transform : target.transform);
+        UpdateItemSection();
         outsideButton.transform.SetAsLastSibling();
         outsideButton.gameObject.SetActive(true);
         if (badgeConnector) badgeConnector.transform.SetAsLastSibling();
         AutoPanelAnimator.OpenPopup(gameObject);
+        RefreshQuote();
         Canvas.ForceUpdateCanvases();
         PositionBesideMarker();
-        RefreshQuote();
     }
 
     public void Close()
@@ -285,14 +298,14 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         int id = item.itemId;
         var state = snapshot?["Items"]?[id.ToString()];
         int level = (int?)state?["Level"] ?? 0;
-        if ((bool?)state?["Owned"] != true)
-        {
-            Close();
-            return;
-        }
-
         int generation = ++quoteGeneration;
         quote = null;
+        UpdateItemSection();
+        if ((bool?)state?["Owned"] != true)
+        {
+            RenderLockedItem(Catalog(id), snapshot);
+            return;
+        }
         SetAction(true, "در حال بررسی…");
         var catalog = Catalog(id);
         nameLabel.text = GachaText.ItemTitle(catalog?["Title"]);
@@ -336,6 +349,48 @@ public sealed class ItemUpgradePanel : MonoBehaviour
             if (code == "MaxLevel") ShowMaxLevel(cards);
             else GameLog.LogWarning("[Gacha] Upgrade quote failed: " + code);
         });
+    }
+
+    private void UpdateItemSection()
+    {
+        bool owned = (bool?)GachaService.StateSnapshot?["Items"]?[item.itemId.ToString()]?["Owned"] == true;
+        if (unlockedItems) unlockedItems.SetActive(owned);
+        if (lockedItems) lockedItems.SetActive(!owned);
+        upgradeButton.gameObject.SetActive(owned);
+        // A locked item's upgrade marker is hidden; connect to its visible lock instead.
+        anchor = !owned && item.LockedOverlay ? item.LockedOverlay.rectTransform :
+            (RectTransform)(item.upgradeBadge ? item.upgradeBadge.transform : item.transform);
+    }
+
+    private void RenderLockedItem(JObject catalog, JObject snapshot)
+    {
+        if (lockedNameLabel) lockedNameLabel.text = GachaText.ItemTitle(catalog?["Title"]);
+        if (lockedItemImage)
+        {
+            lockedItemImage.sprite = Icon(item, (int?)catalog?["StartLevel"] ?? 1);
+            lockedItemImage.preserveAspect = true;
+        }
+        var rarityCard = cardArt ? cardArt.ForRarity((string)catalog?["Rarity"]) : null;
+        if (lockedCardsIcon) lockedCardsIcon.sprite = rarityCard ? rarityCard : defaultLockedCardArt;
+        int? requiredLevel = (int?)catalog?["UnlockRoomLevel"];
+        bool eligible = requiredLevel.HasValue && ((int?)snapshot?["RoomStage"] ?? 0) >= requiredLevel.Value;
+        if (itemAvailabilityStatus)
+            itemAvailabilityStatus.text = !requiredLevel.HasValue ? "در حال دریافت اطلاعات…" :
+                eligible ? "کارت هنوز از صندوق پیدا نشده" : $"در سطح {requiredLevel.Value} قصر باز می شود";
+        if (chestBuyViaStoreButton) chestBuyViaStoreButton.interactable = eligible;
+    }
+
+    private void GoToChestStore()
+    {
+        if (busy || closing || !item || !FooterMenu.Instance ||
+            (bool?)GachaService.StateSnapshot?["Items"]?[item.itemId.ToString()]?["Owned"] == true) return;
+        int? requiredLevel = (int?)Catalog(item.itemId)?["UnlockRoomLevel"];
+        if (!requiredLevel.HasValue || ((int?)GachaService.StateSnapshot?["RoomStage"] ?? 0) < requiredLevel.Value) return;
+        var footer = FooterMenu.Instance;
+        var shop = footer.shopPanel ? footer.shopPanel.GetComponentInChildren<GachaShopPanel>(true) : null;
+        Close();
+        footer.OnShopClicked();
+        if (shop) shop.ShowChestSection();
     }
 
     private void ShowMaxLevel(int cards)
