@@ -29,6 +29,22 @@ public class EntityCode
         { "Avatar25", 25 },
         { "Avatar26", 25 },
         { "Avatar27", 25 },
+        { "Avatar28", 40 },
+        { "Avatar29", 25 },
+        { "Avatar30", 25 },
+        { "Avatar31", 25 },
+        { "Avatar32", 45 },
+        { "Avatar33", 25 },
+        { "Avatar34", 25 },
+        { "Avatar35", 40 },
+        { "Avatar36", 40 },
+        { "Avatar37", 45 },
+        { "Avatar38", 25 },
+        { "Avatar39", 25 },
+        { "Avatar40", 25 },
+        { "Avatar41", 25 },
+        { "Avatar42", 25 },
+        { "Avatar43", 25 },
     };
     
     [RPC]
