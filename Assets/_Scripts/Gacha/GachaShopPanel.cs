@@ -296,6 +296,22 @@ public sealed class GachaShopPanel : MonoBehaviour
             NotEnoughCurrencyManager.Instance.HandleCashShortage(cost, GoToCashSection, serverConfirmed);
     }
 
+    public void ShowChestSection()
+    {
+        Close();
+        Canvas.ForceUpdateCanvases();
+        var target = sectionTitle ? sectionTitle.transform as RectTransform :
+            sectionPanel ? sectionPanel.transform as RectTransform : null;
+        if (!target || !shopScroll || !shopScroll.content || !shopScroll.viewport) return;
+        var content = shopScroll.content;
+        float scrollableHeight = content.rect.height - shopScroll.viewport.rect.height;
+        shopScroll.StopMovement();
+        if (scrollableHeight <= 0f) return;
+        var titleTop = target.TransformPoint(new Vector3(0f, target.rect.yMax));
+        float distanceFromTop = content.rect.yMax - content.InverseTransformPoint(titleTop).y;
+        shopScroll.verticalNormalizedPosition = 1f - Mathf.Clamp01(distanceFromTop / scrollableHeight);
+    }
+
     private void GoToCashSection()
     {
         if (!this) return;

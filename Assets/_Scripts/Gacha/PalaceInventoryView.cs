@@ -24,7 +24,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     [SerializeField] private PalaceNarrativeView narrative;
 
     [Header("Item Upgrade Reveal")]
-    [Tooltip("Seconds after the item's PalaceUpgradeEffect.Play before switching to its upgraded sprite. Uses unscaled time.")]
+    [Tooltip("Seconds after the item's PalaceItemFlashUpgradeEffect.Play before switching to its upgraded sprite. Uses unscaled time.")]
     [SerializeField, Min(0f)] private float itemUpgradeImageDelay = .1f;
     [Tooltip("Scene AudioSource used for the small upgrade effect on palace items.")]
     [SerializeField] private AudioSource itemUpgradeAudioSource;
@@ -109,6 +109,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
             if (item.itemId == RoomViewId) continue;
             var captured = item;
             if (item.itemImage) BindClick(item.itemImage.gameObject, () => Open(captured));
+            if (item.LockedOverlay) BindClick(item.LockedOverlay.gameObject, () => Open(captured));
             if (item.upgradeBadge)
             {
                 BindClick(item.upgradeBadge, () => Open(captured));
@@ -229,8 +230,14 @@ public sealed class PalaceInventoryView : MonoBehaviour
                 palaceLevelPanel.OpenUpgrade(snapshot, earnedRoomStage, stage =>
                 {
                     if (accountId != Tetra.TetraServer.AccountId) return;
+                    // Keep the previous room sprite until its celebration closes and the local flash starts.
+                    HoldItemAppearance(RoomViewId);
+                    var reveal = pendingItemReveals[RoomViewId];
+                    reveal.previousLevel = roomStage;
                     confirmed.asInt = stage;
-                    if (palaceUpgradeEffect) palaceUpgradeEffect.PlayLevels(roomStage, stage, Changed);
+                    if (palaceUpgradeEffect)
+                        palaceUpgradeEffect.PlayLevels(roomStage, stage, () => BeginItemReveal(RoomViewId, reveal));
+                    else BeginItemReveal(RoomViewId, reveal);
                     Tetra.TetraServer.CheckSyncClientFlexData(null);
                     Changed();
                 });
@@ -253,6 +260,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
             if (view.levelLabel)
                 view.levelLabel.text = unlocked ? (isRoom ? "مرحلهٔ " : "سطح ") + level : string.Empty;
             view.SetLocked(!unlocked);
+            if (!isRoom) view.SetUnlockRequirement(earnedRoomStage, (int?)Catalog(view.itemId)?["UnlockRoomLevel"]);
             bool hasRequiredCards = unlocked && !isRoom && HasRequiredCards(view.itemId, level, (int?)state?["Cards"] ?? 0);
             view.SetUpgradeBadge(unlocked && !isRoom, hasRequiredCards);
             if (hasRequiredCards) upgradable++;
@@ -500,7 +508,6 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     private void HoldItemAppearance(int itemId)
     {
-        if (itemId == RoomViewId) return;
         CancelItemReveal(itemId);
         var reveal = new PendingItemReveal
         {
@@ -534,7 +541,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
             var view = pair.Key;
             if (!view || !view.itemImage) continue;
             view.itemImage.sprite = pair.Value;
-            var effect = view.itemImage.GetComponent<PalaceUpgradeEffect>();
+            var effect = view.itemImage.GetComponent<PalaceItemFlashUpgradeEffect>();
             if (effect && effect.isActiveAndEnabled)
             {
                 effect.Play(null);
@@ -572,10 +579,17 @@ public sealed class PalaceInventoryView : MonoBehaviour
             if (!view || !view.itemImage) continue;
             if (reveal.playingLocalEffect)
             {
-                var effect = view.itemImage.GetComponent<PalaceUpgradeEffect>();
+                var effect = view.itemImage.GetComponent<PalaceItemFlashUpgradeEffect>();
                 if (effect) effect.CancelUpgrade();
             }
             if (!restoreImages) continue;
+            if (itemId == RoomViewId)
+            {
+                int earnedStage = (int?)GachaService.StateSnapshot?["RoomStage"] ?? 0;
+                int confirmedStage = Tetra.TetraServer.ClientFlexData["UI"]["ConfirmedPalaceStage"].asIntDef(0);
+                view.itemImage.sprite = ItemUpgradePanel.Appearance(view, Mathf.Clamp(confirmedStage, 0, earnedStage));
+                continue;
+            }
             var state = GachaService.StateSnapshot?["Items"]?[itemId.ToString()];
             if (view.levelSprites != null && view.levelSprites.Length > 0)
                 view.itemImage.sprite = (bool?)state?["Owned"] == true
