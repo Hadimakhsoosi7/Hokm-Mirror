@@ -16,20 +16,15 @@ public sealed class PalaceTutorialGuide : MonoBehaviour
     [SerializeField, Range(0f, 1f)] private float overlayOpacity = .83f;
     [SerializeField] private Color outlineColor = new Color32(246, 191, 82, 255);
     [SerializeField, Min(0f)] private float outlineWidth = 4f;
-    [SerializeField, Min(0f)] private float instructionGap = 24f;
-    [SerializeField, Min(14f)] private float instructionFontSize = 42f;
-    [SerializeField] private TMP_FontAsset instructionFont;
 
-    [Header("Persian instructions")]
-    [SerializeField] private string visitHome = "برای باز کردن صندوق اول، روی خانه بزن.";
-    [SerializeField] private string openChest = "اولین صندوقت آماده‌ست. روی صندوق بزن تا بازش کنی.";
+    [Header("Tutorial Hand")]
+    [SerializeField] private RectTransform tutorialHandPrefab;
+    [SerializeField, Min(1f)] private float handWidth = 110f;
+    [Tooltip("Normalized fingertip position in the unrotated hand image (bottom-left is zero).")]
+    [SerializeField] private Vector2 handTip = new Vector2(.54f, .99f);
+
+    [Header("Button Label")]
     [SerializeField] private string continueLabel = "ادامه";
-    [SerializeField] private string chestRewards = "کارت‌های اولین ارتقا رو گرفتی. روی ادامه بزن.";
-    [SerializeField] private string visitPalace = "روی قصر بزن تا از کارت‌هات استفاده کنیم.";
-    [SerializeField] private string confirmPalace = "روی ارتقا بزن تا سطح قصر رو تأیید کنی.";
-    [SerializeField] private string selectTable = "کارت‌های میز آماده‌ان. روی میز بزن.";
-    [SerializeField] private string selectRug = "کارت‌های فرش آماده‌ان. روی فرش بزن.";
-    [SerializeField] private string upgradeItem = "حالا روی دکمهٔ ارتقا بزن.";
 
     private readonly Vector3[] corners = new Vector3[4];
     private readonly List<RaycastResult> hits = new List<RaycastResult>();
@@ -41,8 +36,7 @@ public sealed class PalaceTutorialGuide : MonoBehaviour
     private MenuChestFlow chestFlow;
     private JObject state;
     private Button target, hotspot;
-    private RectTransform overlay, canvasBounds;
-    private TMP_Text hint;
+    private RectTransform overlay, canvasBounds, handAnchor;
     private EventSystem eventSystem;
     private PointerEventData probe;
     private float pulseStarted;
@@ -86,7 +80,7 @@ public sealed class PalaceTutorialGuide : MonoBehaviour
 
     private void LateUpdate()
     {
-        RectTransform nextRect = FindTarget(out string message);
+        RectTransform nextRect = FindTarget();
         var next = nextRect ? nextRect.GetComponent<Button>() : null;
         if (!next || !next.IsActive() || !next.IsInteractable() ||
             !next.TryGetComponent<RectTransform>(out var rect) || !IsExposed(next, rect))
@@ -118,18 +112,17 @@ public sealed class PalaceTutorialGuide : MonoBehaviour
             EventSystem.current.SetSelectedGameObject(hotspot.gameObject);
 
         SetRect((RectTransform)hotspot.transform, opening);
-        LayoutSpotlight(opening, message);
+        LayoutSpotlight(opening);
+        if (handAnchor) handAnchor.anchoredPosition = opening.center;
     }
 
-    private RectTransform FindTarget(out string message)
+    private RectTransform FindTarget()
     {
-        message = null;
-        if (!palace || !palace.TutorialTextStyle) return null;
+        if (!palace) return null;
 
         // A committed receipt can still be finished while the connection is being restored.
         if (chestFlow && chestFlow.TutorialRewardTarget)
         {
-            message = chestRewards;
             return chestFlow.TutorialRewardTarget;
         }
 
@@ -141,10 +134,8 @@ public sealed class PalaceTutorialGuide : MonoBehaviour
         {
             if (footer.IsHomeTabSelected)
             {
-                message = openChest;
                 return slots ? slots.TutorialTarget : null;
             }
-            message = visitHome;
             return footer.homeBackground.image ? footer.homeBackground.image.rectTransform : null;
         }
 
@@ -152,20 +143,16 @@ public sealed class PalaceTutorialGuide : MonoBehaviour
         if (itemId == 0) return null;
         if (!footer.IsPalaceTabSelected)
         {
-            message = visitPalace;
             return footer.cosmeticsBackground.image ? footer.cosmeticsBackground.image.rectTransform : null;
         }
 
         if (palace.IsNarrativeShowing) return null;
         if (palace.TutorialPalaceLevelTarget)
         {
-            message = confirmPalace;
             return palace.TutorialPalaceLevelTarget;
         }
 
-        var item = palace.GetTutorialTarget(itemId, out bool isUpgradeButton);
-        message = isUpgradeButton ? upgradeItem : itemId == 1 ? selectTable : selectRug;
-        return item;
+        return palace.GetTutorialTarget(itemId, out _);
     }
 
     private bool IsExposed(Button button, RectTransform rect)
@@ -222,8 +209,6 @@ public sealed class PalaceTutorialGuide : MonoBehaviour
             edges[i].raycastTarget = false;
         }
 
-        hint = AddLabel("Instruction", overlay, palace.TutorialTextStyle, string.Empty);
-        if (instructionFont) hint.font = instructionFont;
         var hitArea = CreateRect("TutorialHitArea", overlay).gameObject.AddComponent<Image>();
         hitArea.color = Color.clear;
         hitArea.canvasRenderer.cullTransparentMesh = false;
@@ -237,29 +222,40 @@ public sealed class PalaceTutorialGuide : MonoBehaviour
                 IsExposed(target, (RectTransform)target.transform))
                 target.onClick.Invoke();
         });
+        BuildHand();
     }
 
-    private void LayoutSpotlight(Rect opening, string message)
+    private void BuildHand()
+    {
+        if (!tutorialHandPrefab) return;
+
+        // Keep target positioning separate from the prefab's animated anchoredPosition.
+        handAnchor = CreateRect("TutorialHandAnchor", overlay);
+        handAnchor.anchorMin = handAnchor.anchorMax = Vector2.zero;
+        handAnchor.sizeDelta = Vector2.zero;
+        var hand = Instantiate(tutorialHandPrefab, handAnchor, false);
+        hand.anchorMin = hand.anchorMax = new Vector2(.5f, .5f);
+        hand.pivot = handTip;
+        hand.anchoredPosition3D = Vector3.zero;
+        var image = hand.GetComponent<Image>();
+        float aspect = image && image.sprite ? image.sprite.rect.width / image.sprite.rect.height : 1f;
+        hand.sizeDelta = new Vector2(handWidth, handWidth / aspect);
+        foreach (var graphic in hand.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
+        foreach (var animator in hand.GetComponentsInChildren<Animator>(true))
+            animator.updateMode = AnimatorUpdateMode.UnscaledTime;
+        hand.gameObject.SetActive(true);
+    }
+
+    private void LayoutSpotlight(Rect opening)
     {
         Rect screen = canvasBounds.rect;
         float width = screen.width;
         float height = screen.height;
-        float footerTop = footer.footerContainer ?
-            Mathf.Clamp(ScreenRelativeBounds(footer.footerContainer).yMax, 0f, height) : 0f;
-        bool decorate = !string.IsNullOrEmpty(message);
         for (int i = 0; i < shades.Length; i++)
         {
-            shades[i].gameObject.SetActive(decorate || (i == 0 && footerTop > 0f));
             shades[i].color = new Color(0, 0, 0, overlayOpacity);
-            edges[i].gameObject.SetActive(decorate && outlineWidth > 0f);
+            edges[i].gameObject.SetActive(outlineWidth > 0f);
         }
-        hint.gameObject.SetActive(decorate);
-        if (!decorate)
-        {
-            SetRect(shades[0].rectTransform, new Rect(0, 0, width, footerTop));
-            return;
-        }
-
         SetRect(shades[0].rectTransform, Rect.MinMaxRect(0, 0, width, opening.yMin));
         SetRect(shades[1].rectTransform, Rect.MinMaxRect(0, opening.yMax, width, height));
         SetRect(shades[2].rectTransform, Rect.MinMaxRect(0, opening.yMin, opening.xMin, opening.yMax));
@@ -274,16 +270,6 @@ public sealed class PalaceTutorialGuide : MonoBehaviour
         Color border = outlineColor;
         if (elapsed < 2f) border.a *= .8f + .2f * Mathf.Cos(elapsed * Mathf.PI * 2f);
         foreach (var edge in edges) edge.color = border;
-
-        float margin = width * .06f;
-        float textHeight = Mathf.Max(instructionFontSize * 2f, width * .1f);
-        float above = opening.yMax + instructionGap;
-        float below = opening.yMin - instructionGap - textHeight;
-        float textBottom = above + textHeight <= height - margin ? above : below;
-        textBottom = Mathf.Clamp(textBottom, Mathf.Max(margin, footerTop + instructionGap), height - margin - textHeight);
-        SetRect(hint.rectTransform, new Rect(margin, textBottom, width - margin * 2f, textHeight));
-        hint.fontSizeMax = instructionFontSize;
-        if (hint.text != message) hint.text = message;
     }
 
     private Rect ScreenRelativeBounds(RectTransform rect)
