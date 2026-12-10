@@ -13,7 +13,9 @@ public sealed class ChatComposerView : MonoBehaviour
     public GameObject ActionsPanel;
     public Button FriendlyMatch;
     public Button EmojiButton;
+    [SerializeField] private Button voiceChatButton;
     private ChatEmojiKeyboard keyboard;
+    private Action openVoiceChat;
     private Action<string, Action<bool>> sendSticker;
     public bool EmojiKeyboardOpen => keyboard != null && keyboard.IsOpen;
     public float CustomKeyboardHeight => keyboard != null ? keyboard.ReservedHeight : 0;
@@ -28,6 +30,15 @@ public sealed class ChatComposerView : MonoBehaviour
     private bool creatingRoom;
 
     public void BindFriendlyMatch(Func<Action<string>> prepare) => prepareInvitation = prepare;
+
+    public void BindVoiceChat(Action open) => openVoiceChat = open;
+
+    private void OpenVoiceChat()
+    {
+        if (openVoiceChat == null) return;
+        CloseKeyboard();
+        openVoiceChat();
+    }
 
     public void CloseKeyboard()
     {
@@ -140,6 +151,7 @@ public sealed class ChatComposerView : MonoBehaviour
             if (!creatingRoom && ActionsPanel != null) ActionsPanel.SetActive(!ActionsPanel.activeSelf);
         });
         if (FriendlyMatch != null) FriendlyMatch.onClick.AddListener(CreateFriendlyRoom);
+        if (voiceChatButton != null) voiceChatButton.onClick.AddListener(OpenVoiceChat);
         foreach (var button in new[] { Plus, FriendlyMatch, EmojiButton })
         {
             if (button == null) continue;
