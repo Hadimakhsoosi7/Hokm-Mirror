@@ -329,6 +329,11 @@ namespace Hokm.Clans
         private void Wire()
         {
             var composer = SendButton.GetComponentInParent<ChatComposerView>(true);
+            if (composer != null && clanVoiceLobby != null)
+                composer.BindVoiceChat(() =>
+                {
+                    if (FooterMenu.Instance?.CurrentTab == 4 && ChatVisible) clanVoiceLobby.OpenMenu();
+                });
             chatComposerObject = composer != null ? composer.gameObject : SendButton.transform.parent.gameObject;
             var messagesPanel = clanVoiceLobby != null ? ChatPanel.transform.Find("GlobalChatScrollView") : null;
             chatMessagesObject = messagesPanel != null ? messagesPanel.gameObject : MessageScroll?.gameObject;
