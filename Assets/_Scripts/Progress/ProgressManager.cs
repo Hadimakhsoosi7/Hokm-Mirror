@@ -132,6 +132,11 @@ public static class ProgressManager
 
     public static int GetMatchAccountXp(string mode)
     {
+        var config = TableConfigManager.LoadedModes?.Find(table => table?.modeName == mode);
+        if (config?.hasSettlementRewards == true) return config.xpReward;
+        config = TableConfigManager.GetActiveMode();
+        if (config?.hasSettlementRewards == true && config.modeName == mode) return config.xpReward;
+
         switch (mode)
         {
             case "Table_1_v2": return 1;

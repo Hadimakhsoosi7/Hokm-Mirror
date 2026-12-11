@@ -24,3 +24,11 @@ python ServerUpdates/Tools/ExtractServer.py --out ServerReview
 [گزارش معماری](../docs/ServerArchitecture-fa.md) · [نقشه ارجاع‌ها](../docs/ServerDependencies-fa.md)
 
 نسخه قدیمی پوشه با ۷۹ فایل در تاریخچه Git با شناسه `6e98519bc8173e09ea4b3397f72c21189925cbb8` قابل مراجعه است.
+
+## تنظیم کاپ میزها
+
+برای نسخهٔ ۱٫۸۱ و بالاتر، در پنل تترا در `Manager / MatchSettlement / Rewards` کلید میز را با `modeName` پیدا کنید. `winTrophyMin` و `winTrophyMax` بازهٔ کاپ برد، `rewardAmount` سکهٔ برد و `xpReward` مقدار XP حساب پس از تکمیل مسابقه است. بازهٔ کاپ مبنای جریمهٔ باخت پیش از اعمال ضریب رتبه است. جریمه می‌تواند موجودی را از آستانهٔ قصر پایین‌تر ببرد و بالاترین سطح بازشده در `MaxArenaUnlocked` حفظ می‌شود. تغییر پاداش از مسابقهٔ بعدی اعمال می‌شود. نسخه‌های قدیمی از `WinMinimum` و `LegacyModel` برای محاسبه و از `TablesData.winTrophy` برای نمایش میز استفاده می‌کنند. مشخصات میز مانند هزینهٔ ورود و تعداد دست همچنان در مسیر تنظیمات میز و مچ‌میکینگ قرار دارند.
+
+در `Manager / MatchSettlement / Model`، مقدار `maxWinThroughTrophy` آخرین موجودی ابتدای مسابقه است که در صورت برد، سقف بازه را می‌گیرد. مقدار فعلی ۲۰۰ و شامل خود ۲۰۰ است.
+
+برای انتشار، فیلدهای String به نام `Rewards` و `LegacyModel` و مقدار جدید `Model` را از schema در پنل ثبت کنید. سپس اسکریپت `GachaInventory` را برای متد `RecordSettledMatch` و اسکریپت `MatchSettlement` را اعمال کنید. تغییر متد `ClaimMatchReward` در اسکریپت محلی `Manager / Economy` موجودی فعلی کاپ را همراه رسید می‌فرستد. کلاینت به‌روزشده نمایش جایزهٔ میز را از `Rewards` می‌گیرد.
