@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Tetra;
 using UnityEngine;
 
@@ -17,6 +18,9 @@ public static class TableConfigManager
         public int rewardAmount;
         public int xpReward;
         public int winTrophy;
+        public int winTrophyMin = -1;
+        public int winTrophyMax = -1;
+        public bool hasSettlementRewards;
         public int loseTrophyPenalty;
         public CurrencyType rewardType;
     }
@@ -34,6 +38,9 @@ public static class TableConfigManager
             rewardAmount = mode.rewardAmount,
             xpReward = mode.xpReward,
             winTrophy = mode.winTrophy,
+            winTrophyMin = mode.winTrophyMin,
+            winTrophyMax = mode.winTrophyMax,
+            hasSettlementRewards = mode.hasSettlementRewards,
             loseTrophyPenalty = mode.loseTrophyPenalty,
             rewardType = mode.rewardType
         };
@@ -63,6 +70,9 @@ public static class TableConfigManager
                         rewardAmount = snapshot.rewardAmount,
                         xpReward = snapshot.xpReward,
                         winTrophy = snapshot.winTrophy,
+                        winTrophyMin = snapshot.winTrophyMin,
+                        winTrophyMax = snapshot.winTrophyMax,
+                        hasSettlementRewards = snapshot.hasSettlementRewards,
                         loseTrophyPenalty = snapshot.loseTrophyPenalty,
                         rewardType = snapshot.rewardType
                     };
@@ -96,9 +106,30 @@ public static class TableConfigManager
 
                 if (!string.IsNullOrWhiteSpace(jsonArray))
                 {
-                    LoadedModes = JsonConvert.DeserializeObject<List<GameModeConfig>>(jsonArray);
-                    GameLog.Log($"[TableConfig] Successfully loaded {LoadedModes.Count} tables.");
-                    onComplete?.Invoke(true);
+                    var modes = JsonConvert.DeserializeObject<List<GameModeConfig>>(jsonArray);
+                    if (ProgressManager.UsesAccountProgression)
+                    {
+                        var settlement = TetraServer.EntityManager.GetEntity("MatchSettlement", ENTITY_GROUP);
+                        if (settlement != null)
+                        {
+                            settlement.Update(() =>
+                            {
+                                try
+                                {
+                                    string rewardsJson = settlement["Rewards"].AsString;
+                                    if (!string.IsNullOrWhiteSpace(rewardsJson))
+                                        ApplySettlementRewards(modes, JObject.Parse(rewardsJson));
+                                }
+                                catch (Exception ex)
+                                {
+                                    Debug.LogError("[TableConfig] Error parsing settlement rewards: " + ex.Message);
+                                }
+                                PublishModes(modes, onComplete);
+                            });
+                            return;
+                        }
+                    }
+                    PublishModes(modes, onComplete);
                 }
                 else
                 {
@@ -111,5 +142,24 @@ public static class TableConfigManager
                 onComplete?.Invoke(false);
             }
         });
+    }
+
+    private static void ApplySettlementRewards(List<GameModeConfig> modes, JObject rewards)
+    {
+        foreach (var mode in modes)
+        {
+            if (mode == null || !(rewards[mode.modeName] is JObject reward)) continue;
+            mode.winTrophyMin = Mathf.Max(0, (int)reward["winTrophyMin"]);
+            mode.winTrophyMax = Mathf.Max(mode.winTrophyMin, (int)reward["winTrophyMax"]);
+            mode.rewardAmount = Mathf.Max(0, (int)reward["rewardAmount"]);
+            mode.xpReward = Mathf.Max(0, (int)reward["xpReward"]);
+            mode.hasSettlementRewards = true;
+        }
+    }
+
+    private static void PublishModes(List<GameModeConfig> modes, Action<bool> onComplete)
+    {
+        LoadedModes = modes;
+        onComplete?.Invoke(true);
     }
 }

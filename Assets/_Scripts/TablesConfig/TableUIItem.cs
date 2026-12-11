@@ -52,16 +52,19 @@ public class TableUIItem : MonoBehaviour
 
         titleText.text = config.titleFa;
         handsCountText.text = config.handsPerRound.ToString();
+        bool usesTrophyRange = ProgressManager.UsesAccountProgression && config.winTrophyMax >= 0;
+        int minTrophy = usesTrophyRange && config.winTrophyMin >= 0 ? config.winTrophyMin : config.winTrophy;
+        int maxTrophy = usesTrophyRange ? Mathf.Max(minTrophy, config.winTrophyMax) : minTrophy;
+        if (usesTrophyRange) trophyText.textWrappingMode = TextWrappingModes.NoWrap;
+        trophyText.text = minTrophy == maxTrophy ? minTrophy.ToString() : $"{minTrophy}–{maxTrophy}";
         if (ProgressManager.UsesAccountProgression)
         {
             int xp = ProgressManager.GetMatchAccountXp(config.modeName);
-            trophyText.text = (xp > 0 ? config.winTrophy : 0).ToString();
             xpText.text = xp.ToString();
-            rewardText.text = (xp > 0 ? config.rewardAmount : 0).ToString();
+            rewardText.text = (config.hasSettlementRewards || xp > 0 ? config.rewardAmount : 0).ToString();
         }
         else
         {
-            trophyText.text = config.winTrophy.ToString();
             xpText.text = config.xpReward.ToString();
             rewardText.text = config.rewardAmount.ToString();
         }
