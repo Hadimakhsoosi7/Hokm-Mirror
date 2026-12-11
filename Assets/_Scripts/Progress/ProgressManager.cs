@@ -115,8 +115,7 @@ public static class ProgressManager
         return newLevel > previousLevel;
     }
 
-    public const int MaxLevel = 20;
-    public const int ClanJoinLevel = 3;
+    public const int MaxLevel = 21;
     public const int PalaceUnlockTrophy = 200;
     public static int MaxArenaUnlocked => BindProgress()["MaxArenaUnlocked"].asIntDef(0);
     public static bool IsPalaceUnlocked => UsesAccountProgression &&
@@ -152,7 +151,7 @@ public static class ProgressManager
         Version.TryParse(Application.version, out var version) && version >= MinimumAccountProgressionVersion;
 
     private static readonly int[] AccountXpThresholds =
-        { 0, 8, 15, 24, 38, 54, 74, 98, 128, 164, 209, 264, 333, 416, 519, 644, 798, 986, 1217, 1500 };
+        { 0, 3, 8, 15, 24, 38, 54, 74, 98, 128, 164, 209, 264, 333, 416, 519, 644, 798, 986, 1217, 1500 };
 
     public static int GetTotalXpRequiredForLevel(int targetLevel)
     {

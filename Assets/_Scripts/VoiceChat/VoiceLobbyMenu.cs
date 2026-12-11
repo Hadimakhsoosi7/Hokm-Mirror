@@ -82,7 +82,7 @@ namespace Tetra.Voice.UI
         internal void SetClanPremiumPanel(GameObject panel) => premiumPurchasePanel = panel;
         internal void BringToFront() => voicePanel.transform.SetAsLastSibling();
 
-        private bool IsCurrentMenu(int session) => !clanScoped || (IsOpen && session == menuSession);
+        private bool IsCurrentMenu(int session) => IsOpen && session == menuSession;
 
         private bool OwnsRoom(string roomId) => clanScoped ? clanConnectionRoom != null && clanConnectionRoom == roomId :
             !VoiceChatManager.IsClanRoomId(roomId);
@@ -193,7 +193,7 @@ namespace Tetra.Voice.UI
                 btnNukeRooms.interactable = true;
                 if (cb.Success)
                 {
-                    PrintLogToUI("All ghost rooms successfully destroyed!");
+                    PrintLogToUI("Expired voice rooms cleaned up.");
                     FetchActiveVoiceRooms();
                 }
                 else
@@ -216,12 +216,9 @@ namespace Tetra.Voice.UI
             try
             {
                 if (voicePanel != null) voicePanel.SetActive(true);
-                if (clanScoped)
-                {
-                    menuSession++;
-                    BringToFront();
-                    if (btnCreateVoiceChat != null) btnCreateVoiceChat.interactable = true;
-                }
+                menuSession++;
+                if (clanScoped) BringToFront();
+                if (btnCreateVoiceChat != null) btnCreateVoiceChat.interactable = true;
                 bool preview = false;
 #if UNITY_EDITOR
                 preview = !clanScoped && enableManagedRooms && previewManagedRoomsInEditor;
@@ -293,9 +290,8 @@ namespace Tetra.Voice.UI
             }
 
             var manager = VoiceChatManager.Instance;
-            if (clanScoped) menuSession++;
-            if (manager != null && OwnsRoom(manager.CurrentRoomName) &&
-                (clanScoped || manager.CurrentState == VoiceConnectionState.Connected))
+            menuSession++;
+            if (manager != null && OwnsRoom(manager.CurrentRoomName))
                 manager.Disconnect();
 
             VoiceChatManager.OnStateChanged -= HandleVoiceStateChanged;
@@ -328,12 +324,7 @@ namespace Tetra.Voice.UI
             {
                 yield return new WaitForSeconds(3f);
 
-                var manager = VoiceChatManager.Instance;
-                if (manager != null && (manager.CurrentState != VoiceConnectionState.Connected ||
-                    (clanScoped && !OwnsRoom(manager.CurrentRoomName))))
-                {
-                    FetchActiveVoiceRooms();
-                }
+                FetchActiveVoiceRooms();
             }
         }
 
@@ -502,15 +493,15 @@ namespace Tetra.Voice.UI
         private void ConnectToRoom(string roomId, string message)
         {
             var manager = VoiceChatManager.Instance;
-            if (manager == null) return;
+            if (manager == null || !manager.CanConnectToRoom) return;
             if (clanScoped)
             {
-                if (!VoiceChatManager.IsClanRoomId(roomId) || !manager.CanConnectToRoom) return;
+                if (!VoiceChatManager.IsClanRoomId(roomId)) return;
                 clanConnectionRoom = roomId;
             }
             ShowConnectingPanel(message);
             manager.ConnectToRoom(roomId);
-            if (clanScoped && manager.CurrentRoomName != roomId)
+            if (manager.CurrentRoomName != roomId)
             {
                 clanConnectionRoom = null;
                 HideConnectingPanel();
@@ -551,7 +542,7 @@ namespace Tetra.Voice.UI
             RequestMicrophonePermission(() =>
             {
                 if (this == null || !IsCurrentMenu(session)) return;
-                if (clanScoped && VoiceChatManager.Instance?.CanConnectToRoom != true) return;
+                if (VoiceChatManager.Instance?.CanConnectToRoom != true) return;
                 Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
                 if (entity == null) return;
 
@@ -652,7 +643,7 @@ namespace Tetra.Voice.UI
                 entity.RPC("GetRoomPlayerCount", (RPCCallBack cb) =>
                 {
                     if (this == null || !IsCurrentMenu(session) || VoiceChatManager.Instance?.CurrentRoomName != roomId) return;
-                    if (clanScoped && !cb.Success)
+                    if ((!cb.Success && clanScoped) || (cb.Success && cb.Value == "0"))
                     {
                         VoiceChatManager.Instance.Disconnect();
                         return;
