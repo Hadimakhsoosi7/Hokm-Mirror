@@ -1426,6 +1426,8 @@ GameObject:
   - component: {fileID: 2244941057780200073}
   - component: {fileID: 9127065674821868901}
   - component: {fileID: 2261224202445499377}
+  - component: {fileID: 920770000000000093}
+  - component: {fileID: 920770000000000094}
   m_Layer: 5
   m_Name: GlobalVoiceChatPanel
   m_TagString: Untagged
@@ -28605,3 +28607,33 @@ MonoBehaviour:
   micOffSprite: {fileID: 21300000, guid: 59ac336ec1d9b0d44b884575a3dbbdc6, type: 3}
   connectingPanel: {fileID: 920770000000000067}
   txtConnectingStatus: {fileID: 920770000000000090}
+--- !u!225 &920770000000000093
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1505079060434576037}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
+--- !u!114 &920770000000000094
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1505079060434576037}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: ef323d90c979edd4ea202f5e88692e16, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
+  animType: 0
+  duration: 0
+  closeButton: {fileID: 0}
+  playSounds: 0
+  openSoundName: PanelOpen
+  closeSoundName: PanelClose
+  suspendMobileInputs: 1

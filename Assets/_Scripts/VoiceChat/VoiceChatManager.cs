@@ -16,7 +16,11 @@ namespace Tetra.Voice
         private int managedMicRequest;
         private int managedConnectionRequest;
         private int legacyConnectionRequest;
-        private bool cancellingClanConnection;
+        private bool cancellingLegacyConnection;
+        private const float ConnectionTimeout = 20f;
+        private const float DisconnectionTimeout = 5f;
+        private float operationDeadline;
+        private float? volumeBeforeVoice;
         internal const string ManagedAndroidClass = "com.avringames.hokm.voice.VoiceRoomMicrophone";
         internal bool IsManagedRoom => serverManagedRoom;
 
@@ -33,11 +37,15 @@ namespace Tetra.Voice
         public VoiceConnectionState CurrentState { get; private set; } = VoiceConnectionState.Disconnected;
         public bool IsMuted { get; private set; } = true;
         public string CurrentRoomName { get; private set; }
-        internal bool CanConnectToRoom => !isConnectionInProgress && !cancellingClanConnection &&
+        internal bool CanConnectToRoom => !isConnectionInProgress && !cancellingLegacyConnection &&
+            !cancellingManagedConnection &&
             (CurrentState == VoiceConnectionState.Disconnected || CurrentState == VoiceConnectionState.Error);
 
         internal static bool IsClanRoomId(string roomId) =>
             roomId != null && roomId.StartsWith("clan_voice_", StringComparison.OrdinalIgnoreCase);
+
+        private static bool IsLobbyRoomId(string roomId) =>
+            IsClanRoomId(roomId) || (roomId != null && roomId.StartsWith("Room_", StringComparison.Ordinal));
 
         /// <summary>Voice during a match: it has no paywall and must not silence the game's sounds.</summary>
         public bool IsGameplayVoice { get; set; }
@@ -67,12 +75,33 @@ namespace Tetra.Voice
             devsaeed.livekit.LiveKit.onConnectionFailed -= OnLegacyConnectionFailed;
         }
 
+        private void Update()
+        {
+            if (operationDeadline <= 0f || Time.realtimeSinceStartup < operationDeadline) return;
+
+            operationDeadline = 0f;
+            if (cancellingLegacyConnection || cancellingManagedConnection)
+            {
+                managedConnectionRequest++;
+                HandleLiveKitDisconnected();
+            }
+            else if (isConnectionInProgress)
+            {
+                bool wasConnectingToLiveKit = CurrentState == VoiceConnectionState.ConnectingToLiveKit;
+                Disconnect();
+                if (wasConnectingToLiveKit && CurrentState != VoiceConnectionState.Disconnected)
+                    LogToUI("Voice connection timed out. Closing the connection.");
+                else
+                    ReportError("Voice connection timed out.");
+            }
+        }
+
         private void OnLegacyConnected()
         {
             if (serverManagedRoom) return;
-            if (cancellingClanConnection)
+            if (cancellingLegacyConnection)
             {
-                devsaeed.livekit.LiveKit.Disconnect();
+                DisconnectLegacyNative();
                 return;
             }
             if (CurrentState == VoiceConnectionState.ConnectingToLiveKit) HandleLiveKitConnected();
@@ -86,8 +115,10 @@ namespace Tetra.Voice
         private void OnLegacyConnectionFailed(string reason)
         {
             if (serverManagedRoom) return;
-            if (cancellingClanConnection) HandleLiveKitDisconnected();
-            else HandleLiveKitError(reason);
+            if (cancellingLegacyConnection) HandleLiveKitDisconnected();
+            else if (CurrentState == VoiceConnectionState.ConnectingToLiveKit ||
+                     CurrentState == VoiceConnectionState.Connected)
+                HandleLiveKitError(reason);
         }
 
         public void ConnectToRoom(string roomName)
@@ -96,6 +127,7 @@ namespace Tetra.Voice
             LogToUI("[Warning] Editor Mode: Native LiveKit won't execute.");
             return;
 #endif
+            if (string.IsNullOrWhiteSpace(roomName)) return;
             if (!CanConnectToRoom)
             {
                 LogToUI("Connection already in progress or already connected.");
@@ -114,16 +146,20 @@ namespace Tetra.Voice
 
             CurrentRoomName = roomName;
             LastRoomName = roomName;
+            operationDeadline = Time.realtimeSinceStartup + ConnectionTimeout;
             SetState(VoiceConnectionState.ConnectingToTetra);
 
             LogToUI("Requesting voice token.");
-            RequestTokenFromTetra(roomName);
+            if (CurrentState == VoiceConnectionState.ConnectingToTetra &&
+                !TryVoiceOperation("Requesting voice token", () => RequestTokenFromTetra(roomName)))
+                ReportError("Unable to request a voice token.");
         }
 
         public bool ConnectManagedRoom(string roomName, string serverUrl, string token)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            if (!CanConnectToRoom) return false;
+            if (!CanConnectToRoom || string.IsNullOrWhiteSpace(roomName) ||
+                string.IsNullOrWhiteSpace(serverUrl) || string.IsNullOrWhiteSpace(token)) return false;
 
             serverManagedRoom = true;
             cancellingManagedConnection = false;
@@ -135,6 +171,7 @@ namespace Tetra.Voice
             try
             {
                 int request = ++managedConnectionRequest;
+                operationDeadline = Time.realtimeSinceStartup + ConnectionTimeout;
                 devsaeed.core.MainThreadDispatcher.Init();
                 SetState(VoiceConnectionState.ConnectingToLiveKit);
                 using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
@@ -160,54 +197,55 @@ namespace Tetra.Voice
 
         public void Disconnect()
         {
-            if (CurrentState == VoiceConnectionState.Disconnected) return;
+            if (CurrentState == VoiceConnectionState.Disconnected ||
+                cancellingLegacyConnection || cancellingManagedConnection) return;
 
             LogToUI("Disconnecting from LiveKit...");
 
             if (serverManagedRoom)
             {
                 cancellingManagedConnection = true;
+                operationDeadline = Time.realtimeSinceStartup + DisconnectionTimeout;
                 DisconnectManagedNative();
                 if (CurrentState == VoiceConnectionState.Error) HandleLiveKitDisconnected();
                 return;
             }
 
             legacyConnectionRequest++;
-            Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
-            if (entity != null && !string.IsNullOrEmpty(CurrentRoomName))
+            bool hasNativeConnection = CurrentState == VoiceConnectionState.Connected ||
+                CurrentState == VoiceConnectionState.ConnectingToLiveKit;
+            cancellingLegacyConnection = true;
+            LeaveVoiceRoom(CurrentRoomName);
+            if (hasNativeConnection)
             {
-                entity.RPC("LeaveVoiceRoom", (RPCCallBack cb) =>
-                {
-                    if (cb.Success) LogToUI("Server notified: left voice room.");
-                }, CurrentRoomName);
-            }
-
-            if (CurrentState == VoiceConnectionState.Connected ||
-                (IsClanRoomId(CurrentRoomName) && CurrentState == VoiceConnectionState.ConnectingToLiveKit))
-            {
-                cancellingClanConnection = IsClanRoomId(CurrentRoomName);
-                devsaeed.livekit.LiveKit.Disconnect();
+                operationDeadline = Time.realtimeSinceStartup + DisconnectionTimeout;
+                DisconnectLegacyNative();
             }
             else
             {
-                isConnectionInProgress = false;
-                CurrentRoomName = string.Empty;
-                SetState(VoiceConnectionState.Disconnected);
+                HandleLiveKitDisconnected();
             }
+        }
+
+        private void DisconnectLegacyNative()
+        {
+            if (!TryVoiceOperation("Disconnecting LiveKit", devsaeed.livekit.LiveKit.Disconnect))
+                HandleLiveKitDisconnected();
         }
 
         private void HandleLiveKitDisconnected()
         {
-            ReleaseClanRoom(CurrentRoomName);
+            if (!serverManagedRoom && !cancellingLegacyConnection) ReleaseLobbyRoom(CurrentRoomName);
+            operationDeadline = 0f;
             isConnectionInProgress = false;
-            cancellingClanConnection = false;
+            cancellingLegacyConnection = false;
             cancellingManagedConnection = false;
             managedMicRequest++;
             CurrentRoomName = string.Empty; 
+            IsMuted = true;
+            RestoreGameVolume();
             LogToUI("Disconnected from Voice Server.");
-            SetState(VoiceConnectionState.Disconnected); 
-
-            AudioListener.volume = 1f;
+            SetState(VoiceConnectionState.Disconnected);
         }
 
         public void ToggleMicrophone(bool mute)
@@ -219,10 +257,18 @@ namespace Tetra.Voice
                 return;
             }
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (!mute && !UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Microphone))
+                return;
+#endif
+            if (!TryVoiceOperation("Changing LiveKit microphone", () => devsaeed.livekit.LiveKit.SetMicEnable(!mute)))
+            {
+                Disconnect();
+                return;
+            }
             IsMuted = mute;
             LogToUI($"Microphone Muted: {IsMuted}");
-            devsaeed.livekit.LiveKit.SetMicEnable(!IsMuted);
-            OnMicrophoneMuted?.Invoke(IsMuted);
+            Notify(OnMicrophoneMuted, IsMuted);
         }
 
         public void SetManagedMicrophone(bool enabled, Action<bool, string> completed)
@@ -238,7 +284,7 @@ namespace Tetra.Voice
             if (!enabled)
             {
                 IsMuted = true;
-                OnMicrophoneMuted?.Invoke(true);
+                Notify(OnMicrophoneMuted, true);
             }
 
             try
@@ -254,13 +300,13 @@ namespace Tetra.Voice
                         if (muted != IsMuted)
                         {
                             IsMuted = muted;
-                            OnMicrophoneMuted?.Invoke(IsMuted);
+                            Notify(OnMicrophoneMuted, IsMuted);
                         }
                         completed?.Invoke(success, reason);
                     }));
                 }
             }
-            catch (AndroidJavaException error)
+            catch (Exception error)
             {
                 GameLog.LogWarning("[Voice] Managed microphone: " + error.Message);
                 completed?.Invoke(false, "android_bridge");
@@ -278,7 +324,7 @@ namespace Tetra.Voice
                 using (var managedRoom = new AndroidJavaClass(ManagedAndroidClass))
                     managedRoom.CallStatic("disconnect");
             }
-            catch (AndroidJavaException error)
+            catch (Exception error)
             {
                 GameLog.LogWarning("[Voice] Managed disconnect: " + error.Message);
                 if (CurrentState != VoiceConnectionState.Disconnected) HandleLiveKitDisconnected();
@@ -291,7 +337,7 @@ namespace Tetra.Voice
         {
             if (this != null && serverManagedRoom && request == managedConnectionRequest &&
                 CurrentState != VoiceConnectionState.Disconnected)
-                callback();
+                TryVoiceOperation("Managed voice callback", callback);
         }
 
         private sealed class ManagedConnectionCallback : AndroidJavaProxy
@@ -349,7 +395,7 @@ namespace Tetra.Voice
             {
                 if (request != legacyConnectionRequest || CurrentState != VoiceConnectionState.ConnectingToTetra)
                 {
-                    if (cb.Success && CurrentRoomName != roomName) ReleaseClanRoom(roomName);
+                    if (cb.Success && CurrentRoomName != roomName) ReleaseLobbyRoom(roomName);
                     return;
                 }
                 OnTokenReceived(cb);
@@ -368,6 +414,11 @@ namespace Tetra.Voice
             try
             {
                 string token = cb.Value;
+                if (string.IsNullOrWhiteSpace(token))
+                {
+                    ReportError("The voice server returned an empty token.");
+                    return;
+                }
                 LogToUI("Token received from Tetra.");
 
                 Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
@@ -383,7 +434,7 @@ namespace Tetra.Voice
 
                 ConnectToLiveKitNative(dynamicServerUrl, token);
 
-                if (!string.IsNullOrEmpty(CurrentRoomName) && !IsClanRoomId(CurrentRoomName))
+                if (!string.IsNullOrEmpty(CurrentRoomName) && !IsLobbyRoomId(CurrentRoomName))
                 {
                     entity?.RPC("JoinVoiceRoom", (RPCCallBack joinCb) =>
                     {
@@ -415,13 +466,43 @@ namespace Tetra.Voice
                 return;
             }
 
+            operationDeadline = 0f;
             isConnectionInProgress = false;
+            if (!IsGameplayVoice)
+            {
+                volumeBeforeVoice = AudioListener.volume;
+                AudioListener.volume = 0f;
+            }
 
             LogToUI("Connected to voice room.");
             SetState(VoiceConnectionState.Connected);
-            if (!serverManagedRoom) ToggleMicrophone(false);
+            if (!serverManagedRoom && CurrentState == VoiceConnectionState.Connected && !cancellingLegacyConnection)
+            {
+                ToggleMicrophone(false);
+                if (CurrentState != VoiceConnectionState.Connected || cancellingLegacyConnection) return;
+                if (IsLobbyRoomId(CurrentRoomName))
+                {
+                    string roomId = CurrentRoomName;
+                    int request = legacyConnectionRequest;
+                    if (!TryVoiceOperation("Confirming voice room membership", () =>
+                    {
+                        var entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
+                        if (entity == null)
+                        {
+                            Disconnect();
+                            return;
+                        }
+                        entity.RPC("JoinVoiceRoom", (RPCCallBack cb) =>
+                        {
+                            if (!cb.Success && request == legacyConnectionRequest &&
+                                CurrentState == VoiceConnectionState.Connected && CurrentRoomName == roomId)
+                                Disconnect();
+                        }, roomId);
+                    }))
+                        Disconnect();
+                }
+            }
 
-            if (!IsGameplayVoice) AudioListener.volume = 0f;
         }
 
         private void HandleLiveKitError(string errorMsg)
@@ -438,33 +519,71 @@ namespace Tetra.Voice
         private void SetState(VoiceConnectionState newState)
         {
             CurrentState = newState;
-            OnStateChanged?.Invoke(CurrentState);
+            Notify(OnStateChanged, CurrentState);
         }
 
         private void ReportError(string errorMsg)
         {
-            if (IsClanRoomId(CurrentRoomName))
+            if (!serverManagedRoom && IsLobbyRoomId(CurrentRoomName))
             {
-                ReleaseClanRoom(CurrentRoomName);
+                ReleaseLobbyRoom(CurrentRoomName);
                 CurrentRoomName = string.Empty;
             }
+            operationDeadline = 0f;
             isConnectionInProgress = false;
+            RestoreGameVolume();
             LogToUI($"[ERROR] {errorMsg}");
             SetState(VoiceConnectionState.Error);
-            OnVoiceError?.Invoke(errorMsg);
+            Notify(OnVoiceError, errorMsg);
         }
 
         private void LogToUI(string msg)
         {
             GameLog.Log(msg);
-            OnSystemLog?.Invoke(msg);
+            Notify(OnSystemLog, msg);
         }
 
-        private static void ReleaseClanRoom(string roomId)
+        private void RestoreGameVolume()
         {
-            if (!IsClanRoomId(roomId)) return;
-            var entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
-            entity?.RPC("LeaveVoiceRoom", null, roomId);
+            if (!volumeBeforeVoice.HasValue) return;
+            AudioListener.volume = volumeBeforeVoice.Value;
+            volumeBeforeVoice = null;
+        }
+
+        private static bool TryVoiceOperation(string operation, Action action)
+        {
+            try
+            {
+                action();
+                return true;
+            }
+            catch (Exception error)
+            {
+                GameLog.LogWarning($"[Voice] {operation}: {error.GetType().Name}");
+                return false;
+            }
+        }
+
+        private static void Notify<T>(Action<T> listeners, T value)
+        {
+            if (listeners == null) return;
+            foreach (Action<T> listener in listeners.GetInvocationList())
+                TryVoiceOperation("Voice event handler", () => listener(value));
+        }
+
+        private static void ReleaseLobbyRoom(string roomId)
+        {
+            if (IsLobbyRoomId(roomId)) LeaveVoiceRoom(roomId);
+        }
+
+        private static void LeaveVoiceRoom(string roomId)
+        {
+            if (string.IsNullOrEmpty(roomId)) return;
+            TryVoiceOperation("Leaving voice room", () =>
+            {
+                var entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
+                entity?.RPC("LeaveVoiceRoom", null, roomId);
+            });
         }
 
         public void ForceHardReset()
@@ -472,23 +591,18 @@ namespace Tetra.Voice
             LogToUI("Forcing Hard Reset on Voice Manager...");
             isConnectionInProgress = false; 
             legacyConnectionRequest++;
-            cancellingClanConnection = false;
+            cancellingLegacyConnection = false;
 
-            Entity entity = serverManagedRoom ? null : TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
-
-            if (entity != null && !string.IsNullOrEmpty(LastRoomName))
-            {
-                entity.RPC("LeaveVoiceRoom", null, LastRoomName);
-            }
+            if (!serverManagedRoom) LeaveVoiceRoom(LastRoomName);
+            operationDeadline = 0f;
 
             CurrentRoomName = string.Empty;
             LastRoomName = string.Empty; 
             cancellingManagedConnection = false;
             managedMicRequest++;
             managedConnectionRequest++;
+            RestoreGameVolume();
             SetState(VoiceConnectionState.Disconnected);
-
-            AudioListener.volume = 1f;
 
             try
             {
