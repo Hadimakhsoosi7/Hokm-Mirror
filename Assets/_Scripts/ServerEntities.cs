@@ -14,6 +14,7 @@ public static class ServerEntities
     public const string ClanAccess = "ClanAccess";
     public const string SocialMedia = "SocialMedia";
     public const string GachaInventory = "GachaInventory";
+    public const string TrophyPath = "TrophyPath";
     public const string FriendlyMatch = "FriendlyMatch";
     public const string Profile = "Profile";
     public const string Donation = "Donation";

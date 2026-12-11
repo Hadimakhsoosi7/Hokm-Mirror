@@ -97,12 +97,19 @@ public sealed class MenuChestSlots : MonoBehaviour
             return;
         }
         GachaService.StateChanged += RenderState;
+        ProgressManager.OnTrophyChanged += TrophyChanged;
         if (HasPendingMatchChest) fastRefreshUntil = Time.unscaledTime + 6f;
         RenderState();
         Refresh();
     }
 
-    private void OnDisable() { GachaService.StateChanged -= RenderState; }
+    private void OnDisable()
+    {
+        GachaService.StateChanged -= RenderState;
+        ProgressManager.OnTrophyChanged -= TrophyChanged;
+    }
+
+    private void TrophyChanged(int trophy) => RenderState();
 
     private void OnApplicationFocus(bool focused)
     {
@@ -152,9 +159,10 @@ public sealed class MenuChestSlots : MonoBehaviour
     internal float RenderSlots()
     {
         // Hide the slot row (not this component's GameObject, so refreshes keep running) until gacha is opened.
-        bool locked = GachaService.IsLocked;
+        bool palaceUnlocked = ProgressManager.IsPalaceUnlocked;
+        bool locked = !palaceUnlocked || GachaService.IsLocked;
         foreach (var view in slots) view.chest.transform.parent.gameObject.SetActive(!locked);
-        if (trophyNeededPanel) trophyNeededPanel.SetActive(locked);
+        if (trophyNeededPanel) trophyNeededPanel.SetActive(!palaceUnlocked);
         if (locked) return 0f;
         var state = GachaService.StateSnapshot;
         snapshot = state?["Slots"] as JArray;
