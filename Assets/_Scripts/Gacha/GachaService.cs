@@ -36,7 +36,12 @@ public static class GachaService
     private static double syncTime;
     private static GachaTransportRunner runner;
     private static readonly List<Action> cancellations = new List<Action>();
-    private sealed class Pending { public string Id, Action, Payload, Account; public long Revision; }
+    private sealed class Pending
+    {
+        public string Id, Action, Payload, Account;
+        public long Revision;
+        public JObject ItemsBefore;
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Initialize()
@@ -155,7 +160,15 @@ public static class GachaService
     {
         if (!IsReady) { error?.Invoke("GachaNotReady"); return; }
         if (pending != null || inFlight) { error?.Invoke("GachaOperationPending"); return; }
-        pending = new Pending { Id = Guid.NewGuid().ToString("N"), Action = action, Payload = payload.ToString(Formatting.None), Revision = Revision, Account = TetraServer.AccountId };
+        pending = new Pending
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            Action = action,
+            Payload = payload.ToString(Formatting.None),
+            Revision = Revision,
+            Account = TetraServer.AccountId,
+            ItemsBefore = state["Items"] as JObject
+        };
         RetryPending(success, error);
     }
 
@@ -174,6 +187,17 @@ public static class GachaService
         inFlight = true;
         Send("Execute", result =>
         {
+            // Older servers omit NewItemIds. The pending request retains pre-purchase ownership for retries.
+            if (result["Reward"] is JObject reward && reward["NewItemIds"] == null &&
+                reward["Cards"] is JObject cards && operation.ItemsBefore != null)
+            {
+                var newItemIds = new JArray();
+                foreach (var card in cards.Properties())
+                    if ((int)card.Value > 0 && int.TryParse(card.Name, out int id) && id > 0 &&
+                        (bool?)operation.ItemsBefore[card.Name]?["Owned"] == false)
+                        newItemIds.Add(id);
+                reward["NewItemIds"] = newItemIds;
+            }
             pending = null;
             Refresh(_ =>
             {
