@@ -7,9 +7,11 @@ using UnityEngine.UI;
 public sealed class PalaceLevelPanelView : MonoBehaviour, IPointerClickHandler
 {
     [SerializeField] private TMP_Text palaceLevel, playerLevel;
-    [SerializeField] private TMP_Text itemsProgressLabel, playerProgressLabel;
-    [SerializeField] private Slider itemsSlider, playerSlider;
-    [SerializeField] private UnityEngine.UI.Button upgradeReady, upgradeLocked;
+    [SerializeField] private TMP_Text playerProgressLabel;
+    [SerializeField] private Slider playerSlider;
+    [Tooltip("Optional separate ready-state button. When empty, Upgrade Locked handles both states.")]
+    [SerializeField] private UnityEngine.UI.Button upgradeReady;
+    [SerializeField] private UnityEngine.UI.Button upgradeLocked;
     [SerializeField] private UnityEngine.UI.Button closeButton;
     [SerializeField] private TMP_Text readyLabel, lockedLabel;
     [SerializeField] private GameObject lockIcon;
@@ -17,40 +19,19 @@ public sealed class PalaceLevelPanelView : MonoBehaviour, IPointerClickHandler
     private int upgradeStage;
     private RectTransform panelSurface;
     private System.Action<int> confirmUpgrade;
+    private Button UpgradeButton => upgradeReady ? upgradeReady : upgradeLocked;
     internal bool RequiresUpgrade => upgradeStage > 0 && gameObject.activeInHierarchy;
-    internal RectTransform TutorialTarget => RequiresUpgrade ? upgradeReady.transform as RectTransform : null;
+    internal RectTransform TutorialTarget => RequiresUpgrade && UpgradeButton ? UpgradeButton.transform as RectTransform : null;
 
     private void Awake()
     {
+        // Layout, typography and decorative visibility are authored in the prefab.
         GachaText.DetachLocalization(readyLabel, lockedLabel, palaceLevel, playerLevel, playerProgressLabel);
-        playerSlider.interactable = false;
-        var row = playerSlider.transform.parent as RectTransform;
-        var itemRow = itemsSlider.transform.parent as RectTransform;
-        if (itemRow && row && itemRow != row && itemRow.parent == row.parent)
-        {
-            var offset = (itemRow.anchorMin - row.anchorMin) * .5f;
-            row.anchorMin += offset;
-            row.anchorMax += offset;
-            itemRow.gameObject.SetActive(false);
-        }
-        var title = row.Find("PlayerLevelWordTXT")?.GetComponent<TMP_Text>();
-        if (title)
-        {
-            GachaText.DetachLocalization(title);
-            title.text = "کاپ";
-        }
-        var percentage = row.Find("PlayerRequireedLevelPercentageBG");
-        if (percentage) percentage.gameObject.SetActive(false);
-        playerLevel.enableAutoSizing = true;
-        playerLevel.fontSizeMin = 12;
-        playerProgressLabel.enableAutoSizing = true;
-        playerProgressLabel.fontSizeMin = 12;
-        upgradeReady.transition = Selectable.Transition.None;
-        upgradeLocked.transition = Selectable.Transition.None;
-        upgradeReady.interactable = false;
-        upgradeLocked.interactable = false;
-        readyLabel.text = "ارتقا";
-        upgradeReady.onClick.AddListener(ConfirmUpgrade);
+        if (readyLabel) readyLabel.text = "ارتقا";
+        if (playerSlider) playerSlider.interactable = false;
+        if (upgradeReady) upgradeReady.interactable = false;
+        if (upgradeLocked) upgradeLocked.interactable = false;
+        if (UpgradeButton) UpgradeButton.onClick.AddListener(ConfirmUpgrade);
         if (closeButton) closeButton.onClick.AddListener(Close);
 
         panelSurface = (RectTransform)transform.Find("PanelBG");
@@ -72,6 +53,7 @@ public sealed class PalaceLevelPanelView : MonoBehaviour, IPointerClickHandler
 
     internal void OpenUpgrade(JObject snapshot, int stage, System.Action<int> onConfirm)
     {
+        if (!(snapshot?["RoomProgress"] is JObject)) return;
         bool wasRequired = RequiresUpgrade;
         upgradeStage = stage;
         confirmUpgrade = onConfirm;
@@ -79,7 +61,7 @@ public sealed class PalaceLevelPanelView : MonoBehaviour, IPointerClickHandler
         else
         {
             Open(snapshot);
-            upgradeReady.Select();
+            if (UpgradeButton) UpgradeButton.Select();
         }
     }
 
@@ -118,15 +100,24 @@ public sealed class PalaceLevelPanelView : MonoBehaviour, IPointerClickHandler
         int floor = (int?)room["CurrentArenaTrophy"] ?? 0;
         bool ready = RequiresUpgrade;
 
-        palaceLevel.text = $"سطح {stage}";
-        playerLevel.text = trophy.ToString();
-        playerProgressLabel.text = next.HasValue ? $"{trophy}/{next.Value}" : $"{trophy} کاپ";
-        playerSlider.normalizedValue = next.HasValue ? Mathf.InverseLerp(floor, next.Value, trophy) : 1f;
-        lockIcon.SetActive(!ready && next.HasValue);
-        lockedLabel.text = next.HasValue ? $"ارتقای قصر در {next.Value} کاپ" : "بالاترین سطح قصر";
-        upgradeReady.interactable = ready;
-        upgradeReady.gameObject.SetActive(ready);
-        upgradeLocked.gameObject.SetActive(!ready);
+        if (palaceLevel) palaceLevel.text = $"سطح {stage}";
+        if (playerLevel) playerLevel.text = trophy.ToString();
+        if (playerProgressLabel) playerProgressLabel.text = next.HasValue ? $"{trophy}/{next.Value}" : $"{trophy} کاپ";
+        if (playerSlider) playerSlider.normalizedValue = next.HasValue ? Mathf.InverseLerp(floor, next.Value, trophy) : 1f;
+        if (lockIcon) lockIcon.SetActive(!ready && next.HasValue);
+        if (lockedLabel)
+            lockedLabel.text = ready && !upgradeReady ? "ارتقا" : next.HasValue ? $"ارتقا قصر در کاپ {next.Value}" : "بالاترین سطح قصر";
+        if (upgradeReady)
+        {
+            upgradeReady.interactable = ready;
+            upgradeReady.gameObject.SetActive(ready);
+        }
+        // Keep the locked button visible only while waiting for the next palace upgrade.
+        if (upgradeLocked && upgradeLocked != upgradeReady)
+        {
+            upgradeLocked.interactable = !upgradeReady && ready;
+            upgradeLocked.gameObject.SetActive(!upgradeReady || !ready);
+        }
         if (closeButton) closeButton.gameObject.SetActive(!ready);
     }
 }
