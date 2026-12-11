@@ -18,6 +18,9 @@ public class GameModeConfig
     [Header("Progression Rewards")]
     public int xpReward = 50;
     public int winTrophy = 30;
+    public int winTrophyMin = -1;
+    public int winTrophyMax = -1;
+    internal bool hasSettlementRewards;
     public int loseTrophyPenalty = 10;
 
     [Header("Bot Difficulty Distribution (Max 3)")]
