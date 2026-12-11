@@ -26,9 +26,25 @@ public class EntityCode
         if (members.Count != 4 || index < 0) throw new Exception("Invalid roster");
         var cfg = user.GetEntity("MatchSettlement","Manager");
         string mode = seat.MatchMakeInputFlexData["ModeName"].asStringDef("");
-        bool legacyTable=mode=="Table_1" && user.Version<1.81 && (session.Name=="main" || session.Name=="match_table_1_v2");
+        bool modern = user.Version >= 1.81;
+        bool legacyTable=mode=="Table_1" && !modern && (session.Name=="main" || session.Name=="match_table_1_v2");
         if (string.IsNullOrEmpty(mode) || (!legacyTable && (string)JObject.Parse(cfg["Profiles"].AsString)[mode] != session.Name))
             throw new Exception("Invalid reward profile");
+        var model = JObject.Parse(cfg[modern ? "Model" : "LegacyModel"].AsString);
+        JObject rewards = null;
+        int min;
+        int? max = null;
+        if (modern)
+        {
+            rewards = JObject.Parse(cfg["Rewards"].AsString)[mode] as JObject;
+            if (rewards == null) throw new Exception("Missing rewards for " + mode);
+            min = Math.Max(0, (int)rewards["winTrophyMin"]);
+            max = Math.Max(min, (int)rewards["winTrophyMax"]);
+        }
+        else
+        {
+            min = legacyTable ? 13 : (int)JObject.Parse(cfg["WinMinimum"].AsString)[mode];
+        }
         var roster = new JArray();
         foreach (var member in members)
         {
@@ -51,12 +67,18 @@ public class EntityCode
             var ledger = user.ServerFlexData["MatchReward"];
             var snapshots = JObject.Parse(ledger["Starts"].asStringDef("{}"));
             if (snapshots[session.Id]!=null) return;
-            snapshots[session.Id] = new JObject {
-                {"Mode",mode},{"Seat",index},{"Roster",roster},{"Modern",user.Version>=1.81},
+            var snapshot = new JObject {
+                {"Mode",mode},{"Seat",index},{"Roster",roster},{"Modern",modern},
                 {"Season",ledger["ConvertedMonth"].asStringDef("")},{"Gates",new JArray(Gates(user))},
-                {"Min",legacyTable?13:(int)JObject.Parse(cfg["WinMinimum"].AsString)[mode]},
-                {"Model",JObject.Parse(cfg["Model"].AsString)}
+                {"Min",min},{"Model",model}
             };
+            if (max.HasValue) snapshot["Max"] = max.Value;
+            if (rewards != null)
+            {
+                snapshot["WinCoins"] = Math.Max(0, (int)rewards["rewardAmount"]);
+                snapshot["AccountXp"] = Math.Max(0, (int)rewards["xpReward"]);
+            }
+            snapshots[session.Id] = snapshot;
             while(snapshots.Count>8) snapshots.Properties().First().Remove();
             ledger["Starts"].asString=snapshots.ToString(Newtonsoft.Json.Formatting.None);
         }
@@ -64,7 +86,7 @@ public class EntityCode
 
     private int TrophyDelta(JObject start, bool win)
     {
-        if ((string)start["Mode"]=="Liars") return 0;
+        if ((string)start["Mode"]=="Liars" && start["Max"]==null) return 0;
         var players=(JArray)start["Roster"];
         var gates=start["Gates"].Values<int>().ToArray();
         var model=(JObject)start["Model"];
@@ -72,15 +94,21 @@ public class EntityCode
         var mate=players[(i+2)%4];
         double own=(bool)mate["Bot"] ? current : (current+(double)mate["Trophy"])/2;
         var rivals=new[]{players[(i+1)%4],players[(i+3)%4]}.Where(x=>!(bool)x["Bot"]).ToArray();
-        int min=(int)start["Min"], width=(int)model["width"], gap=current-gates.Last();
+        bool modern=(bool)start["Modern"];
+        int? max=modern ? (int?)start["Max"] : null;
+        int min=(int)start["Min"], width=max.HasValue ? max.Value-min : (int)model["width"];
+        int gap=current-gates.Last();
+        if (win && max.HasValue && current <= ((int?)model["maxWinThroughTrophy"] ?? 200)) return max.Value;
         double factor=rivals.Length==0 ? -1 : Math.Max(-1d,Math.Min(1d,
             (rivals.Average(x=>(double)x["Trophy"])-own)/(double)model["diffScale"]));
         if(win) return Round(min+width*(1+factor)/2);
         if(current<((int?)model["noLossThreshold"]??500)) return 0;
         int raw=rivals.Length==0 && gap<0 ? min : Round(min+width*(1-factor)/2);
         string tier=gap<0?"road":gap<(int)model["masterOffset"]?"competitive":gap<(int)model["legendOffset"]?"master":"legend";
+        double multiplier = (double)model[tier];
+        if (modern) return -Round(raw*multiplier);
         int floor=gates.Where(v=>v<=current).DefaultIfEmpty(0).Max();
-        return -Math.Min(current-floor,Round(raw*(double)model[tier]));
+        return -Math.Min(current-floor,Round(raw*Math.Min(1d,multiplier)));
     }
 
     public void GiveUp(User user,GameSession session,SessionMember seat)
@@ -136,6 +164,7 @@ public class EntityCode
                     case "Table_4": coins=30000; xp=35; break;
                     case "Liars": coins=300; break;
                 }
+                if (modern) coins = (int?)start["WinCoins"] ?? coins;
                 float boost=1;
                 if(win && DateTime.UtcNow<user.ClientFlexData["Booster"]["ExpiryTime"].asDatetimeDef(DateTime.MinValue))
                     boost=user.ClientFlexData["Booster"]["Multiplier"].asFloatDef(1f);
@@ -145,8 +174,11 @@ public class EntityCode
                 var stats=user.ProfileFlexData["Stats"];
                 int before=progress["Trophy"].asIntDef(0);
                 int change=TrophyDelta(start,win);
-                int floor=Gates(user).Where(v=>v<=before).DefaultIfEmpty(0).Max();
-                change=Math.Max(change,floor-before);
+                if (!modern)
+                {
+                    int floor=Gates(user).Where(v=>v<=before).DefaultIfEmpty(0).Max();
+                    change=Math.Max(change,floor-before);
+                }
                 int after=(int)Math.Min(int.MaxValue,Math.Max(0L,(long)before+change));
                 var money=user.ClientFlexData["Resource"];
                 receipt=new JObject{
@@ -160,6 +192,7 @@ public class EntityCode
                     {"GamesTarget",stats["TotalGames"].asIntDef(0)+1},
                     {"WinsTarget",stats["TotalWins"].asIntDef(0)+(win?1:0)}
                 };
+                if (start["AccountXp"] != null) receipt["AccountXp"] = (int)start["AccountXp"];
                 receipts[id]=receipt;
                 while(receipts.Count>64){
                     var oldest=receipts.Properties().FirstOrDefault(x=>(string)x.Value["Status"]=="Success");
@@ -210,7 +243,8 @@ public class EntityCode
             if(coins>0)money["Coin"].asInt=(int)receipt["CoinTarget"];
             if(xp>0)progress["XP"].asInt=(int)receipt["XpTarget"];
             if(change!=0)progress["Trophy"].asInt=after;
-            progress["MaxArenaUnlocked"].asInt=Math.Max(progress["MaxArenaUnlocked"].asIntDef(0),Gates(user).Count(x=>x<=after));
+            int peak=Math.Max((int)receipt["TrophyBefore"],after);
+            progress["MaxArenaUnlocked"].asInt=Math.Max(progress["MaxArenaUnlocked"].asIntDef(0),Gates(user).Count(x=>x<=peak));
             stats["TotalGames"].asInt=(int)receipt["GamesTarget"];
             if((bool)receipt["IsWinner"])stats["TotalWins"].asInt=(int)receipt["WinsTarget"];
             receipt["Status"]="Paid";
@@ -224,8 +258,12 @@ public class EntityCode
         if((string)receipt["Status"]!="Paid") return;
         if((bool)receipt["Modern"] && !(bool)receipt["Quit"])
         {
-            var reward=user.GetEntity("GachaInventory","Manager").Invoke("RecordCompletedMatch",
-                new object[]{user,id,mode,(bool)receipt["IsWinner"]}) as JObject;
+            var gacha = user.GetEntity("GachaInventory","Manager");
+            bool winner = (bool)receipt["IsWinner"];
+            int? accountXp = (int?)receipt["AccountXp"];
+            var reward = accountXp.HasValue
+                ? gacha.Invoke("RecordSettledMatch", new object[]{user,id,mode,winner,accountXp.Value}) as JObject
+                : gacha.Invoke("RecordCompletedMatch", new object[]{user,id,mode,winner}) as JObject;
             if(reward!=null) { receipt["XpGiven"]=(int?)reward["XpGiven"]??0; receipt["Chest"]=reward["Chest"]; }
         }
         receipt["Status"]="Success";

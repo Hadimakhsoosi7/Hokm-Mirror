@@ -85,6 +85,13 @@ public class MatchResultUILogic
     private void ShowTrophyResult(int? delta)
     {
         actualTrophyChange = delta ?? 0;
+        if (ProgressManager.UsesAccountProgression &&
+            (bool?)session.MatchReceipt?["IsWinner"] == true &&
+            (int?)session.MatchReceipt?["CoinsGiven"] is int coins)
+        {
+            actualCoinChange = coins;
+            if (ui.winCoinsText) ui.winCoinsText.text = $"+{coins}";
+        }
         string value = delta.HasValue ? delta.Value.ToString("+0;-0;0") : "—";
         if (ui.winTrophyText) ui.winTrophyText.text = value;
         if (ui.loseTrophyText) ui.loseTrophyText.text = value;

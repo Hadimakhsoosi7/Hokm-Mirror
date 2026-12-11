@@ -687,10 +687,14 @@ public class EntityCode
     // The Tetra match-finished hook is the only caller. This is not a client RPC.
     public JObject RecordCompletedMatch(User user,string sessionId,string mode,bool winner)
     {
+        return RecordSettledMatch(user,sessionId,mode,winner,RewardTableXp(user,mode));
+    }
+
+    public JObject RecordSettledMatch(User user,string sessionId,string mode,bool winner,int xp)
+    {
         lock(Gate(user)){
             if(!(user.Version>=MinimumClientVersion))return new JObject{{"Status","Ignored"}};
             if(string.IsNullOrEmpty(sessionId)||sessionId.Length>128)throw Fail("MissingMatchIdentity");
-            int xp=RewardTableXp(user,mode);
             if(xp==0){
                 InitializeArena(user);
                 return new JObject{{"Status","Ignored"}};

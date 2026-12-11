@@ -38,6 +38,7 @@ public partial class HokmGameSession
     {
         var economy = TetraServer.EntityManager.GetEntity(ServerEntities.Economy, ServerEntities.Manager);
         if (economy == null) { OnTrophyResult?.Invoke(null); yield break; }
+        string accountId = TetraServer.AccountId;
         var request = new Tetra.Data.FlexData();
         request["SessionId"].asString = sessionId;
         for (int attempt = 0; attempt < 5 && MatchReceipt == null; attempt++)
@@ -46,12 +47,20 @@ public partial class HokmGameSession
             economy.RPC("ClaimMatchReward", callback =>
             {
                 answered = true;
-                if (!this || !callback.Success || MatchReceipt != null) return;
+                if (!this || !callback.Success || MatchReceipt != null || TetraServer.AccountId != accountId) return;
                 JObject receipt;
                 try { receipt = JObject.Parse(callback.Value); }
                 catch (Newtonsoft.Json.JsonException) { return; }
                 if ((string)receipt["SessionId"] != sessionId || (string)receipt["Status"] != "Success") return;
                 MatchReceipt = receipt;
+                // Merge the server balance without adding it to the outgoing profile diff.
+                if ((int?)receipt["CurrentTrophy"] is int trophy && trophy >= 0)
+                    TetraServer.ProfileFlexData.Combine(new JObject
+                    {
+                        ["Progress"] = new JObject { ["Trophy"] = trophy }
+                    }, false);
+                if (ProgressManager.UsesAccountProgression && (int?)receipt["XpGiven"] is int xp && xp > 0)
+                    ConfirmMatchXp(xp);
                 OnTrophyResult?.Invoke(ConfirmedTrophyChange);
                 CurrencyManager.Refresh(() => ProgressManager.Refresh());
             }, request);
