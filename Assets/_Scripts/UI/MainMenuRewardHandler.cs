@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using TMPro;
 using Tetra;
 using UnityEngine.UI;
+using Hokm.Clans;
 
 [DefaultExecutionOrder(-1000)]
 public class MainMenuRewardHandler : MonoBehaviour
@@ -116,7 +117,8 @@ public class MainMenuRewardHandler : MonoBehaviour
         if (!IsLevelUpOpen) unlocks.Clear();
         if (friendlyMatch)
             AddUnlock(friendlyMatch.requiredLevel, friendlyMatchIcon, "ساخت میز دوستانه در دسترس قرار گرفت!");
-        AddUnlock(ProgressManager.ClanJoinLevel, clanJoinIcon, "عضویت در اتحاد در دسترس قرار گرفت!");
+        if (ClanAccessClient.GetJoinUnlockLevel() is int clanJoinLevel)
+            AddUnlock(clanJoinLevel, clanJoinIcon, "عضویت در اتحاد در دسترس قرار گرفت!");
         AddUnlock(ProgressManager.ClanCreateLevel, clanCreateIcon, "ساخت اتحاد در دسترس قرار گرفت!");
         AddUnlock(ProgressManager.CoinDonationLevel, coinDonationIcon, "اهدای سکه در دسترس قرار گرفت!");
         RenderUnlocks();
