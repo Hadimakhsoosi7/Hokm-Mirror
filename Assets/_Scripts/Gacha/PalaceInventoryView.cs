@@ -59,8 +59,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     private enum ItemFocusState { None, FadingIn, Showing, FadingOut }
     private ItemFocusState itemFocusState;
     private PalaceUpgradeItem focusedItem;
-    private Transform focusedItemTransform;
-    private int focusedSiblingIndex;
+    private readonly List<(Transform transform, int siblingIndex)> focusedItemLayers = new();
     private float overlayElapsed, overlayStartAlpha;
 
     private string narrativeAccountId;
@@ -305,7 +304,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
             return upgradePanel.TutorialUpgradeTarget(itemId);
         }
 
-        var target = items.FirstOrDefault(view => view.itemId == itemId);
+        var target = PanelItem(items.FirstOrDefault(view => view.itemId == itemId));
         return target && target.clickArea ? (RectTransform)target.clickArea.transform : null;
     }
 
@@ -338,8 +337,13 @@ public sealed class PalaceInventoryView : MonoBehaviour
         return false;
     }
 
+    private PalaceUpgradeItem PanelItem(PalaceUpgradeItem view) =>
+        view ? items.FirstOrDefault(item => item && item.itemId == view.itemId && item.upgradeBadge) ?? view : null;
+
     private void Open(PalaceUpgradeItem view)
     {
+        // Shared visuals use the one remaining upgrade marker as the panel anchor.
+        view = PanelItem(view);
         if (focusedItem == view && itemFocusState != ItemFocusState.None)
         {
             CloseItemFocus();
@@ -355,9 +359,10 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
         darkOverlay.transform.SetAsLastSibling();
         focusedItem = view;
-        focusedItemTransform = view.transform;
-        focusedSiblingIndex = focusedItemTransform.GetSiblingIndex();
-        focusedItemTransform.SetAsLastSibling();
+        foreach (var item in items.Where(item => item && item.itemId == view.itemId &&
+                     item.transform.parent == palaceItemsRoot).OrderBy(item => item.transform.GetSiblingIndex()))
+            focusedItemLayers.Add((item.transform, item.transform.GetSiblingIndex()));
+        foreach (var layer in focusedItemLayers) layer.transform.SetAsLastSibling();
         SetOverlayAlpha(0f);
         darkOverlay.gameObject.SetActive(true);
         overlayElapsed = 0f;
@@ -421,11 +426,12 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     private void ResetItemFocus()
     {
-        // Keep the selected item above the overlay until fading out is complete.
-        if (focusedItemTransform && focusedItemTransform.parent == palaceItemsRoot)
-            focusedItemTransform.SetSiblingIndex(focusedSiblingIndex);
+        // Keep every visual above the overlay until fading out is complete, then restore their order.
+        foreach (var layer in focusedItemLayers)
+            if (layer.transform && layer.transform.parent == palaceItemsRoot)
+                layer.transform.SetSiblingIndex(layer.siblingIndex);
+        focusedItemLayers.Clear();
         focusedItem = null;
-        focusedItemTransform = null;
         itemFocusState = ItemFocusState.None;
         if (darkOverlay)
         {
