@@ -123,6 +123,9 @@ public class EntityCode
                     Debug.Log("Profile palace unavailable: " + error.GetType().Name);
                 }
 
+                payload["user"]["profile"]["Stats"]["PalaceCompletionPercent"] =
+                    targetUser.ProfileFlexData["Stats"]["PalaceCompletionPercent"].asIntDef(0);
+
                 response.Echo(payload);
             }
             else

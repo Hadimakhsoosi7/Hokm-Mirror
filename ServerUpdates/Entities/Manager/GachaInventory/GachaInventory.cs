@@ -11,6 +11,7 @@ public class EntityCode
     private Entity Config(User u) {var e=u.GetEntity("Main","GachaConfig");if(e==null)throw Fail("MissingConfig");return e;}
     private const double MinimumClientVersion = 1.81;
     private const int LegacyRoomItemId = 2;
+    private const string PalaceInventoryResetMarker = "PalaceInventoryResetApplied";
     private static readonly string[] RewardKeys = {"totalCards","minCoin","maxCoin","GuaranteedRareCards","GuaranteedEpicCards","GuaranteedLegendaryCards","newCharacters","minDiffCards","maxDiffCards"};
     private int[] AccountThresholds(User user)
     {
@@ -95,7 +96,20 @@ public class EntityCode
     }
     private Entity Chest(User u,string name) {if(Array.IndexOf(ChestNames,name)<0)throw Fail("InvalidChest");var e=u.GetEntity(name,"GachaChest");if(e==null)throw Fail("MissingChestConfig");return e;}
     private JObject Obj(JObject o,string name) {var v=o[name] as JObject;if(v==null)throw Fail("InvalidState");return v;}
-    private void Save(User u,JObject s) {u.ServerFlexData["GachaSafe"]["InventoryJson"].asString=s.ToString(Newtonsoft.Json.Formatting.None);}
+    private void Save(User u, JObject state)
+    {
+        double itemPercent = ItemProgress(u, Obj(state, "Items"), I(state, "RoomStage"));
+        u.ServerFlexData["GachaSafe"]["InventoryJson"].asString = state.ToString(Newtonsoft.Json.Formatting.None);
+        SavePalaceCompletion(u, itemPercent);
+    }
+
+    private void SavePalaceCompletion(User user, double itemPercent)
+    {
+        int percent = (int)Math.Floor(itemPercent + 1e-9);
+        var stats = user.ProfileFlexData["Stats"];
+        if (stats["PalaceCompletionPercent"].asIntDef(-1) != percent)
+            stats["PalaceCompletionPercent"].asInt = percent;
+    }
     private JObject Wallet(User u,string xpField="AccountXP") {return new JObject { {"Coin",u.ClientFlexData["Resource"]["Coin"].asIntDef(0)},{"Cash",u.ClientFlexData["Resource"]["Cash"].asIntDef(0)},{"XP",u.ProfileFlexData["Progress"][xpField].asIntDef(0)},{"Trophy",u.ProfileFlexData["Progress"]["Trophy"].asIntDef(0)} };}
     private void Delta(JObject w,string key,int amount) {long n=(long)I(w,key)+amount;if(n<0)throw Fail("Insufficient"+key);if(n>int.MaxValue)throw Fail(key+"Overflow");w[key]=(int)n;}
 
@@ -138,19 +152,39 @@ public class EntityCode
     {
 
  Recover(u);string raw=u.ServerFlexData["GachaSafe"]["InventoryJson"].asStringDef("");JObject s;
- if(raw=="") {
-   // Only GachaSafe exists. The old ServerFlexData/Gacha storage is no longer read.
-   s=new JObject();
-   s["Items"]=new JObject();
- }else s=JObject.Parse(raw);
+ s=raw==""?new JObject():JObject.Parse(raw);
+ bool reset=raw!=""&&(bool?)s[PalaceInventoryResetMarker]!=true;
+ if(reset)ResetPalaceInventory(s);
+ s[PalaceInventoryResetMarker]=true;
  s["Version"]=3;if(s["Revision"]==null)s["Revision"]=0L;
  if(s["Slots"]==null){var slots=new JArray();for(int i=0;i<Config(u)["ChestSlots"].AsInt;i++)slots.Add(JValue.CreateNull());s["Slots"]=slots;}
  if(s["CycleIndex"]==null)s["CycleIndex"]=0;if(s["FirstChestEarned"]==null)s["FirstChestEarned"]=false;
  
  foreach(string k in new[]{"Receipts","ProcessedMatches","SelectedItems"})if(s[k]==null)s[k]=new JObject();
- Normalize(u,s);ValidateState(u,s);Save(u,s);return s;
+ Normalize(u,s);ValidateState(u,s);
+ if(reset){
+   var wallet=Wallet(u);
+   Commit(u,s,wallet,wallet);
+ }else Save(u,s);
+ return s;
 
 }
+    private void ResetPalaceInventory(JObject state)
+    {
+        state["Revision"] = checked(((long?)state["Revision"] ?? 0L) + 1);
+        foreach (string key in new[] {
+            "Items", "Slots", "SelectedItems", "LegacyRoomItem", "LastUpgrade",
+            "FirstChestEarned", "CycleIndex", "PalaceTutorial", "Receipts", "LastMatch"
+        })
+            state.Remove(key);
+        state["PrestigeClaims"] = new JObject();
+
+        // Keep settlement IDs to prevent awarding the same match XP twice.
+        var matches = state["ProcessedMatches"] as JObject;
+        if (matches != null)
+            foreach (var match in matches.Properties().Select(property => property.Value).OfType<JObject>())
+                match["Chest"] = JValue.CreateNull();
+    }
     // Config edits (MaxLevel, Start_level, ChestSlots, new items) must not lock a player's gacha.
     // Brings stored data back into the current config range instead of failing with InvalidState.
     private void Normalize(User u,JObject s)
@@ -293,7 +327,7 @@ public class EntityCode
     }
     private void RequireAccess(User u){if(!HasAccess(u)||Arena(u)==0)throw Fail("GachaLocked");}
 
-    // Called by Manager > Profile. Project the saved inventory without recovery or writes.
+    // Called by Manager > Profile. Refresh the public stat from the saved inventory.
     public JObject GetProfilePalace(User user)
     {
         lock (Gate(user))
@@ -307,11 +341,17 @@ public class EntityCode
                 { "ItemPercent", 0d },
                 { "Items", publicItems }
             };
-            if (stage == 0) return result;
+            if (stage == 0)
+            {
+                SavePalaceCompletion(user, 0);
+                return result;
+            }
 
             string raw = user.ServerFlexData["GachaSafe"]["InventoryJson"].asStringDef("");
-            var items = (string.IsNullOrEmpty(raw) ? null : JObject.Parse(raw)["Items"] as JObject)
-                ?? new JObject();
+            var saved = string.IsNullOrEmpty(raw) ? null : JObject.Parse(raw);
+            var items = new JObject();
+            if (saved != null && (bool?)saved[PalaceInventoryResetMarker] == true)
+                items = saved["Items"] as JObject ?? new JObject();
             NormalizeItems(user, items);
 
             foreach (var config in Items(user))
@@ -327,7 +367,9 @@ public class EntityCode
                 };
             }
 
-            result["ItemPercent"] = ItemProgress(user, items, stage);
+            double itemPercent = ItemProgress(user, items, stage);
+            result["ItemPercent"] = itemPercent;
+            SavePalaceCompletion(user, itemPercent);
             return result;
         }
     }
