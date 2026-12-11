@@ -10,8 +10,10 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
 {
     [Tooltip("Server GachaInventory ItemId.")]
     public int itemId;
-    [Tooltip("Main item image; tapping it opens the upgrade panel.")]
+    [Tooltip("Main item image used for the item's appearance.")]
     public Image itemImage;
+    [Tooltip("Transparent ClickArea child used to open the item panel. Not needed for the room.")]
+    public Button clickArea;
     [Tooltip("Upgrade_BTN child. Shows a dot or upgrade arrow on unlocked items.")]
     public GameObject upgradeBadge;
     [Tooltip("Card icon shown in chest rewards, the upgrade panel and the upgrade effect. Empty = level sprite.")]
@@ -70,7 +72,7 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
         bool canInspect = !isRoom && lockedOverlay && lockedOverlay.sprite;
         inputGroup.interactable = !locked || canInspect;
         inputGroup.blocksRaycasts = !locked || canInspect;
-        // Disable only the graphic, keeping any child lock overlay available for clicks.
+        // Disable only the graphic, keeping the ClickArea child available for clicks.
         if (itemImage && !isRoom) itemImage.enabled = !locked;
         if (locked && upgradeBadge) upgradeBadge.SetActive(false);
 

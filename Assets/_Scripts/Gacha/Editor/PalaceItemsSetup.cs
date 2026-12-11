@@ -77,6 +77,11 @@ public static class PalaceItemsSetup
             view.itemImage = image ? image.GetComponent<Image>() : null;
             var badge = root.transform.Find("Upgrade_BTN");
             bool isRoom = key == "Room";
+            if (isRoom && created && view.clickArea)
+            {
+                Object.DestroyImmediate(view.clickArea.gameObject);
+                view.clickArea = null;
+            }
             if (isRoom && badge && created)
             {
                 Object.DestroyImmediate(badge.gameObject);
