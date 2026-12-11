@@ -14,7 +14,7 @@ public sealed class GachaRewardView : MonoBehaviour
     private sealed class Entry { public int Id, Count; public bool IsNew; }
     private readonly List<Entry> entries = new List<Entry>();
     private ChestAnimationController animationController;
-    private Transform cards, card, coins, newWordLabel;
+    private Transform cards, card, coins;
     private TMP_Text nameLabel, rarityLabel, subjectLabel;
     private Sprite[] icons;
     private Sprite coinIcon;
@@ -44,8 +44,6 @@ public sealed class GachaRewardView : MonoBehaviour
         catalogItems = GachaService.CatalogSnapshot?["Items"] as JArray;
         animationController = GetComponent<ChestAnimationController>();
         cards = transform.Find("CardsParent");
-        newWordLabel = cards.Find("NewWordTXT");
-        if (newWordLabel) newWordLabel.gameObject.SetActive(false);
         card = cards.Find("ChestCard_IMG");
         defaultCardImage = card.GetComponent<Image>().sprite;
         coins = cards.Find("CoinBarIMG");
@@ -191,9 +189,11 @@ public sealed class GachaRewardView : MonoBehaviour
         Sprite art = entry.Id == 0 ? cardArt?.Resources :
             useRarityCardArt && cardArt ? cardArt.ForRarity(rarity) : null;
         target.GetComponent<Image>().sprite = art ? art : defaultCardImage;
-        var amount = target.GetComponentInChildren<TMP_Text>(true);
+        var amount = target.Find("Text - RTLTMP").GetComponent<TMP_Text>();
         amount.gameObject.SetActive(true);
         amount.text = "×" + entry.Count;
+        var newBadge = target.Find("BadgeNew");
+        if (newBadge) newBadge.gameObject.SetActive(entry.IsNew);
         foreach (Transform child in target)
             if (child.name.StartsWith("CardSubjectIMG")) child.gameObject.SetActive(child.name == "CardSubjectIMG");
         Image image = target.Find("CardSubjectIMG").GetComponent<Image>();
@@ -296,8 +296,6 @@ public sealed class GachaRewardView : MonoBehaviour
         nameLabel.gameObject.SetActive(showDetails);
         rarityLabel.gameObject.SetActive(showDetails);
         subjectLabel.gameObject.SetActive(showDetails);
-        if (newWordLabel)
-            newWordLabel.gameObject.SetActive(showDetails && entries[revealedIndex].Id > 0 && entries[revealedIndex].IsNew);
         card.gameObject.SetActive(showDetails);
         bool showCoins = showDetails && entries[revealedIndex].Id == 0;
         coins.gameObject.SetActive(showCoins);
