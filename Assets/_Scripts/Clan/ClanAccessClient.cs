@@ -20,6 +20,16 @@ namespace Hokm.Clans
         public static int? LastCreateCoinBalance { get; private set; }
         public static int? LastCreateCashBalance { get; private set; }
 
+        public static int? GetJoinUnlockLevel()
+        {
+            if (!TetraServer.IsOnline) return null;
+
+            var entity = TetraServer.EntityManager.GetEntity(ServerEntities.ClanAccess, ServerEntities.Manager);
+            if (entity == null || !entity.HasProperty("MinLevel") || !entity["Enabled"].AsBoolDef(true)) return null;
+
+            return Math.Max(1, entity["MinLevel"].AsInt);
+        }
+
         public static void Reset()
         {
             account = TetraServer.AccountId;
@@ -119,8 +129,11 @@ namespace Hokm.Clans
                 }
             }
             Allowed = (bool?)data["Allowed"] == true;
-            Message = (string)data["Code"] == "LevelRequired"
-                ? "بخش اتحاد از سطح " + ((int?)data["MinLevel"] ?? 2) + " در دسترس قرار می‌گیرد."
+            string code = (string)data["Code"];
+            Message = code == "LevelRequired"
+                ? (int?)data["MinLevel"] is int minLevel
+                    ? "بخش اتحاد از سطح " + minLevel + " در دسترس قرار می‌گیرد."
+                    : ErrorText(code)
                 : (string)data["ClosedMessage"] ?? "بخش اتحاد به‌زودی در دسترس قرار می‌گیرد.";
         }
 
