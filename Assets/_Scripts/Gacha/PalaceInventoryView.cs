@@ -108,8 +108,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         {
             if (item.itemId == RoomViewId) continue;
             var captured = item;
-            if (item.itemImage) BindClick(item.itemImage.gameObject, () => Open(captured));
-            if (item.LockedOverlay) BindClick(item.LockedOverlay.gameObject, () => Open(captured));
+            if (item.clickArea) BindClick(item.clickArea.gameObject, () => Open(captured));
             if (item.upgradeBadge)
             {
                 BindClick(item.upgradeBadge, () => Open(captured));
@@ -307,7 +306,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         }
 
         var target = items.FirstOrDefault(view => view.itemId == itemId);
-        return target && target.itemImage ? target.itemImage.rectTransform : null;
+        return target && target.clickArea ? (RectTransform)target.clickArea.transform : null;
     }
 
     private void SetFooterBadge(int count)
