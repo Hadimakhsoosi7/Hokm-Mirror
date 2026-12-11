@@ -242,7 +242,7 @@ public class ProfilePanelUI : MonoBehaviour
                 RefreshButtons(state, isSelfProfile);
 
                 if (contentObj != null) contentObj.SetActive(true);
-                if (palaceDrawer) palaceDrawer.ShowPalace(profileFlex["Palace"]);
+                if (palaceDrawer) palaceDrawer.ShowPalace(profileFlex);
             }
             else
             {
@@ -294,7 +294,7 @@ public class ProfilePanelUI : MonoBehaviour
             ProfileManager.FetchUserProfileNetwork(accountId, networkData =>
             {
                 if (this == null || loadVersion != profileLoadVersion || !profilePanel.activeInHierarchy) return;
-                if (palaceDrawer) palaceDrawer.ShowPalace(networkData?["user"]["profile"]["Palace"]);
+                if (palaceDrawer) palaceDrawer.ShowPalace(networkData?["user"]["profile"]);
                 if (networkData != null) SetPalaceCompletionPercent(networkData["user"]["profile"]);
             });
         }

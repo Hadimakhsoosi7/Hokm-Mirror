@@ -14,6 +14,7 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
     [SerializeField] private ScrollRect profileScroll;
     [SerializeField] private CanvasGroup profileInput;
     [SerializeField] private RectTransform palaceItemsRoot;
+    [SerializeField] private GameObject palaceNotEnoughPercent;
     [Tooltip("Part of the full-size palace sheet visible below the profile when closed.")]
     [SerializeField, Range(0.1f, 0.6f)] private float peekFraction = 0.3f;
     [SerializeField, Min(0.05f)] private float animationDuration = 0.3f;
@@ -40,8 +41,21 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
     public bool IsOpen => target > 0.5f;
     public float OpenFraction => progress;
 
-    public void ShowPalace(FlexData palace)
+    public void ShowPalace(FlexData profile)
     {
+        bool isLocked = profile != null && profile["Stats"]["PalaceCompletionPercent"].asIntDef(0) < 10;
+        if (palaceNotEnoughPercent != null)
+            palaceNotEnoughPercent.SetActive(isLocked);
+        if (palaceItemsRoot != null)
+            palaceItemsRoot.gameObject.SetActive(!isLocked);
+
+        if (isLocked)
+        {
+            gameObject.SetActive(palaceNotEnoughPercent != null);
+            return;
+        }
+
+        FlexData palace = profile?["Palace"];
         int roomStage = palace?["RoomStage"].asIntDef(-1) ?? -1;
         if (roomStage < 0 || !palaceItemsRoot)
         {
