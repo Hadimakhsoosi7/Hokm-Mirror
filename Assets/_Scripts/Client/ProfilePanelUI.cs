@@ -31,6 +31,7 @@ public class ProfilePanelUI : MonoBehaviour
     [SerializeField] private RTLTextMeshPro trophyText;
     [SerializeField] private RTLTextMeshPro totalGamesText;
     [SerializeField] private RTLTextMeshPro totalWinsText;
+    [SerializeField] private RTLTextMeshPro palaceCompletionPercentText;
 
     [SerializeField] private Image avatarImage;
 
@@ -102,6 +103,8 @@ public class ProfilePanelUI : MonoBehaviour
                 playerClanBGPanel = child.gameObject;
             if (socialLinksBGPanel == null && child.name == "SocilaLinksBGPanel")
                 socialLinksBGPanel = child.gameObject;
+            if (palaceCompletionPercentText == null && child.name == "PalacePercentTXT")
+                palaceCompletionPercentText = child.GetComponent<RTLTextMeshPro>();
         }
 
         if (playerClanBGPanel == null) return;
@@ -226,6 +229,7 @@ public class ProfilePanelUI : MonoBehaviour
                 int totalGames = profileFlex["Stats"]["TotalGames"].asIntDef(0);
                 int totalWins = profileFlex["Stats"]["TotalWins"].asIntDef(0);
                 SetStats(totalGames, totalWins);
+                SetPalaceCompletionPercent(profileFlex);
 
                 int dayOld = networkData["user"]["day_old"].asIntDef(1);
                 SetAgeBadge(dayOld);
@@ -273,6 +277,7 @@ public class ProfilePanelUI : MonoBehaviour
         int totalGames = TetraServer.ProfileFlexData["Stats"]["TotalGames"].asIntDef(0);
         int totalWins = TetraServer.ProfileFlexData["Stats"]["TotalWins"].asIntDef(0);
         SetStats(totalGames, totalWins);
+        SetPalaceCompletionPercent(TetraServer.ProfileFlexData);
 
         SetAgeBadge(1);
 
@@ -284,12 +289,13 @@ public class ProfilePanelUI : MonoBehaviour
         profilePanel.transform.SetAsLastSibling();
         AutoPanelAnimator.OpenPopup(profilePanel);
 
-        if (palaceDrawer && !string.IsNullOrEmpty(accountId))
+        if ((palaceDrawer || palaceCompletionPercentText) && !string.IsNullOrEmpty(accountId))
         {
             ProfileManager.FetchUserProfileNetwork(accountId, networkData =>
             {
                 if (this == null || loadVersion != profileLoadVersion || !profilePanel.activeInHierarchy) return;
                 if (palaceDrawer) palaceDrawer.ShowPalace(networkData?["user"]["profile"]["Palace"]);
+                if (networkData != null) SetPalaceCompletionPercent(networkData["user"]["profile"]);
             });
         }
     }
@@ -576,6 +582,14 @@ public class ProfilePanelUI : MonoBehaviour
 
         if (totalWinsText != null)
             totalWinsText.text = totalWins.ToString("N0");
+    }
+
+    private void SetPalaceCompletionPercent(FlexData profile)
+    {
+        if (palaceCompletionPercentText == null) return;
+
+        int percent = profile["Stats"]["PalaceCompletionPercent"].asIntDef(0);
+        palaceCompletionPercentText.text = $"{percent}%";
     }
 
     public static FriendState GetFriendState(string accountId)
