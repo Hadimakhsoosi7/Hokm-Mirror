@@ -1,0 +1,48 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="AndroidBuildQueue.uss" />
+    <ui:VisualElement class="build-window">
+        <ui:VisualElement class="hero">
+            <ui:Label text="Android Build Queue" class="hero-title" />
+            <ui:Label text="Build selected branches in order. Publish only when the entire queue succeeds." class="subtitle" />
+        </ui:VisualElement>
+        <ui:ScrollView class="content" horizontal-scroller-visibility="Hidden">
+            <ui:VisualElement class="card">
+                <ui:VisualElement class="horizontal section-header">
+                    <ui:Label text="Branch queue" class="heading fill" />
+                    <ui:VisualElement name="branchPicker" class="horizontal" />
+                    <ui:Button name="addBranch" text="Add branch" />
+                    <ui:Button name="refreshBranches" text="Refresh" tooltip="Reload local branches and remote-tracking refs from Git." />
+                </ui:VisualElement>
+                <ui:VisualElement name="rows" />
+            </ui:VisualElement>
+            <ui:VisualElement name="configuration" class="card">
+                <ui:Label text="Signing" class="heading" />
+                <ui:VisualElement class="horizontal">
+                    <ui:TextField name="keystore" label="Keystore override" class="fill settings-field" tooltip="Leave blank to use the keystore configured on each branch." />
+                    <ui:Button name="browseKeystore" text="Browse…" />
+                </ui:VisualElement>
+                <ui:TextField name="alias" label="Key alias override" class="settings-field" tooltip="Leave blank to use the key alias configured on each branch." />
+                <ui:TextField name="storePassword" label="Keystore password" password="true" class="settings-field" />
+                <ui:Toggle name="samePassword" label="Same key password" class="settings-field" />
+                <ui:TextField name="keyPassword" label="Key password" password="true" class="settings-field" />
+                <ui:Label text="Passwords are kept in memory while this window is open." class="muted" />
+            </ui:VisualElement>
+            <ui:VisualElement name="report" class="card" />
+        </ui:ScrollView>
+        <ui:VisualElement class="footer">
+            <ui:VisualElement name="liveProgress" class="live-progress">
+                <ui:ProgressBar name="queueProgress" class="queue-progress" />
+                <ui:Label name="currentStage" class="stage-label" />
+                <ui:ProgressBar name="branchProgress" class="branch-progress" />
+                <ui:Label name="progressTiming" class="muted" />
+            </ui:VisualElement>
+            <ui:Label name="notice" class="footer-status" />
+            <ui:VisualElement class="horizontal">
+                <ui:Label name="count" class="muted fill" />
+                <ui:Button name="logs" text="Open logs" />
+                <ui:Button name="stop" text="Stop after current" />
+                <ui:Button name="build" text="Build selected" class="primary" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

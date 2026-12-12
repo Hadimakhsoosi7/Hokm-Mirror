@@ -1,0 +1,81 @@
+// Hokmbaz Android Build Queue worker
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Profile;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+namespace Hokmbaz.BatchBuild
+{
+    public static class QueueWorker
+    {
+        public static void Build()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            string output = Argument(args, "-hokmOutput");
+            string result = Argument(args, "-hokmResult");
+            string profilePath = Argument(args, "-hokmProfile");
+            bool useCustomKeystore = PlayerSettings.Android.useCustomKeystore;
+            bool buildAppBundle = EditorUserBuildSettings.buildAppBundle;
+            bool exportProject = EditorUserBuildSettings.exportAsGoogleAndroidProject;
+            try
+            {
+                if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+                    throw new BuildFailedException("Android is not the active build target.");
+
+                PlayerSettings.Android.useCustomKeystore = false;
+                EditorUserBuildSettings.buildAppBundle = output.EndsWith(".aab", StringComparison.OrdinalIgnoreCase);
+                EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
+
+                BuildReport report;
+                if (!string.IsNullOrEmpty(profilePath))
+                {
+                    var profile = BuildProfile.GetActiveBuildProfile();
+                    if (profile == null || AssetDatabase.GetAssetPath(profile) != profilePath)
+                        throw new BuildFailedException("The selected build profile could not be activated.");
+
+                    report = BuildPipeline.BuildPlayer(new BuildPlayerWithProfileOptions
+                    {
+                        buildProfile = profile,
+                        locationPathName = output
+                    });
+                }
+                else
+                {
+                    string[] scenes = EditorBuildSettings.globalScenes.Where(scene => scene.enabled)
+                        .Select(scene => scene.path).ToArray();
+                    if (scenes.Length == 0)
+                        throw new BuildFailedException("The branch has no enabled scenes in Build Settings.");
+
+                    report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                    {
+                        target = BuildTarget.Android,
+                        locationPathName = output,
+                        scenes = scenes
+                    });
+                }
+
+                if (report == null || report.summary.result != BuildResult.Succeeded ||
+                    report.summary.totalErrors != 0 || !File.Exists(output))
+                    throw new BuildFailedException("Unity did not produce a successful Android package. See the build log.");
+
+                File.WriteAllText(result, report.summary.totalWarnings.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+            finally
+            {
+                PlayerSettings.Android.useCustomKeystore = useCustomKeystore;
+                EditorUserBuildSettings.buildAppBundle = buildAppBundle;
+                EditorUserBuildSettings.exportAsGoogleAndroidProject = exportProject;
+            }
+        }
+
+        private static string Argument(string[] args, string name)
+        {
+            int index = Array.IndexOf(args, name);
+            return index < 0 || index + 1 >= args.Length ? "" : args[index + 1];
+        }
+    }
+}
