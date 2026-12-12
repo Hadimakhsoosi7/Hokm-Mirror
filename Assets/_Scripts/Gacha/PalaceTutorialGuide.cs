@@ -12,6 +12,10 @@ using UnityEngine.UI;
 /// <summary>Spotlights the current tutorial control and consumes input everywhere else.</summary>
 public sealed class PalaceTutorialGuide : MonoBehaviour
 {
+    [Header("Footer Navigation")]
+    [Tooltip("The foreground Cosmetics/Palace tab button, rather than its background button.")]
+    [SerializeField] private Button palaceTabButton;
+
     [Header("Spotlight")]
     [SerializeField, Range(0f, 1f)] private float overlayOpacity = .83f;
     [SerializeField] private Color outlineColor = new Color32(246, 191, 82, 255);
@@ -143,7 +147,7 @@ public sealed class PalaceTutorialGuide : MonoBehaviour
         if (itemId == 0) return null;
         if (!footer.IsPalaceTabSelected)
         {
-            return footer.cosmeticsBackground.image ? footer.cosmeticsBackground.image.rectTransform : null;
+            return palaceTabButton ? palaceTabButton.transform as RectTransform : null;
         }
 
         if (palace.IsNarrativeShowing) return null;
