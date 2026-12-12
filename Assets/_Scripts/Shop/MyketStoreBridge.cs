@@ -389,28 +389,7 @@ public class MyketStoreBridge : MonoBehaviour, IStoreBridge
 
     public void OpenUpdateStorePage()
     {
-        string packageName = Application.identifier;
-        string url = "myket://check-update?id=" + packageName;
-        LogToFile($"OpenUpdateStorePage: {url}");
-        try
-        {
-#if UNITY_ANDROID && !UNITY_EDITOR
-            using (AndroidJavaClass unityClass = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
-            using (AndroidJavaObject currentActivity = unityClass.GetStatic<AndroidJavaObject>("currentActivity"))
-            using (AndroidJavaClass intentClass = new AndroidJavaClass("android.content.Intent"))
-            using (AndroidJavaClass uriClass = new AndroidJavaClass("android.net.Uri"))
-            {
-                string action = intentClass.GetStatic<string>("ACTION_VIEW");
-                AndroidJavaObject intent = new AndroidJavaObject("android.content.Intent", action);
-                AndroidJavaObject uri = uriClass.CallStatic<AndroidJavaObject>("parse", url);
-                intent.Call<AndroidJavaObject>("setData", uri);
-                currentActivity.Call("startActivity", intent);
-            }
-#else
-            Application.OpenURL(url);
-#endif
-        }
-        catch (Exception e) { LogToFile($"ERROR opening update page: {e.Message}"); }
+        UpdateManager.OpenMyketUpdate();
     }
 
     public void OpenCommentStorePage()
