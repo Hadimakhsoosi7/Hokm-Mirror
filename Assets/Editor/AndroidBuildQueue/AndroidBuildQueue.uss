@@ -1,0 +1,45 @@
+.build-window { flex-grow: 1; background-color: #191d25; color: #eef1f7; }
+.hero { padding: 14px 20px; background-color: #202633; border-bottom-width: 1px; border-bottom-color: #343e50; }
+.hero-title { font-size: 23px; -unity-font-style: bold; margin-bottom: 4px; }
+.subtitle, .muted, .row-detail { color: #b6c0d0; white-space: normal; }
+.content { flex-grow: 1; padding: 12px 18px; }
+.card { padding: 10px 12px; margin-bottom: 10px; background-color: #222834; border-radius: 6px; }
+.horizontal { flex-direction: row; align-items: center; }
+.fill { flex-grow: 1; flex-basis: 0; min-width: 0; }
+.heading { font-size: 13px; -unity-font-style: bold; color: #eef1f7; }
+.section-header { margin-bottom: 7px; min-height: 25px; }
+.settings-field { margin-top: 3px; margin-bottom: 3px; }
+.settings-field > .unity-base-field__label { min-width: 125px; color: #e4e9f2; }
+.settings-field .unity-text-field__input, .branch-picker .unity-base-field__input,
+.format .unity-base-field__input, .profile .unity-base-field__input {
+    background-color: #161b24;
+    color: #f0f3f8;
+    border-color: #414e65;
+}
+.settings-field .unity-text-field__input:focus, .profile .unity-base-field__input:focus { border-color: #72a8fd; }
+.branch-picker { min-width: 150px; max-width: 245px; }
+.row { padding: 6px 6px 6px 8px; margin-top: 4px; border-radius: 4px; background-color: #1b202b; }
+.row:hover { background-color: #282f3e; }
+.row-location { margin-left: 24px; }
+.row-name { color: #eef1f7; -unity-font-style: bold; overflow: hidden; text-overflow: ellipsis; }
+.row-detail { margin-left: 25px; margin-right: 4px; margin-top: 1px; }
+.format { width: 66px; margin-left: 5px; }
+.state { width: 87px; color: #b6c0d0; -unity-text-align: middle-center; }
+.state-active { color: #8cbafd; }
+.state-good { color: #88dbc0; }
+.state-error { color: #ff9a9d; }
+.state-stopped { color: #ffca88; }
+.profile { margin-top: 4px; margin-left: 24px; }
+.footer { padding: 8px 18px 10px; background-color: #202633; border-top-width: 1px; border-top-color: #343e50; }
+.footer-status { min-height: 23px; color: #d3def0; white-space: normal; }
+.live-progress { margin-bottom: 6px; }
+.queue-progress, .branch-progress { margin-bottom: 4px; }
+.queue-progress .unity-progress-bar__progress { background-color: #3d82c6; }
+.branch-progress .unity-progress-bar__progress { background-color: #377c70; }
+.stage-label { color: #eef1f7; -unity-font-style: bold; white-space: normal; }
+.build-window Button { color: #eef1f7; background-color: #343e52; min-height: 23px; padding-left: 8px; padding-right: 8px; }
+.build-window Button:hover { background-color: #435473; }
+.build-window Button:focus { border-color: #9dc3ff; }
+.build-window Button:disabled { opacity: 0.48; }
+.build-window .primary { padding-left: 14px; padding-right: 14px; min-height: 30px; background-color: #2e62b5; border-color: #6592da; -unity-font-style: bold; }
+.build-window .primary:hover { background-color: #4077cd; }
