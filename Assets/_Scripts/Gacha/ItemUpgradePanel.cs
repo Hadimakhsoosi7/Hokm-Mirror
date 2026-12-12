@@ -25,6 +25,22 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     [SerializeField] private UnityEngine.UI.Button upgradeButton;
     [SerializeField] private TMP_Text upgradeLabel, costLabel;
 
+    [Header("Upgrade Button Appearance")]
+    [Tooltip("If empty, keeps the button's original sprite when enabled.")]
+    [SerializeField] private Sprite upgradeButtonEnabledSprite;
+    [SerializeField] private Sprite upgradeButtonDisabledSprite;
+    [SerializeField] private TMP_Text[] upgradeButtonTexts;
+
+    [Header("Chest Store Button Appearance")]
+    [Tooltip("If empty, keeps the button's original sprite when enabled.")]
+    [SerializeField] private Sprite chestBuyViaStoreButtonEnabledSprite;
+    [SerializeField] private Sprite chestBuyViaStoreButtonDisabledSprite;
+    [SerializeField] private TMP_Text[] chestBuyViaStoreButtonTexts;
+
+    [Header("Button Text Colors")]
+    [SerializeField] private Color enabledButtonTextColor = Color.white;
+    [SerializeField] private Color disabledButtonTextColor = new Color(.25f, .25f, .25f, 1f);
+
     [Header("Panel Placement")]
     [Tooltip("Panel boundary. If empty, uses the selected item's parent (PalaceItems).")]
     [SerializeField] private RectTransform placementBounds;
@@ -59,6 +75,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     private RectTransform anchor;
     private UnityEngine.UI.Button outsideButton;
     private Sprite defaultCardArt, defaultLockedCardArt;
+    private Sprite defaultUpgradeButtonSprite, defaultChestBuyViaStoreButtonSprite;
     private Color defaultCostColor;
     private bool costColorInitialized;
     private Color defaultConnectorColor;
@@ -83,6 +100,9 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         panelCanvasGroup = GetComponent<CanvasGroup>();
         defaultCardArt = cardsIcon.sprite;
         defaultLockedCardArt = lockedCardsIcon ? lockedCardsIcon.sprite : defaultCardArt;
+        defaultUpgradeButtonSprite = upgradeButton.image ? upgradeButton.image.sprite : null;
+        defaultChestBuyViaStoreButtonSprite = chestBuyViaStoreButton && chestBuyViaStoreButton.image
+            ? chestBuyViaStoreButton.image.sprite : null;
         CacheDefaultCostColor();
         GachaText.DetachLocalization(nameLabel, currentLevelLabel, cardsLabel, upgradeLabel, costLabel,
             lockedNameLabel, itemAvailabilityStatus);
@@ -376,7 +396,8 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         if (itemAvailabilityStatus)
             itemAvailabilityStatus.text = !requiredLevel.HasValue ? "در حال دریافت اطلاعات…" :
                 eligible ? "کارت هنوز از صندوق پیدا نشده" : $"در سطح {requiredLevel.Value} قصر باز می شود";
-        if (chestBuyViaStoreButton) chestBuyViaStoreButton.interactable = eligible;
+        SetButtonState(chestBuyViaStoreButton, eligible, chestBuyViaStoreButtonEnabledSprite,
+            chestBuyViaStoreButtonDisabledSprite, defaultChestBuyViaStoreButtonSprite, chestBuyViaStoreButtonTexts);
     }
 
     private void GoToChestStore()
@@ -408,10 +429,27 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     {
         upgradeLabel.text = label;
         costLabel.text = cost?.ToString("N0") ?? string.Empty;
-        if (cost.HasValue) UpdateCostColor(CurrencyManager.Coin);
-        else costLabel.color = defaultCostColor;
         upgradeButton.gameObject.SetActive(true);
-        upgradeButton.interactable = interactable && !busy;
+        SetUpgradeButtonState(interactable && !busy);
+    }
+
+    private void SetUpgradeButtonState(bool interactable)
+    {
+        SetButtonState(upgradeButton, interactable, upgradeButtonEnabledSprite,
+            upgradeButtonDisabledSprite, defaultUpgradeButtonSprite, upgradeButtonTexts);
+        UpdateCostColor(CurrencyManager.Coin);
+    }
+
+    private void SetButtonState(UnityEngine.UI.Button button, bool interactable, Sprite enabledSprite,
+        Sprite disabledSprite, Sprite defaultSprite, TMP_Text[] texts)
+    {
+        if (!button) return;
+        button.interactable = interactable;
+        var sprite = interactable ? enabledSprite : disabledSprite;
+        if (button.image) button.image.sprite = sprite ? sprite : defaultSprite;
+        if (texts == null) return;
+        foreach (var text in texts)
+            if (text) text.color = interactable ? enabledButtonTextColor : disabledButtonTextColor;
     }
 
     private void CacheDefaultCostColor()
@@ -426,9 +464,15 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     {
         CacheDefaultCostColor();
         if (!costLabel) return;
+        bool usesButtonTextColor = upgradeButtonTexts != null && upgradeButtonTexts.Contains(costLabel);
+        if (usesButtonTextColor && upgradeButton && !upgradeButton.interactable)
+        {
+            costLabel.color = disabledButtonTextColor;
+            return;
+        }
         costLabel.color = (int?)quote?["CoinCost"] is int cost && !CanAffordUpgrade(coins, cost)
             ? new Color(1f, .32f, .32f, defaultCostColor.a)
-            : defaultCostColor;
+            : usesButtonTextColor ? enabledButtonTextColor : defaultCostColor;
     }
 
     private static bool CanAffordUpgrade(int coins, int cost) =>
@@ -460,7 +504,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     {
         busy = true;
         upgradeRequestItemId = itemId;
-        upgradeButton.interactable = false;
+        SetUpgradeButtonState(false);
         // Hold the old palace appearance before the service refreshes the committed state.
         UpgradeRequested?.Invoke(itemId);
     }
