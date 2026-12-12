@@ -25,6 +25,9 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
     [Tooltip("Topmost image shown while the item is locked. Assign its Source Image on the prefab.")]
     [SerializeField] private UnityEngine.UI.Image lockedOverlay;
 
+    [Tooltip("LockIMG_BG under LockedOverlay. Hidden once the required palace level is reached.")]
+    [SerializeField] private GameObject lockImageBackground;
+
     [Tooltip("UnlockPalaceLVL_TXT under LockedOverlay. Shows the required palace level or undiscovered status.")]
     [SerializeField] private TMP_Text unlockPalaceLevelLabel;
 
@@ -84,6 +87,8 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
 
     public void SetUnlockRequirement(int palaceLevel, int? requiredLevel)
     {
+        if (lockImageBackground)
+            lockImageBackground.SetActive(!requiredLevel.HasValue || palaceLevel < requiredLevel.Value);
         if (!unlockPalaceLevelLabel) return;
         GachaText.DetachLocalization(unlockPalaceLevelLabel);
         unlockPalaceLevelLabel.text = !requiredLevel.HasValue ? string.Empty :
