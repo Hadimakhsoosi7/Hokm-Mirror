@@ -19,6 +19,8 @@ public sealed class TrophyPathView : MonoBehaviour
     private Image rewardBackground, rewardFrame;
     private GameObject chestPreview;
     private AutoPanelAnimator rewardAnimator;
+    private int? bobTweenId;
+    private float restingY;
     private bool closingReward;
     private Transform rewardIcon;
     private TMP_Text rewardAmount;
@@ -58,12 +60,17 @@ public sealed class TrophyPathView : MonoBehaviour
         account = TetraServer.AccountId;
         nextRequest = 0;
         ProgressManager.OnTrophyChanged += Render;
+        FooterMenu.TabChanged += RefreshRewardMotion;
+        FooterMenu.FooterVisibilityChanged += RefreshRewardMotion;
         Render(ProgressManager.Trophy);
     }
 
     private void OnDisable()
     {
         ProgressManager.OnTrophyChanged -= Render;
+        FooterMenu.TabChanged -= RefreshRewardMotion;
+        FooterMenu.FooterVisibilityChanged -= RefreshRewardMotion;
+        StopRewardMotion();
         closingReward = false;
         visibleMilestone = 0;
         rewardInstance.gameObject.SetActive(false);
@@ -128,6 +135,7 @@ public sealed class TrophyPathView : MonoBehaviour
         // Keep the old amount visible until the exit animation finishes.
         if (visibleMilestone != 0 && visibleMilestone != nextReward)
         {
+            StopRewardMotion();
             closingReward = true;
             rewardAnimator.ClosePanel();
             return;
@@ -145,6 +153,32 @@ public sealed class TrophyPathView : MonoBehaviour
         rewardButton.interactable = canClaim;
         rewardBackground.color = rewardFrame.color = canClaim ? ReadyColor : Color.white;
         rewardInstance.gameObject.SetActive(true);
+        RefreshRewardMotion();
+    }
+
+    private void RefreshRewardMotion()
+    {
+        var footer = FooterMenu.Instance;
+        if (!rewardButton.interactable || !footer || !footer.IsHomePageVisible)
+        {
+            StopRewardMotion();
+            return;
+        }
+        if (bobTweenId.HasValue) return;
+
+        restingY = rewardInstance.anchoredPosition.y;
+        bobTweenId = LeanTween.moveY(rewardInstance, restingY + 4f, 0.8f)
+            .setEase(LeanTweenType.easeInOutSine).setLoopPingPong().id;
+    }
+
+    private void StopRewardMotion()
+    {
+        if (!bobTweenId.HasValue) return;
+        LeanTween.cancel(bobTweenId.Value);
+        bobTweenId = null;
+        var position = rewardInstance.anchoredPosition;
+        position.y = restingY;
+        rewardInstance.anchoredPosition = position;
     }
 
     private void Claim()
