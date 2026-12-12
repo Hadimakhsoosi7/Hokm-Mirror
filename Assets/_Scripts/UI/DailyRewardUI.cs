@@ -20,7 +20,6 @@ public class DailyRewardUI : MonoBehaviour
 
     public bool IsPanelVisible => rewardPanel != null && rewardPanel.activeInHierarchy;
     private bool isTimerRunning = false;
-    public bool IsPanelVisible => rewardPanel != null && rewardPanel.activeInHierarchy;
 
     private void Start()
     {
