@@ -81,7 +81,6 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     private Color defaultConnectorColor;
     private UnityEngine.UI.Image badgeConnector;
     private CanvasGroup panelCanvasGroup;
-    private readonly Vector3[] corners = new Vector3[4];
 
     internal RectTransform TutorialUpgradeTarget(int itemId) =>
         !closing && !busy && item && item.itemId == itemId && upgradeButton && upgradeButton.IsActive() &&
@@ -257,18 +256,17 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         UpdateBadgeConnector(parent, BoundsInParent(anchor, parent));
     }
 
-    private Rect BoundsInParent(RectTransform target, RectTransform parent)
+    private static Rect BoundsInParent(RectTransform target, RectTransform parent)
     {
-        target.GetWorldCorners(corners);
-        Vector2 min = parent.InverseTransformPoint(corners[0]);
-        Vector2 max = min;
-        for (int i = 1; i < corners.Length; i++)
-        {
-            Vector2 point = parent.InverseTransformPoint(corners[i]);
-            min = Vector2.Min(min, point);
-            max = Vector2.Max(max, point);
-        }
-        return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        Rect local = target.rect;
+        Vector2 center = parent.InverseTransformPoint(target.TransformPoint(local.center));
+        // Transform edge vectors so the measured size does not depend on the panel's position.
+        // Subtracting world-space corners introduces rounding that can change the chosen placement each frame.
+        Vector3 width = parent.InverseTransformVector(target.TransformVector(Vector3.right * local.width));
+        Vector3 height = parent.InverseTransformVector(target.TransformVector(Vector3.up * local.height));
+        Vector2 size = new Vector2(Mathf.Abs(width.x) + Mathf.Abs(height.x),
+            Mathf.Abs(width.y) + Mathf.Abs(height.y));
+        return new Rect(center - size * .5f, size);
     }
 
     private void UpdateBadgeConnector(RectTransform parent, Rect marker)
