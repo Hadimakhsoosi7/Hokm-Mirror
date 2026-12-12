@@ -15,6 +15,8 @@ public sealed class TrophyPathView : MonoBehaviour
     private const int Step = 40;
     private const int Goal = ProgressManager.PalaceUnlockTrophy;
     private Button rewardButton;
+    private AutoPanelAnimator rewardAnimator;
+    private bool closingReward;
     private Transform rewardIcon;
     private TMP_Text rewardAmount;
     private int visibleMilestone;
@@ -34,6 +36,11 @@ public sealed class TrophyPathView : MonoBehaviour
         rewardButton = rewardInstance.GetComponent<Button>() ?? rewardInstance.gameObject.AddComponent<Button>();
         rewardButton.targetGraphic = rewardInstance.GetComponent<Image>();
         rewardButton.onClick.AddListener(Claim);
+        rewardInstance.gameObject.SetActive(false);
+        rewardAnimator = rewardInstance.GetComponent<AutoPanelAnimator>() ??
+                         rewardInstance.gameObject.AddComponent<AutoPanelAnimator>();
+        rewardAnimator.animType = AutoPanelAnimator.AnimType.Pop;
+        rewardAnimator.playSounds = false;
     }
 
     private void OnEnable()
@@ -47,7 +54,13 @@ public sealed class TrophyPathView : MonoBehaviour
         Render(ProgressManager.Trophy);
     }
 
-    private void OnDisable() => ProgressManager.OnTrophyChanged -= Render;
+    private void OnDisable()
+    {
+        ProgressManager.OnTrophyChanged -= Render;
+        closingReward = false;
+        visibleMilestone = 0;
+        rewardInstance.gameObject.SetActive(false);
+    }
 
     private void Update()
     {
@@ -58,6 +71,12 @@ public sealed class TrophyPathView : MonoBehaviour
             pending = false;
             request++;
             nextRequest = 0;
+            Render(ProgressManager.Trophy);
+        }
+        if (closingReward && !rewardInstance.gameObject.activeSelf)
+        {
+            closingReward = false;
+            visibleMilestone = 0;
             Render(ProgressManager.Trophy);
         }
         if (Time.unscaledTime < nextRequest) return;
@@ -80,21 +99,35 @@ public sealed class TrophyPathView : MonoBehaviour
         int previousMilestone = nextMilestone - Step;
         progress.normalizedValue = (float)(current - previousMilestone) / Step;
         count.text = $"{current}/{nextMilestone}";
-        visibleMilestone = 0;
+        rewardButton.interactable = false;
+        if (closingReward || !isActiveAndEnabled) return;
+
+        int nextReward = 0;
         if (current < Goal && claims != null && rewards != null)
         {
-            for (int milestone = Step; milestone <= current; milestone += Step)
+            for (int milestone = Step; milestone < Goal; milestone += Step)
             {
                 string key = milestone.ToString();
                 int amount = (int?)rewards[key] ?? 0;
                 if (amount <= 0 || (bool?)claims[key] == true) continue;
-                visibleMilestone = milestone;
-                rewardAmount.text = amount.ToString();
+                nextReward = milestone;
                 break;
             }
         }
-        rewardButton.interactable = visibleMilestone > 0 && !pending;
-        rewardInstance.gameObject.SetActive(visibleMilestone > 0);
+
+        // Keep the old amount visible until the exit animation finishes.
+        if (visibleMilestone != 0 && visibleMilestone != nextReward)
+        {
+            closingReward = true;
+            rewardAnimator.ClosePanel();
+            return;
+        }
+        if (nextReward == 0) return;
+
+        visibleMilestone = nextReward;
+        rewardAmount.text = rewards[nextReward.ToString()].ToString();
+        rewardButton.interactable = current >= nextReward && !pending;
+        rewardInstance.gameObject.SetActive(true);
     }
 
     private void Claim()
