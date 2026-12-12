@@ -14,7 +14,10 @@ public sealed class TrophyPathView : MonoBehaviour
 
     private const int Step = 40;
     private const int Goal = ProgressManager.PalaceUnlockTrophy;
+    private static readonly Color ReadyColor = new Color32(92, 230, 110, 255);
     private Button rewardButton;
+    private Image rewardBackground, rewardFrame;
+    private GameObject chestPreview;
     private AutoPanelAnimator rewardAnimator;
     private bool closingReward;
     private Transform rewardIcon;
@@ -31,10 +34,14 @@ public sealed class TrophyPathView : MonoBehaviour
         GachaText.DetachLocalization(count);
         progress.interactable = false;
         rewardIcon = rewardInstance.Find("ItemOrCheck");
+        chestPreview = rewardInstance.Find("FirstChestRewardIMG").gameObject;
+        rewardBackground = rewardInstance.GetComponent<Image>();
+        rewardFrame = rewardInstance.Find("Image").GetComponent<Image>();
         rewardAmount = rewardInstance.Find("CoinText").GetComponent<TMP_Text>();
         GachaText.DetachLocalization(rewardAmount);
         rewardButton = rewardInstance.GetComponent<Button>() ?? rewardInstance.gameObject.AddComponent<Button>();
-        rewardButton.targetGraphic = rewardInstance.GetComponent<Image>();
+        rewardButton.targetGraphic = rewardBackground;
+        rewardButton.transition = Selectable.Transition.None;
         rewardButton.onClick.AddListener(Claim);
         rewardInstance.gameObject.SetActive(false);
         rewardAnimator = rewardInstance.GetComponent<AutoPanelAnimator>() ??
@@ -113,6 +120,9 @@ public sealed class TrophyPathView : MonoBehaviour
                 nextReward = milestone;
                 break;
             }
+            int lastCoin = Goal - Step;
+            if (nextReward == 0 && current >= lastCoin && (bool?)claims[lastCoin.ToString()] == true)
+                nextReward = Goal;
         }
 
         // Keep the old amount visible until the exit animation finishes.
@@ -125,14 +135,21 @@ public sealed class TrophyPathView : MonoBehaviour
         if (nextReward == 0) return;
 
         visibleMilestone = nextReward;
-        rewardAmount.text = rewards[nextReward.ToString()].ToString();
-        rewardButton.interactable = current >= nextReward && !pending;
+        bool showChest = nextReward == Goal;
+        chestPreview.SetActive(showChest);
+        rewardIcon.gameObject.SetActive(!showChest);
+        rewardAmount.gameObject.SetActive(!showChest);
+        if (!showChest) rewardAmount.text = rewards[nextReward.ToString()].ToString();
+
+        bool canClaim = !showChest && current >= nextReward && !pending && !ProgressManager.IsPalaceUnlocked;
+        rewardButton.interactable = canClaim;
+        rewardBackground.color = rewardFrame.color = canClaim ? ReadyColor : Color.white;
         rewardInstance.gameObject.SetActive(true);
     }
 
     private void Claim()
     {
-        if (visibleMilestone == 0 || !rewardButton.interactable || !TetraServer.IsOnline ||
+        if (visibleMilestone == 0 || visibleMilestone >= Goal || !rewardButton.interactable || !TetraServer.IsOnline ||
             account != TetraServer.AccountId || ProgressManager.IsPalaceUnlocked) return;
         Send("Claim", visibleMilestone);
     }
