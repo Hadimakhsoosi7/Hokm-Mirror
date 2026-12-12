@@ -16,6 +16,7 @@ public sealed class MenuChestSlots : MonoBehaviour
         public TMP_Text time;
         public GameObject timerBackground;
         public GameObject lockedPanel;
+        public GameObject emptyIcon;
         public AnimationClip rewardAnimation;
         [NonSerialized] public TMP_FontAsset defaultFont;
         [NonSerialized] public Material defaultMaterial;
@@ -30,6 +31,10 @@ public sealed class MenuChestSlots : MonoBehaviour
     [SerializeField] private Sprite wooden, silver, golden, magical;
     [SerializeField] private TMP_FontAsset readyFont;
     [SerializeField] private RuntimeAnimatorController readyIdleController;
+
+    [Header("Empty Slot Feedback")]
+    [SerializeField] private GameObject chestSlotsStatus;
+    [SerializeField, Min(.1f)] private float emptySlotStatusDuration = 3f;
     private JArray snapshot;
     private float nextTick, nextRefresh;
     private bool refreshing;
@@ -38,6 +43,7 @@ public sealed class MenuChestSlots : MonoBehaviour
     private float fastRefreshUntil;
     private string deferredMatchChestId;
     private float showTutorialAfter;
+    private float hideEmptySlotStatusAt;
 
     internal RectTransform TutorialTarget
     {
@@ -57,6 +63,7 @@ public sealed class MenuChestSlots : MonoBehaviour
 
     private void Awake()
     {
+        HideEmptySlotStatus();
         if (rewardAnimator)
         {
             rewardAnimator.keepAnimatorStateOnDisable = true;
@@ -78,8 +85,10 @@ public sealed class MenuChestSlots : MonoBehaviour
                 if (chest == null)
                 {
                     UIAudioManager.SuppressAutomaticFeedback();
+                    ShowEmptySlotStatus();
                     return;
                 }
+                HideEmptySlotStatus();
                 var flow = GetComponent<MenuChestFlow>();
                 long started = (long?)chest["StartedUtcTicks"] ?? 0, ready = (long?)chest["ReadyUtcTicks"] ?? 0;
                 if (started > 0 && ready <= GachaService.EstimatedServerUtcTicks) flow.OpenReady((string)chest["ChestId"], captured.chest.sprite);
@@ -105,6 +114,7 @@ public sealed class MenuChestSlots : MonoBehaviour
 
     private void OnDisable()
     {
+        HideEmptySlotStatus();
         GachaService.StateChanged -= RenderState;
         ProgressManager.OnTrophyChanged -= TrophyChanged;
     }
@@ -118,6 +128,8 @@ public sealed class MenuChestSlots : MonoBehaviour
 
     private void Update()
     {
+        if (hideEmptySlotStatusAt > 0f && Time.unscaledTime >= hideEmptySlotStatusAt)
+            HideEmptySlotStatus();
         if (Time.unscaledTime >= nextTick)
         {
             nextTick = Time.unscaledTime + 1f;
@@ -125,6 +137,19 @@ public sealed class MenuChestSlots : MonoBehaviour
         }
         // Also catches settlement completed just after returning from the match.
         if (Time.unscaledTime >= nextRefresh) Refresh();
+    }
+
+    private void ShowEmptySlotStatus()
+    {
+        if (!isActiveAndEnabled || !chestSlotsStatus) return;
+        chestSlotsStatus.SetActive(true);
+        hideEmptySlotStatusAt = Time.unscaledTime + Mathf.Max(.1f, emptySlotStatusDuration);
+    }
+
+    private void HideEmptySlotStatus()
+    {
+        hideEmptySlotStatusAt = 0f;
+        if (chestSlotsStatus) chestSlotsStatus.SetActive(false);
     }
 
     private void Refresh()
@@ -163,7 +188,11 @@ public sealed class MenuChestSlots : MonoBehaviour
         bool locked = !palaceUnlocked || GachaService.IsLocked;
         foreach (var view in slots) view.chest.transform.parent.gameObject.SetActive(!locked);
         if (trophyNeededPanel) trophyNeededPanel.SetActive(!palaceUnlocked);
-        if (locked) return 0f;
+        if (locked)
+        {
+            HideEmptySlotStatus();
+            return 0f;
+        }
         var state = GachaService.StateSnapshot;
         snapshot = state?["Slots"] as JArray;
         var match = state?["LastMatch"] as JObject;
@@ -174,6 +203,9 @@ public sealed class MenuChestSlots : MonoBehaviour
         {
             SlotView view = slots[i];
             JObject chest = ChestAt(i);
+            // A deferred reward is temporarily hidden, but its slot is already occupied.
+            var storedChest = snapshot != null && i < snapshot.Count ? snapshot[i] as JObject : null;
+            if (view.emptyIcon) view.emptyIcon.SetActive(storedChest == null);
             Sprite icon = chest == null ? null : GetChestIcon((string)chest["ChestType"]);
             view.chest.gameObject.SetActive(chest != null && icon != null);
             view.chest.sprite = icon;
