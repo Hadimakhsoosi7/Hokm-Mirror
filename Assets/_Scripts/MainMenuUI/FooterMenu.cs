@@ -70,6 +70,8 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     public int CurrentTab => currentTab;
     internal bool IsPalaceTabSelected => currentTab == 1;
     internal bool IsHomeTabSelected => currentTab == 2;
+    internal bool IsHomePageVisible => IsHomeTabSelected && isFooterVisible;
+    internal static event System.Action FooterVisibilityChanged;
     internal bool IsTutorialBlocked => IsAnyBlockingPanelActive() || IsAnySubPanelOpen() || IsAnyAutoClosePanelOpen();
     internal static event System.Action TabChanged;
     private PalaceInventoryView palaceInventory;
@@ -286,6 +288,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     {
         if (footerContainer == null) return;
         isFooterVisible = false;
+        FooterVisibilityChanged?.Invoke();
         LeanTween.cancel(footerContainer.gameObject);
         LeanTween.value(footerContainer.gameObject, footerContainer.anchoredPosition.y, footerHiddenY, footerSlideDuration)
             .setOnUpdate((float y) => {
@@ -297,6 +300,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     {
         if (footerContainer == null) return;
         isFooterVisible = true;
+        FooterVisibilityChanged?.Invoke();
         LeanTween.cancel(footerContainer.gameObject);
         LeanTween.value(footerContainer.gameObject, footerContainer.anchoredPosition.y, footerVisibleY, footerSlideDuration)
             .setOnUpdate((float y) => {
