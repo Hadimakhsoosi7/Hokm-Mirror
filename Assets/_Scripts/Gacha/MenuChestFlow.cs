@@ -87,7 +87,7 @@ public sealed class MenuChestFlow : MonoBehaviour
         recovering = GachaService.HasPendingOperation;
         chestImage.sprite = icon;
         chestImage.preserveAspect = true;
-        AutoPanelAnimator.OpenPopup(panel);
+        AutoPanelAnimator.OpenPopup(panel, suspendInputs: true);
         panel.transform.SetAsLastSibling();
         Render();
         GachaService.Refresh(_ => Render(), Error);
@@ -252,8 +252,8 @@ public sealed class MenuChestFlow : MonoBehaviour
             JObject reward = result["Reward"] as JObject;
             if (reward != null && rewardPrefab)
             {
-                panel.SetActive(false);
                 ShowChestReward(reward, (string)result["ChestType"] ?? chestType, result["PalaceTutorial"] as JObject);
+                panel.SetActive(false);
             }
             else Render();
         }, Error);
@@ -318,7 +318,7 @@ public sealed class MenuChestFlow : MonoBehaviour
             default: errorMessage = "درخواست انجام نشد: " + code; break;
         }
         // A direct open (OpenReady) failed: show the popup so the error and retry are visible.
-        if (!panel.activeSelf && code != "InsufficientCash") { AutoPanelAnimator.OpenPopup(panel); panel.transform.SetAsLastSibling(); }
+        if (!panel.activeSelf && code != "InsufficientCash") { AutoPanelAnimator.OpenPopup(panel, suspendInputs: true); panel.transform.SetAsLastSibling(); }
         Render();
     }
 

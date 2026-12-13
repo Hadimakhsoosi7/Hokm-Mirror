@@ -11,6 +11,9 @@ public sealed class GachaRewardView : MonoBehaviour
 {
     [SerializeField] private PalaceCardArt cardArt;
 
+    private void OnEnable() => AutoPanelAnimator.BeginInputSuspension();
+    private void OnDisable() => AutoPanelAnimator.EndInputSuspension();
+
     private sealed class Entry { public int Id, Count; public bool IsNew; }
     private readonly List<Entry> entries = new List<Entry>();
     private ChestAnimationController animationController;
