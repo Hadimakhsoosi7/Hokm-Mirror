@@ -159,6 +159,7 @@ public sealed class SocialFooterUI : MonoBehaviour
     private void SetInputVisible(UMI.MobileInputField input, bool visible)
     {
         if (input == null) return;
+        visible &= !UMI.MobileInputField.NativeViewsSuspended;
         // Match ClanMenuView.SyncNativeInputs: write the first requested state
         // even before UMI creates its native view. Visible starts false while
         // UMI's deferred creation defaults to showing the edit view.

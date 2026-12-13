@@ -22,6 +22,7 @@ public class PromoCodePanel : MonoBehaviour
     private bool giftCodeFocused;
     private int screenHeightBeforeKeyboard;
     private MobileInputField mobileCodeInput;
+    private bool? nativeVisible;
     private RectTransform canvasRect;
 
     private void Awake()
@@ -46,6 +47,8 @@ public class PromoCodePanel : MonoBehaviour
     {
         screenHeightBeforeKeyboard = Screen.height;
         MobileInput.Init();
+        nativeVisible = null;
+        SyncNativeVisibility();
         MobileInput.OnKeyboardAction += OnKeyboardAction;
         if (mobileCodeInput != null)
             mobileCodeInput.OnFocusChanged += OnGiftCodeFocusChanged;
@@ -57,6 +60,23 @@ public class PromoCodePanel : MonoBehaviour
         HideInvalidText();
 
         submitButton.onClick.AddListener(OnSubmitClicked);
+    }
+
+    private void LateUpdate() => SyncNativeVisibility();
+
+    private void SyncNativeVisibility()
+    {
+        if (mobileCodeInput == null || !mobileCodeInput.isActiveAndEnabled)
+        {
+            nativeVisible = null;
+            return;
+        }
+        bool visible = !MobileInputField.NativeViewsSuspended &&
+            (FooterMenu.Instance == null || FooterMenu.Instance.CurrentTab == 0);
+        if (nativeVisible == visible && mobileCodeInput.Visible == visible) return;
+        nativeVisible = visible;
+        if (!visible) mobileCodeInput.SetFocus(false);
+        mobileCodeInput.SetVisible(visible);
     }
 
     private void OnDisable()
