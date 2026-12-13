@@ -192,6 +192,7 @@ public class EntityCode
                     {"GamesTarget",stats["TotalGames"].asIntDef(0)+1},
                     {"WinsTarget",stats["TotalWins"].asIntDef(0)+(win?1:0)}
                 };
+                if (win) receipt["WinUtcTicks"] = DateTime.UtcNow.Ticks;
                 if (start["AccountXp"] != null) receipt["AccountXp"] = (int)start["AccountXp"];
                 receipts[id]=receipt;
                 while(receipts.Count>64){
@@ -256,6 +257,19 @@ public class EntityCode
             } catch(Exception e){ Debug.Log("Analytics "+e.Message); }
         }
         if((string)receipt["Status"]!="Paid") return;
+        if (receipt["WinUtcTicks"] != null && (bool)receipt["IsWinner"])
+        {
+            try
+            {
+                user.GetEntity("DailyWinStreak","Manager").Invoke("RecordWin",
+                    new object[]{user,(long)receipt["WinUtcTicks"]});
+            }
+            catch (Exception error)
+            {
+                Debug.Log("Daily win streak unavailable: " + error.GetType().Name);
+            }
+            receipt.Remove("WinUtcTicks");
+        }
         if((bool)receipt["Modern"] && !(bool)receipt["Quit"])
         {
             var gacha = user.GetEntity("GachaInventory","Manager");
