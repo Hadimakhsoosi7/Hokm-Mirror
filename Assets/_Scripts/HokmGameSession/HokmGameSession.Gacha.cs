@@ -63,6 +63,8 @@ public partial class HokmGameSession
                     ConfirmMatchXp(xp);
                 OnTrophyResult?.Invoke(ConfirmedTrophyChange);
                 CurrencyManager.Refresh(() => ProgressManager.Refresh());
+                if ((bool?)receipt["IsWinner"] == true)
+                    DailyWinStreakSync.RefreshConfirmedWin();
             }, request);
             float until = UnityEngine.Time.realtimeSinceStartup + 3f;
             yield return new WaitUntil(() => answered || UnityEngine.Time.realtimeSinceStartup >= until);
