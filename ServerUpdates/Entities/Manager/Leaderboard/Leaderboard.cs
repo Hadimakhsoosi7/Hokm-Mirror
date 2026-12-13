@@ -269,6 +269,92 @@ public class EntityCode
     
     
 
+    private const string RichBoardId = "rich_all_time";
+
+    private static readonly System.Collections.Generic.Dictionary<string, System.Threading.Tasks.Task> RichWrites =
+        new System.Collections.Generic.Dictionary<string, System.Threading.Tasks.Task>();
+
+    // Server-only. The inventory lock must never wait for leaderboard storage.
+    public void SetRichScore(User user, long total)
+    {
+        QueueRichScore(user, total, false);
+    }
+
+    private System.Threading.Tasks.Task QueueRichScore(User user, long total, bool checkExisting)
+    {
+        string id = user.Id;
+        string metadata = GenerateLeaderboardMetaData(user, total);
+        // Capture only immutable values. Preserve per-account order across rapid upgrades.
+        lock (RichWrites)
+        {
+            System.Threading.Tasks.Task previous;
+            RichWrites.TryGetValue(id, out previous);
+            if (checkExisting && previous != null && !previous.IsCompleted) return previous;
+            var write = System.Threading.Tasks.Task.Run(async () =>
+            {
+                try
+                {
+                    if (previous != null) await previous.ConfigureAwait(false);
+                    var manager = TetraGameServerEngine.modules.custom_leaderboard.logic.CustomLeaderboardManager.Instance;
+                    if (checkExisting)
+                    {
+                        string current = await manager.GetMetaData(RichBoardId, id).ConfigureAwait(false);
+                        if (current == metadata) return;
+                    }
+                    await manager.SetValue(RichBoardId, id, total, metadata).ConfigureAwait(false);
+                }
+                catch (System.Exception error)
+                {
+                    Debug.Log("Rich leaderboard pending: " + error.Message);
+                }
+            });
+            RichWrites[id] = write;
+            write.ContinueWith(done =>
+            {
+                lock (RichWrites)
+                {
+                    System.Threading.Tasks.Task latest;
+                    if (RichWrites.TryGetValue(id, out latest) && latest == done) RichWrites.Remove(id);
+                }
+            }, System.Threading.Tasks.TaskScheduler.Default);
+            return write;
+        }
+    }
+
+    private async void OpenRichLeaderboard(RPCResponse response, User user)
+    {
+        try
+        {
+            System.Threading.Tasks.Task sync;
+            lock (CashHistoryGate(user))
+            {
+                string raw = user.ServerFlexData["GachaSafe"]["InventoryJson"].asStringDef("");
+                long total = string.IsNullOrEmpty(raw) ? 0L :
+                    (long?)Newtonsoft.Json.Linq.JObject.Parse(raw)["PalaceCoinsSpent"] ?? 0L;
+                sync = QueueRichScore(user, total, true);
+            }
+            await System.Threading.Tasks.Task.WhenAny(sync, System.Threading.Tasks.Task.Delay(1500));
+            ReadPlayerLeaderboard(response, user, RichBoardId);
+        }
+        catch (System.Exception error)
+        {
+            Debug.Log("Rich leaderboard read: " + error.Message);
+            var result = RichResult();
+            result["rows"] = new Newtonsoft.Json.Linq.JArray();
+            result["Status"] = "Error";
+            response.Echo(result);
+        }
+    }
+
+    private Newtonsoft.Json.Linq.JObject RichResult()
+    {
+        return new Newtonsoft.Json.Linq.JObject {
+            {"Type", "rich"}, {"LeaderboardId", RichBoardId},
+            {"Title", "\u067e\u0648\u0644\u062f\u0627\u0631\u0647\u0627"}, {"ScoreUnit", "Coin"},
+            {"MyRank", null}, {"MyScore", null}
+        };
+    }
+
     [RPC]
     public void Global(RPCResponse response, User user, FlexData request)
     {
@@ -287,6 +373,12 @@ public class EntityCode
         if (string.IsNullOrEmpty(requestedType))
         {
             requestedType = "monthly";
+        }
+
+        if (requestedType == "rich")
+        {
+            OpenRichLeaderboard(response, user);
+            return;
         }
 
         string targetId = GetMonthlyLeaderboardId();
@@ -316,11 +408,17 @@ public class EntityCode
             targetId = GetPreviousMonthlyLeaderboardId();
         }
 
+        ReadPlayerLeaderboard(response, user, targetId);
+    }
+
+    private void ReadPlayerLeaderboard(RPCResponse response, User user, string targetId)
+    {
+        bool rich = targetId == RichBoardId;
         CustomLeaderboardManager.Get(targetId, (CustomLeaderboard leaderboard) =>
         {
             if (leaderboard == null)
             {
-                var emptyResult = new Newtonsoft.Json.Linq.JObject();
+                var emptyResult = rich ? RichResult() : new Newtonsoft.Json.Linq.JObject();
                 emptyResult["rows"] = new Newtonsoft.Json.Linq.JArray();
                 response.Echo(emptyResult);
                 return;
@@ -328,8 +426,9 @@ public class EntityCode
 
             leaderboard.TopList(50, (rowsResult) =>
             {
-                var result = new Newtonsoft.Json.Linq.JObject();
+                var result = rich ? RichResult() : new Newtonsoft.Json.Linq.JObject();
                 var rowJArray = new Newtonsoft.Json.Linq.JArray();
+                int firstRank = 0;
 
                 if (rowsResult != null)
                 {
@@ -419,7 +518,17 @@ public class EntityCode
 
                         rowObject["Rank"] = rank;
                         rowObject["Delta"] = lRow.deltaRank;
-                        rowObject["Score"] = System.Convert.ToInt32(lRow.score);
+                        if (rich)
+                        {
+                            if (rank == 1) firstRank = lRow.rank;
+                            rowObject["Score"] = (long?)metaData["PalaceCoinsSpent"] ?? System.Convert.ToInt64(lRow.score);
+                            if (lRow.entityId == user.Id)
+                            {
+                                result["MyRank"] = rank;
+                                result["MyScore"] = rowObject["Score"];
+                            }
+                        }
+                        else rowObject["Score"] = System.Convert.ToInt32(lRow.score);
                         rowObject["PlayerInfo"] = playerInfo;
 
                         rowJArray.Add(rowObject);
@@ -428,10 +537,33 @@ public class EntityCode
                 }
 
                 result["rows"] = rowJArray;
-                if (user.Version >= 1.81 && rowJArray.Count > 0)
-                    EchoLeaderboardWithAccountXp(response, result, rowJArray);
-                else
-                    response.Echo(result);
+                System.Action echo = () =>
+                {
+                    if (user.Version >= 1.81 && rowJArray.Count > 0)
+                        EchoLeaderboardWithAccountXp(response, result, rowJArray);
+                    else
+                        response.Echo(result);
+                };
+                if (rich && rowJArray.Count > 0 && result["MyRank"].Type == Newtonsoft.Json.Linq.JTokenType.Null)
+                {
+                    leaderboard.GetItem(user.Id, own =>
+                    {
+                        if (own != null)
+                        {
+                            result["MyRank"] = own.rank - firstRank + 1;
+                            long score = System.Convert.ToInt64(own.score);
+                            try
+                            {
+                                var metadata = Newtonsoft.Json.Linq.JObject.Parse(own.metaData ?? "{}");
+                                score = (long?)metadata["PalaceCoinsSpent"] ?? score;
+                            }
+                            catch { }
+                            result["MyScore"] = score;
+                        }
+                        echo();
+                    });
+                }
+                else echo();
             });
         });
     }
@@ -545,9 +677,11 @@ public class EntityCode
         if (stats != null) stats.Remove("AccountXP");
     }
 
-    private string GenerateLeaderboardMetaData(User user)
+    private string GenerateLeaderboardMetaData(User user, long palaceCoinsSpent)
     {
         Newtonsoft.Json.Linq.JObject metaData = new Newtonsoft.Json.Linq.JObject();
+        // SetValue takes a float. Keep the exact integer for display.
+        metaData["PalaceCoinsSpent"] = palaceCoinsSpent;
         
         string realName = user.ClientFlexData["Meta"]["Nickname"].asString;
         metaData["Nickname"] = string.IsNullOrEmpty(realName) ? user.Nickname : realName;

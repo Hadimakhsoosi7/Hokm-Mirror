@@ -120,12 +120,71 @@ public class EntityCode
         return (long)I(wallet, "Coin") - coinCost >= MinimumPalaceCoinReserve;
     }
 
-    private void SpendPalaceUpgradeCoins(JObject wallet, int coinCost)
+    private void SpendPalaceUpgradeCoins(User user, JObject state, JObject wallet, int coinCost)
     {
         if (!CanPayPalaceUpgrade(wallet, coinCost))
             throw Fail("PalaceCoinReserve");
 
         Delta(wallet, "Coin", -coinCost);
+        // The item still has its old level. Add this purchase exactly once in the same journal.
+        long previous = (long?)state["PalaceCoinsSpent"] ?? PreviousPalaceSpend(user, state);
+        state["PalaceCoinsSpent"] = checked(previous + coinCost);
+    }
+
+    // Seed once. A retained receipt overrides the current price for that item and level.
+    private long PreviousPalaceSpend(User user, JObject state)
+    {
+        var quotes = Obj(state, "Receipts").Properties()
+            .Select(p => p.Value).OfType<JObject>()
+            .Where(r => r["Signature"] != null && r["Signature"].ToString().StartsWith("UpgradeItem|", StringComparison.Ordinal))
+            .Select(r => r["Result"] as JObject)
+            .Concat(new[] { state["LastUpgrade"] as JObject })
+            .Where(q => q != null && ValidQuoteNumber(q["ItemId"]) && ValidQuoteNumber(q["FromLevel"]) && ValidQuoteNumber(q["CoinCost"]))
+            .ToList();
+        long total = 0;
+        foreach (var definition in Items(user))
+        {
+            int id = definition["ItemId"].AsInt;
+            var item = Obj(Obj(state, "Items"), id.ToString());
+            if (!(bool)item["Owned"]) continue;
+            var rarity = definition["Type"].AsEntity;
+            int current = I(item, "Level");
+            for (int level = rarity["Start_level"].AsInt; level < current; level++)
+            {
+                var quote = quotes.LastOrDefault(q => (int)q["ItemId"] == id && (int)q["FromLevel"] == level);
+                if (quote != null) total += (int)quote["CoinCost"];
+                else
+                {
+                    try { total += Exact(rarity["Coin"].AsCurve.Evalulate(level)); }
+                    catch (Exception error)
+                    {
+                        // A missing historical price must not block a valid purchase.
+                        Debug.Log("Rich leaderboard missing price: " + id + "/" + level + " " + error.Message);
+                    }
+                }
+            }
+        }
+        return total;
+    }
+
+    private bool ValidQuoteNumber(JToken token)
+    {
+        int value;
+        return token != null && token.Type == JTokenType.Integer && int.TryParse(token.ToString(), out value) && value >= 0;
+    }
+
+    private void PublishPalaceSpend(User user, JObject state)
+    {
+        try
+        {
+            var board = user.GetEntity("Leaderboard", "Manager");
+            if (board != null) board.Invoke("SetRichScore", new object[] { user, (long)state["PalaceCoinsSpent"] });
+        }
+        catch (Exception error)
+        {
+            // Inventory is committed. A later sync can safely resend the absolute total.
+            Debug.Log("Rich leaderboard pending: " + error.Message);
+        }
     }
 
     private void Recover(User u)
@@ -146,6 +205,7 @@ public class EntityCode
  if(committed["PrestigeClaims"]!=null)u.ProfileFlexData["Progress"]["PalaceUnlocks"].asString=committed["PrestigeClaims"].ToString(Newtonsoft.Json.Formatting.None);
  RecoverGoldenPathV2Claim(u,j);
  u.ServerFlexData["GachaSafe"]["JournalJson"].asString="";
+ if(committed["PalaceCoinsSpent"]!=null && I(after,"Coin")<I(before,"Coin"))PublishPalaceSpend(u,committed);
 
 }
     private JObject Load(User u)
@@ -482,7 +542,7 @@ public class EntityCode
             RequireAccess(user);var s=Load(user);RequireRoomItem(user,s,itemId);var i=(JObject)s["Items"][itemId.ToString()];var last=s["LastUpgrade"] as JObject;
             if(last!=null&&(int)last["ItemId"]==itemId&&(int)last["FromLevel"]==expectedLevel&&I(i,"Level")==expectedLevel+1){var replay=(JObject)last.DeepClone();replay["Replayed"]=true;replay["Revision"]=s["Revision"];Reply(response,replay);return;}
             if(I(i,"Level")!=expectedLevel)throw Fail("StaleLevel");var q=Quote(user,s,itemId);if(I(i,"Cards")<(int)q["CardsCost"])throw Fail("InsufficientCards");
-            var before=Wallet(user);var after=(JObject)before.DeepClone();SpendPalaceUpgradeCoins(after, (int)q["CoinCost"]);
+            var before=Wallet(user);var after=(JObject)before.DeepClone();SpendPalaceUpgradeCoins(user, s, after, (int)q["CoinCost"]);
             i["Cards"]=I(i,"Cards")-(int)q["CardsCost"];i["Level"]=expectedLevel+1;UpdateRoomStage(user,s,AccountLevel(user,I(after,"XP")));s["LastUpgrade"]=q.DeepClone();s["Revision"]=(long)s["Revision"]+1;Commit(user,s,before,after);q["Revision"]=s["Revision"];Reply(response,q);
         }catch(Exception ex){Error(response,ex);}
     }
@@ -542,7 +602,7 @@ public class EntityCode
     }
     private JObject UpgradeAction(User u,JObject s,JObject wallet,int id,int level)
     {
-        Item(u,id);var item=(JObject)s["Items"][id.ToString()];if(I(item,"Level")!=level)throw Fail("StaleLevel");var q=Quote(u,s,id);if(I(item,"Cards")<(int)q["CardsCost"])throw Fail("InsufficientCards");SpendPalaceUpgradeCoins(wallet, (int)q["CoinCost"]);item["Cards"]=I(item,"Cards")-(int)q["CardsCost"];item["Level"]=level+1;UpdateRoomStage(u,s,AccountLevel(u,I(wallet,"XP")));s["LastUpgrade"]=q.DeepClone();return q;
+        Item(u,id);var item=(JObject)s["Items"][id.ToString()];if(I(item,"Level")!=level)throw Fail("StaleLevel");var q=Quote(u,s,id);if(I(item,"Cards")<(int)q["CardsCost"])throw Fail("InsufficientCards");SpendPalaceUpgradeCoins(u, s, wallet, (int)q["CoinCost"]);item["Cards"]=I(item,"Cards")-(int)q["CardsCost"];item["Level"]=level+1;UpdateRoomStage(u,s,AccountLevel(u,I(wallet,"XP")));s["LastUpgrade"]=q.DeepClone();return q;
     }
     private JObject Find(JObject s,string id,out int index) {if(string.IsNullOrEmpty(id))throw Fail("InvalidChestId");var slots=(JArray)s["Slots"];for(index=0;index<slots.Count;index++)if(slots[index] is JObject && (string)slots[index]["ChestId"]==id)return (JObject)slots[index];throw Fail("ChestNotFound");}
     private JObject Start(User u,JObject s,string id)
