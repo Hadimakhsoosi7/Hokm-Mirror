@@ -198,7 +198,7 @@ public class ProfilePanelUI : MonoBehaviour
         LoadClanData(accountId, loadVersion);
 
         profilePanel.transform.SetAsLastSibling();
-        AutoPanelAnimator.OpenPopup(profilePanel);
+        AutoPanelAnimator.OpenPopup(profilePanel, suspendInputs: true);
 
         // 🟢 قبل از لود، مطمئن می‌شویم منوی گزینه‌ها بسته است
         if (optionsMenu != null) optionsMenu.SetActive(false);
@@ -287,7 +287,7 @@ public class ProfilePanelUI : MonoBehaviour
 
         RefreshButtons(FriendState.NotRelate, true);
         profilePanel.transform.SetAsLastSibling();
-        AutoPanelAnimator.OpenPopup(profilePanel);
+        AutoPanelAnimator.OpenPopup(profilePanel, suspendInputs: true);
 
         if ((palaceDrawer || palaceCompletionPercentText) && !string.IsNullOrEmpty(accountId))
         {
