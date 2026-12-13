@@ -44,13 +44,33 @@ namespace AvrinGames.Palace
 
         IPalaceStorage storage;
         PalaceLayout defaults;
+        internal bool IsDraft { get; private set; }
+
+        // The menu owns persistence. Its board edits a private working copy until confirmation.
+        internal void ConfigureDraft(PalaceConfig settings)
+        {
+            config = settings;
+            IsDraft = true;
+        }
+
+        internal void RestoreDraft(PalaceLayout saved)
+        {
+            History = new PalaceHistory(config.undoLimit);
+            Layout = Repair(saved);
+            LayoutChanged?.Invoke();
+        }
 
         void Awake()
         {
             if (config == null) { Debug.LogError("[Palace] Config is missing.", this); enabled = false; return; }
+            defaults = config.BuildDefaultLayout();
+            if (IsDraft)
+            {
+                RestoreDraft(null);
+                return;
+            }
             storage = StorageOverride ?? new PlayerPrefsPalaceStorage(config.saveKey);
             History = new PalaceHistory(config.undoLimit);
-            defaults = config.BuildDefaultLayout();
             LoadSave();
         }
 
@@ -72,6 +92,7 @@ namespace AvrinGames.Palace
 
         void Persist()
         {
+            if (IsDraft) return;
             Save.current = Layout;
             storage.Save(Save);
         }

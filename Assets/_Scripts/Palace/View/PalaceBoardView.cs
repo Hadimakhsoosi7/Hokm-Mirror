@@ -86,6 +86,11 @@ namespace AvrinGames.Palace
         {
             lastStageSize = stage.rect.size;
             var size = controller.Config.roomSize;
+            if (controller.IsDraft)
+            {
+                board.localScale = new Vector3(lastStageSize.x / size.x, lastStageSize.y / size.y, 1f);
+                return;
+            }
             float s = Mathf.Min(lastStageSize.x / size.x, lastStageSize.y / size.y);
             board.localScale = new Vector3(s, s, 1f);
         }
@@ -173,10 +178,19 @@ namespace AvrinGames.Palace
         {
             var cfg = controller.Config;
             var items = controller.Layout.items;
+            // Transparent margins on a neighbouring sprite must not intercept a chair's own cells.
+            if (controller.IsDraft)
+                foreach (var item in items)
+                {
+                    var definition = cfg.GetItem(item.defId);
+                    if (!definition.isFloorItem && GetView(item.uid).gameObject.activeSelf &&
+                        cfg.FootprintRect(definition, item.x, item.y).Contains(roomPoint))
+                        return item.uid;
+                }
             for (int i = items.Count - 1; i >= 0; i--)
             {
                 var it = items[i];
-                if (!views.TryGetValue(it.uid, out var view)) continue;
+                if (!views.TryGetValue(it.uid, out var view) || !view.gameObject.activeSelf) continue;
                 var def = cfg.GetItem(it.defId);
                 if (view.HitTest(cfg.SpriteRect(def, it.x, it.y, it.flip), roomPoint, it.flip, cfg.alphaPickThreshold))
                     return it.uid;
@@ -185,7 +199,8 @@ namespace AvrinGames.Palace
             for (int i = items.Count - 1; i >= 0; i--)
             {
                 var it = items[i];
-                if (cfg.FootprintRect(cfg.GetItem(it.defId), it.x, it.y).Contains(roomPoint)) return it.uid;
+                if (GetView(it.uid).gameObject.activeSelf &&
+                    cfg.FootprintRect(cfg.GetItem(it.defId), it.x, it.y).Contains(roomPoint)) return it.uid;
             }
             return null;
         }
@@ -209,7 +224,8 @@ namespace AvrinGames.Palace
         void RefreshGrid()
         {
             LeanTween.cancel(gridGroup.gameObject);
-            LeanTween.alphaCanvas(gridGroup, controller.IsEditMode && GridVisible ? 1f : 0f, 0.25f);
+            if (controller.IsDraft) gridGroup.alpha = draggedUid != null ? 1f : 0f;
+            else LeanTween.alphaCanvas(gridGroup, controller.IsEditMode && GridVisible ? 1f : 0f, 0.25f);
             RefreshSelection();
         }
 
@@ -224,6 +240,7 @@ namespace AvrinGames.Palace
         public void BeginDragVisuals(string uid)
         {
             draggedUid = uid;
+            if (controller.IsDraft) RefreshGrid();
             var item = controller.Layout.Find(uid);
             views[uid].Root.SetAsLastSibling();
             ghostInitialized = false;
@@ -257,6 +274,8 @@ namespace AvrinGames.Palace
         public void EndDragVisuals()
         {
             draggedUid = null;
+            ApplyDrawOrder();
+            if (controller.IsDraft) RefreshGrid();
             LeanTween.cancel(ghost.gameObject);
             ghost.gameObject.SetActive(false);
             foreach (var o in occupiedPool) o.gameObject.SetActive(false);

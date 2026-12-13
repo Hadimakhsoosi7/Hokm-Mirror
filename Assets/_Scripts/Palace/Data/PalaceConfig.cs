@@ -87,10 +87,13 @@ namespace AvrinGames.Palace
             return layout;
         }
 
-        /// <summary>Sprite rectangle in room pixels (top-left origin, y down). Honors flip.</summary>
+        internal bool MirrorAboutImageCenter { get; set; }
+
+        /// <summary>Menu mirrors the image in place. Test also mirrors the offset inside the footprint.</summary>
         public Rect SpriteRect(PalaceItemDefinition def, int x, int y, bool flip)
         {
-            float ox = flip ? def.width * cellSize - (def.spriteOffset.x + def.spriteSize.x) : def.spriteOffset.x;
+            float ox = flip && !MirrorAboutImageCenter
+                ? def.width * cellSize - (def.spriteOffset.x + def.spriteSize.x) : def.spriteOffset.x;
             return new Rect(gridOrigin.x + x * cellSize + ox, gridOrigin.y + y * cellSize + def.spriteOffset.y,
                 def.spriteSize.x, def.spriteSize.y);
         }
