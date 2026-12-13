@@ -69,6 +69,9 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     private int currentTab = 2;
     public int CurrentTab => currentTab;
     internal bool IsPalaceTabSelected => currentTab == 1;
+    internal bool CanArrangePalace => IsPalaceTabSelected && !isDragging && !IsTutorialBlocked &&
+        !(tutorialGuide && tutorialGuide.IsShowing) && !IsPalaceUpgradeRequired;
+    private bool EditingPalace => palaceInventory && palaceInventory.EditingLayout;
     internal bool IsHomeTabSelected => currentTab == 2;
     internal bool IsHomePageVisible => IsHomeTabSelected && isFooterVisible;
     internal static event System.Action FooterVisibilityChanged;
@@ -144,7 +147,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     void Update()
     {
         UpdateHeader();
-        bool shouldHideFooter = IsAnySubPanelOpen() || IsAnyAutoClosePanelOpen();
+        bool shouldHideFooter = EditingPalace || IsAnySubPanelOpen() || IsAnyAutoClosePanelOpen();
 
         if (shouldHideFooter && isFooterVisible)
         {
@@ -164,7 +167,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
     public void OnBeginDrag(PointerEventData eventData)
     {
-        if ((tutorialGuide && tutorialGuide.IsShowing) || IsPalaceUpgradeRequired || IsAnyBlockingPanelActive()) return;
+        if (EditingPalace || (tutorialGuide && tutorialGuide.IsShowing) || IsPalaceUpgradeRequired || IsAnyBlockingPanelActive()) return;
 
         isDragging = true;
         dragStartTime = Time.time; // ثبت زمان شروع لمس

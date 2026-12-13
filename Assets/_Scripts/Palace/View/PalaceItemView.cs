@@ -23,8 +23,10 @@ namespace AvrinGames.Palace
 
         RectTransform juice, shaker, flipNode, shadowRect;
         Image visual, shadow, highlight;
+        Image cover;
+        Transform coverParent;
+        int coverIndex;
         PalaceConfig config;
-        bool animated;
         bool flipped;
         float juiceScale = 1f, juiceY;
         float highlightPulse;
@@ -67,13 +69,11 @@ namespace AvrinGames.Palace
             if (def.animationType == PalaceAnimationType.Flipbook && def.flipbookFrames != null && def.flipbookFrames.Length > 0)
             {
                 vis.gameObject.AddComponent<PalaceFlipbook>().Play(def.flipbookFrames, def.flipbookFps);
-                view.animated = true;
             }
             else if (def.animationType == PalaceAnimationType.Animator && def.animatorController != null)
             {
                 var animator = vis.gameObject.AddComponent<Animator>();
                 animator.runtimeAnimatorController = def.animatorController;
-                view.animated = true;
             }
             return view;
         }
@@ -106,7 +106,7 @@ namespace AvrinGames.Palace
 
         void LateUpdate()
         {
-            if (animated && visual.sprite != shadow.sprite)
+            if (visual.sprite != shadow.sprite)
                 shadow.sprite = highlight.sprite = visual.sprite;
 
             if (selected)
@@ -127,6 +127,23 @@ namespace AvrinGames.Palace
         }
 
         // ---- State ----
+
+        // Move the existing lock artwork and its level label with the item, outside the mirror transform.
+        internal void ShowCover(Image next)
+        {
+            if (cover == next) return;
+            if (cover && coverParent)
+            {
+                cover.transform.SetParent(coverParent, false);
+                cover.transform.SetSiblingIndex(coverIndex);
+            }
+            cover = next;
+            flipNode.gameObject.SetActive(!cover);
+            if (!cover) return;
+            coverParent = cover.transform.parent;
+            coverIndex = cover.transform.GetSiblingIndex();
+            cover.transform.SetParent(shaker, false);
+        }
 
         public void SetSelected(bool on)
         {
@@ -258,6 +275,12 @@ namespace AvrinGames.Palace
             if (!spriteRect.Contains(roomPoint)) return false;
             float u = (roomPoint.x - spriteRect.x) / spriteRect.width;
             float v = 1f - (roomPoint.y - spriteRect.y) / spriteRect.height;
+            if (cover)
+            {
+                var rect = cover.rectTransform;
+                return u >= rect.anchorMin.x && u <= rect.anchorMax.x &&
+                       v >= rect.anchorMin.y && v <= rect.anchorMax.y;
+            }
             if (flip) u = 1f - u;
             return PalaceAlpha.Sample(visual.sprite, u, v) >= threshold;
         }

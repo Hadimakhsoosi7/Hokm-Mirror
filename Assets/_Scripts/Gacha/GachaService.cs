@@ -31,6 +31,7 @@ public static class GachaService
     private static bool serverLocked;
     private static string account;
     private static int epoch;
+    private static int layoutGeneration;
     private static long serverTicks;
     private static int lastProgressLevel;
     private static double syncTime;
@@ -98,16 +99,32 @@ public static class GachaService
 
     public static void Refresh(Action<JObject> success = null, Action<string> error = null)
     {
+        int generation = layoutGeneration;
         Send("GetState", result =>
         {
             if (state == null || (long)result["Revision"] >= Revision)
             {
+                // A GetState started before confirmation can carry the same inventory revision.
+                if (generation != layoutGeneration && state?["LayoutJson"] != null)
+                    result["LayoutJson"] = state["LayoutJson"].DeepClone();
                 state = (JObject)result.DeepClone();
                 serverTicks = (long)result["ServerUtcTicks"]; syncTime = Time.realtimeSinceStartupAsDouble;
                 NotifyListeners(StateChanged);
             }
             success?.Invoke((JObject)result.DeepClone());
         }, error);
+    }
+
+    internal static void SavePalaceLayout(string json, string previous, Action success, Action<string> error)
+    {
+        Send("SavePalaceLayout", result =>
+        {
+            if ((string)result["LayoutJson"] != json) { error("InvalidGachaResponse"); return; }
+            layoutGeneration++;
+            if (state != null) state["LayoutJson"] = json;
+            success();
+            NotifyListeners(StateChanged);
+        }, error, json, previous ?? "[]");
     }
 
     public static void LoadCatalog(Action<JObject> success = null, Action<string> error = null)
