@@ -31,6 +31,7 @@ public class ProfilePanelUI : MonoBehaviour
     [SerializeField] private RTLTextMeshPro trophyText;
     [SerializeField] private RTLTextMeshPro totalGamesText;
     [SerializeField] private RTLTextMeshPro totalWinsText;
+    [SerializeField] private RTLTextMeshPro dailyWinStreakText;
     [SerializeField] private RTLTextMeshPro palaceCompletionPercentText;
 
     [SerializeField] private Image avatarImage;
@@ -105,6 +106,8 @@ public class ProfilePanelUI : MonoBehaviour
                 socialLinksBGPanel = child.gameObject;
             if (palaceCompletionPercentText == null && child.name == "PalacePercentTXT")
                 palaceCompletionPercentText = child.GetComponent<RTLTextMeshPro>();
+            if (dailyWinStreakText == null && child.name == "DailyStrikeCount")
+                dailyWinStreakText = child.Find("WinCountTXT")?.GetComponent<RTLTextMeshPro>();
         }
 
         if (playerClanBGPanel == null) return;
@@ -229,6 +232,8 @@ public class ProfilePanelUI : MonoBehaviour
                 int totalGames = profileFlex["Stats"]["TotalGames"].asIntDef(0);
                 int totalWins = profileFlex["Stats"]["TotalWins"].asIntDef(0);
                 SetStats(totalGames, totalWins);
+                if (dailyWinStreakText)
+                    dailyWinStreakText.text = profileFlex["Stats"]["DailyWinStreak"].asIntDef(0).ToString();
                 SetPalaceCompletionPercent(profileFlex);
 
                 int dayOld = networkData["user"]["day_old"].asIntDef(1);
@@ -277,6 +282,15 @@ public class ProfilePanelUI : MonoBehaviour
         int totalGames = TetraServer.ProfileFlexData["Stats"]["TotalGames"].asIntDef(0);
         int totalWins = TetraServer.ProfileFlexData["Stats"]["TotalWins"].asIntDef(0);
         SetStats(totalGames, totalWins);
+        if (dailyWinStreakText)
+        {
+            dailyWinStreakText.text = "–";
+            DailyWinStreakSync.Fetch(count =>
+            {
+                if (this && loadVersion == profileLoadVersion && dailyWinStreakText)
+                    dailyWinStreakText.text = count.ToString();
+            });
+        }
         SetPalaceCompletionPercent(TetraServer.ProfileFlexData);
 
         SetAgeBadge(1);

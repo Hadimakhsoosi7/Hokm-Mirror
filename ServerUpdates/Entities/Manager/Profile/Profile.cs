@@ -109,6 +109,17 @@ public class EntityCode
                 var payload = result.ToJObject();
                 try
                 {
+                    var streak = targetUser.GetEntity("DailyWinStreak", "Manager")
+                        .Invoke("ReadState", new object[] { targetUser }) as Newtonsoft.Json.Linq.JObject;
+                    if (streak != null)
+                        payload["user"]["profile"]["Stats"]["DailyWinStreak"] = (int)streak["Count"];
+                }
+                catch (Exception error)
+                {
+                    Debug.Log("Profile streak unavailable: " + error.GetType().Name);
+                }
+                try
+                {
                     var inventory = targetUser.GetEntity("GachaInventory", "Manager");
                     if (inventory != null)
                     {
