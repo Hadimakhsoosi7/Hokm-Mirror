@@ -20,7 +20,7 @@ public sealed class DailyWinStreakSync : MonoBehaviour
     private const string Preferences = "hokm_daily_streak";
     private static DailyWinStreakSync instance;
     private System.Collections.IEnumerator matchRefresh;
-    private int requestVersion;
+    private static long lastWidgetTime;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Initialize()
@@ -48,36 +48,62 @@ public sealed class DailyWinStreakSync : MonoBehaviour
         matchRefresh = null;
     }
 
-    private void Refresh()
+    private void Refresh() => Fetch(null);
+
+    public static void RefreshConfirmedWin()
+    {
+        if (instance != null && instance.matchRefresh != null)
+        {
+            instance.StopCoroutine(instance.matchRefresh);
+            instance.matchRefresh = null;
+        }
+        Fetch(null);
+    }
+#else
+    public static void RefreshConfirmedWin() { }
+#endif
+
+    public static void Fetch(System.Action<int> onCount)
     {
         string account = Tetra.TetraServer.AccountId;
         if (!Tetra.TetraServer.IsOnline || string.IsNullOrEmpty(account))
             return;
 
-        PrepareAccount(account);
+#if UNITY_ANDROID && !UNITY_EDITOR
+        try { PrepareAccount(account); }
+        catch (System.Exception error) { Debug.LogWarning("[Daily Win Streak] " + error.Message); }
+#endif
         var entity = Tetra.TetraServer.EntityManager.GetEntity(ServerEntities.DailyWinStreak, ServerEntities.Manager);
         if (entity == null)
             return;
 
-        int version = ++requestVersion;
         entity.RPC("GetState", callback =>
         {
-            if (!callback.Success || version != requestVersion || Tetra.TetraServer.AccountId != account)
+            if (!callback.Success || Tetra.TetraServer.AccountId != account)
                 return;
 
             try
             {
                 var state = Newtonsoft.Json.Linq.JObject.Parse(callback.Value);
-                if ((string)state["Status"] == "Success")
+                if ((string)state["Status"] != "Success") return;
+                onCount?.Invoke((int)state["Count"]);
+#if UNITY_ANDROID && !UNITY_EDITOR
+                long time = (long)state["ServerUnixMs"];
+                if (time >= lastWidgetTime)
+                {
                     SaveState(account, state);
+                    lastWidgetTime = time;
+                }
+#endif
             }
             catch (System.Exception exception)
             {
-                Debug.LogWarning("[Daily Win Streak] Could not update the widget: " + exception.Message);
+                Debug.LogWarning("[Daily Win Streak] Could not refresh: " + exception.Message);
             }
         }, new Tetra.Data.FlexData());
     }
 
+#if UNITY_ANDROID && !UNITY_EDITOR
     private static void PrepareAccount(string account)
     {
         using var unity = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
