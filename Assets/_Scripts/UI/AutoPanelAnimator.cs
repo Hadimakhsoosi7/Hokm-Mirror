@@ -5,11 +5,17 @@ using UnityEngine.UI;
 public class AutoPanelAnimator : MonoBehaviour
 {
     // Explicit popup call sites only: footer pages and embedded tabs never opt in.
-    public static void OpenPopup(GameObject popup)
+    public static void OpenPopup(GameObject popup, bool suspendInputs = false)
     {
         if (popup == null) return;
         var animator = popup.GetComponent<AutoPanelAnimator>();
         if (animator == null) animator = popup.AddComponent<AutoPanelAnimator>();
+        if (suspendInputs)
+        {
+            animator.suspendMobileInputs = true;
+            // Instantiated popups may already have run OnEnable.
+            if (animator.isActiveAndEnabled) animator.SuspendInputs();
+        }
         if (!animator.playSounds || UIAudioManager.IsComposerUI(popup.transform)) UIAudioManager.SuppressAutomaticFeedback();
         if (!popup.activeSelf) popup.SetActive(true);
         else if (animator.isClosing) animator.OnEnable();
@@ -69,7 +75,13 @@ public class AutoPanelAnimator : MonoBehaviour
     {
         if (!suspendMobileInputs || inputScope) return;
         inputScope = true;
+        BeginInputSuspension();
+    }
+
+    internal static void BeginInputSuspension()
+    {
         if (inputScopes++ != 0) return;
+        UMI.MobileInputField.NativeViewsSuspended = true;
         hiddenInputs.Clear();
         inputTab = FooterMenu.Instance != null ? FooterMenu.Instance.CurrentTab : -1;
         foreach (var composer in FindObjectsByType<ChatComposerView>(FindObjectsSortMode.None))
@@ -80,7 +92,6 @@ public class AutoPanelAnimator : MonoBehaviour
             input.SetFocus(false);
             input.SetVisible(false);
         }
-        UMI.MobileInputField.NativeViewsSuspended = true;
     }
 
     private void OnDisable()
@@ -89,6 +100,11 @@ public class AutoPanelAnimator : MonoBehaviour
         isClosing = false;
         if (!inputScope) return;
         inputScope = false;
+        EndInputSuspension();
+    }
+
+    internal static void EndInputSuspension()
+    {
         if (--inputScopes != 0) return;
         UMI.MobileInputField.NativeViewsSuspended = false;
         foreach (var input in hiddenInputs)

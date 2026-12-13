@@ -578,7 +578,7 @@ namespace Hokm.Clans
             foreach (var input in nativeInputs)
             {
                 if (input == null) continue;
-                bool visible = allianceAccessAllowed && foreground && input.gameObject.activeInHierarchy;
+                bool visible = !MobileInputField.NativeViewsSuspended && allianceAccessAllowed && foreground && input.gameObject.activeInHierarchy;
                 if (clanVoiceLobby?.IsOpen == true || (RequestsPanel != null && RequestsPanel.activeSelf)) visible = false;
                 else if (ContextPanel.activeSelf || (MessageContextMenuUI.Instance != null && MessageContextMenuUI.Instance.IsOpen)) visible = false;
                 else if (ConfirmationPanel.activeSelf) visible &= input.transform.IsChildOf(ConfirmationPanel.transform);

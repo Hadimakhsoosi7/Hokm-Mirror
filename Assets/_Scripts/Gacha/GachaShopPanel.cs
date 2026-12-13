@@ -98,7 +98,7 @@ public sealed class GachaShopPanel : MonoBehaviour
         status = null;
         rejectedCashBalance = null;
         Render();
-        AutoPanelAnimator.OpenPopup(details.gameObject);
+        AutoPanelAnimator.OpenPopup(details.gameObject, suspendInputs: true);
 
         if (!Tetra.TetraServer.IsOnline || !ProgressManager.IsPalaceUnlocked) return;
         if (catalog == null || catalogNeedsRefresh) LoadCatalog();
@@ -248,9 +248,9 @@ public sealed class GachaShopPanel : MonoBehaviour
             var result = receipt["Result"] as JObject ?? receipt;
             if (result["Reward"] is JObject reward)
             {
+                if (rewardView) rewardView.ShowPurchasedReward(reward, offer);
                 Close();
                 Render();
-                if (rewardView) rewardView.ShowPurchasedReward(reward, offer);
             }
             else
             {
