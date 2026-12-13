@@ -1,6 +1,5 @@
-using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.UI;
+
 
 namespace AvrinGames.Palace
 {
@@ -17,7 +16,7 @@ namespace AvrinGames.Palace
         [SerializeField] int puffCount = 9;
         [SerializeField] Color puffColor = new Color(0.93f, 0.85f, 0.7f, 0.75f);
 
-        readonly List<Image> pool = new List<Image>();
+        PalaceLandingDust dust;
 
         void Play(AudioClip clip, float volume = 1f, float pitchJitter = 0.06f)
         {
@@ -37,60 +36,9 @@ namespace AvrinGames.Palace
         {
             Play(dropClip);
             PalaceHaptics.Vibrate(25);
-            for (int i = 0; i < puffCount; i++)
-            {
-                float k = puffCount > 1 ? (float)i / (puffCount - 1) : 0.5f;
-                float x = footprint.x + footprint.width * k;
-                float y = footprint.yMax - Random.Range(0f, 8f);
-                float dir = (k - 0.5f) * 2f;
-                Spawn(new Vector2(x, -y), new Vector2(dir * Random.Range(14f, 34f), Random.Range(6f, 26f)));
-            }
-        }
-
-        void Spawn(Vector2 pos, Vector2 drift)
-        {
-            var img = GetPuff();
-            var rt = img.rectTransform;
-            var go = img.gameObject;
-            rt.anchoredPosition = pos;
-            float size = Random.Range(14f, 30f);
-            rt.sizeDelta = new Vector2(size, size);
-            go.SetActive(true);
-
-            float life = Random.Range(0.32f, 0.55f);
-            Color c = puffColor;
-            Vector2 end = pos + drift;
-            LeanTween.cancel(go);
-            LeanTween.value(go, t =>
-                {
-                    rt.anchoredPosition = Vector2.LerpUnclamped(pos, end, t);
-                    float s = Mathf.Lerp(0.6f, 1.5f, t);
-                    rt.localScale = new Vector3(s, s, 1f);
-                    img.color = new Color(c.r, c.g, c.b, c.a * (1f - t));
-                }, 0f, 1f, life)
-                .setEase(LeanTweenType.easeOutQuad)
-                .setOnComplete(() => go.SetActive(false));
-        }
-
-        Image GetPuff()
-        {
-            foreach (var p in pool)
-                if (!p.gameObject.activeSelf) return p;
-            var go = new GameObject("Puff", typeof(RectTransform));
-            go.transform.SetParent(fxLayer, false);
-            var rt = (RectTransform)go.transform;
-            rt.anchorMin = rt.anchorMax = new Vector2(0, 1);
-            var img = go.AddComponent<Image>();
-            img.sprite = puffSprite;
-            img.raycastTarget = false;
-            pool.Add(img);
-            return img;
-        }
-
-        void OnDestroy()
-        {
-            foreach (var p in pool)
-                if (p != null) LeanTween.cancel(p.gameObject);
+            if (!fxLayer || !puffSprite || puffCount <= 0) return;
+            if (!dust) dust = fxLayer.gameObject.AddComponent<PalaceLandingDust>();
+            dust.Burst(footprint, puffSprite, puffColor, puffCount);
         }
     }
 }

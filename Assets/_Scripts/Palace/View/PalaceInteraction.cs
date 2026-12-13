@@ -39,15 +39,17 @@ namespace AvrinGames.Palace
         public void OnInitializePotentialDrag(PointerEventData e) => e.useDragThreshold = false;
         public void OnBeginDrag(PointerEventData e) { }
 
-        public void OnPointerDown(PointerEventData e)
+        public void OnPointerDown(PointerEventData e) => Press(e, null);
+
+        internal void Press(PointerEventData e, string menuUid)
         {
-            if (state != State.Idle) return;
+            if (state != State.Idle || controller.InputLocked) return;
             pointerId = e.pointerId;
             eventCamera = e.pressEventCamera;
             pressScreen = currentScreen = e.position;
             pressTime = 0f;
 
-            uid = board.ScreenToRoom(e.position, eventCamera, out var room) ? board.Pick(room) : null;
+            uid = menuUid ?? (board.ScreenToRoom(e.position, eventCamera, out var room) ? board.Pick(room) : null);
             view = board.GetView(uid);
             if (view == null)
             {
@@ -56,6 +58,8 @@ namespace AvrinGames.Palace
                 return;
             }
             state = State.Pressing;
+            if (controller.IsDraft && controller.IsEditMode && controller.SelectedUid != uid)
+                controller.Select(null);
             view.PressAnticipate();
         }
 
@@ -74,9 +78,9 @@ namespace AvrinGames.Palace
         {
             pressTime += Time.unscaledDeltaTime;
             bool movedFar = (currentScreen - pressScreen).sqrMagnitude > ThresholdPixels * ThresholdPixels;
-            bool isSelected = controller.IsEditMode && controller.SelectedUid == uid;
+            bool canDragImmediately = controller.IsEditMode && (controller.IsDraft || controller.SelectedUid == uid);
 
-            if (movedFar && !isSelected)
+            if (movedFar && !canDragImmediately)
             {
                 // The finger slid away before the hold finished; this isn't a hold.
                 view.PressRelease();
@@ -101,7 +105,7 @@ namespace AvrinGames.Palace
             cellOk = true;
             velocity = Vector2.zero;
 
-            board.ScreenToRoom(currentScreen, eventCamera, out dragStartRoom);
+            board.ScreenToRoom(controller.IsDraft ? pressScreen : currentScreen, eventCamera, out dragStartRoom);
             grabOffset = view.AnchoredPosition - new Vector2(dragStartRoom.x, -dragStartRoom.y);
 
             view.StopMoving();
@@ -148,6 +152,8 @@ namespace AvrinGames.Palace
                     else controller.RaiseItemTapped(uid);
                     break;
                 case State.Dragging:
+                    currentScreen = e.position;
+                    UpdateDrag();
                     EndDrag();
                     break;
             }
@@ -173,7 +179,7 @@ namespace AvrinGames.Palace
                 controller.MoveItem(uid, cellX, cellY);
                 var rect = cfg.SpriteRect(def, cellX, cellY, item.flip);
                 var footprint = cfg.FootprintRect(def, cellX, cellY);
-                landed.Root.SetAsLastSibling();
+                if (!def.isFloorItem) landed.Root.SetAsLastSibling();
                 landed.MoveTo(PalaceBoardView.RootPosition(rect), 0.16f, LeanTweenType.easeOutQuad, () =>
                 {
                     landed.Land();
@@ -203,6 +209,11 @@ namespace AvrinGames.Palace
         void OnDisable()
         {
             if (!gameObject.scene.isLoaded) return;
+            CancelPress();
+        }
+
+        internal void CancelPress()
+        {
             if (state == State.Dragging)
             {
                 cellX = startX; cellY = startY; cellOk = true;
