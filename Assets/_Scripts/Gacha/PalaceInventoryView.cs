@@ -43,6 +43,13 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     [Header("Palace Item Layers")]
     [SerializeField] private RectTransform palaceItemsRoot;
+    [SerializeField] private RectTransform layoutFooter;
+    [SerializeField] private AvrinGames.Palace.PalaceController layoutBoard;
+    private PalaceLayoutEditor layout;
+    internal bool EditingLayout => layout?.Editing == true;
+    internal bool CanArrange => palaceAvailable && itemFocusState == ItemFocusState.None &&
+        !IsNarrativeShowing && pendingItemReveals.Count == 0 && FooterMenu.Instance &&
+        FooterMenu.Instance.CanArrangePalace && !(palaceLevelPanel && palaceLevelPanel.gameObject.activeInHierarchy);
     [Tooltip("Item roots ordered from back to front. Drag entries to reorder; Room always stays behind other items. Use the component context menu to capture or apply the order in Edit Mode.")]
     [SerializeField] private Transform[] itemLayers = new Transform[0];
 
@@ -66,6 +73,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     private bool palaceAvailable;
 
     internal const int RoomViewId = 2;
+    private const int CarpetViewId = 3;
     private bool IsPalaceUpgradePlaying => palaceUpgradeEffect && palaceUpgradeEffect.gameObject.activeInHierarchy;
     internal bool IsUpgradeRequired => IsPalaceUpgradePlaying || (palaceLevelPanel && palaceLevelPanel.RequiresUpgrade);
     private static bool IsPalaceTabSelected => FooterMenu.Instance && FooterMenu.Instance.IsPalaceTabSelected;
@@ -90,6 +98,8 @@ public sealed class PalaceInventoryView : MonoBehaviour
         }
         items = GetComponentsInChildren<PalaceUpgradeItem>(true);
         ApplyItemLayers();
+        if (layoutBoard && layoutFooter && palaceItemsRoot)
+            layout = new PalaceLayoutEditor(this, palaceItemsRoot, layoutFooter, layoutBoard, items);
         if (darkOverlay)
         {
             BindClick(darkOverlay.gameObject, CloseItemFocus);
@@ -117,7 +127,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         if (palaceLevelEntry && palaceLevelPanel)
             BindClick(palaceLevelEntry, () =>
             {
-                if (palaceAvailable) palaceLevelPanel.Open(GachaService.StateSnapshot);
+                if (palaceAvailable && !EditingLayout) palaceLevelPanel.Open(GachaService.StateSnapshot);
             });
         if (upgradePanel)
         {
@@ -133,6 +143,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     private void OnDestroy()
     {
+        layout?.Dispose();
         if (upgradePanel)
         {
             upgradePanel.Upgraded -= PlayUpgradeEffect;
@@ -166,6 +177,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     }
     private void OnDisable()
     {
+        layout?.Cancel();
         GachaService.StateChanged -= Changed;
         GachaService.CatalogChanged -= Changed;
         FooterMenu.TabChanged -= OnTabChanged;
@@ -180,6 +192,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     {
         if (!IsPalaceTabSelected)
         {
+            layout?.Cancel();
             CancelItemReveals(true);
             ResetItemFocus();
             if (upgradePanel) upgradePanel.Close();
@@ -203,6 +216,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         int earnedRoomStage = (int?)snapshot?["RoomStage"] ?? 0;
         int roomStage = earnedRoomStage;
         string accountId = Tetra.TetraServer.AccountId;
+        layout?.Load(accountId, (string)snapshot?["LayoutJson"]);
         var roomProgress = snapshot?["RoomProgress"] as JObject;
         palaceAvailable = roomProgress != null && earnedRoomStage > 0 && !GachaService.IsLocked;
         if (pendingItemReveals.Count > 0 && (!palaceAvailable ||
@@ -258,6 +272,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
             if (view.levelLabel)
                 view.levelLabel.text = unlocked ? (isRoom ? "مرحلهٔ " : "سطح ") + level : string.Empty;
             view.SetLocked(!unlocked);
+            layout?.InventoryChanged(view, palaceAvailable);
             if (!isRoom) view.SetUnlockRequirement(earnedRoomStage, (int?)Catalog(view.itemId)?["UnlockRoomLevel"]);
             bool hasRequiredCards = unlocked && !isRoom && HasRequiredCards(view.itemId, level, (int?)state?["Cards"] ?? 0);
             view.SetUpgradeBadge(unlocked && !isRoom, hasRequiredCards);
@@ -342,6 +357,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     private void Open(PalaceUpgradeItem view)
     {
+        if (EditingLayout) return;
         // Shared visuals use the one remaining upgrade marker as the panel anchor.
         view = PanelItem(view);
         if (focusedItem == view && itemFocusState != ItemFocusState.None)
@@ -362,7 +378,8 @@ public sealed class PalaceInventoryView : MonoBehaviour
         foreach (var item in items.Where(item => item && item.itemId == view.itemId &&
                      item.transform.parent == palaceItemsRoot).OrderBy(item => item.transform.GetSiblingIndex()))
             focusedItemLayers.Add((item.transform, item.transform.GetSiblingIndex()));
-        foreach (var layer in focusedItemLayers) layer.transform.SetAsLastSibling();
+        if (view.itemId != CarpetViewId)
+            foreach (var layer in focusedItemLayers) layer.transform.SetAsLastSibling();
         SetOverlayAlpha(0f);
         darkOverlay.gameObject.SetActive(true);
         overlayElapsed = 0f;
@@ -375,6 +392,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     private void Update()
     {
+        if (EditingLayout && (!CanArrange || Input.GetKeyDown(KeyCode.Escape))) layout.Cancel();
         if (itemFocusState == ItemFocusState.None) return;
         if (!darkOverlay || !upgradePanel || !focusedItem || !focusedItem.isActiveAndEnabled || !palaceAvailable)
         {
@@ -464,8 +482,9 @@ public sealed class PalaceInventoryView : MonoBehaviour
         var children = palaceItemsRoot.Cast<Transform>().ToArray();
         var siblings = children.Where(t => t.GetComponent<PalaceUpgradeItem>()).ToArray();
         var slots = siblings.Select(t => t.GetSiblingIndex()).ToArray();
-        // Unlisted items retain their relative order; non-item children keep their slots.
+        // The room and carpet stay below furniture, regardless of inspector order.
         var ordered = siblings.Where(t => t.GetComponent<PalaceUpgradeItem>().itemId == RoomViewId)
+            .Concat(siblings.Where(t => t.GetComponent<PalaceUpgradeItem>().itemId == CarpetViewId))
             .Concat((itemLayers ?? new Transform[0]).Where(t => t && t.parent == palaceItemsRoot && t.GetComponent<PalaceUpgradeItem>()))
             .Concat(siblings).Distinct().ToArray();
 #if UNITY_EDITOR

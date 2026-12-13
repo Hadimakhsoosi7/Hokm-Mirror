@@ -279,6 +279,7 @@ public class EntityCode
         result["GoldenPath"]=new JObject{{"SeasonId",u.ClientFlexData["GoldenPath"]["SeasonId"].asStringDef("")},{"HandsWon",u.ClientFlexData["GoldenPath"]["HandsWon"].asIntDef(0)}};
         var slots=new JArray();foreach(var token in (JArray)s["Slots"]){if(token.Type==JTokenType.Null){slots.Add(JValue.CreateNull());continue;}var c=(JObject)token;slots.Add(new JObject{{"ChestId",c["ChestId"]},{"ChestType",c["ChestType"]},{"EarnedUtcTicks",c["EarnedUtcTicks"]},{"UnlockMinutes",c["UnlockMinutes"]},{"StartedUtcTicks",c["StartedUtcTicks"]},{"ReadyUtcTicks",c["ReadyUtcTicks"]},{"IsParallelUnlock",(bool?)c["IsParallelUnlock"]??false},{"FirstChest",c["FirstChest"]},{"RewardRow",c["RewardRow"].DeepClone()}});}
         result["PalaceTutorialEnabled"]=true;
+        AddPalaceLayout(u, result);
         var tutorial=s["PalaceTutorial"] as JObject;
         if(tutorial!=null)result["PalaceTutorial"]=tutorial.DeepClone();
         result["Slots"]=slots;result["CycleIndex"]=s["CycleIndex"];result["LastMatch"]=s["LastMatch"]==null?JValue.CreateNull():s["LastMatch"].DeepClone();return result;
@@ -327,6 +328,68 @@ public class EntityCode
     }
     private void RequireAccess(User u){if(!HasAccess(u)||Arena(u)==0)throw Fail("GachaLocked");}
 
+    // V1: carpet, table, chair L/R/T/B, plant, roses, throne, clock, lion, books, fire, tea, chest, gramo.
+    // Each number is x + 18*y + 504*flip. Ownership and levels never come from the layout.
+    private static readonly int[] LayoutWidths = {10,4,2,2,2,2,3,3,4,3,4,5,2,4,4,4};
+    private static readonly int[] LayoutHeights = {14,6,2,2,2,2,3,3,4,4,3,4,3,4,3,4};
+
+    private bool ValidPalaceLayout(string raw)
+    {
+        if (string.IsNullOrEmpty(raw) || raw.Length > 67 || !raw.StartsWith("[1,") || !raw.EndsWith("]"))
+            return false;
+        var values = raw.Substring(3, raw.Length - 4).Split(',');
+        if (values.Length != LayoutWidths.Length) return false;
+        var occupied = new bool[504];
+        for (int i = 0; i < values.Length; i++)
+        {
+            int n;
+            if (!int.TryParse(values[i], out n) || n < 0 || n >= 1008 || n.ToString() != values[i]) return false;
+            int x = n % 18, y = n % 504 / 18;
+            int w = LayoutWidths[i], h = LayoutHeights[i];
+            if (x + w > 18 || y + h > 28) return false;
+            if (i == 0) continue;
+            for (int row = y; row < y + h; row++)
+                for (int col = x; col < x + w; col++)
+                {
+                    int cell = row * 18 + col;
+                    if (occupied[cell]) return false;
+                    occupied[cell] = true;
+                }
+        }
+        return true;
+    }
+
+    // Optional on old accounts. A missing flex field must not break inventory or profile reads.
+    private void AddPalaceLayout(User user, JObject result)
+    {
+        try
+        {
+            string raw = user.ServerFlexData["GachaSafe"]["LayoutJson"].asStringDef("");
+            if (ValidPalaceLayout(raw)) result["LayoutJson"] = raw;
+        }
+        catch (Exception) { }
+    }
+
+    [RPC] public void SavePalaceLayout(RPCResponse response, User user, string layoutJson, string previous)
+    {
+        lock (Gate(user)) try
+        {
+            RequireAccess(user);
+            if (!ValidPalaceLayout(layoutJson) || previous == null || previous.Length > 67)
+                throw Fail("InvalidPalaceLayout");
+            var field = user.ServerFlexData["GachaSafe"]["LayoutJson"];
+            string current = field.asStringDef("");
+            if (string.IsNullOrEmpty(current)) current = "[]";
+            if (current != layoutJson)
+            {
+                if (current != previous) throw Fail("PalaceLayoutChanged");
+                field.asString = layoutJson;
+            }
+            Reply(response, new JObject { {"LayoutJson", layoutJson} });
+        }
+        catch (Exception e) { Error(response, e); }
+    }
+
     // Called by Manager > Profile. Refresh the public stat from the saved inventory.
     public JObject GetProfilePalace(User user)
     {
@@ -369,6 +432,7 @@ public class EntityCode
 
             double itemPercent = ItemProgress(user, items, stage);
             result["ItemPercent"] = itemPercent;
+            AddPalaceLayout(user, result);
             SavePalaceCompletion(user, itemPercent);
             return result;
         }

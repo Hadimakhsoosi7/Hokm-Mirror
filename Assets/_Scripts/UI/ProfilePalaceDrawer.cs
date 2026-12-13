@@ -37,6 +37,8 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
     private bool originalInteractable;
     private bool originalBlocksRaycasts;
     private PalaceUpgradeItem[] palaceItems;
+    private readonly System.Collections.Generic.Dictionary<PalaceUpgradeItem, (Vector2 min, Vector2 max, Vector3 scale)>
+        defaultPlacement = new();
 
     public bool IsOpen => target > 0.5f;
     public float OpenFraction => progress;
@@ -64,6 +66,7 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
         }
 
         palaceItems ??= palaceItemsRoot.GetComponentsInChildren<PalaceUpgradeItem>(true);
+        var layout = PalaceLayoutData.Decode(palace["LayoutJson"].asStringDef(""));
         FlexData items = palace["Items"];
         foreach (var view in palaceItems)
         {
@@ -79,6 +82,22 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
             int startLevel = item["StartLevel"].asIntDef(1);
             int level = owned ? item["Level"].asIntDef(startLevel) : startLevel;
             view.ShowInProfile(level, startLevel, locked: !owned);
+            if (!PalaceLayoutData.Uids.TryGetValue(view.name, out var uid)) continue;
+            var rect = (RectTransform)view.transform;
+            if (!defaultPlacement.TryGetValue(view, out var home))
+            {
+                home = (rect.anchorMin, rect.anchorMax, view.itemImage.transform.localScale);
+                defaultPlacement.Add(view, home);
+            }
+            // This drawer is reused across profiles, including accounts without a saved layout.
+            var pose = layout?.Find(uid);
+            var offset = pose == null ? Vector2.zero : PalaceLayoutData.Offset(pose);
+            rect.anchorMin = home.min + offset;
+            rect.anchorMax = home.max + offset;
+            var scale = home.scale;
+            if (pose != null) scale.x = Mathf.Abs(scale.x) * (pose.flip ? -1 : 1);
+            view.itemImage.transform.localScale = scale;
+            if (uid == "carpet") rect.SetAsFirstSibling();
         }
 
         gameObject.SetActive(true);
