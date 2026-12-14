@@ -46,6 +46,7 @@ public class ModeTutorialDirector : MonoBehaviour
     {
         session = owner;
         script = tutorialScript;
+        AnalyticsManager.Track("tutorial_started", new { mode = script.modeName });
         foreach (string line in script.intro) messages.Enqueue(line);
     }
 
@@ -144,6 +145,7 @@ public class ModeTutorialDirector : MonoBehaviour
 
     public void OnRoundEnded(bool won)
     {
+        if (!finished) AnalyticsManager.Track("tutorial_finished", new { mode = script.modeName, result = won ? "win" : "loss" });
         finished = true;
         hint = null;
         messages.Clear();

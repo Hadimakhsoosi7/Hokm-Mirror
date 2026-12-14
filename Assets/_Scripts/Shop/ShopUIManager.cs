@@ -59,6 +59,7 @@ public class ShopUIManager : MonoBehaviour
 
     void OnEnable()
     {
+        AnalyticsManager.ReportShopOpen();
         RefreshShop();
     }
 

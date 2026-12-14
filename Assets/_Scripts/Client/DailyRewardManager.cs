@@ -190,6 +190,7 @@ public class DailyRewardManager : MonoBehaviour
                 TetraServer.CheckSyncClientFlexData(() =>
                 {
                     IsRewardAvailable = false;
+                    AnalyticsManager.Track("daily_reward_claimed", new { day = dayAtRequest });
 
                     DayReward reward = GetRewardForDay(dayAtRequest);
                     OnRewardClaimed?.Invoke(reward);
