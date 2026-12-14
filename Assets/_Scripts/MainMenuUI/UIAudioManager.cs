@@ -59,10 +59,12 @@ public class UIAudioManager : MonoBehaviour
         buttonFeedbackPending = false;
         if (!automaticButtonSounds || !isSfxOn || EventSystem.current == null)
         { buttonPresses.Clear(); return; }
-        if (UnityEngine.Input.touchCount > 0)
+        int touchCount = UnityEngine.Input.touchCount;
+        if (touchCount > 0)
         {
-            foreach (var touch in UnityEngine.Input.touches)
+            for (int i = 0; i < touchCount; i++)
             {
+                var touch = UnityEngine.Input.GetTouch(i);
                 if (touch.phase == TouchPhase.Began) BeginButtonPress(touch.fingerId, touch.position);
                 else if (touch.phase == TouchPhase.Canceled) buttonPresses.Remove(touch.fingerId);
                 else TrackButtonPress(touch.fingerId, touch.position, touch.phase == TouchPhase.Ended);

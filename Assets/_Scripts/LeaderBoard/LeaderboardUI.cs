@@ -49,6 +49,7 @@ public class LeaderboardUI : MonoBehaviour
     private bool _needsRefresh = false;
     private bool _needsPodiumRefresh = false;
     private string _currentTab = "monthly";
+    private float nextTimerUpdate;
     private const string ClanTab = "clan_weekly";
 
     private System.Globalization.PersianCalendar pc = new System.Globalization.PersianCalendar();
@@ -207,6 +208,7 @@ public class LeaderboardUI : MonoBehaviour
     private void SwitchTab(string boardType, int index)
     {
         _currentTab = boardType;
+        nextTimerUpdate = 0f;
         if (tabBannerImage != null)
         {
             Sprite banner = boardType == "daily" ? dailyBannerSprite :
@@ -380,8 +382,9 @@ public class LeaderboardUI : MonoBehaviour
             RefreshPodium();
         }
 
-        if (panel != null && panel.activeSelf && timerText != null)
+        if (Time.unscaledTime >= nextTimerUpdate && panel != null && panel.activeInHierarchy && timerText != null)
         {
+            nextTimerUpdate = Time.unscaledTime + 1f;
             UpdateTimerUI();
         }
     }
