@@ -176,7 +176,7 @@ public sealed class MenuChestSlots : MonoBehaviour
             if (lastError == error) return;
             lastError = error;
             GameLog.LogWarning($"[Gacha] Menu chest refresh failed: {error}. Check the running server's GachaInventory code and match settlement hooks.");
-        });
+        }, skipUnchanged: !HasPendingMatchChest);
     }
 
     private void RenderState() => RenderSlots();

@@ -36,7 +36,7 @@ public sealed class GachaShopPanel : MonoBehaviour
 
     private void OnEnable()
     {
-        GachaService.StateChanged += ReadCatalog;
+        GachaService.StateChanged += RefreshState;
         GachaService.CatalogChanged += ReadCatalog;
         ProgressManager.OnXpChanged += OnProgressChanged;
         ProgressManager.OnTrophyChanged += OnProgressChanged;
@@ -46,7 +46,7 @@ public sealed class GachaShopPanel : MonoBehaviour
 
     private void OnDisable()
     {
-        GachaService.StateChanged -= ReadCatalog;
+        GachaService.StateChanged -= RefreshState;
         GachaService.CatalogChanged -= ReadCatalog;
         ProgressManager.OnXpChanged -= OnProgressChanged;
         ProgressManager.OnTrophyChanged -= OnProgressChanged;
@@ -66,6 +66,12 @@ public sealed class GachaShopPanel : MonoBehaviour
         if (rejectedCashBalance.HasValue && rejectedCashBalance.Value != cash)
             rejectedCashBalance = null;
         Render();
+    }
+
+    private void RefreshState()
+    {
+        if (!GachaService.HasCatalog) ReadCatalog();
+        else Render();
     }
 
     private void ReadCatalog()

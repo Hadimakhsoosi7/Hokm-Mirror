@@ -23,6 +23,23 @@ public static class GachaService
     public static bool IsLocked => !ProgressManager.UsesAccountProgression || serverLocked;
     public static JObject StateSnapshot { get { return state == null ? null : (JObject)state.DeepClone(); } }
     public static JObject CatalogSnapshot { get { return catalog == null ? null : (JObject)catalog.DeepClone(); } }
+    internal static bool HasCatalog => catalog != null;
+
+    // Inventory rendering needs only these values. Keep the mutable catalog private.
+    internal static (int startLevel, int? unlockRoomLevel, int maxLevel) GetItemLevels(int itemId)
+    {
+        if (catalog?["Items"] is JArray items)
+        {
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (!(items[i] is JObject item) || (int?)item["ItemId"] != itemId) continue;
+                return ((int?)item["StartLevel"] ?? 1, (int?)item["UnlockRoomLevel"],
+                    (int?)item["MaxLevel"] ?? int.MaxValue);
+            }
+        }
+        return (1, null, int.MaxValue);
+    }
+
     public static long Revision { get { return state == null ? -1 : (long)state["Revision"]; } }
     public static long EstimatedServerUtcTicks { get { return serverTicks + (long)((Time.realtimeSinceStartupAsDouble - syncTime) * TimeSpan.TicksPerSecond); } }
     private static JObject state, catalog;
@@ -98,6 +115,19 @@ public static class GachaService
     { var callbacks = cancellations.ToArray(); cancellations.Clear(); foreach (var cancel in callbacks) cancel(); }
 
     public static void Refresh(Action<JObject> success = null, Action<string> error = null)
+        => Refresh(success, error, false);
+
+    // Equal revisions can still carry new match, progression or layout data.
+    private static bool SameMenuState(JObject previous, JObject next)
+    {
+        if (previous == null || previous.Count != next.Count) return false;
+        foreach (var field in next)
+            if (field.Key != "ServerUtcTicks" && !JToken.DeepEquals(previous[field.Key], field.Value))
+                return false;
+        return true;
+    }
+
+    internal static void Refresh(Action<JObject> success, Action<string> error, bool skipUnchanged)
     {
         int generation = layoutGeneration;
         Send("GetState", result =>
@@ -107,9 +137,11 @@ public static class GachaService
                 // A GetState started before confirmation can carry the same inventory revision.
                 if (generation != layoutGeneration && state?["LayoutJson"] != null)
                     result["LayoutJson"] = state["LayoutJson"].DeepClone();
-                state = (JObject)result.DeepClone();
                 serverTicks = (long)result["ServerUtcTicks"]; syncTime = Time.realtimeSinceStartupAsDouble;
-                NotifyListeners(StateChanged);
+                bool notify = !skipUnchanged || !SameMenuState(state, result);
+                // Send parses a fresh object. Only hand out copies to external callbacks.
+                state = result;
+                if (notify) NotifyListeners(StateChanged);
             }
             success?.Invoke((JObject)result.DeepClone());
         }, error);

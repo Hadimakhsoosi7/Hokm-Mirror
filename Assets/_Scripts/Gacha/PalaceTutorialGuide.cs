@@ -38,7 +38,8 @@ public sealed class PalaceTutorialGuide : MonoBehaviour
     private PalaceInventoryView palace;
     private MenuChestSlots slots;
     private MenuChestFlow chestFlow;
-    private JObject state;
+    private bool firstChestPending;
+    private int pendingUpgradeItem;
     private Button target, hotspot;
     private RectTransform overlay, canvasBounds, handAnchor;
     private EventSystem eventSystem;
@@ -80,7 +81,12 @@ public sealed class PalaceTutorialGuide : MonoBehaviour
         if (overlay) Destroy(overlay.gameObject);
     }
 
-    private void ReadState() => state = GachaService.StateSnapshot;
+    private void ReadState()
+    {
+        var state = GachaService.StateSnapshot;
+        firstChestPending = IsFirstChestPending(state);
+        pendingUpgradeItem = firstChestPending ? 0 : PendingUpgradeItem(state);
+    }
 
     private void LateUpdate()
     {
@@ -130,11 +136,12 @@ public sealed class PalaceTutorialGuide : MonoBehaviour
             return chestFlow.TutorialRewardTarget;
         }
 
+        if (!firstChestPending && pendingUpgradeItem == 0) return null;
         if (!TetraServer.IsOnline || !GachaService.IsReady || GachaService.IsLocked ||
             RewardTransitionData.DeferMatchChestAnimation || footer.IsTutorialBlocked ||
             (chestFlow && chestFlow.IsShowingChestUI)) return null;
 
-        if (IsFirstChestPending(state))
+        if (firstChestPending)
         {
             if (footer.IsHomeTabSelected)
             {
@@ -143,8 +150,6 @@ public sealed class PalaceTutorialGuide : MonoBehaviour
             return footer.homeBackground.image ? footer.homeBackground.image.rectTransform : null;
         }
 
-        int itemId = PendingUpgradeItem(state);
-        if (itemId == 0) return null;
         if (!footer.IsPalaceTabSelected)
         {
             return palaceTabButton ? palaceTabButton.transform as RectTransform : null;
@@ -156,7 +161,7 @@ public sealed class PalaceTutorialGuide : MonoBehaviour
             return palace.TutorialPalaceLevelTarget;
         }
 
-        return palace.GetTutorialTarget(itemId, out _);
+        return palace.GetTutorialTarget(pendingUpgradeItem, out _);
     }
 
     private bool IsExposed(Button button, RectTransform rect)
