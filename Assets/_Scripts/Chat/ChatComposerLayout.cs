@@ -3,6 +3,8 @@ using UnityEngine;
 // Position both menu composers in canvas units, independent of portrait scaling.
 public static class ChatComposerLayout
 {
+    private static readonly Vector3[] corners = new Vector3[4];
+
     public static void Place(RectTransform composer, RectTransform scroll, RectTransform navigation,
         Canvas canvas, float keyboardHeight, float restBottom)
     {
@@ -30,7 +32,6 @@ public static class ChatComposerLayout
 
     public static Bounds Bounds(RectTransform relativeTo, RectTransform rect)
     {
-        var corners = new Vector3[4];
         rect.GetWorldCorners(corners);
         var bounds = new Bounds(relativeTo.InverseTransformPoint(corners[0]), Vector3.zero);
         for (int i = 1; i < corners.Length; i++) bounds.Encapsulate(relativeTo.InverseTransformPoint(corners[i]));
@@ -39,6 +40,6 @@ public static class ChatComposerLayout
 
     public static float KeyboardHeight(Canvas canvas, int pixels)
     {
-        return Screen.height > 0 ? pixels * UMI.MobileInput.GetScreenScale() / Screen.height * ((RectTransform)canvas.transform).rect.height : 0;
+        return pixels > 0 && Screen.height > 0 ? pixels * UMI.MobileInput.GetScreenScale() / Screen.height * ((RectTransform)canvas.transform).rect.height : 0;
     }
 }

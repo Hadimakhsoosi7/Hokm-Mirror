@@ -84,6 +84,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     // Costs from GetUpgradeQuote. A negative card cost marks the max level.
     private readonly Dictionary<long, int> upgradeCardCosts = new();
     private readonly HashSet<long> quoting = new HashSet<long>();
+    private bool quoteRefreshPending;
 
     private void Awake()
     {
@@ -171,8 +172,8 @@ public sealed class PalaceInventoryView : MonoBehaviour
         Changed();
         if (ProgressManager.UsesAccountProgression && Tetra.TetraServer.IsOnline)
         {
-            GachaService.Refresh(_ => { }, LogError);
-            if (GachaService.CatalogSnapshot == null) GachaService.LoadCatalog(_ => { }, LogError);
+            GachaService.Refresh(null, LogError);
+            if (!GachaService.HasCatalog) GachaService.LoadCatalog(null, LogError);
         }
     }
     private void OnDisable()
@@ -203,7 +204,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
         Changed();
         if (ProgressManager.UsesAccountProgression && Tetra.TetraServer.IsOnline)
-            GachaService.Refresh(null, LogError);
+            GachaService.Refresh(null, LogError, skipUnchanged: true);
     }
 
     private static JObject Catalog(int id) { return (GachaService.CatalogSnapshot?["Items"] as JArray)?.OfType<JObject>().FirstOrDefault(i => (int)i["ItemId"] == id); }
@@ -211,6 +212,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     private void Changed()
     {
+        quoteRefreshPending = false;
         int upgradable = 0;
         var snapshot = GachaService.StateSnapshot;
         int earnedRoomStage = (int?)snapshot?["RoomStage"] ?? 0;
@@ -263,18 +265,20 @@ public sealed class PalaceInventoryView : MonoBehaviour
         foreach (var view in items)
         {
             bool isRoom = view.itemId == RoomViewId;
+            var levels = GachaService.GetItemLevels(view.itemId);
             var state = itemStates?[view.itemId.ToString()] as JObject;
             bool unlocked = palaceAvailable && (isRoom ? roomStage > 0 : (bool?)state?["Owned"] == true);
             int level = isRoom ? roomStage : ((int?)state?["Level"] ?? 0);
             if (!pendingItemReveals.ContainsKey(view.itemId) &&
                 view.levelSprites != null && view.levelSprites.Length > 0 && view.itemImage)
-                view.itemImage.sprite = unlocked ? ItemUpgradePanel.Appearance(view, level) : view.levelSprites[0];
+                view.itemImage.sprite = unlocked ? view.GetAppearance(level, levels.startLevel) : view.levelSprites[0];
             if (view.levelLabel)
                 view.levelLabel.text = unlocked ? (isRoom ? "مرحلهٔ " : "سطح ") + level : string.Empty;
             view.SetLocked(!unlocked);
             layout?.InventoryChanged(view, palaceAvailable);
-            if (!isRoom) view.SetUnlockRequirement(earnedRoomStage, (int?)Catalog(view.itemId)?["UnlockRoomLevel"]);
-            bool hasRequiredCards = unlocked && !isRoom && HasRequiredCards(view.itemId, level, (int?)state?["Cards"] ?? 0);
+            if (!isRoom) view.SetUnlockRequirement(earnedRoomStage, levels.unlockRoomLevel);
+            bool hasRequiredCards = unlocked && !isRoom && level < levels.maxLevel &&
+                HasRequiredCards(view.itemId, level, (int?)state?["Cards"] ?? 0);
             view.SetUpgradeBadge(unlocked && !isRoom, hasRequiredCards);
             if (hasRequiredCards) upgradable++;
         }
@@ -331,8 +335,6 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     private bool HasRequiredCards(int itemId, int level, int cards)
     {
-        var catalog = Catalog(itemId);
-        if (catalog != null && level >= ((int?)catalog["MaxLevel"] ?? int.MaxValue)) return false;
         long key = Key(itemId, level);
         if (upgradeCardCosts.TryGetValue(key, out int cardCost))
             return cardCost >= 0 && cards >= cardCost;
@@ -342,7 +344,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
             quoting.Remove(key);
             if ((int?)quote["FromLevel"] == level)
                 upgradeCardCosts[key] = (int?)quote["CardsCost"] ?? int.MaxValue;
-            if (this && isActiveAndEnabled && upgradeCardCosts.ContainsKey(key)) Changed();
+            if (this && isActiveAndEnabled && upgradeCardCosts.ContainsKey(key)) quoteRefreshPending = true;
         }, code =>
         {
             quoting.Remove(key);
@@ -392,6 +394,8 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     private void Update()
     {
+        // Several item quotes can arrive together. Refresh the inventory once for the batch.
+        if (quoteRefreshPending) Changed();
         if (EditingLayout && (!CanArrange || Input.GetKeyDown(KeyCode.Escape))) layout.Cancel();
         if (itemFocusState == ItemFocusState.None) return;
         if (!darkOverlay || !upgradePanel || !focusedItem || !focusedItem.isActiveAndEnabled || !palaceAvailable)

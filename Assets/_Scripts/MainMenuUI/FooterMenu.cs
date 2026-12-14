@@ -65,6 +65,9 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     private bool headerHidden;
     private int headerTween = -1;
     private Coroutine panelWindowRoutine;
+    private readonly Canvas[] tabCanvases = new Canvas[5];
+    private readonly GraphicRaycaster[] tabRaycasters = new GraphicRaycaster[5];
+    private int dragNeighbor = -1;
 
     private int currentTab = 2;
     public int CurrentTab => currentTab;
@@ -100,17 +103,25 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
         screenWidth = canvas.GetComponent<RectTransform>().rect.width;
         canvasScaleFactor = canvas.scaleFactor;
 
-        shopPanel.gameObject.SetActive(true);
-        homePanel.gameObject.SetActive(true);
-        clanPanel.gameObject.SetActive(true);
-        cosmeticsPanel.gameObject.SetActive(true);
+        // Isolate animated tabs from the header, footer and popup canvas.
+        for (int index = 0; index < tabCanvases.Length; index++)
+        {
+            var panel = GetPanel(index).gameObject;
+            if (!panel.TryGetComponent(out Canvas tabCanvas)) tabCanvas = panel.AddComponent<Canvas>();
+            tabCanvas.additionalShaderChannels = canvas.additionalShaderChannels;
+            tabCanvases[index] = tabCanvas;
+            if (!panel.TryGetComponent(out GraphicRaycaster raycaster)) raycaster = panel.AddComponent<GraphicRaycaster>();
+            tabRaycasters[index] = raycaster;
+        }
         palaceInventory = cosmeticsPanel.GetComponent<PalaceInventoryView>();
         tutorialGuide = GetComponent<PalaceTutorialGuide>();
-        socialPanel.gameObject.SetActive(true);
 
         if (gameHeader != null) headerHome = gameHeader.anchoredPosition;
         UpdatePanelsPosition(0);
-        UpdateActivePanels(currentTab, currentTab);
+        // The palace and social badges need their initial subscriptions on Home.
+        cosmeticsPanel.gameObject.SetActive(true);
+        socialPanel.gameObject.SetActive(true);
+        ShowTabs(currentTab);
 
         if (homeAnimator) homeAnimator.enabled = false;
         if (shopAnimator) shopAnimator.enabled = false;
@@ -181,7 +192,8 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
             LeanTween.cancel(clanPanel);
             LeanTween.cancel(cosmeticsPanel); LeanTween.cancel(socialPanel);
             UpdatePanelsPosition(0);
-            UpdateActivePanels(currentTab, currentTab);
+            dragNeighbor = -1;
+            ShowTabs(currentTab);
         }
     }
 
@@ -198,7 +210,16 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
             dragDeltaX /= 3f;
         }
 
-        UpdatePanelsPosition(dragDeltaX);
+        int neighbor = currentTab + (dragDeltaX < 0f ? 1 : -1);
+        if (neighbor < 0 || neighbor >= tabCanvases.Length) neighbor = -1;
+        if (neighbor != dragNeighbor)
+        {
+            dragNeighbor = neighbor;
+            ShowTabs(currentTab, neighbor);
+        }
+        GetPanel(currentTab).anchoredPosition = new Vector2(dragDeltaX, 0);
+        if (neighbor >= 0)
+            GetPanel(neighbor).anchoredPosition = new Vector2((neighbor - currentTab) * screenWidth + dragDeltaX, 0);
     }
 
     public void OnEndDrag(PointerEventData eventData)
@@ -212,7 +233,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
         }
 
         float dragDeltaX = (eventData.position.x - eventData.pressPosition.x) / canvasScaleFactor;
-        float dragDuration = Time.time - dragStartTime;
+        float dragDuration = Mathf.Max(.001f, Time.time - dragStartTime);
         float swipeVelocity = dragDeltaX / dragDuration; // محاسبه سرعت دست کاربر
 
         if (IsAnySubPanelOpen() || IsAnyAutoClosePanelOpen())
@@ -352,18 +373,16 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
         }
     }
 
-    private void UpdateActivePanels(int tabIndex, int previousTab)
+    private void ShowTabs(int selected, int other = -1)
     {
-        int first = Mathf.Min(tabIndex - 1, previousTab);
-        int last = Mathf.Max(tabIndex + 1, previousTab);
-        for (int index = 0; index < 5; index++)
+        // Keep initialized pages alive. Re-enabling a whole hierarchy runs its setup again.
+        for (int index = 0; index < tabCanvases.Length; index++)
         {
-            RectTransform panelTransform = GetPanel(index);
-            GameObject panel = panelTransform.gameObject;
-            bool active = index >= first && index <= last;
-            if (panel.activeSelf == active) continue;
-            if (active) panelTransform.anchoredPosition = new Vector2((index - previousTab) * screenWidth, 0);
-            panel.SetActive(active);
+            bool visible = index == selected || index == other;
+            tabCanvases[index].enabled = visible;
+            tabRaycasters[index].enabled = index == selected;
+            if (visible && !tabCanvases[index].gameObject.activeSelf)
+                tabCanvases[index].gameObject.SetActive(true);
         }
     }
 
@@ -371,15 +390,19 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     {
         if (previousTab < 0) previousTab = tabIndex;
         if (panelWindowRoutine != null) StopCoroutine(panelWindowRoutine);
-        UpdateActivePanels(tabIndex, previousTab);
+        int other = tabIndex == previousTab ? dragNeighbor : previousTab;
+        dragNeighbor = -1;
+        ShowTabs(tabIndex, other);
+        // A direct jump to a distant tab slides one screen without loading intermediate pages.
+        if (Mathf.Abs(tabIndex - previousTab) > 1)
+            GetPanel(tabIndex).anchoredPosition = new Vector2(Mathf.Sign(tabIndex - previousTab) * screenWidth, 0);
         for (int index = 0; index < 5; index++)
         {
             RectTransform panel = GetPanel(index);
             LeanTween.cancel(panel);
-            float targetX = (index - tabIndex) * screenWidth;
-            if (panel.gameObject.activeSelf)
-                LeanTween.moveX(panel, targetX, slideDuration).setEase(LeanTweenType.easeOutQuint);
-            else panel.anchoredPosition = new Vector2(targetX, 0);
+            if (index != tabIndex && index != other) continue;
+            float targetX = Mathf.Clamp(index - tabIndex, -1, 1) * screenWidth;
+            LeanTween.moveX(panel, targetX, slideDuration).setEase(LeanTweenType.easeOutQuint);
         }
         panelWindowRoutine = StartCoroutine(FinishPanelWindow(tabIndex));
     }
@@ -387,7 +410,11 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     private System.Collections.IEnumerator FinishPanelWindow(int tabIndex)
     {
         yield return new WaitForSeconds(slideDuration);
-        if (currentTab == tabIndex) UpdateActivePanels(tabIndex, tabIndex);
+        if (currentTab == tabIndex)
+        {
+            ShowTabs(tabIndex);
+            UpdatePanelsPosition(0);
+        }
         panelWindowRoutine = null;
     }
 
