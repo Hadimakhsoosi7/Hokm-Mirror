@@ -116,6 +116,7 @@ public partial class HokmGameSession
         InvokeGameEventSafely(OnTurnChanged, nameof(OnTurnChanged), currentTurnIndex);
 
         InvokeGameEventSafely(OnCatchupCompletedEvent, nameof(OnCatchupCompletedEvent));
+        if (!IsTutorial) AnalyticsManager.Track("catchup_completed", new { mode = activeModeName });
         CardInteraction.CanAllCardsInteract = CanUseLocalCardInteractions();
 
         TryBotAction();
@@ -153,6 +154,7 @@ public partial class HokmGameSession
 
         hakemIndex = RandomRange(0, PLAYER_COUNT);
         TutorialOnSessionStart();
+        if (!IsTutorial) AnalyticsManager.ReportMatch(IdHash, activeModeName);
         currentHandInRound = 1;
 
         IECall(IsLiarsMode ? IE_LiarsStartMatch() : IE_StartRound());
@@ -623,6 +625,7 @@ public partial class HokmGameSession
         string activeModeName = PlayerPrefs.GetString(HokmMatchConfig.ActiveModePrefKey, string.Empty);
         bool isFriendlyMatch = MatchmakingManager.IsFriendlyMatch || activeModeName == "Friendly";
 
+        if (!IsTutorial) AnalyticsManager.ReportMatch(IdHash, this.activeModeName, isWinner);
         InvokeGameEventSafely(OnMatchOver, nameof(OnMatchOver), winnerTeam);
 
         RunPresentationSafely(() =>

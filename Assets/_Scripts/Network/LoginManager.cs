@@ -75,6 +75,7 @@ public class LoginManager : MonoBehaviour
     {
         PlayerPrefs.SetInt(PrefsKeys.TermsAccepted, 1);
         PlayerPrefs.Save();
+        AnalyticsManager.InitializeAppMetrica(isUpdate: false);
 
         termsPanel.SetActive(false);
         progressBar.gameObject.SetActive(true);
@@ -99,6 +100,7 @@ public class LoginManager : MonoBehaviour
         banEndsAt = null;
         banDurationLabel = null;
         isConnecting = true;
+        AnalyticsManager.Track("login_attempt");
         if (retryPanel != null) retryPanel.SetActive(false);
         if (bannedPanel != null) bannedPanel.SetActive(false);
         progressBar.value = 0.1f;
@@ -153,6 +155,7 @@ public class LoginManager : MonoBehaviour
         }
 
         GameLog.Log("<color=green>[LoginManager] Login Successful!</color>");
+        AnalyticsManager.ReportSuccessfulLogin();
         progressBar.value = 0.7f;
 
         try
@@ -215,6 +218,7 @@ public class LoginManager : MonoBehaviour
 
     private void OnLimitedAccount()
     {
+        AnalyticsManager.Track("login_restricted");
         isConnecting = false;
         RefreshUniqueIdText();
         isBanned = true;
@@ -557,6 +561,7 @@ public class LoginManager : MonoBehaviour
         }
 
         GameLog.Log("<color=red>[LoginManager] Connection or Login Failed! Showing Retry Panel.</color>");
+        AnalyticsManager.Track("login_failed");
 
         progressBar.value = 0f;
         if (retryPanel != null) retryPanel.SetActive(true);
@@ -566,6 +571,7 @@ public class LoginManager : MonoBehaviour
     {
         if (isBanned) return;
         GameLog.Log("<color=cyan>[LoginManager] Retrying Connection...</color>");
+        AnalyticsManager.Track("login_retry");
         StartConnectionProcess();
     }
 
