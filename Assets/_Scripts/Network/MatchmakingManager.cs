@@ -77,6 +77,7 @@ public class MatchmakingManager : MonoBehaviour
 
         isMatching = true;
         IsFriendlyMatch = true;
+        AnalyticsManager.Track("matchmaking_started", new { mode = "Friendly", host = isHost });
         onLobbyUpdatedCallback = uiCallback;
 
         HokmMatchConfig.I.ApplyRules("Friendly", handsCount, true);
@@ -98,7 +99,7 @@ public class MatchmakingManager : MonoBehaviour
                 else
                 {
                     Debug.LogError($"[Matchmaking] Friendly Match Failed! Status: {matchResult.Status}");
-                    CancelMatchmaking();
+                    FailMatchmaking("server");
                 }
             },
             (lobby) =>
@@ -205,6 +206,7 @@ public class MatchmakingManager : MonoBehaviour
         else if (selectedMode.modeName == ThunderRules.ModeName) matchKey = "match_thunder";
         else if (selectedMode.modeName == LiarsGame.ModeName) matchKey = "match_liars";
 
+        AnalyticsManager.Track("matchmaking_started", new { mode = SearchMode });
         TetraServer.Match.Make(matchKey, inputFlexData,
             (matchResult) =>
             {
@@ -215,6 +217,7 @@ public class MatchmakingManager : MonoBehaviour
                 }
                 else
                 {
+                    AnalyticsManager.Track("matchmaking_failed", new { mode = SearchMode, stage = "server" });
                     ResetMatchmaking();
                 }
                 CurrencyManager.Refresh();
@@ -429,7 +432,7 @@ public class MatchmakingManager : MonoBehaviour
         if (!TetraServer.HasGameSession)
         {
             Debug.LogError("[Matchmaking] Session creation timed out!");
-            CancelMatchmaking();
+            FailMatchmaking("timeout");
             yield break;
         }
 
@@ -439,7 +442,21 @@ public class MatchmakingManager : MonoBehaviour
         SceneManager.LoadScene("GameScene - Copy");
     }
 
+    private string SearchMode => IsFriendlyMatch ? "Friendly" : selectedMode?.modeName;
+
+    private void FailMatchmaking(string stage)
+    {
+        AnalyticsManager.Track("matchmaking_failed", new { mode = SearchMode, stage });
+        CancelSearch();
+    }
+
     public void CancelMatchmaking()
+    {
+        if (isMatching) AnalyticsManager.Track("matchmaking_cancelled", new { mode = SearchMode });
+        CancelSearch();
+    }
+
+    private void CancelSearch()
     {
         if (currentLobby != null)
         {

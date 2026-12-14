@@ -215,6 +215,8 @@ public static class GachaService
                         newItemIds.Add(id);
                 reward["NewItemIds"] = newItemIds;
             }
+            if (operation.Action != "GrantTestChest")
+                AnalyticsManager.Track("gacha_success", new { action = operation.Action });
             pending = null;
             Refresh(_ =>
             {

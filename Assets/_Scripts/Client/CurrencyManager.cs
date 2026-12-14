@@ -181,6 +181,7 @@ public static class CurrencyManager
                     {
                         int coinsAdded = responseJson["CoinsAdded"]?.ToObject<int>() ?? 0;
                         GameLog.Log($"[CurrencyManager] Exchange successful. Coins received: {coinsAdded}");
+                        AnalyticsManager.Track("currency_exchange", new { cash = cashToSpend, coins = coinsAdded });
 
                         Refresh(() => onSuccess?.Invoke());
                     }
@@ -232,6 +233,7 @@ public static class CurrencyManager
                     {
                         int coinsAdded = responseJson["CoinsAdded"]?.ToObject<int>() ?? 0;
                         GameLog.Log($"[CurrencyManager] Package bought successfully. Coins received: {coinsAdded}");
+                        AnalyticsManager.Track("coin_package_bought", new { package = packageId, coins = coinsAdded });
 
                         Refresh(() => onSuccess?.Invoke());
                     }
