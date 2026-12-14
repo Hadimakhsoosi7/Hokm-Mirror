@@ -153,6 +153,7 @@ public static class ShopManager
         }
 
         LogToFile("1. Calling TetraServer PreOrder...");
+        AnalyticsManager.Track("purchase_started", new { product = productId, offer = !string.IsNullOrWhiteSpace(specialOfferId) });
 
         FlexData orderFlexData = new FlexData();
         if (!string.IsNullOrWhiteSpace(specialOfferId))
@@ -163,6 +164,8 @@ public static class ShopManager
             {
                 LogToFile($"PreOrder Success. OrderId: {preOrderPurchase.OrderId}. Opening Myket...");
 
+                Func<decimal> orderPrice = () => Convert.ToDecimal(tetraProduct.IRR_Price);
+                AnalyticsManager.ReportOrder(preOrderPurchase.OrderId, productId, orderPrice, purchased: false);
                 bridge.PurchaseProduct(productId, preOrderPurchase.OrderId, (transaction) =>
                 {
                     LogToFile($"Myket callback - Status: {transaction.status}");
@@ -171,11 +174,12 @@ public static class ShopManager
                     {
                         LogToFile("Myket Purchase successful. Validating with server...");
 
-                        ValidateOnServer(preOrderPurchase.OrderId, transaction.receipt, productId, onComplete);
+                        ValidateOnServer(preOrderPurchase.OrderId, transaction.receipt, productId, onComplete, orderPrice);
                     }
                     else
                     {
                         LogToFile($"Purchase failed or cancelled: {transaction.errorMessage}");
+                        AnalyticsManager.Track("purchase_failed", new { product = productId, stage = "store_or_cancel" });
                         onComplete?.Invoke(new PurchaseResult
                         {
                             success = false,
@@ -188,11 +192,13 @@ public static class ShopManager
             (string preOrderError) =>
             {
                 LogToFile($"PreOrder Failed: {preOrderError}");
+                AnalyticsManager.Track("purchase_failed", new { product = productId, stage = "preorder" });
                 onComplete?.Invoke(new PurchaseResult { success = false, productId = productId, errorMessage = preOrderError });
             });
     }
 
-    private static void ValidateOnServer(string orderId, string receiptToken, string productId, Action<PurchaseResult> onComplete)
+    private static void ValidateOnServer(string orderId, string receiptToken, string productId, Action<PurchaseResult> onComplete,
+        Func<decimal> orderPrice = null)
     {
         LogToFile($"=== ValidateOnServer: OrderId {orderId} ===");
 
@@ -204,6 +210,9 @@ public static class ShopManager
                 TetraServer.Market.TransActConsume(orderId, () =>
                 {
                     LogToFile("SUCCESS: Transaction Consumed on Server.");
+                    AnalyticsManager.ReportOrder(orderId, productId, orderPrice ??
+                        (() => Convert.ToDecimal(TetraServer.Market.ShopProducts?.Find(p => p.ProductId == productId)?.IRR_Price)),
+                        purchased: true, recovered: orderPrice == null);
 
                     MyketStoreBridge bridge = GetMyketBridge();
                     if (bridge != null)
@@ -241,6 +250,7 @@ public static class ShopManager
             (string validationError) =>
             {
                 LogToFile($"Validation Failed: {validationError}");
+                AnalyticsManager.Track("purchase_failed", new { product = productId, stage = "validation" });
                 onComplete?.Invoke(new PurchaseResult
                 {
                     success = false,
