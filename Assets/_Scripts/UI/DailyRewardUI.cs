@@ -18,6 +18,7 @@ public class DailyRewardUI : MonoBehaviour
 
     private DailyRewardManager manager;
     private bool isTimerRunning = false;
+    private float nextTimerUpdate;
     public bool IsPanelVisible => rewardPanel != null && rewardPanel.activeInHierarchy;
 
     private void Start()
@@ -45,8 +46,9 @@ public class DailyRewardUI : MonoBehaviour
 
     private void Update()
     {
-        if (isTimerRunning && manager != null)
+        if (isTimerRunning && manager != null && Time.unscaledTime >= nextTimerUpdate && IsPanelVisible)
         {
+            nextTimerUpdate = Time.unscaledTime + 1f;
             var remaining = manager.GetTimeUntilReset();
             claimButtonText.text = $"جایزه بعدی: {remaining.Seconds:D2}:{remaining.Minutes:D2}:{remaining.Hours:D2}";
         }
@@ -123,6 +125,7 @@ public class DailyRewardUI : MonoBehaviour
             claimButton.gameObject.SetActive(true);
             claimButton.interactable = false;
             isTimerRunning = true;
+            nextTimerUpdate = 0f;
         }
     }
 

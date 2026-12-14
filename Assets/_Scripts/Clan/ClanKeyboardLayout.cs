@@ -10,6 +10,7 @@ namespace Hokm.Clans
         private readonly Canvas canvas;
         private readonly float restBottom;
         private int keyboardPixels;
+        private bool wasForeground;
 
         public ClanKeyboardLayout(ClanMenuView view, RectTransform navigation)
             : this(view.SendButton.transform.parent as RectTransform, view.MessageScroll.transform as RectTransform,
@@ -24,13 +25,16 @@ namespace Hokm.Clans
             this.scroll = scroll;
             this.typing = typing;
             this.navigation = navigation;
-            canvas = composer.GetComponentInParent<Canvas>();
+            canvas = (navigation != null ? navigation : composer).GetComponentInParent<Canvas>().rootCanvas;
             restBottom = ChatComposerLayout.Bounds((RectTransform)canvas.transform, composer).min.y;
             MobileInput.OnKeyboardAction += Changed;
         }
         private void Changed(bool visible, int pixels) => keyboardPixels = visible ? Mathf.Max(0, pixels) : 0;
         public void Update(bool foreground)
         {
+            // Restore the resting position once on exit, then leave hidden chat panels alone.
+            if (!foreground && !wasForeground) return;
+            wasForeground = foreground;
             if (composer == null || canvas == null) return;
             ChatComposerLayout.Place(composer, scroll, navigation, canvas,
                 foreground ? ChatComposerLayout.KeyboardHeight(canvas, keyboardPixels) : 0, restBottom);

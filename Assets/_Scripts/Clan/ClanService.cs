@@ -13,6 +13,7 @@ namespace Hokm.Clans
         private readonly ClanMessageCache messages = new ClanMessageCache(200);
         private readonly List<ClanMessage> outgoing = new List<ClanMessage>();
         private readonly Dictionary<string, DateTime> typing = new Dictionary<string, DateTime>();
+        private readonly List<string> expiredTyping = new List<string>();
         private CancellationTokenSource session = new CancellationTokenSource();
         private CancellationTokenSource searchScores;
         private string accountId, clanId;
@@ -149,8 +150,14 @@ namespace Hokm.Clans
                 }
             }
             bool changed = false;
-            foreach (var name in typing.Where(x => x.Value <= now).Select(x => x.Key).ToArray())
-            { typing.Remove(name); changed = true; }
+            if (typing.Count > 0)
+            {
+                foreach (var pair in typing)
+                    if (pair.Value <= now) expiredTyping.Add(pair.Key);
+                foreach (var name in expiredTyping) typing.Remove(name);
+                changed = expiredTyping.Count > 0;
+                expiredTyping.Clear();
+            }
             // The server silently drops a swear message and then starts the shadow ban:
             // show the pending draft as sent instead of "delivery unknown".
             if (outgoing.Count > 0 && ChatShadowBan.IsActive)
