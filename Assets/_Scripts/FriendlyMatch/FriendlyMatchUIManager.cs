@@ -86,6 +86,9 @@ public class FriendlyMatchUIManager : MonoBehaviour
     private string lastActiveRoomCode = "";
     private bool isHostActiveRoom = false;
     private Entity friendlyMatchEntity;
+    private static bool UsesTeamLobby => MatchmakingManager.UsesTeamLobby;
+    private static int DefaultHands => UsesTeamLobby ? 1 : 5;
+    private static string ReadRoomMethod => UsesTeamLobby ? "ReadFriendlyRoom" : "ValidateRoomCode";
 
     private void Awake()
     {
@@ -137,16 +140,26 @@ public class FriendlyMatchUIManager : MonoBehaviour
         lobbyPanel.SetActive(false);
         if (resumeRoomPanel != null) resumeRoomPanel.SetActive(false);
 
-        if (toggle1Hands != null) toggle1Hands.onValueChanged.AddListener((isOn) => { if (isOn && isHostActiveRoom && networkManager != null) networkManager.SendLobbyMessage("SYNC_HANDS_1"); });
-        if (toggle3Hands != null) toggle3Hands.onValueChanged.AddListener((isOn) => { if (isOn && isHostActiveRoom && networkManager != null) networkManager.SendLobbyMessage("SYNC_HANDS_3"); });
-        if (toggle5Hands != null) toggle5Hands.onValueChanged.AddListener((isOn) => { if (isOn && isHostActiveRoom && networkManager != null) networkManager.SendLobbyMessage("SYNC_HANDS_5"); });
-        if (toggle7Hands != null) toggle7Hands.onValueChanged.AddListener((isOn) => { if (isOn && isHostActiveRoom && networkManager != null) networkManager.SendLobbyMessage("SYNC_HANDS_7"); });
+        BindHands(toggle1Hands, 1);
+        BindHands(toggle3Hands, 3);
+        BindHands(toggle5Hands, 5);
+        BindHands(toggle7Hands, 7);
+        SyncHandsUI(DefaultHands);
+        if (!UsesTeamLobby) { RefreshControls(); return; }
 
-        if (swapButtonRight != null) swapButtonRight.onClick.AddListener(() => OnSwapClicked(1));
-        if (swapButtonLeft != null) swapButtonLeft.onClick.AddListener(() => OnSwapClicked(2));
-
-        if (swapButtonRight != null) swapButtonRight.gameObject.SetActive(false);
-        if (swapButtonLeft != null) swapButtonLeft.gameObject.SetActive(false);
+        if (swapButtonRight != null) swapButtonRight.onClick.AddListener(() => SwapSeats(2, 1));
+        if (swapButtonLeft != null) swapButtonLeft.onClick.AddListener(() => SwapSeats(2, 3));
+        for (int i = 0; i < playerSlots.Length; i++)
+        {
+            int seat = i;
+            var root = playerSlots[i].slotRoot;
+            var button = root.GetComponent<UnityEngine.UI.Button>() ?? root.AddComponent<UnityEngine.UI.Button>();
+            button.targetGraphic = root.GetComponent<UnityEngine.UI.Image>();
+            button.transition = Selectable.Transition.None;
+            button.onClick.AddListener(() => SelectSeat(seat));
+            seatButtons[i] = button;
+        }
+        RefreshControls();
     }
 
     // 🟢 متد جدید برای دکمه دعوت داخل چت بازی
@@ -187,14 +200,6 @@ public class FriendlyMatchUIManager : MonoBehaviour
             .Share();
     }
 
-    private void OnSwapClicked(int swapType)
-    {
-        if (!isHostActiveRoom || networkManager == null) return;
-
-        networkManager.SendLobbyMessage("SWAP_PLAYERS_" + swapType);
-        networkManager.ProcessLocalSwap(swapType);
-    }
-
     private void InitEntity()
     {
         if (friendlyMatchEntity == null)
@@ -205,6 +210,8 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
     public void OpenFriendlyMenu()
     {
+        if (inRoom) { ShowPanel(lobbyPanel); return; }
+        if (joiningRoom || creatingRoom) return;
         if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
 
         ShowPanel(createJoinPanel);
@@ -220,56 +227,28 @@ public class FriendlyMatchUIManager : MonoBehaviour
     {
         InitEntity();
         if (friendlyMatchEntity == null) return;
-
-        friendlyMatchEntity.RPC("GetActiveRoomCode", (callback) =>
+        int request = ++roomEpoch;
+        friendlyMatchEntity.RPC("GetActiveRoomCode", callback =>
         {
-            if (callback.Success)
-            {
-                JObject json = JObject.Parse(callback.Value);
-                if ((bool)json["success"])
-                {
-                    lastActiveRoomCode = (string)json["roomCode"];
-
-                    if (json["isHost"] != null)
-                        isHostActiveRoom = (bool)json["isHost"];
-
-                    if (!string.IsNullOrEmpty(lastActiveRoomCode))
-                    {
-                        friendlyMatchEntity.RPC("ValidateRoomCode", (valCallback) =>
-                        {
-                            if (valCallback.Success)
-                            {
-                                JObject valJson = JObject.Parse(valCallback.Value);
-                                if ((bool)valJson["success"])
-                                {
-                                    if (resumeRoomPanel != null) AutoPanelAnimator.OpenPopup(resumeRoomPanel);
-                                    if (resumeRoomCodeText != null) resumeRoomCodeText.text = "کد میز: " + lastActiveRoomCode;
-                                }
-                                else
-                                {
-                                    friendlyMatchEntity.RPC("ClearActiveRoomCode");
-                                    lastActiveRoomCode = "";
-                                    isHostActiveRoom = false;
-                                    if (resumeRoomPanel != null) resumeRoomPanel.SetActive(false);
-                                }
-                            }
-                        }, lastActiveRoomCode);
-                    }
-                    else
-                    {
-                        if (resumeRoomPanel != null) resumeRoomPanel.SetActive(false);
-                    }
-                }
-            }
-            else
-            {
-                Debug.LogError("خطا در دریافت کد میز از سرور: " + callback.Error);
-            }
+            if (this == null || request != roomEpoch || !callback.Success) return;
+            var result = JObject.Parse(callback.Value);
+            lastActiveRoomCode = (string)result["roomCode"] ?? "";
+            isHostActiveRoom = (bool?)result["isHost"] == true;
+            if (resumeRoomPanel == null) return;
+            if (lastActiveRoomCode.Length == 0) { resumeRoomPanel.SetActive(false); return; }
+            if (resumeRoomCodeText != null) resumeRoomCodeText.text = "کد میز: " + lastActiveRoomCode;
+            AutoPanelAnimator.OpenPopup(resumeRoomPanel);
         });
     }
 
     public void CloseFriendlyMenu()
     {
+        if (!inRoom)
+        {
+            roomEpoch++;
+            joiningRoom = false;
+            joinButton.interactable = true;
+        }
         AutoPanelAnimator.ClosePopup(createJoinPanel);
         AutoPanelAnimator.ClosePopup(lobbyPanel);
 
@@ -280,16 +259,12 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
     private void OnCreateClicked()
     {
-        int handsCount = 5;
-        if (toggle1Hands != null && toggle1Hands.isOn) handsCount = 1;
-        else if (toggle3Hands != null && toggle3Hands.isOn) handsCount = 3;
-        if (toggle7Hands != null && toggle7Hands.isOn) handsCount = 7;
-        CreateRoom(handsCount, null, null);
+        CreateRoom(null, null);
     }
 
     public void CreateRoomFromChat(System.Action<string> publishInvite, System.Action completed)
     {
-        CreateRoom(5, publishInvite, completed);
+        CreateRoom(publishInvite, completed);
     }
 
     public void ShowChatActionNotice(string message)
@@ -301,9 +276,9 @@ public class FriendlyMatchUIManager : MonoBehaviour
         lockedWarningPanel.transform.SetAsLastSibling();
     }
 
-    private void CreateRoom(int handsCount, System.Action<string> publishInvite, System.Action completed)
+    private void CreateRoom(System.Action<string> publishInvite, System.Action completed)
     {
-        if (creatingRoom)
+        if (creatingRoom || joiningRoom)
         { completed?.Invoke(); return; }
         if (TetraServer.IsConnected &&
             TetraServer.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) <= 0 &&
@@ -330,16 +305,21 @@ public class FriendlyMatchUIManager : MonoBehaviour
         InitEntity();
         if (friendlyMatchEntity == null)
         { ShowChatActionNotice("ارتباط با بخش بازی دوستانه برقرار نشد."); completed?.Invoke(); return; }
+        int request = ++roomEpoch;
         creatingRoom = true;
         if (createButton != null) createButton.interactable = false;
         try
         {
             // The server enforces the free-room quota and premium entitlement.
-            friendlyMatchEntity.RPC("GenerateRoomCode", callback =>
+            int legacyHands = publishInvite != null ? 5 :
+                toggle1Hands != null && toggle1Hands.isOn ? 1 :
+                toggle3Hands != null && toggle3Hands.isOn ? 3 :
+                toggle7Hands != null && toggle7Hands.isOn ? 7 : 5;
+            friendlyMatchEntity.RPC(UsesTeamLobby ? "CreateFriendlyRoom" : "GenerateRoomCode", callback =>
             {
                 try
                 {
-                    if (this == null) return;
+                    if (this == null || request != roomEpoch) return;
                     if (!callback.Success)
                     { ShowChatActionNotice("ساخت میز انجام نشد؛ اتصال را بررسی کنید."); return; }
                     var json = JObject.Parse(callback.Value);
@@ -354,9 +334,6 @@ public class FriendlyMatchUIManager : MonoBehaviour
                     string code = (string)json["roomCode"];
                     if (string.IsNullOrEmpty(code))
                     { ShowChatActionNotice("کد میز از سرور دریافت نشد."); return; }
-                    roomCodeDisplay.text = code;
-                    lastActiveRoomCode = code;
-                    isHostActiveRoom = true;
                     if (publishInvite != null)
                     {
                         // Dispatch to the captured chat before changing the visible screen.
@@ -366,14 +343,8 @@ public class FriendlyMatchUIManager : MonoBehaviour
                         FooterMenu.Instance?.OnHomeClicked();
                         if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
                     }
-                    startGameButton.gameObject.SetActive(true);
-                    SetTogglesInteractable(true);
-                    if (toggle1Hands != null) toggle1Hands.isOn = handsCount == 1;
-                    if (toggle3Hands != null) toggle3Hands.isOn = handsCount == 3;
-                    if (toggle5Hands != null) toggle5Hands.isOn = handsCount == 5;
-                    if (toggle7Hands != null) toggle7Hands.isOn = handsCount == 7;
-                    ShowPanel(lobbyPanel);
-                    networkManager.StartFriendlyMatchNetwork(code, handsCount, true, OnLobbyUpdated);
+                    if (!UsesTeamLobby) json["isHost"] = true;
+                    EnterRoom(json);
                     UpdateFreeRoomsDisplay();
                 }
                 catch (System.Exception error)
@@ -384,7 +355,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
                     if (this != null && createButton != null) createButton.interactable = true;
                     completed?.Invoke();
                 }
-            }, handsCount);
+            }, UsesTeamLobby ? System.Array.Empty<object>() : new object[] { legacyHands });
         }
         catch (System.Exception error)
         {
@@ -396,131 +367,339 @@ public class FriendlyMatchUIManager : MonoBehaviour
         }
     }
 
-    private void OnJoinClicked()
-    {
-        string code = joinCodeInput.text.Trim();
-        if (string.IsNullOrEmpty(code) || code.Length != 4)
-        {
-            GameLog.LogWarning("شماره میز باید ۴ رقم باشد!");
-            return;
-        }
+    private readonly UnityEngine.UI.Button[] seatButtons = new UnityEngine.UI.Button[4];
+    private readonly TetraServer.Lobby.Member[] seats = new TetraServer.Lobby.Member[4];
+    private TetraServer.Lobby lobby;
+    private int roomEpoch, revision, selectedSeat = -1, hostSeat = -1, hands = 1;
+    private bool joiningRoom, inRoom, ready, editing, starting, reading, readAgain;
+    private float nextRead, startDeadline, editDeadline, joinDeadline;
+    private int readSequence, editSequence, requestedStartRevision;
 
-        lastActiveRoomCode = code;
+    private void OnJoinClicked() => JoinRoom(joinCodeInput.text.Trim());
+    private void OnResumeRoomClicked() => JoinRoom(lastActiveRoomCode, true);
+
+    private void JoinRoom(string code, bool resume = false)
+    {
+        if (joiningRoom || creatingRoom || inRoom || networkManager == null || networkManager.isMatching) return;
+        if (string.IsNullOrEmpty(code) || code.Length != 4)
+        { ShowChatActionNotice("کد میز باید چهار رقم باشد."); return; }
 
         InitEntity();
-        if (friendlyMatchEntity == null) return;
-
+        if (friendlyMatchEntity == null || !TetraServer.IsConnected)
+        { ShowChatActionNotice("اتصال به سرور برقرار نیست."); return; }
+        joiningRoom = true;
+        joinDeadline = Time.unscaledTime + 12f;
         joinButton.interactable = false;
-
-        friendlyMatchEntity.RPC("ValidateRoomCode", (callback) =>
+        int request = ++roomEpoch;
+        friendlyMatchEntity.RPC(ReadRoomMethod, callback =>
         {
+            if (this == null || request != roomEpoch) return;
+            joiningRoom = false;
             joinButton.interactable = true;
-
-            if (callback.Success)
+            if (!callback.Success) { ShowChatActionNotice("ارتباط با میز برقرار نشد."); return; }
+            var state = JObject.Parse(callback.Value);
+            if ((bool?)state["success"] != true || (bool?)state["started"] == true || (bool?)state["starting"] == true)
+            { ShowChatActionNotice("میز در دسترس نیست یا نسخهٔ بازی متفاوت است."); return; }
+            if ((bool?)state["full"] == true) { ShowChatActionNotice("میز پر است."); return; }
+            if (!UsesTeamLobby)
             {
-                JObject json = JObject.Parse(callback.Value);
-                if ((bool)json["success"])
-                {
-                    roomCodeDisplay.text = code;
-                    startGameButton.gameObject.SetActive(false);
-                    SetTogglesInteractable(false);
-
-                    if (swapButtonRight != null) swapButtonRight.gameObject.SetActive(false);
-                    if (swapButtonLeft != null) swapButtonLeft.gameObject.SetActive(false);
-
-                    int serverHands = 5;
-                    if (json["handsCount"] != null)
-                    {
-                        serverHands = (int)json["handsCount"];
-                    }
-
-                    Hokm.HokmMatchConfig.I.ApplyRules("Friendly", serverHands, true);
-
-                    if (serverHands == 1 && toggle1Hands != null) toggle1Hands.isOn = true;
-                    else if (serverHands == 3 && toggle3Hands != null) toggle3Hands.isOn = true;
-                    else if (serverHands == 5 && toggle5Hands != null) toggle5Hands.isOn = true;
-                    else if (serverHands == 7 && toggle7Hands != null) toggle7Hands.isOn = true;
-
-                    friendlyMatchEntity.RPC("SaveActiveRoomCode", code, false);
-                    isHostActiveRoom = false;
-
-                    ShowPanel(lobbyPanel);
-                    networkManager.StartFriendlyMatchNetwork(code, serverHands, false, OnLobbyUpdated);
-                }
-                else
-                {
-                    GameLog.LogWarning("کد وارد شده معتبر نیست یا سازنده میز را لغو کرده است!");
-                }
+                state["roomCode"] = code;
+                state["isHost"] = resume && isHostActiveRoom;
+                if (!resume) friendlyMatchEntity.RPC("SaveActiveRoomCode", code, false);
             }
+            EnterRoom(state);
         }, code);
     }
 
-    private void OnResumeRoomClicked()
+    private void EnterRoom(JObject state)
     {
-        if (string.IsNullOrEmpty(lastActiveRoomCode)) return;
+        if (!TetraServer.IsConnected || networkManager.isMatching)
+        { ShowChatActionNotice("اتصال به میز ممکن نیست. دوباره تلاش کنید."); return; }
+        roomEpoch++;
+        inRoom = true;
+        lastActiveRoomCode = (string)state["roomCode"];
+        roomCodeDisplay.text = lastActiveRoomCode;
+        isHostActiveRoom = (bool?)state["isHost"] == true;
+        if (resumeRoomPanel != null) resumeRoomPanel.SetActive(false);
+        hands = (int?)state["handsCount"] ?? DefaultHands;
+        revision = 0;
+        SyncHandsUI(hands);
+        DrawSeats();
+        RefreshControls();
+        ShowPanel(lobbyPanel);
+        nextRead = Time.unscaledTime + 12f;
+        networkManager.StartFriendlyMatchNetwork(lastActiveRoomCode, hands, isHostActiveRoom, OnLobbyUpdated);
+    }
 
-        InitEntity();
-        if (friendlyMatchEntity == null) return;
-
-        resumeRoomButton.interactable = false;
-
-        friendlyMatchEntity.RPC("ValidateRoomCode", (callback) =>
+    private void BindHands(Toggle toggle, int count)
+    {
+        if (toggle == null) return;
+        toggle.onValueChanged.AddListener(on =>
         {
-            resumeRoomButton.interactable = true;
+            if (!on || !CanEdit || hands == count) return;
+            if (UsesTeamLobby) EditRoom(count, -1, -1);
+            else
+            {
+                ApplyLegacyHands(count);
+                networkManager.SendLobbyMessage("SYNC_HANDS_" + count);
+            }
+        });
+    }
 
+    internal void ApplyLegacyHands(int count)
+    {
+        if (UsesTeamLobby || !inRoom) return;
+        hands = count;
+        Hokm.HokmMatchConfig.I.ApplyRules("Friendly", hands, true);
+        SyncHandsUI(hands);
+    }
+
+    public void SyncHandsUI(int count)
+    {
+        var toggles = new[] { toggle1Hands, toggle3Hands, toggle5Hands, toggle7Hands };
+        for (int i = 0; i < toggles.Length; i++)
+            if (toggles[i] != null && count == 2 * i + 1) toggles[i].SetIsOnWithoutNotify(true);
+        for (int i = 0; i < toggles.Length; i++)
+            if (toggles[i] != null && count != 2 * i + 1) toggles[i].SetIsOnWithoutNotify(false);
+    }
+
+    private bool CanEdit => isHostActiveRoom && inRoom && ready && !editing && !starting;
+
+    private void RefreshControls()
+    {
+        bool canEdit = CanEdit;
+        startGameButton.gameObject.SetActive(isHostActiveRoom);
+        startGameButton.interactable = canEdit;
+        leaveRoomButton.interactable = !starting;
+        if (toggle1Hands != null) toggle1Hands.interactable = canEdit;
+        if (toggle3Hands != null) toggle3Hands.interactable = canEdit;
+        if (toggle5Hands != null) toggle5Hands.interactable = canEdit;
+        if (toggle7Hands != null) toggle7Hands.interactable = canEdit;
+        if (swapButtonRight != null)
+        {
+            swapButtonRight.gameObject.SetActive(UsesTeamLobby && isHostActiveRoom);
+            swapButtonRight.interactable = canEdit && (seats[1] != null || seats[2] != null);
+        }
+        if (swapButtonLeft != null)
+        {
+            swapButtonLeft.gameObject.SetActive(UsesTeamLobby && isHostActiveRoom);
+            swapButtonLeft.interactable = canEdit && (seats[3] != null || seats[2] != null);
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            var button = seatButtons[i];
+            if (button == null) continue;
+            button.interactable = canEdit;
+            if (button.targetGraphic != null)
+                button.targetGraphic.color = selectedSeat == i ? new Color(1f, 0.79f, 0.35f) : Color.white;
+        }
+    }
+
+    private void SelectSeat(int seat)
+    {
+        if (!CanEdit) return;
+        if (selectedSeat >= 0 && selectedSeat != seat) { SwapSeats(selectedSeat, seat); return; }
+        selectedSeat = selectedSeat == seat ? -1 : seat;
+        RefreshControls();
+    }
+
+    private void SwapSeats(int a, int b)
+    {
+        if (!CanEdit) return;
+        selectedSeat = -1;
+        if (seats[a] == null && seats[b] == null) { RefreshControls(); return; }
+        EditRoom(hands, a, b);
+    }
+
+    private void EditRoom(int count, int a, int b)
+    {
+        int request = roomEpoch, sequence = ++editSequence;
+        editing = true;
+        editDeadline = Time.unscaledTime + 8f;
+        selectedSeat = -1;
+        RefreshControls();
+        friendlyMatchEntity.RPC("EditFriendlyRoom", callback =>
+        {
+            if (this == null || request != roomEpoch || sequence != editSequence) return;
+            editing = false;
+            var state = callback.Success ? JObject.Parse(callback.Value) : null;
+            if (state == null || (bool?)state["success"] != true)
+            {
+                SyncHandsUI(hands);
+                ready = false;
+                RefreshControls();
+                ReadRoom();
+                ShowChatActionNotice("تنظیمات میز تغییر کرد. دوباره تلاش کنید.");
+                return;
+            }
+            ApplyState(state);
+            RefreshControls();
+            networkManager.SendLobbyMessage("FRIENDLY_REFRESH");
+        }, lastActiveRoomCode, revision, count, a, b);
+    }
+
+    public void OnLobbyUpdated(TetraServer.Lobby current)
+    {
+        if (!inRoom || current == null) return;
+        lobby = current;
+        if (!UsesTeamLobby)
+        {
+            System.Array.Clear(seats, 0, seats.Length);
+            for (int i = 0; i < current.Members.Count && i < seats.Length; i++)
+            {
+                var member = current.Members[i];
+                int seat = member.InputFlexData == null ? i : member.InputFlexData["Seat"].asIntDef(i);
+                seats[seat >= 0 && seat < seats.Length ? seat : i] = member;
+            }
+            hostSeat = 0;
+            ready = true;
+            DrawSeats();
+            RefreshControls();
+        }
+        ReadRoom();
+    }
+
+    private void Update()
+    {
+        if (joiningRoom && Time.unscaledTime >= joinDeadline)
+        {
+            roomEpoch++;
+            joiningRoom = false;
+            joinButton.interactable = true;
+            ShowChatActionNotice("پاسخی از میز دریافت نشد. دوباره تلاش کنید.");
+        }
+        if (!inRoom || !networkManager.isMatching || TetraServer.HasGameSession) return;
+        if (editing && Time.unscaledTime >= editDeadline)
+        {
+            editSequence++;
+            editing = ready = false;
+            SyncHandsUI(hands);
+            RefreshControls();
+            nextRead = 0f;
+        }
+        if (starting && Time.unscaledTime >= startDeadline)
+        {
+            networkManager.CancelMatchmaking();
+            OnMatchFailed();
+            return;
+        }
+        if ((!UsesTeamLobby && lobby != null) || Time.unscaledTime < nextRead) return;
+        if (lobby == null) { OnLeaveClicked(); ShowChatActionNotice("ارتباط با میز برقرار نشد."); return; }
+        reading = false;
+        ReadRoom();
+    }
+
+    private void ReadRoom()
+    {
+        if (!inRoom || lobby == null || TetraServer.HasGameSession || !networkManager.isMatching) return;
+        if (reading) { readAgain = true; return; }
+        int request = roomEpoch, sequence = ++readSequence;
+        reading = true;
+        readAgain = false;
+        nextRead = Time.unscaledTime + 8f;
+        friendlyMatchEntity.RPC(ReadRoomMethod, callback =>
+        {
+            if (this == null || request != roomEpoch || sequence != readSequence) return;
+            reading = false;
+            if (!networkManager.isMatching || TetraServer.HasGameSession) return;
             if (callback.Success)
             {
-                JObject json = JObject.Parse(callback.Value);
-                if ((bool)json["success"])
+                var state = JObject.Parse(callback.Value);
+                if ((bool?)state["success"] != true)
                 {
-                    roomCodeDisplay.text = lastActiveRoomCode;
-                    startGameButton.gameObject.SetActive(isHostActiveRoom);
-                    SetTogglesInteractable(isHostActiveRoom);
-
-                    int serverHands = 5;
-                    if (json["handsCount"] != null)
-                    {
-                        serverHands = (int)json["handsCount"];
-                    }
-
-                    Hokm.HokmMatchConfig.I.ApplyRules("Friendly", serverHands, true);
-
-                    if (serverHands == 1 && toggle1Hands != null) toggle1Hands.isOn = true;
-                    else if (serverHands == 3 && toggle3Hands != null) toggle3Hands.isOn = true;
-                    else if (serverHands == 5 && toggle5Hands != null) toggle5Hands.isOn = true;
-                    else if (serverHands == 7 && toggle7Hands != null) toggle7Hands.isOn = true;
-
-                    ShowPanel(lobbyPanel);
-                    networkManager.StartFriendlyMatchNetwork(lastActiveRoomCode, serverHands, false, OnLobbyUpdated);
+                    if (!starting) { OnLeaveClicked(); ShowChatActionNotice("میز بسته شد."); }
+                    return;
                 }
-                else
-                {
-                    GameLog.LogWarning("میز قبلی شما دیگر معتبر نیست.");
-                    ClearActiveRoom();
-                }
+                if (UsesTeamLobby) ApplyState(state);
             }
+            if (readAgain) ReadRoom();
         }, lastActiveRoomCode);
     }
 
-    public void SyncHandsUI(int hands)
+    private void ApplyState(JObject state)
     {
-        if (hands == 1 && toggle1Hands != null) toggle1Hands.isOn = true;
-        else if (hands == 3 && toggle3Hands != null) toggle3Hands.isOn = true;
-        else if (hands == 5 && toggle5Hands != null) toggle5Hands.isOn = true;
-        else if (hands == 7 && toggle7Hands != null) toggle7Hands.isOn = true;
+        int version = (int?)state["revision"] ?? 0;
+        if (version < revision || (string)state["roomCode"] != lastActiveRoomCode) return;
+        if (version != revision) selectedSeat = -1;
+        revision = version;
+        isHostActiveRoom = (bool?)state["isHost"] == true;
+        if ((bool?)state["started"] == true || (bool?)state["starting"] == true)
+        {
+            if (!starting) { starting = true; startDeadline = Time.unscaledTime + 30f; }
+            RefreshControls();
+            return;
+        }
+        if (starting && version > requestedStartRevision)
+        {
+            starting = false;
+            ShowChatActionNotice("ترکیب میز تغییر کرد. پس از بررسی صندلی‌ها دوباره شروع کنید.");
+        }
+
+        int count = (int?)state["handsCount"] ?? 1;
+        if (count != hands)
+        {
+            hands = count;
+            Hokm.HokmMatchConfig.I.ApplyRules("Friendly", hands, true);
+        }
+        if (!editing) SyncHandsUI(hands);
+        hostSeat = (int?)state["hostSeat"] ?? -1;
+        System.Array.Clear(seats, 0, seats.Length);
+        int matched = 0;
+        bool complete = true;
+        for (int i = 0; i < 4; i++)
+        {
+            string token = (string)state["seat" + i];
+            if (string.IsNullOrEmpty(token)) continue;
+            seats[i] = lobby.Members.Find(m => m.InputFlexData != null &&
+                m.InputFlexData["SeatToken"].asStringDef("") == token);
+            if (seats[i] == null) complete = false;
+            else matched++;
+        }
+        ready = complete && matched == lobby.Members.Count && hostSeat >= 0;
+        DrawSeats();
+        RefreshControls();
+    }
+
+    private void DrawSeats()
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            var slot = playerSlots[i];
+            var info = seats[i]?.AccountInfo;
+            slot.slotRoot.SetActive(true);
+            slot.playerNameText.text = info == null ? "ربات" : info.Nickname ?? "بازیکن";
+            slot.playerAvatarImage.sprite = defaultAvatar;
+            if (info?.Avatar != null && avatarDatabase != null)
+            {
+                string key = info.Avatar["Appearance"]["Selected"].asString;
+                slot.playerAvatarImage.sprite = avatarDatabase.GetSprite(key) ?? defaultAvatar;
+            }
+            if (slot.trophyText != null) slot.trophyText.text = "";
+            if (slot.xpText != null) slot.xpText.text = "";
+            if (slot.hostIcon != null) slot.hostIcon.SetActive(i == hostSeat);
+        }
+    }
+
+    private void OnStartGameClicked()
+    {
+        if (!CanEdit) return;
+        selectedSeat = -1;
+        starting = true;
+        requestedStartRevision = revision;
+        startDeadline = Time.unscaledTime + 30f;
+        nextRead = Time.unscaledTime + 1f;
+        RefreshControls();
+        if (UsesTeamLobby) networkManager.SendLobbyMessage("START_ROOM_" + revision);
+        else
+        {
+            networkManager.SendLobbyMessage("PLAY_WITH_BOT");
+            friendlyMatchEntity.RPC("DestroyRoom", null, lastActiveRoomCode);
+        }
     }
 
     private void OnLeaveClicked()
     {
-        try
-        {
-            if (networkManager != null) networkManager.CancelMatchmaking();
-        }
-        catch (System.Exception e)
-        {
-            GameLog.LogWarning("Network cancel skipped: " + e.Message);
-        }
-
+        if (networkManager != null && networkManager.isMatching) networkManager.CancelMatchmaking();
         ClearActiveRoom();
         CloseFriendlyMenu();
     }
@@ -528,47 +707,31 @@ public class FriendlyMatchUIManager : MonoBehaviour
     private void ClearActiveRoom()
     {
         InitEntity();
-
         if (friendlyMatchEntity != null && !string.IsNullOrEmpty(lastActiveRoomCode))
-        {
-            friendlyMatchEntity.RPC("DestroyRoom", (callback) =>
-            {
-                GameLog.Log("میز با موفقیت در سرور از بین رفت.");
-            }, lastActiveRoomCode);
-        }
+            friendlyMatchEntity.RPC("DestroyRoom", null, lastActiveRoomCode);
+        ResetRoom();
+    }
 
+    private void ResetRoom()
+    {
+        roomEpoch++;
+        joiningRoom = false;
+        joinButton.interactable = true;
+        inRoom = ready = editing = starting = reading = readAgain = isHostActiveRoom = false;
         lastActiveRoomCode = "";
-        isHostActiveRoom = false;
-
-        if (resumeRoomPanel != null)
-        {
-            resumeRoomPanel.SetActive(false);
-        }
+        selectedSeat = hostSeat = -1;
+        lobby = null;
+        System.Array.Clear(seats, 0, seats.Length);
+        if (resumeRoomPanel != null) resumeRoomPanel.SetActive(false);
+        SyncHandsUI(DefaultHands);
+        RefreshControls();
     }
 
-    private void SetTogglesInteractable(bool state)
+    public void OnMatchFailed()
     {
-        if (toggle1Hands != null) toggle1Hands.interactable = state;
-        if (toggle3Hands != null) toggle3Hands.interactable = state;
-        if (toggle5Hands != null) toggle5Hands.interactable = state;
-        if (toggle7Hands != null) toggle7Hands.interactable = state;
-    }
-
-    private void OnStartGameClicked()
-    {
-        GameLog.Log("درخواست شروع بازی ارسال شد...");
-
-        if (networkManager != null)
-        {
-            startGameButton.interactable = false;
-
-            networkManager.SendLobbyMessage("PLAY_WITH_BOT");
-
-            if (isHostActiveRoom && friendlyMatchEntity != null && !string.IsNullOrEmpty(lastActiveRoomCode))
-            {
-                friendlyMatchEntity.RPC("DestroyRoom", null, lastActiveRoomCode);
-            }
-        }
+        ResetRoom();
+        OpenFriendlyMenu();
+        ShowChatActionNotice("شروع بازی انجام نشد. دوباره وارد میز شوید.");
     }
 
     private void UpdateFreeRoomsDisplay()
@@ -602,89 +765,6 @@ public class FriendlyMatchUIManager : MonoBehaviour
         {
             GameLog.LogWarning("خطا در خواندن اطلاعات پریمیوم/میز: " + e.Message);
             freeRoomsCountText.text = "";
-        }
-    }
-
-    public void OnLobbyUpdated(TetraServer.Lobby lobby)
-    {
-        List<TetraServer.Lobby.Member> members = lobby.Members;
-
-        for (int i = 0; i < 4; i++)
-        {
-            playerSlots[i].playerNameText.text = "ربات";
-            playerSlots[i].playerAvatarImage.sprite = defaultAvatar;
-            if (playerSlots[i].trophyText != null) playerSlots[i].trophyText.text = "";
-            if (playerSlots[i].xpText != null) playerSlots[i].xpText.text = "";
-            if (playerSlots[i].hostIcon != null) playerSlots[i].hostIcon.SetActive(false);
-        }
-
-        for (int i = 0; i < members.Count; i++)
-        {
-            var member = members[i];
-            var info = member.AccountInfo;
-
-            int seat = i;
-
-            try
-            {
-                if (member.InputFlexData != null)
-                {
-                    int tempSeat = member.InputFlexData["Seat"].asIntDef(i);
-
-                    if (tempSeat >= 0 && tempSeat <= 3)
-                    {
-                        seat = tempSeat;
-                    }
-                }
-            }
-            catch (System.Exception ex)
-            {
-                GameLog.LogWarning("خطا در خواندن جایگاه صندلی بازیکن: " + ex.Message);
-                seat = i;
-            }
-
-            playerSlots[seat].slotRoot.SetActive(true);
-            string pName = info?.Nickname ?? "بازیکن";
-
-            if (pName.ToLower().StartsWith("player"))
-            {
-                pName = "ربات";
-            }
-
-            playerSlots[seat].playerNameText.text = pName;
-
-            if (info?.Avatar != null)
-            {
-                string avatarKey = info.Avatar["Appearance"]["Selected"].asString;
-                playerSlots[seat].playerAvatarImage.sprite = avatarDatabase.GetSprite(avatarKey) ?? defaultAvatar;
-            }
-
-            if (playerSlots[seat].trophyText != null) playerSlots[seat].trophyText.text = "0";
-            if (playerSlots[seat].xpText != null) playerSlots[seat].xpText.text = "XP: 0";
-
-            if (playerSlots[seat].hostIcon != null)
-                playerSlots[seat].hostIcon.SetActive(i == 0);
-        }
-
-        string currentCode = roomCodeDisplay.text;
-        if (!string.IsNullOrEmpty(currentCode))
-        {
-            InitEntity();
-            if (friendlyMatchEntity != null)
-            {
-                friendlyMatchEntity.RPC("ValidateRoomCode", (callback) =>
-                {
-                    if (callback.Success)
-                    {
-                        JObject json = JObject.Parse(callback.Value);
-                        if (!(bool)json["success"])
-                        {
-                            GameLog.LogWarning("سازنده از میز خارج شد. لابی متلاشی گردید.");
-                            OnLeaveClicked();
-                        }
-                    }
-                }, currentCode);
-            }
         }
     }
 
