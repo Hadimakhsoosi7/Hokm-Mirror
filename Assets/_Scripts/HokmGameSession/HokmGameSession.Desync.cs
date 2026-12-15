@@ -16,11 +16,13 @@ public partial class HokmGameSession
             string sessionId = ClientFlexData["MatchInfo"]["ChatRoomId"].asString;
             if (string.IsNullOrEmpty(sessionId) || !IsDesyncSampled(sessionId)) return;
 
-            Entity economy = TetraServer.EntityManager.GetEntity(ServerEntities.Economy, ServerEntities.Manager);
+            string entityName = MatchmakingManager.UsesTeamLobby ? "MatchEconomy" : ServerEntities.Economy;
+            Entity economy = TetraServer.EntityManager.GetEntity(entityName, ServerEntities.Manager);
             if (economy == null) return;
 
             FlexData request = new FlexData();
             request["SessionId"].asString = sessionId;
+            if (MatchmakingManager.UsesTeamLobby) request["Mode"].asString = activeModeName ?? "";
             request["Round"].asInt = currentHandInRound;
             request["Hash"].asString = ComputeRoundStateHash().ToString("x8");
             request["Version"].asString = Application.version;
@@ -52,6 +54,11 @@ public partial class HokmGameSession
     private uint ComputeRoundStateHash()
     {
         uint hash = 2166136261;
+        if (MatchmakingManager.UsesTeamLobby && activeModeName == "Friendly")
+        {
+            hash = HashValue(hash, HokmMatchConfig.I.WinsNeeded);
+            foreach (var member in Members) hash = HashValue(hash, member.PlayerId);
+        }
         hash = HashValue(hash, currentHandInRound);
         hash = HashValue(hash, redealCountInCurrentHand);
         hash = HashValue(hash, roundSeed);

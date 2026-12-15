@@ -327,8 +327,8 @@ public partial class HokmGameSession
         int timeoutTurnToken,
         int missedTurnCount)
     {
-        if (!AmIProxyForPlayer(afkPlayerIndex)) return;
-
+        // From 1.83 all observers wait, since the proxy may change during the grace period.
+        if (!MatchmakingManager.UsesTeamLobby && !AmIProxyForPlayer(afkPlayerIndex)) return;
         IECall(IE_TryRemoteTimeoutTakeover(
             timerType,
             afkPlayerIndex,
@@ -359,13 +359,20 @@ public partial class HokmGameSession
         }
 
         if (gameplayTimerContextSequence != timeoutContextId) yield break;
-        if (IsBot(afkPlayerIndex)) yield break;
-        if (hasGivenUp != null && hasGivenUp[afkPlayerIndex]) yield break;
+        if (!MatchmakingManager.UsesTeamLobby &&
+            (IsBot(afkPlayerIndex) || (hasGivenUp != null && hasGivenUp[afkPlayerIndex]))) yield break;
         if (!IsSameMissedTurnCount(afkPlayerIndex, missedTurnCount)) yield break;
 
         bool sameTimedOutState = IsTimedOutStateCurrent(timerType, afkPlayerIndex, timeoutTurnToken);
 
         if (!sameTimedOutState || !AmIProxyForPlayer(afkPlayerIndex)) yield break;
+
+        // A lost bot action has no human owner to retry it.
+        if (IsBot(afkPlayerIndex))
+        {
+            TryProxyResolveTimedOutAction(timerType, afkPlayerIndex, missedTurnCount);
+            yield break;
+        }
 
         int afkThreshold = Mathf.Max(1, maxMissedTurnsBeforeAfk);
         if (missedTurnCount >= afkThreshold)
