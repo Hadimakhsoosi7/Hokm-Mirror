@@ -132,6 +132,7 @@ public partial class HokmGameSession
             return;
         }
 
+        if (MatchmakingManager.UsesTeamLobby) RestoreFriendlySeats();
         RestoreMatchRulesFromSession();
         hasSessionStarted = true;
 
@@ -148,6 +149,14 @@ public partial class HokmGameSession
         // Finalize bot seats from the complete member list. OnEnter callbacks may
         // arrive incrementally and are not a safe sole initialization point.
         InitBots();
+        if (MatchmakingManager.UsesTeamLobby && !IsTutorial)
+        {
+            for (int i = 0; i < Members.Count && i < PLAYER_COUNT; i++)
+            {
+                hasGivenUp[i] = Members[i].Giveup;
+                if (Members[i].Left || hasGivenUp[i]) EnableHardBotTakeover(i);
+            }
+        }
 
         roundSeed = RandomRange(100000, 999999);
         initialBaseSeed = roundSeed;
@@ -158,6 +167,36 @@ public partial class HokmGameSession
         currentHandInRound = 1;
 
         IECall(IsLiarsMode ? IE_LiarsStartMatch() : IE_StartRound());
+    }
+
+    // Tetra resolves packets by PlayerId. Only the gameplay order changes here, once,
+    // before teams, local input, bot ownership, UI and dealing use the member list.
+    private void RestoreFriendlySeats()
+    {
+        if (Members == null || Members.Count != PLAYER_COUNT) return;
+        var ordered = new SessionMember[PLAYER_COUNT];
+        var bots = new List<SessionMember>();
+        foreach (var member in Members)
+        {
+            if (member == null) return;
+            if (member.Type == MemberType.Bot) { bots.Add(member); continue; }
+            var input = member.InputFlexData;
+            if (input == null || !input.Exist("FriendlyV2") || !input["FriendlyV2"].asBoolDef(false) ||
+                input["ModeName"].asStringDef("") != "Friendly") return;
+            int seat = input["Seat"].asIntDef(-1);
+            if (seat < 0 || seat >= PLAYER_COUNT || ordered[seat] != null)
+            {
+                Debug.LogError("[Friendly] Invalid seat assignment. Keeping session order.");
+                return;
+            }
+            ordered[seat] = member;
+        }
+        if (bots.Count == PLAYER_COUNT) return;
+        bots.Sort((a, b) => a.PlayerId.CompareTo(b.PlayerId));
+        int nextBot = 0;
+        for (int i = 0; i < PLAYER_COUNT; i++)
+            Members[i] = ordered[i] ?? bots[nextBot++];
+        _myPlayerIndex = -1;
     }
 
     private static IGameRules CreateSessionRules(string modeName, SessionMember authority)
@@ -302,6 +341,10 @@ public partial class HokmGameSession
                 winsNeeded = resolvedWins;
             }
 
+            if (MatchmakingManager.UsesTeamLobby && modeName == "Friendly" &&
+                winsNeeded != 1 && winsNeeded != 3 && winsNeeded != 5 && winsNeeded != 7)
+                winsNeeded = 1;
+
             if (winsNeeded <= 0)
             {
                 string persistedMode = PlayerPrefs.GetString(
@@ -332,6 +375,7 @@ public partial class HokmGameSession
             gameRules = CreateSessionRules(modeName, authority);
             botPolicy = GameModes.CreateBotPolicy(modeName, gameRules);
             activeModeName = modeName;
+            if (!IsTutorial && MatchmakingManager.UsesTeamLobby) MatchmakingManager.RestoreSessionMode(modeName);
             liarsGame = modeName == LiarsGame.ModeName ? new LiarsGame(ReadLiarsSettings(authority)) : null;
 
             if (rulesMismatch)
