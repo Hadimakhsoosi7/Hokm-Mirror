@@ -622,17 +622,10 @@ public partial class HokmGameSession
             return;
         }
 
-        // 🟢 ۲. دریافت نام میز فعلی
-        string currentModeName = "Table_1"; // دیفالت
-        if (MatchmakingManager.CurrentMode != null)
-        {
-            currentModeName = MatchmakingManager.CurrentMode.modeName;
-        }
-        else
-        {
-            // برای اطمینان، اگر احیاناً در Editor تست می‌کردی و نال بود از PlayerPrefs بخون
+        string currentModeName = MatchmakingManager.UsesTeamLobby
+            ? activeModeName : MatchmakingManager.CurrentMode?.modeName;
+        if (string.IsNullOrEmpty(currentModeName))
             currentModeName = PlayerPrefs.GetString(Hokm.HokmMatchConfig.ActiveModePrefKey, "Table_1");
-        }
 
         reDealPending = true;
         reDealPendingUntil = UnityEngine.Time.realtimeSinceStartup + reDealPendingTimeoutSeconds;

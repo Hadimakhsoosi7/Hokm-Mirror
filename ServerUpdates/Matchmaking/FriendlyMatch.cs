@@ -1,5 +1,10 @@
 public class MatchCode
 {
+    private static bool UsesTeamLobby(User user)
+    {
+        return user != null && user.Version >= 1.83;
+    }
+
     private bool IsValidHandsCount(int hands)
     {
         return hands == 1 ||
@@ -13,10 +18,10 @@ public class MatchCode
         RuntimeMatchData data,
         Lobby lobby)
     {
-        if (lobby.Members.Count >= 4)
-            return false;
-
-        return true;
+        if (user == null || lobby.Members.Count >= 4) return false;
+        var input = data.InputFlexData;
+        return (bool)user.GetEntity("FriendlyMatch", "Manager").Invoke("CanJoin",
+            new object[] { user, input["RoomCode"].asString, UsesTeamLobby(user) });
     }
 
     public void OnUserExitLobby(
@@ -24,6 +29,10 @@ public class MatchCode
         RuntimeMatchData data,
         Lobby lobby)
     {
+        var input = data.InputFlexData;
+        if (UsesTeamLobby(user))
+            user.GetEntity("FriendlyMatch", "Manager").Invoke("ExitFriendly",
+                new object[] { user, input["RoomCode"].asString, input["SeatToken"].asString });
     }
 
     public void OnUserEnterLobby(
@@ -31,6 +40,20 @@ public class MatchCode
         RuntimeMatchData data,
         Lobby lobby)
     {
+        var input = data.InputFlexData;
+        if (UsesTeamLobby(user))
+        {
+            // Reserve a fifth lobby slot to keep four humans in the lobby until Start.
+            // Admission is still capped at four and the match has four one-member teams.
+            lobby.PlayersCapacity = 5;
+            string token = input["SeatToken"].asString;
+            int seatIndex = (int)user.GetEntity("FriendlyMatch", "Manager").Invoke("EnterFriendly",
+                new object[] { user, input["RoomCode"].asString, token });
+            if (seatIndex < 0) throw new InvalidOperationException("Friendly room unavailable");
+            input["Seat"].asInt = seatIndex;
+            return;
+        }
+
         /*
          * تنظیم تعداد دست برای بازیکن جدید.
          * Match به EntityCode وابسته نیست؛
@@ -118,6 +141,15 @@ public class MatchCode
 
     public void OnMatchFailed(Lobby lobby)
     {
+        foreach (var member in lobby.Members.ToList())
+        {
+            if (member.User == null) continue;
+            var input = member.MatchData.InputFlexData;
+            if (!UsesTeamLobby(member.User)) continue;
+            member.User.GetEntity("FriendlyMatch", "Manager").Invoke("FinishFriendlyStart",
+                new object[] { member.User, input["RoomCode"].asString, false });
+            OnUserExitLobby(member.User, member.MatchData, lobby);
+        }
     }
 
     public void OnUserStartMatching(
@@ -127,12 +159,15 @@ public class MatchCode
         string roomCode =
             matchData.InputFlexData["RoomCode"].asString;
 
-        int selectedHands =
-            matchData.InputFlexData["HandsCount"].asIntDef(5);
+        // The server selects the protocol. Never trust a client-supplied feature flag.
+        bool modern = UsesTeamLobby(user);
+        matchData.InputFlexData["FriendlyV2"].asBool = modern;
+        int defaultHands = modern ? 1 : 5;
+        int selectedHands = matchData.InputFlexData["HandsCount"].asIntDef(defaultHands);
 
         if (!IsValidHandsCount(selectedHands))
         {
-            selectedHands = 5;
+            selectedHands = defaultHands;
         }
 
         matchData.InputFlexData["HandsCount"].asInt = selectedHands;
@@ -146,8 +181,10 @@ public class MatchCode
         matchData.MMRBlendTime = 0;
         matchData.MMR = 0;
 
-        matchData.Key =
-            "FriendlyRoom_" + roomCode;
+        matchData.InputFlexData["ModeName"].asString = "Friendly";
+        if (modern)
+            matchData.InputFlexData["SeatToken"].asString = Guid.NewGuid().ToString("N");
+        matchData.Key = (modern ? "FriendlyV2_" : "FriendlyRoom_") + roomCode;
 
         matchData.ThresholdTimeout = 3600;
 
@@ -172,6 +209,16 @@ public class MatchCode
     {
         session.ClientFlexData["Scenario"]["id"].asInt = 1;
         session.ClientFlexData["MatchInfo"]["ChatRoomId"].asString = session.Id.ToString();
+        if (session.Memebers == null) return;
+        foreach (var seat in session.Memebers)
+        {
+            if (seat.Type.ToString() != "Player" || seat.User == null) continue;
+            var input = seat.MatchMakeInputFlexData;
+            if (!UsesTeamLobby(seat.User) || !input["FriendlyV2"].asBoolDef(false)) return;
+            seat.User.GetEntity("FriendlyMatch", "Manager").Invoke("FinishFriendlyStart",
+                new object[] { seat.User, input["RoomCode"].asString, true });
+            break;
+        }
     }
 
     public void UpdateUserMatchInterval(
@@ -225,11 +272,41 @@ public class MatchCode
     {
         try
         {
+            var sender = lobby.Members.FirstOrDefault(m => m.User != null && m.User.UniqueId == fromUser.UniqueId);
+            if (sender == null || string.IsNullOrEmpty(message)) return;
+            var input = sender.MatchData.InputFlexData;
+            if (UsesTeamLobby(fromUser))
+            {
+                const string prefix = "START_ROOM_";
+                int revision;
+                if (!message.StartsWith(prefix) || !int.TryParse(message.Substring(prefix.Length), out revision)) return;
+                var humans = lobby.Members.Where(m => m.User != null).ToList();
+                var tokens = humans.Select(m => m.MatchData.InputFlexData["SeatToken"].asString)
+                    .OrderBy(t => t, StringComparer.Ordinal);
+                var state = fromUser.GetEntity("FriendlyMatch", "Manager").Invoke("BeginFriendly",
+                    new object[] { fromUser, input["RoomCode"].asString, revision, string.Join(",", tokens) })
+                    as Newtonsoft.Json.Linq.JObject;
+                if (state == null) return;
+
+                foreach (var member in humans)
+                {
+                    var data = member.MatchData;
+                    var fields = data.InputFlexData;
+                    fields["Seat"].asInt = (int)state[fields["SeatToken"].asString];
+                    fields["WinsNeeded"].asInt = (int)state["hands"];
+                    fields["HandsCount"].asInt = (int)state["hands"];
+                    data.MatchType = TMatchType.BotAndPlayer;
+                    data.ThresholdTimeout = 1;
+                }
+                lobby.PlayersCapacity = 4;
+                return;
+            }
+
             bool isHost =
                 fromUser.ClientFlexData["FriendlyRoom"]["IsHost"]
                     .asBoolDef(false);
 
-            if (!isHost)
+            if (!isHost || fromUser.ClientFlexData["FriendlyRoom"]["ActiveCode"].asStringDef("") != input["RoomCode"].asString)
             {
                 return;
             }
@@ -310,9 +387,9 @@ public class MatchCode
                 }
             }
         }
-        catch (Exception)
+        catch (Exception error)
         {
-            // مطابق رفتار قبلی، خطاهای پیام لابی بازی را متوقف نمی‌کنند.
+            Debug.Log("Friendly lobby message failed: " + error.Message);
         }
     }
 }

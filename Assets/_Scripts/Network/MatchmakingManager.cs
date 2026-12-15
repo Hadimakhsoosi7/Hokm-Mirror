@@ -16,6 +16,12 @@ public class MatchmakingManager : MonoBehaviour
 
     public static bool IsFriendlyMatch { get; private set; }
     public static GameModeConfig CurrentMode { get; private set; }
+    internal static readonly bool UsesTeamLobby = SupportsTeamLobby(Application.version);
+
+    internal static bool SupportsTeamLobby(string version)
+    {
+        return Version.TryParse(version, out var parsed) && parsed >= new Version(1, 83);
+    }
 
     [Header("Static Table UIs")]
     [SerializeField] private TableUIItem[] staticTableUIItems;
@@ -71,12 +77,22 @@ public class MatchmakingManager : MonoBehaviour
             timerText.text = Mathf.FloorToInt(matchTimer).ToString();
     }
 
+    private int searchGeneration;
+
+    public static void RestoreSessionMode(string modeName)
+    {
+        IsFriendlyMatch = modeName == "Friendly";
+        if (IsFriendlyMatch || (CurrentMode != null && CurrentMode.modeName != modeName)) CurrentMode = null;
+    }
+
     public void StartFriendlyMatchNetwork(string roomCode, int handsCount, bool isHost, Action<TetraServer.Lobby> uiCallback)
     {
         if (!TetraServer.IsConnected || isMatching) return;
 
         isMatching = true;
-        IsFriendlyMatch = true;
+        int generation = ++searchGeneration;
+        if (UsesTeamLobby) RestoreSessionMode("Friendly");
+        else IsFriendlyMatch = true;
         AnalyticsManager.Track("matchmaking_started", new { mode = "Friendly", host = isHost });
         onLobbyUpdatedCallback = uiCallback;
 
@@ -92,9 +108,10 @@ public class MatchmakingManager : MonoBehaviour
         TetraServer.Match.Make("FriendlyMatch", inputFlexData,
             (matchResult) =>
             {
+                if (this == null || generation != searchGeneration) return;
                 if (matchResult.Status == Status.Success)
                 {
-                    StartCoroutine(WaitForGameSession());
+                    StartCoroutine(WaitForGameSession(generation));
                 }
                 else
                 {
@@ -104,7 +121,7 @@ public class MatchmakingManager : MonoBehaviour
             },
             (lobby) =>
             {
-                HandleActiveLobby(lobby);
+                if (this != null && generation == searchGeneration) HandleActiveLobby(lobby);
             });
     }
 
@@ -140,6 +157,7 @@ public class MatchmakingManager : MonoBehaviour
     private void StartActualMatch()
     {
         isMatching = true;
+        int generation = ++searchGeneration;
         IsFriendlyMatch = false;
         matchmakingPanel.SetActive(true);
         StartMatchmakingLoopSound();
@@ -210,10 +228,11 @@ public class MatchmakingManager : MonoBehaviour
         TetraServer.Match.Make(matchKey, inputFlexData,
             (matchResult) =>
             {
+                if (this == null || generation != searchGeneration) return;
                 if (matchResult.Status == Status.Success)
                 {
                     timerStarted = false;
-                    StartCoroutine(WaitForGameSession());
+                    StartCoroutine(WaitForGameSession(generation));
                 }
                 else
                 {
@@ -222,7 +241,7 @@ public class MatchmakingManager : MonoBehaviour
                 }
                 CurrencyManager.Refresh();
             },
-            (lobby) => { HandleActiveLobby(lobby); });
+            (lobby) => { if (this != null && generation == searchGeneration) HandleActiveLobby(lobby); });
     }
 
     // ==========================================
@@ -234,125 +253,46 @@ public class MatchmakingManager : MonoBehaviour
         {
             currentLobby.OnEnterMember -= OnPlayerJoined;
             currentLobby.OnExitMember -= OnPlayerLeft;
-            currentLobby.OnReceivedMessage -= OnLobbyMessageReceived; // پاک کردن اشتراک قبلی پیام‌ها
+            currentLobby.OnReceivedMessage -= OnLobbyMessageReceived;
+            currentLobby.OnSwitch -= OnLobbySwitched;
         }
 
         currentLobby = lobby;
         currentLobby.OnEnterMember += OnPlayerJoined;
         currentLobby.OnExitMember += OnPlayerLeft;
-        currentLobby.OnReceivedMessage += OnLobbyMessageReceived; // گوش دادن به پیام‌های جدید لابی
+        currentLobby.OnReceivedMessage += OnLobbyMessageReceived;
+        currentLobby.OnSwitch += OnLobbySwitched;
 
-        UpdateUISlots(currentLobby.Members.Count);
+        if (!IsFriendlyMatch) UpdateUISlots(currentLobby.Members.Count);
         onLobbyUpdatedCallback?.Invoke(currentLobby); // آپدیت صفحه دوستانه
     }
 
-    // 🟢 این متد جدید رو اضافه کن تا جابجایی هم برای هاست و هم مهمان انجام بشه
-    public void ProcessLocalSwap(int swapType)
-    {
-        if (currentLobby == null) return;
-
-        int targetSeatA = -1;
-        int targetSeatB = -1;
-
-        if (swapType == 1) { targetSeatA = 1; targetSeatB = 2; } // فلش راست
-        else if (swapType == 2) { targetSeatA = 1; targetSeatB = 3; } // فلش چپ
-
-        if (targetSeatA != -1 && targetSeatB != -1)
-        {
-            // پیدا کردن بازیکن صندلی A
-            var playerA = currentLobby.Members.Find(m =>
-                (m.InputFlexData != null ? m.InputFlexData["Seat"].asIntDef(currentLobby.Members.IndexOf(m)) : currentLobby.Members.IndexOf(m)) == targetSeatA);
-
-            // پیدا کردن بازیکن صندلی B
-            var playerB = currentLobby.Members.Find(m =>
-                (m.InputFlexData != null ? m.InputFlexData["Seat"].asIntDef(currentLobby.Members.IndexOf(m)) : currentLobby.Members.IndexOf(m)) == targetSeatB);
-
-            // اعمال جابجایی در دیتای محلی
-            if (playerA != null)
-            {
-                if (playerA.InputFlexData == null) playerA.InputFlexData = new FlexData();
-                playerA.InputFlexData["Seat"].asInt = targetSeatB;
-            }
-
-            if (playerB != null)
-            {
-                if (playerB.InputFlexData == null) playerB.InputFlexData = new FlexData();
-                playerB.InputFlexData["Seat"].asInt = targetSeatA;
-            }
-
-            // دستور رفرش شدن گرافیک صندلی‌ها
-            UpdateUISlots(currentLobby.Members.Count);
-            onLobbyUpdatedCallback?.Invoke(currentLobby);
-        }
-    }
-
-    // متد دریافت پیام آپدیت شد تا از متد بالا استفاده کنه
     private void OnLobbyMessageReceived(TetraServer.Lobby.Member member, string message)
     {
-        if (currentLobby == null || member == null || string.IsNullOrEmpty(message)) return;
-
-        bool isHostMessage = IsLobbyHost(member);
-
-        if (message.StartsWith("SYNC_HANDS_"))
-        {
-            if (!isHostMessage) return;
-
-            string handsText = message.Substring("SYNC_HANDS_".Length);
-            if (!int.TryParse(handsText, out int hands) ||
-                (hands != 1 && hands != 3 && hands != 5 && hands != 7))
-            {
-                GameLog.LogWarning($"[Matchmaking] Ignored invalid hands message: {message}");
-                return;
-            }
-
-            HokmMatchConfig.I.ApplyRules("Friendly", hands, true);
-            FindObjectOfType<FriendlyMatchUIManager>()?.SyncHandsUI(hands);
-        }
-        else if (message.StartsWith("SWAP_PLAYERS_"))
-        {
-            if (!isHostMessage) return;
-
-            // این کد برای مهمان‌ها اجرا می‌شود که پیام را از شبکه دریافت می‌کنند
-            string swapText = message.Substring("SWAP_PLAYERS_".Length);
-            if (!int.TryParse(swapText, out int swapType) ||
-                (swapType != 1 && swapType != 2))
-            {
-                GameLog.LogWarning($"[Matchmaking] Ignored invalid swap message: {message}");
-                return;
-            }
-
-            ProcessLocalSwap(swapType);
-        }
-        else if (message == "REFRESH_SEATS")
-        {
-            if (!isHostMessage) return;
-
-            UpdateUISlots(currentLobby.Members.Count);
+        if (!IsFriendlyMatch || currentLobby == null || string.IsNullOrEmpty(message)) return;
+        if (UsesTeamLobby && message == "FRIENDLY_REFRESH")
             onLobbyUpdatedCallback?.Invoke(currentLobby);
-        }
+        else if (!UsesTeamLobby && currentLobby.Members.Count > 0 && member == currentLobby.Members[0] &&
+                 message.StartsWith("SYNC_HANDS_", StringComparison.Ordinal) &&
+                 int.TryParse(message.Substring("SYNC_HANDS_".Length), out int count) &&
+                 (count == 1 || count == 3 || count == 5 || count == 7))
+            FriendlyMatchUIManager.Instance?.ApplyLegacyHands(count);
     }
 
-    private bool IsLobbyHost(TetraServer.Lobby.Member member)
+    private void OnLobbySwitched()
     {
-        if (currentLobby?.Members == null || currentLobby.Members.Count == 0)
-            return false;
-
-        string senderAccountId = member.AccountInfo?.AccountId;
-        string hostAccountId = currentLobby.Members[0]?.AccountInfo?.AccountId;
-
-        return !string.IsNullOrEmpty(senderAccountId) &&
-               string.Equals(senderAccountId, hostAccountId, StringComparison.Ordinal);
+        if (currentLobby != null) onLobbyUpdatedCallback?.Invoke(currentLobby);
     }
 
     private void OnPlayerJoined(TetraServer.Lobby.Member member)
     {
-        UpdateUISlots(currentLobby.Members.Count);
+        if (!IsFriendlyMatch) UpdateUISlots(currentLobby.Members.Count);
         onLobbyUpdatedCallback?.Invoke(currentLobby);
     }
 
     private void OnPlayerLeft(TetraServer.Lobby.Member member)
     {
-        UpdateUISlots(currentLobby.Members.Count);
+        if (!IsFriendlyMatch) UpdateUISlots(currentLobby.Members.Count);
         onLobbyUpdatedCallback?.Invoke(currentLobby);
     }
 
@@ -419,16 +359,18 @@ public class MatchmakingManager : MonoBehaviour
         return sprite != null ? sprite : defaultAvatarSprite;
     }
 
-    private IEnumerator WaitForGameSession()
+    private IEnumerator WaitForGameSession(int generation)
     {
         float timeout = 20f;
 
         while (!TetraServer.HasGameSession && timeout > 0)
         {
-            timeout -= Time.deltaTime;
+            if (generation != searchGeneration) yield break;
+            timeout -= Time.unscaledDeltaTime;
             yield return null;
         }
 
+        if (generation != searchGeneration) yield break;
         if (!TetraServer.HasGameSession)
         {
             Debug.LogError("[Matchmaking] Session creation timed out!");
@@ -447,7 +389,9 @@ public class MatchmakingManager : MonoBehaviour
     private void FailMatchmaking(string stage)
     {
         AnalyticsManager.Track("matchmaking_failed", new { mode = SearchMode, stage });
+        bool friendly = IsFriendlyMatch;
         CancelSearch();
+        if (friendly) FriendlyMatchUIManager.Instance?.OnMatchFailed();
     }
 
     public void CancelMatchmaking()
@@ -458,7 +402,7 @@ public class MatchmakingManager : MonoBehaviour
 
     private void CancelSearch()
     {
-        if (currentLobby != null)
+        if (isMatching && TetraServer.IsConnected)
         {
             TetraServer.Match.Cancel((result) =>
             {
@@ -472,6 +416,7 @@ public class MatchmakingManager : MonoBehaviour
 
     private void ResetMatchmaking()
     {
+        searchGeneration++;
         StopMatchmakingLoopSound();
         isMatching = false;
         IsFriendlyMatch = false;
@@ -516,11 +461,13 @@ public class MatchmakingManager : MonoBehaviour
 
     private void CleanupLobby()
     {
+        onLobbyUpdatedCallback = null;
         if (currentLobby != null)
         {
             currentLobby.OnEnterMember -= OnPlayerJoined;
             currentLobby.OnExitMember -= OnPlayerLeft;
-            currentLobby.OnReceivedMessage -= OnLobbyMessageReceived; // متوقف کردن دریافت پیام
+            currentLobby.OnReceivedMessage -= OnLobbyMessageReceived;
+            currentLobby.OnSwitch -= OnLobbySwitched;
             currentLobby = null;
         }
     }

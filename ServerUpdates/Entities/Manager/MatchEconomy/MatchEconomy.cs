@@ -372,4 +372,59 @@ public class EntityCode
             : new Newtonsoft.Json.Linq.JValue(next.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
+    // Diagnostics only. Keep the first report per round in a bounded window.
+    private sealed class RoundReport
+    {
+        public string Reporter;
+        public string Hash;
+        public string Version;
+        public bool MismatchLogged;
+    }
+
+    private static readonly object HashGate = new object();
+    private static readonly Dictionary<string, RoundReport> Hashes = new Dictionary<string, RoundReport>();
+    private static readonly Queue<string> HashKeys = new Queue<string>();
+
+    [RPC]
+    public void ReportRoundHash(RPCResponse response, User user, FlexData request)
+    {
+        if (user == null || !(user.Version >= 1.83))
+        {
+            response.Echo("Ignored");
+            return;
+        }
+        string id = request["SessionId"].asStringDef("");
+        int round = request["Round"].asIntDef(0);
+        string hash = request["Hash"].asStringDef("");
+        string version = request["Version"].asStringDef("");
+        string mode = request["Mode"].asStringDef("");
+        if (id.Length == 0 || id.Length > 128 || round < 1 || round > 10000 ||
+            hash.Length != 8 || hash.Any(c => !Uri.IsHexDigit(c)) || version.Length > 32 || mode.Length > 48 ||
+            (id + version + mode).Any(c => char.IsControl(c)))
+        {
+            response.Echo("Ignored");
+            return;
+        }
+
+        string key = id + "/" + round;
+        string mismatch = null;
+        lock (HashGate)
+        {
+            RoundReport first;
+            if (!Hashes.TryGetValue(key, out first))
+            {
+                if (HashKeys.Count >= 8192) Hashes.Remove(HashKeys.Dequeue());
+                HashKeys.Enqueue(key);
+                Hashes[key] = new RoundReport { Reporter = user.UniqueId, Hash = hash, Version = version };
+            }
+            else if (first.Reporter != user.UniqueId && first.Hash != hash && !first.MismatchLogged)
+            {
+                first.MismatchLogged = true;
+                mismatch = "[Desync] " + mode + " session/round=" + key + " hashes=" +
+                    first.Hash + "/" + hash + " versions=" + first.Version + "/" + version;
+            }
+        }
+        if (mismatch != null) Debug.Log(mismatch);
+        response.Echo("OK");
+    }
 }

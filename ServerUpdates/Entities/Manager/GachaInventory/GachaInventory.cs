@@ -206,8 +206,31 @@ public class EntityCode
  RecoverGoldenPathV2Claim(u,j);
  u.ServerFlexData["GachaSafe"]["JournalJson"].asString="";
  if(committed["PalaceCoinsSpent"]!=null && I(after,"Coin")<I(before,"Coin"))PublishPalaceSpend(u,committed);
+ // Report only after the journal is cleared, including on recovery.
+ ReportGachaSpend(u, before, after, (string)j["CashReason"] ?? "Gacha");
 
 }
+
+    private void ReportGachaSpend(User user, JObject before, JObject after, string reason)
+    {
+        try
+        {
+            int coins = I(before, "Coin") - I(after, "Coin");
+            if (coins > 0 && (reason == "Gacha" || reason.StartsWith("Gacha_UpgradeItem_", StringComparison.Ordinal)))
+                user.Analytics("drain_resource", coins, "coin_Palace Upgrade");
+
+            int cash = I(before, "Cash") - I(after, "Cash");
+            if (cash <= 0) return;
+            if (reason.StartsWith("Gacha_BuyChest_", StringComparison.Ordinal))
+                user.Analytics("drain_resource", cash, "cash_Chest Purchase");
+            else if (reason.StartsWith("Gacha_SpeedupChest_", StringComparison.Ordinal))
+                user.Analytics("drain_resource", cash, "cash_Chest Speedup");
+            else if (reason.StartsWith("Gacha_StartParallelChest_", StringComparison.Ordinal))
+                user.Analytics("drain_resource", cash, "cash_Chest Parallel");
+        }
+        catch (Exception error) { Debug.Log("Gacha spend analytics failed: " + error.Message); }
+    }
+
     private JObject Load(User u)
     {
 
