@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using NiceJson;
 #if UNITY_ANDROID
 using UnityEngine.Networking;
@@ -164,11 +165,7 @@ namespace UMI {
         /// Current instance
         /// </summary>
         static MobileInput _instance = null;
-
-        /// <summary>
-        /// Cache data for hidden app state
-        /// </summary>
-        JsonObject _data = null;
+        internal static bool IsApplicationPaused { get; private set; }
 
         /// <summary>
         /// MobileInput counter
@@ -215,6 +212,28 @@ namespace UMI {
             }
         }
 
+        void OnEnable() => SceneManager.activeSceneChanged += OnActiveSceneChanged;
+
+        void OnDisable() => SceneManager.activeSceneChanged -= OnActiveSceneChanged;
+
+        public static void HideSceneInputs(Scene scene) {
+            if (_instance != null) _instance.SetSceneInputVisibility(scene, false);
+        }
+
+        void OnActiveSceneChanged(Scene previous, Scene current) {
+            SetSceneInputVisibility(previous, false);
+            SetSceneInputVisibility(current, true);
+        }
+
+        void SetSceneInputVisibility(Scene scene, bool visible) {
+            if (!scene.IsValid()) return;
+            foreach (var input in _inputs.Values) {
+                if (input is MobileInputField field && field != null && field.gameObject.scene == scene) {
+                    field.SetSceneVisibility(visible);
+                }
+            }
+        }
+
         /// <summary>
         /// Callback on data
         /// </summary>
@@ -222,7 +241,6 @@ namespace UMI {
 #if UMI_DEBUG
             Debug.Log($"[UMI] received: {data.ToJsonPrettyPrintString()}");
 #endif
-            _data = data;
             try {
                 var response = (JsonObject)JsonNode.ParseJsonString(data["data"]);
                 if (response.ContainsKey("action")) {
@@ -271,10 +289,9 @@ namespace UMI {
                     }
                 }
                 int id = response["id"];
-                if (_inputs.ContainsKey(id)) {
-                    GetReceiver(id).Send(response);
+                if (_inputs.TryGetValue(id, out var input) && input != null) {
+                    input.Send(response);
                 }
-                _data = null;
             } catch (Exception e) {
 #if UMI_DEBUG
                 Debug.LogError($"[UMI] received error: {e}");
@@ -503,14 +520,17 @@ namespace UMI {
         }
 
         /// <summary>
-        /// Handler to check data on focus change
+        /// Reset the keyboard layout when the app actually goes to the background.
         /// </summary>
         void OnApplicationPause(bool pauseStatus) {
-            if (!pauseStatus) {
-                if (_data != null) {
-                    OnData(_data);
-                }
+#if UNITY_ANDROID && !UNITY_EDITOR
+            // Opening the Android IME can also trigger OnApplicationFocus(false).
+            IsApplicationPaused = pauseStatus;
+            foreach (var input in _inputs.Values) {
+                if (input is MobileInputField field && field != null) field.RefreshNativeVisibility();
             }
+#endif
+            if (pauseStatus) OnKeyboardAction(false, 0);
         }
     }
 }

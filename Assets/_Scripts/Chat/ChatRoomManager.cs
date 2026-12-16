@@ -45,6 +45,10 @@ public class ChatRoomManager : MonoBehaviour
     public HashSet<string> UnreadSenders { get; private set; } = new HashSet<string>();
 
     private float lastSendTime;
+    private string requestedRoomId;
+    private bool roomTransition;
+    private Action roomLeftCallbacks;
+    public bool IsChangingRoom => roomTransition;
 
     void Awake()
     {
@@ -156,22 +160,51 @@ public class ChatRoomManager : MonoBehaviour
 
     public void JoinRoom(string targetRoomId)
     {
-        if (CurrentRoom != null && CurrentRoom.Id == targetRoomId) return;
+        if (string.IsNullOrEmpty(targetRoomId)) return;
+        requestedRoomId = targetRoomId;
+        UpdateRoom();
+    }
 
-        if (IsConnected)
+    private void UpdateRoom()
+    {
+        if (roomTransition) return;
+
+        if (CurrentRoom != null)
         {
-            LeaveRoom(() => ActualJoin(targetRoomId));
+            if (CurrentRoom.Id == requestedRoomId) return;
+            var leaving = CurrentRoom;
+            CurrentRoom = null;
+            roomTransition = true;
+            leaving.OnNewMessage -= HandleNewMessage;
+            leaving.OnChangeOnlines -= HandleOnlineCountChanged;
+            leaving.Leave(_ =>
+            {
+                OnLeft?.Invoke();
+                CompleteLeave();
+                roomTransition = false;
+                if (this != null) UpdateRoom();
+            });
+            return;
         }
-        else
-        {
-            ActualJoin(targetRoomId);
-        }
+
+        CompleteLeave();
+        if (!roomTransition && CurrentRoom == null && requestedRoomId != null) ActualJoin(requestedRoomId);
     }
 
     private void ActualJoin(string targetRoomId)
     {
+        roomTransition = true;
         TetraServer.ChatRoom.Join(targetRoomId, (result) =>
         {
+            if (this == null || requestedRoomId != targetRoomId)
+            {
+                // Finish disposing of the obsolete server subscription before joining again.
+                if (result.Success) result.Item.Leave(_ => FinishObsoleteJoin());
+                else FinishObsoleteJoin();
+                return;
+            }
+
+            roomTransition = false;
             if (result.Success)
             {
                 CurrentRoom = result.Item;
@@ -189,6 +222,7 @@ public class ChatRoomManager : MonoBehaviour
             }
             else
             {
+                requestedRoomId = null;
                 Debug.LogError("Failed to join chat room.");
             }
         }, gameObject);
@@ -220,21 +254,23 @@ public class ChatRoomManager : MonoBehaviour
 
     public void LeaveRoom(Action onComplete = null)
     {
-        if (!IsConnected)
-        {
-            onComplete?.Invoke();
-            return;
-        }
+        requestedRoomId = null;
+        roomLeftCallbacks += onComplete;
+        UpdateRoom();
+    }
 
-        CurrentRoom.OnNewMessage -= HandleNewMessage;
-        CurrentRoom.OnChangeOnlines -= HandleOnlineCountChanged;
+    private void FinishObsoleteJoin()
+    {
+        CompleteLeave();
+        roomTransition = false;
+        if (this != null) UpdateRoom();
+    }
 
-        CurrentRoom.Leave((result) =>
-        {
-            CurrentRoom = null;
-            OnLeft?.Invoke();
-            onComplete?.Invoke();
-        });
+    private void CompleteLeave()
+    {
+        var callbacks = roomLeftCallbacks;
+        roomLeftCallbacks = null;
+        callbacks?.Invoke();
     }
 
     public void SendMessage(string message, Action<bool> onComplete = null)
@@ -286,9 +322,9 @@ public class ChatRoomManager : MonoBehaviour
                 }));
                 return;
             }
-            if (result.Success && IsPrivateChat)
+            if (room.Id != globalRoomId && !room.Id.StartsWith("match_", StringComparison.Ordinal))
             {
-                string[] parts = CurrentRoom.Id.Split('_');
+                string[] parts = room.Id.Split('_');
                 if (parts.Length == 3)
                 {
                     string myId = TetraServer.AccountId;

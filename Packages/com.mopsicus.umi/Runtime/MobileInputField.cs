@@ -227,11 +227,18 @@ namespace UMI {
         /// Mobile input creation flag
         /// </summary>
         bool _isMobileInputCreated = false;
+        bool _createRequested;
+        bool _requestedVisible = true;
+        bool _sceneVisible = true;
+        public bool HasNativeFocus => _hasFocus && CanShowNative;
+        bool CanShowNative => _sceneVisible && _requestedVisible && isActiveAndEnabled &&
+            !MobileInput.IsApplicationPaused && !NativeViewsSuspended;
 
         /// <summary>
         /// Mobile input init start flag
         /// </summary>
         bool _initStarted = false;
+        bool _started;
         Coroutine _initRoutine;
 
         /// <summary>
@@ -252,11 +259,6 @@ namespace UMI {
         bool _hasFocus;
 
         /// <summary>
-        /// Set visible on create flag
-        /// </summary>
-        bool _isVisibleOnCreate = true;
-
-        /// <summary>
         /// Last field position cache
         /// </summary>
         Rect _lastRect = new Rect();
@@ -265,11 +267,6 @@ namespace UMI {
         /// Current config
         /// </summary>
         MobileInputConfig _config = new MobileInputConfig();
-
-        /// <summary>
-        /// Cache for string before create
-        /// </summary>
-        string _textOnCreate = null;
 
         /// <summary>
         /// Change , to . for float
@@ -295,6 +292,7 @@ namespace UMI {
         /// </summary>
         protected override void Start() {
             base.Start();
+            _started = true;
             if (!_initStarted) {
                 _initRoutine = StartCoroutine(InitProcess());
             }
@@ -304,10 +302,9 @@ namespace UMI {
         /// Show native on enable
         /// </summary>
         void OnEnable() {
-            if (_isMobileInputCreated) {
-                SetRectNative(this._inputObjectText.rectTransform);
-                SetVisible(true);
-            } else if (!_initStarted) {
+            if (_createRequested) {
+                ApplyNativeVisibility();
+            } else if (_started && !_initStarted) {
                 _initRoutine = StartCoroutine(InitProcess());
             }
         }
@@ -324,10 +321,8 @@ namespace UMI {
                 _initRoutine = null;
                 _initStarted = false;
             }
-            if (_isMobileInputCreated) {
-                SetFocus(false);
-                SetVisible(false);
-            }
+            SetFocus(false);
+            ApplyNativeVisibility();
         }
 
         /// <summary>
@@ -337,28 +332,6 @@ namespace UMI {
             RemoveNative();
             base.OnDestroy();
         }
-
-#if UNITY_ANDROID
-        /// <summary>
-        /// Handler for app focus lost
-        /// </summary>
-        void OnApplicationFocus(bool hasFocus) {
-            if (!_isMobileInputCreated || !Visible) {
-                return;
-            }
-            SetVisible(hasFocus);
-        }
-
-        /// <summary>
-        /// Handler for app focus lost
-        /// </summary>
-        void OnApplicationPause(bool hasPause) {
-            if (!_isMobileInputCreated || !Visible) {
-                return;
-            }
-            SetVisible(!hasPause);
-        }
-#endif
 
         /// <summary>
         /// Current InputField for external access
@@ -382,7 +355,8 @@ namespace UMI {
         /// </summary>
         public string Text {
             get {
-                return (_inputObject == null) ? string.Empty : _inputObject.text;
+                if (_inputObject == null) _inputObject = GetComponent<TMP_InputField>();
+                return _inputObject == null ? string.Empty : _inputObject.text;
             }
             set {
                 // The TMP field is the editor/desktop input as well as the
@@ -393,11 +367,7 @@ namespace UMI {
                 if (_inputObject != null) {
                     _inputObject.text = value;
                 }
-                if (!_isMobileInputCreated) {
-                    _textOnCreate = value;
-                    return;
-                }
-                SetTextNative(value);
+                if (_createRequested) SetTextNative(value ?? string.Empty);
             }
         }
 
@@ -414,7 +384,9 @@ namespace UMI {
             _initRoutine = null;
             PrepareNativeEdit();
 #if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
+            _createRequested = true;
             CreateNativeEdit();
+            ApplyNativeVisibility(true);
             // The visual TMP component can contain RTL presentation forms or
             // reordered glyphs. Native editors must receive only the raw value.
             if (!string.IsNullOrEmpty(_inputObject.text)) SetTextNative(_inputObject.text);
@@ -431,9 +403,9 @@ namespace UMI {
         /// </summary>
         void Update() {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            UpdateForceKeyeventForAndroid();
+            if (HasNativeFocus) UpdateForceKeyeventForAndroid();
 #endif
-            if (_inputObject != null && _isMobileInputCreated) {
+            if (_inputObject != null && Visible && CanShowNative) {
 #if !UNITY_EDITOR
                 var touchCount = Input.touchCount;
                 if (!IsManualHideControl && _hasFocus && touchCount > 0) {
@@ -525,7 +497,6 @@ namespace UMI {
                 return;
             }
             _inputObject.text = text;
-            _inputObject.onValueChanged?.Invoke(text);
         }
 
         /// <summary>
@@ -533,8 +504,8 @@ namespace UMI {
         /// </summary>
         /// <param name="text">text</param>
         void OnTextEditEnd(string text) {
-            _inputObject.text = text;
-            _inputObject.onEndEdit?.Invoke(text);
+            if (!IsManualHideControl) _inputObject.text = text;
+            _inputObject.onEndEdit?.Invoke(_inputObject.text);
             // Native focus loss already happened. In manual chat mode a delayed
             // end-edit event must not close a keyboard the user has reopened.
             if (!IsManualHideControl) SetFocus(false);
@@ -545,7 +516,28 @@ namespace UMI {
         /// </summary>
         /// <param name="data">JSON</param>
         public override void Send(JsonObject data) {
-            StartCoroutine(SendDataProcess(data));
+            string msg = data["msg"];
+            // READY completes creation even if the Unity panel closed in transit.
+            if (msg == READY) {
+                if (_createRequested) Ready();
+                return;
+            }
+            if (!_isMobileInputCreated || !CanShowNative) return;
+
+            if (msg == TEXT_CHANGE) {
+                OnTextChange(data["text"]);
+            } else if (msg == ON_FOCUS) {
+                _hasFocus = true;
+                OnFocusChanged(true);
+            } else if (msg == ON_UNFOCUS) {
+                _hasFocus = false;
+                OnFocusChanged(false);
+            } else if (msg == TEXT_END_EDIT) {
+                OnTextEditEnd(data["text"]);
+            } else if (msg == RETURN_PRESSED && _hasFocus) {
+                OnReturnPressed();
+                OnReturnPressedEvent?.Invoke();
+            }
         }
 
         /// <summary>
@@ -554,33 +546,6 @@ namespace UMI {
         public override void Hide() {
             if (_inputObject != null && _isMobileInputCreated) {
                 SetFocus(false);
-            }
-        }
-
-        /// <summary>
-        /// Coroutine for send, so its not freeze main thread
-        /// </summary>
-        /// <param name="data">JSON</param>
-        IEnumerator SendDataProcess(JsonObject data) {
-            yield return WaitForEndOfFrame;
-            string msg = data["msg"];
-            if (msg.Equals(TEXT_CHANGE)) {
-                string text = data["text"];
-                OnTextChange(text);
-            } else if (msg.Equals(READY)) {
-                Ready();
-            } else if (msg.Equals(ON_FOCUS)) {
-                _hasFocus = true;
-                OnFocusChanged(true);
-            } else if (msg.Equals(ON_UNFOCUS)) {
-                _hasFocus = false;
-                OnFocusChanged(false);
-            } else if (msg.Equals(TEXT_END_EDIT)) {
-                string text = data["text"];
-                OnTextEditEnd(text);
-            } else if (msg.Equals(RETURN_PRESSED)) {
-                OnReturnPressed();
-                OnReturnPressedEvent?.Invoke();
             }
         }
 
@@ -653,12 +618,8 @@ namespace UMI {
         /// </summary>
         void Ready() {
             _isMobileInputCreated = true;
-            if (!string.IsNullOrEmpty(_textOnCreate)) {
-                Text = _textOnCreate;
-            }
-            if (!_isVisibleOnCreate) {
-                SetVisible(false);
-            }
+            ApplyNativeVisibility();
+            SetRectNative(_inputObjectText.rectTransform);
             if (_isFocusOnCreate) {
                 SetFocus(true);
             }
@@ -766,7 +727,8 @@ namespace UMI {
         /// Remove field
         /// </summary>
         void RemoveNative() {
-            if (!_isMobileInputCreated) return;
+            if (!_createRequested) return;
+            _createRequested = false;
             _isMobileInputCreated = false;
             var data = new JsonObject();
             data["msg"] = REMOVE;
@@ -778,8 +740,9 @@ namespace UMI {
         /// </summary>
         /// <param name="inputRect">RectTransform</param>
         public void SetRectNative(RectTransform inputRect) {
+            if (_inputObject == null || !_isMobileInputCreated || !Visible || !CanShowNative) return;
             var rect = GetScreenRectFromRectTransform(inputRect);
-            if (_inputObject == null || !_isMobileInputCreated || _lastRect == rect) {
+            if (_lastRect == rect) {
                 return;
             }
             _lastRect = rect;
@@ -797,13 +760,11 @@ namespace UMI {
         /// </summary>
         /// <param name="isFocus">true | false</param>
         public void SetFocus(bool isFocus) {
-            if (NativeViewsSuspended) isFocus = false;
-            _hasFocus = isFocus;
+            isFocus &= CanShowNative;
+            _isFocusOnCreate = isFocus && !_isMobileInputCreated;
 #if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
-            if (!_isMobileInputCreated) {
-                _isFocusOnCreate = isFocus;
-                return;
-            }
+            if (!_isMobileInputCreated || (!isFocus && !_hasFocus)) return;
+            _hasFocus = isFocus;
             var data = new JsonObject();
             data["msg"] = SET_FOCUS;
             data["is_focus"] = isFocus;
@@ -815,8 +776,6 @@ namespace UMI {
                 } else {
                     _inputObject.DeactivateInputField();
                 }
-            } else {
-                _isFocusOnCreate = isFocus;
             }
 #endif
 
@@ -827,17 +786,29 @@ namespace UMI {
         /// </summary>
         /// <param name="isVisible">true | false</param>
         public void SetVisible(bool isVisible) {
-            if (NativeViewsSuspended) isVisible = false;
-            if (!_isMobileInputCreated) {
-                _isVisibleOnCreate = isVisible;
-                return;
-            }
+            _requestedVisible = isVisible;
+            ApplyNativeVisibility();
+        }
+
+        internal void RefreshNativeVisibility() => ApplyNativeVisibility();
+
+        internal void SetSceneVisibility(bool visible) {
+            _sceneVisible = visible;
+            ApplyNativeVisibility();
+        }
+
+        void ApplyNativeVisibility(bool force = false) {
+            if (!_createRequested) return;
+            bool isVisible = CanShowNative;
+            if (!isVisible) SetFocus(false);
+            if (!force && Visible == isVisible) return;
             var data = new JsonObject();
             data["msg"] = SET_VISIBLE;
             data["is_visible"] = isVisible;
             Execute(data);
             Visible = isVisible;
             _lastRect = new Rect();
+            if (isVisible) SetRectNative(_inputObjectText.rectTransform);
         }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -864,8 +835,8 @@ namespace UMI {
                     foreach (var c in Input.inputString) {
                         if (c == '\n') {
                             ForceSendKeydownAndroid("enter");
-                        } else {
-                            ForceSendKeydownAndroid(Input.inputString);
+                        } else if (c >= '0' && c <= '9') {
+                            ForceSendKeydownAndroid(c.ToString());
                         }
                     }
                 }

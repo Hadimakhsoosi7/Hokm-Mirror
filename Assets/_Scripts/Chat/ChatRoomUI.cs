@@ -43,14 +43,13 @@ public class ChatRoomUI : MonoBehaviour
         embeddedGlobalVisible = visible;
         if (!visible && globalMessageInput != null) globalMessageInput.SetFocus(false);
         if (globalChatPanel != null) globalChatPanel.SetActive(visible);
-        if (globalListDirty && IsGlobalChatVisible() && ChatRoomManager.Instance != null)
-            UpdateCurrentList(ChatRoomManager.Instance.Messages);
     }
 
     private bool IsGlobalChatVisible()
     {
-        return globalChatPanel != null && globalChatPanel.activeInHierarchy && embeddedGlobalVisible &&
-            (socialFooter == null || FooterMenu.Instance == null || FooterMenu.Instance.CurrentTab == 3);
+        return globalChatPanel != null && globalChatPanel.activeInHierarchy &&
+            (socialFooter == null || (embeddedGlobalVisible &&
+                (FooterMenu.Instance == null || FooterMenu.Instance.CurrentTab == 3)));
     }
 
     [Header("Private Chat Panel (PV)")]
@@ -73,10 +72,12 @@ public class ChatRoomUI : MonoBehaviour
     [SerializeField] private Button closeMatchBtn;
     [SerializeField] private MobileInputField matchMessageInput;
     [SerializeField] private Button matchSendButton;
+    [SerializeField] private HokmGameSession matchSession;
 
     private string preparedMatchChatId;
     private bool matchChatOpenRequested;
-    public bool IsMatchChatOpen => matchChatOpenRequested &&
+    private bool CanOpenMatchChat => matchSession == null || matchSession.CurrentPhase == Hokm.GamePhase.MatchOver;
+    public bool IsMatchChatOpen => IsPreparedMatchRoom(ChatRoomManager.Instance) &&
         matchChatPanel != null && matchChatPanel.activeInHierarchy;
 
     private readonly System.Collections.Generic.Dictionary<MobileInputField, (int Ticket, float Until)> pendingSends =
@@ -93,6 +94,8 @@ public class ChatRoomUI : MonoBehaviour
         Instance = this;
 
         MobileInput.Init();
+        SetMatchChatVisible(false);
+        if (matchSession != null) matchSession.OnPhaseChanged += OnMatchPhaseChanged;
         // Resolve from the exact SocialPanel page, never from the legacy popup.
         if (socialFooter != null && socialFooter.GlobalPage != null)
         {
@@ -138,7 +141,6 @@ public class ChatRoomUI : MonoBehaviour
             var navigation = globalOverlaySendButton.navigation;
             navigation.mode = UnityEngine.UI.Navigation.Mode.None;
             globalOverlaySendButton.navigation = navigation;
-            globalOverlaySendButton.onClick.AddListener(() => OnSendClicked(globalOverlayInput, globalOverlaySendButton));
         }
         BindComposer(globalSendButton, globalAdapter);
         if (socialFooter != null && globalSendButton != null)
@@ -155,18 +157,19 @@ public class ChatRoomUI : MonoBehaviour
             globalMessageInput.TouchFocusScope = composer;
             if (FooterMenu.Instance != null && globalAdapter != null)
                 globalKeyboardLayout = new Hokm.Clans.ClanKeyboardLayout(composer, globalAdapter.ScrollBox,
-                    embeddedTyping != null ? embeddedTyping.rectTransform : null, FooterMenu.Instance.footerContainer);
+                    embeddedTyping != null ? embeddedTyping.rectTransform : null, FooterMenu.Instance.footerContainer,
+                    globalMessageInput);
         }
         if (globalOverlaySendButton != null && globalOverlayAdapter != null)
             // The full-screen overlay has its own bottom inset. The menu footer
             // can be hidden or animated off-screen while this panel is open.
             overlayKeyboardLayout = new Hokm.Clans.ClanKeyboardLayout(
                 globalOverlaySendButton.transform.parent as RectTransform, globalOverlayAdapter.ScrollBox,
-                null, null);
+                null, null, globalOverlayInput);
         if (openGlobalBtn != null)
             openGlobalBtn.onClick.AddListener(() => {
                 OpenChat();
-                ChatRoomManager.Instance.JoinGlobalChat();
+                if (socialFooter == null) ChatRoomManager.Instance.JoinGlobalChat();
             });
 
         if (closeGlobalBtn != null) closeGlobalBtn.onClick.AddListener(CloseChatUI);
@@ -174,11 +177,10 @@ public class ChatRoomUI : MonoBehaviour
 
         if (closeMatchBtn != null) closeMatchBtn.onClick.AddListener(OnCloseMatchClicked);
 
-        if (globalSendButton != null) globalSendButton.onClick.AddListener(() => OnSendClicked(globalMessageInput, globalSendButton));
-        if (privateSendButton != null) privateSendButton.onClick.AddListener(() => OnSendClicked(privateMessageInput, privateSendButton));
-
-        // NEW: بایند کردن دکمه ارسال پیام در چت مچ
-        if (matchSendButton != null) matchSendButton.onClick.AddListener(() => OnSendClicked(matchMessageInput, matchSendButton));
+        BindTextSend(globalMessageInput, globalSendButton);
+        BindTextSend(privateMessageInput, privateSendButton);
+        BindTextSend(matchMessageInput, matchSendButton);
+        BindTextSend(globalOverlayInput, globalOverlaySendButton);
 
         if (ChatRoomManager.Instance != null)
         {
@@ -196,15 +198,19 @@ public class ChatRoomUI : MonoBehaviour
 
         if (globalChatPanel != null) globalChatPanel.SetActive(socialFooter != null && embeddedGlobalVisible);
         if (privateChatPanel != null) privateChatPanel.SetActive(false);
-        if (matchChatPanel != null) matchChatPanel.SetActive(false);
-        if (matchFooterPanel != null) matchFooterPanel.SetActive(false);
-
         bool hasUnread = ChatRoomManager.Instance != null && ChatRoomManager.Instance.UnreadSenders.Count > 0;
         UpdateRedDot(hasUnread);
     }
 
+    private void OnDisable()
+    {
+        matchChatOpenRequested = false;
+        SetMatchChatVisible(false);
+    }
+
     void OnDestroy()
     {
+        if (matchSession != null) matchSession.OnPhaseChanged -= OnMatchPhaseChanged;
         globalKeyboardLayout?.Dispose();
         overlayKeyboardLayout?.Dispose();
         if (ChatRoomManager.Instance != null)
@@ -239,7 +245,7 @@ public class ChatRoomUI : MonoBehaviour
         matchChatOpenRequested = false;
         if (globalMessageInput != null) globalMessageInput.SetFocus(false);
         if (privateMessageInput != null) privateMessageInput.SetFocus(false);
-        if (matchMessageInput != null) matchMessageInput.SetFocus(false);
+        SetMatchChatVisible(false);
 
         if (UnityEngine.EventSystems.EventSystem.current != null)
         {
@@ -248,8 +254,6 @@ public class ChatRoomUI : MonoBehaviour
 
         ClosePanelWithAnimation(globalChatPanel);
         ClosePanelWithAnimation(privateChatPanel);
-        ClosePanelWithAnimation(matchChatPanel);
-        ClosePanelWithAnimation(matchFooterPanel);
 
         if (openGlobalBtn != null)
         {
@@ -275,6 +279,7 @@ public class ChatRoomUI : MonoBehaviour
 
     private void OnRoomLeft()
     {
+        SetMatchChatVisible(false);
         globalListDirty = false;
         if (globalOverlayAdapter != null) globalOverlayAdapter.SetMessages(new System.Collections.Generic.List<TetraServer.ChatRoom.Message>());
         if (globalAdapter != null) globalAdapter.SetMessages(new System.Collections.Generic.List<TetraServer.ChatRoom.Message>());
@@ -296,8 +301,8 @@ public class ChatRoomUI : MonoBehaviour
 
         if (isPV || isMatch || globalOverlayOpen) ClosePanelWithAnimation(globalChatPanel);
         ClosePanelWithAnimation(privateChatPanel);
-        ClosePanelWithAnimation(matchChatPanel);
-        ClosePanelWithAnimation(matchFooterPanel);
+        bool showMatchChat = IsPreparedMatchRoom(ChatRoomManager.Instance);
+        SetMatchChatVisible(showMatchChat);
 
         if (isPV)
         {
@@ -309,14 +314,8 @@ public class ChatRoomUI : MonoBehaviour
         }
         else if (isMatch)
         {
-            if (matchChatOpenRequested)
-            {
-                if (matchChatPanel != null) matchChatPanel.SetActive(true);
-                if (matchFooterPanel != null) matchFooterPanel.SetActive(true);
-                if (MatchVoiceController.Instance != null)
-                    MatchVoiceController.Instance.ActivateVoiceChatInScene(
-                        preparedMatchChatId.StartsWith("match_") ? preparedMatchChatId.Substring(6) : preparedMatchChatId);
-            }
+            if (showMatchChat && MatchVoiceController.Instance != null)
+                MatchVoiceController.Instance.ActivateVoiceChatInScene(preparedMatchChatId.Substring(6));
         }
         else
         {
@@ -324,7 +323,7 @@ public class ChatRoomUI : MonoBehaviour
             if (globalChatMenuUI != null && globalOverlayOpen) AutoPanelAnimator.OpenPopup(globalChatMenuUI);
         }
 
-        if (isPV || isMatch || IsGlobalChatVisible() || globalOverlayOpen)
+        if (isPV || isMatch)
             UpdateCurrentList(ChatRoomManager.Instance.Messages);
         else globalListDirty = true;
 
@@ -371,7 +370,7 @@ public class ChatRoomUI : MonoBehaviour
     }
 
 
-    private static void BindComposer(Button send, ChatScrollerController adapter)
+    private void BindComposer(Button send, ChatScrollerController adapter)
     {
         if (send == null || adapter == null) return;
         var composer = send.GetComponentInParent<ChatComposerView>(true);
@@ -379,7 +378,7 @@ public class ChatRoomUI : MonoBehaviour
         composer.BindScroll(() => adapter.IsAwayFromLatest, adapter.ScrollToBottom);
         composer.BindSticker((message, completed) => {
             var manager = ChatRoomManager.Instance;
-            if (manager == null || !manager.IsConnected || !ChatPhoneAccess.RequestSendPermission())
+            if (!CanSendFrom(composer.Input, manager) || !ChatPhoneAccess.RequestSendPermission())
             { completed?.Invoke(false); return; }
             adapter.FollowNextSentMessage();
             manager.SendMessage(message, success => {
@@ -390,7 +389,7 @@ public class ChatRoomUI : MonoBehaviour
         composer.BindFriendlyMatch(() => {
             var manager = ChatRoomManager.Instance;
             var room = manager != null ? manager.CurrentRoom : null;
-            if (room == null || !ChatPhoneAccess.RequestSendPermission()) return null;
+            if (!CanSendFrom(composer.Input, manager) || !ChatPhoneAccess.RequestSendPermission()) return null;
             return code => {
                 if (manager == null || manager.CurrentRoom != room)
                 { FriendlyMatchUIManager.Instance?.ShowChatActionNotice("میز ساخته شد، اما چت تغییر کرده است؛ دعوت ارسال نشد."); return; }
@@ -409,15 +408,27 @@ public class ChatRoomUI : MonoBehaviour
     public void HideForFriendlyRoom()
     {
         globalOverlayOpen = false;
-        foreach (var input in new[] { globalMessageInput, globalOverlayInput, privateMessageInput, matchMessageInput })
+        matchChatOpenRequested = false;
+        SetMatchChatVisible(false);
+        foreach (var input in new[] { globalMessageInput, globalOverlayInput, privateMessageInput })
             if (input != null) input.SetFocus(false);
-        foreach (var panel in new[] { globalChatPanel, globalChatMenuUI, privateChatPanel, matchChatPanel, matchFooterPanel })
+        foreach (var panel in new[] { globalChatPanel, globalChatMenuUI, privateChatPanel })
             if (panel != null) panel.SetActive(false);
+    }
+
+    private void BindTextSend(MobileInputField input, Button button)
+    {
+        if (input == null || button == null) return;
+        void Send() => OnSendClicked(input, button);
+        button.onClick.AddListener(Send);
+        input.OnReturnPressed += Send;
     }
 
     private void OnSendClicked(MobileInputField activeInput, Button activeSendBtn)
     {
-        if (activeInput == null || activeSendBtn == null) return;
+        if (activeSendBtn == null || !activeSendBtn.isActiveAndEnabled) return;
+        var manager = ChatRoomManager.Instance;
+        if (!CanSendFrom(activeInput, manager)) return;
         if (pendingSends.TryGetValue(activeInput, out var pending) && Time.unscaledTime < pending.Until) return;
         if (!ChatPhoneAccess.RequestSendPermission())
         {
@@ -439,7 +450,7 @@ public class ChatRoomUI : MonoBehaviour
         // Match clan chat: keep the button selectable by pointer and the native
         // editor focused. The request guard handles duplicate taps separately.
 
-        ChatRoomManager.Instance.SendMessage(text, (success) =>
+        manager.SendMessage(text, (success) =>
         {
             // اگر آبجکت در این فاصله از بین رفته بود، کالبک را رها کن
             if (this == null) return;
@@ -453,6 +464,17 @@ public class ChatRoomUI : MonoBehaviour
                 if (activeInput != null && string.IsNullOrEmpty(activeInput.Text)) activeInput.Text = draft;
             }
         });
+    }
+
+    private bool CanSendFrom(MobileInputField input, ChatRoomManager manager)
+    {
+        if (input == null || !input.isActiveAndEnabled || manager == null || !manager.IsConnected) return false;
+        if (input == globalMessageInput)
+            return IsGlobalChatVisible() && !globalOverlayOpen &&
+                !manager.IsPrivateChat && !manager.IsMatchChat;
+        if (input == globalOverlayInput) return globalOverlayOpen && !manager.IsPrivateChat && !manager.IsMatchChat;
+        if (input == privateMessageInput) return manager.IsPrivateChat;
+        return input == matchMessageInput && IsMatchChatOpen && manager.IsMatchChat;
     }
 
     private void LateUpdate()
@@ -481,12 +503,12 @@ public class ChatRoomUI : MonoBehaviour
 
     public void PrepareMatchChat(string matchId)
     {
-        preparedMatchChatId = matchId;
+        if (string.IsNullOrEmpty(matchId) || !CanOpenMatchChat) return;
+        preparedMatchChatId = MatchRoomId(matchId);
         matchChatOpenRequested = false;
-        if (matchChatPanel != null) matchChatPanel.SetActive(false);
-        if (matchFooterPanel != null) matchFooterPanel.SetActive(false);
+        SetMatchChatVisible(false);
         if (ChatRoomManager.Instance != null)
-            ChatRoomManager.Instance.JoinMatchChat(matchId);
+            ChatRoomManager.Instance.JoinMatchChat(preparedMatchChatId);
     }
 
     public void OpenPreparedMatchChat()
@@ -497,15 +519,41 @@ public class ChatRoomUI : MonoBehaviour
 
     public void OpenMatchChat(string matchId)
     {
-        if (ChatRoomManager.Instance == null) return;
-        preparedMatchChatId = matchId;
+        var manager = ChatRoomManager.Instance;
+        if (manager == null || !isActiveAndEnabled || !CanOpenMatchChat || string.IsNullOrEmpty(matchId)) return;
+        preparedMatchChatId = MatchRoomId(matchId);
         matchChatOpenRequested = true;
         UpdateRedDot(false);
-        if (ChatRoomManager.Instance.IsConnected && ChatRoomManager.Instance.IsMatchChat &&
-            ChatRoomManager.Instance.CurrentRoom.Id == (matchId.StartsWith("match_") ? matchId : $"match_{matchId}"))
+        if (IsPreparedMatchRoom(manager))
             OnRoomJoined();
         else
-            ChatRoomManager.Instance.JoinMatchChat(matchId);
+        {
+            SetMatchChatVisible(false);
+            manager.JoinMatchChat(preparedMatchChatId);
+        }
+    }
+
+    private static string MatchRoomId(string id) =>
+        id.StartsWith("match_", System.StringComparison.Ordinal) ? id : $"match_{id}";
+
+    private bool IsPreparedMatchRoom(ChatRoomManager manager) =>
+        isActiveAndEnabled && CanOpenMatchChat && matchChatOpenRequested &&
+        manager != null && manager.CurrentRoom != null && manager.CurrentRoom.Id == preparedMatchChatId;
+
+    private void OnMatchPhaseChanged(Hokm.GamePhase phase)
+    {
+        if (phase == Hokm.GamePhase.MatchOver || preparedMatchChatId == null) return;
+        preparedMatchChatId = null;
+        matchChatOpenRequested = false;
+        SetMatchChatVisible(false);
+    }
+
+    private void SetMatchChatVisible(bool visible)
+    {
+        // The native editor is rendered outside the Unity canvas.
+        if (matchMessageInput != null) matchMessageInput.SetVisible(visible);
+        if (matchFooterPanel != null) matchFooterPanel.SetActive(visible);
+        if (matchChatPanel != null) matchChatPanel.SetActive(visible);
     }
 
     private void ClosePanelWithAnimation(GameObject panel)
@@ -578,11 +626,7 @@ public class ChatRoomUI : MonoBehaviour
         }
         else if (isMatch)
         {
-            if (matchChatOpenRequested)
-            {
-                if (matchChatPanel != null) matchChatPanel.SetActive(true);
-                if (matchFooterPanel != null) matchFooterPanel.SetActive(true);
-            }
+            SetMatchChatVisible(IsPreparedMatchRoom(ChatRoomManager.Instance));
         }
         else if (globalOverlayOpen && globalChatMenuUI != null) AutoPanelAnimator.OpenPopup(globalChatMenuUI);
         else if (globalChatPanel != null) globalChatPanel.SetActive(true);

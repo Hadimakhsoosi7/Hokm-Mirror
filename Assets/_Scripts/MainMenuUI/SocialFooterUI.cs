@@ -20,7 +20,7 @@ public sealed class SocialFooterUI : MonoBehaviour
     [SerializeField] private AccountRecoveryUI accountRecovery;
     private readonly System.Collections.Generic.Dictionary<GameObject, bool> gatedChildren =
         new System.Collections.Generic.Dictionary<GameObject, bool>();
-    private bool globalJoinRequested;
+    private float nextGlobalJoin;
     private bool wasForeground;
     private bool globalSelected = true;
     private readonly System.Collections.Generic.Dictionary<UMI.MobileInputField, bool> nativeVisibility =
@@ -99,6 +99,7 @@ public sealed class SocialFooterUI : MonoBehaviour
 
     private void OnEnable()
     {
+        FooterMenu.TabChanged += HideNativeInputsOutsideSocial;
         TetraServer.Friends.OnFriendRequest += RequestReceived;
         FriendsButtonUI.OnForceUpdateBadges += RefreshBadge;
         RefreshBadge();
@@ -106,12 +107,22 @@ public sealed class SocialFooterUI : MonoBehaviour
 
     private void OnDisable()
     {
+        FooterMenu.TabChanged -= HideNativeInputsOutsideSocial;
+        SetInputVisible(friendSearchInput, false);
+        SetInputVisible(globalMessageInput, false);
         wasForeground = false;
-        globalJoinRequested = false;
+        nextGlobalJoin = 0;
         TetraServer.Friends.OnFriendRequest -= RequestReceived;
         FriendsButtonUI.OnForceUpdateBadges -= RefreshBadge;
         if (chat != null) chat.SetEmbeddedGlobalVisible(false);
         requestsPanel.SetActive(false);
+    }
+
+    private void HideNativeInputsOutsideSocial()
+    {
+        if (footer == null || footer.CurrentTab == 3) return;
+        SetInputVisible(friendSearchInput, false);
+        SetInputVisible(globalMessageInput, false);
     }
 
     private void Start()
@@ -145,14 +156,16 @@ public sealed class SocialFooterUI : MonoBehaviour
         }
         if (!foreground && wasForeground)
         {
-            globalJoinRequested = false;
+            nextGlobalJoin = 0;
             if (globalSelected) chat.SetEmbeddedGlobalVisible(false);
         }
         wasForeground = foreground;
         SetInputVisible(friendSearchInput, foreground && friendsPage.activeInHierarchy && !requestsPanel.activeSelf);
         if (foreground) SyncPhoneGate();
         SetInputVisible(globalMessageInput, foreground && globalPage.activeInHierarchy && !requestsPanel.activeSelf && !ChatPhoneAccess.RequiresPhoneRegistration);
-        if (!globalJoinRequested && footer != null && footer.CurrentTab == 3 && globalPage.activeInHierarchy)
+        if (foreground && globalSelected && globalPage.activeInHierarchy &&
+            Time.unscaledTime >= nextGlobalJoin && ChatRoomManager.Instance?.IsChangingRoom == false &&
+            !ChatRoomManager.Instance.IsConnected)
             RequestGlobalJoin();
     }
 
@@ -172,7 +185,7 @@ public sealed class SocialFooterUI : MonoBehaviour
     private void RequestGlobalJoin()
     {
         if (string.IsNullOrEmpty(TetraServer.AccountId) || ChatRoomManager.Instance == null) return;
-        globalJoinRequested = true;
+        nextGlobalJoin = Time.unscaledTime + 2f;
         if (!ChatRoomManager.Instance.IsConnected || ChatRoomManager.Instance.IsPrivateChat || ChatRoomManager.Instance.IsMatchChat)
             ChatRoomManager.Instance.JoinGlobalChat();
     }
@@ -194,7 +207,7 @@ public sealed class SocialFooterUI : MonoBehaviour
     private void SelectPage(bool friends, bool voice)
     {
         globalSelected = !friends && !voice;
-        if (friends || voice) globalJoinRequested = false;
+        if (friends || voice) nextGlobalJoin = 0;
         if (!voice && voicePage.activeSelf) voiceLobby.CloseMenu();
         globalPage.SetActive(!friends && !voice);
         chat.SetEmbeddedGlobalVisible(!friends && !voice && (footer == null || footer.CurrentTab == 3));
