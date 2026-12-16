@@ -22,6 +22,15 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
     public TMP_Text levelLabel;
     [Tooltip("Optional sprite per level, starting at the catalog StartLevel. Empty keeps the prefab sprite.")]
     public Sprite[] levelSprites;
+    [SerializeField] private ColorAppearance[] colorAppearances;
+
+    [System.Serializable]
+    private sealed class ColorAppearance
+    {
+        public string color = string.Empty;
+        public int firstLevel = 1;
+        public Sprite[] sprites = System.Array.Empty<Sprite>();
+    }
     [Tooltip("Topmost image shown while the item is locked. Assign its Source Image on the prefab.")]
     [SerializeField] private UnityEngine.UI.Image lockedOverlay;
 
@@ -35,13 +44,13 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
 
     private Color? profileItemColor;
 
-    internal void ShowInProfile(int level, int startLevel, bool locked)
+    internal void ShowInProfile(int level, int startLevel, bool locked, string color = null)
     {
         bool showOverlay = locked && lockedOverlay && lockedOverlay.sprite;
         if (itemImage)
         {
             profileItemColor ??= itemImage.color;
-            itemImage.sprite = GetAppearance(level, startLevel);
+            itemImage.sprite = GetAppearance(level, startLevel, color);
             itemImage.enabled = !showOverlay;
             // Some furniture has no lock artwork. Dim its base sprite so it still appears in the layout.
             itemImage.color = locked && !showOverlay
@@ -56,8 +65,22 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
         gameObject.SetActive(true);
     }
 
-    internal Sprite GetAppearance(int level, int startLevel)
+    internal bool TryGetColorAppearance(int level, string color, out Sprite sprite)
     {
+        if (!string.IsNullOrEmpty(color) && colorAppearances != null)
+            foreach (var appearance in colorAppearances)
+            {
+                if (appearance.color != color || appearance.sprites == null || appearance.sprites.Length == 0) continue;
+                sprite = appearance.sprites[Mathf.Clamp(level - appearance.firstLevel, 0, appearance.sprites.Length - 1)];
+                return sprite != null;
+            }
+        sprite = null;
+        return false;
+    }
+
+    internal Sprite GetAppearance(int level, int startLevel, string color = null)
+    {
+        if (TryGetColorAppearance(level, color, out var sprite)) return sprite;
         if (levelSprites == null || levelSprites.Length == 0)
             return itemImage ? itemImage.sprite : null;
 

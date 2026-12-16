@@ -81,7 +81,7 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
             bool owned = roomStage > 0 && item["Owned"].asBoolDef(false);
             int startLevel = item["StartLevel"].asIntDef(1);
             int level = owned ? item["Level"].asIntDef(startLevel) : startLevel;
-            view.ShowInProfile(level, startLevel, locked: !owned);
+            view.ShowInProfile(level, startLevel, locked: !owned, color: owned ? item["Color"].asStringDef("") : null);
             if (!PalaceLayoutData.Uids.TryGetValue(view.name, out var uid)) continue;
             var rect = (RectTransform)view.transform;
             if (!defaultPlacement.TryGetValue(view, out var home))
