@@ -16,7 +16,13 @@ public class MatchmakingManager : MonoBehaviour
 
     public static bool IsFriendlyMatch { get; private set; }
     public static GameModeConfig CurrentMode { get; private set; }
-    internal static readonly bool UsesTeamLobby = SupportsTeamLobby(Application.version);
+    internal static bool UsesTeamLobby { get; private set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void InitializeTeamLobbyVersion()
+    {
+        UsesTeamLobby = SupportsTeamLobby(Application.version);
+    }
 
     internal static bool SupportsTeamLobby(string version)
     {

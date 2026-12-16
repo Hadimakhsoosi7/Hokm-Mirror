@@ -25,6 +25,12 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     [SerializeField] private UnityEngine.UI.Button upgradeButton;
     [SerializeField] private TMP_Text upgradeLabel, costLabel;
 
+    [Header("Color Selection")]
+    [SerializeField] private GameObject colorSelectionPanel;
+    [SerializeField] private UnityEngine.UI.Button[] colorButtons;
+    [SerializeField] private GameObject[] colorChecks;
+    [SerializeField] private GameObject colorCoinIcon;
+
     [Header("Upgrade Button Appearance")]
     [Tooltip("If empty, keeps the button's original sprite when enabled.")]
     [SerializeField] private Sprite upgradeButtonEnabledSprite;
@@ -61,15 +67,17 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     /// <summary>itemId, fromLevel, toLevel, cardsSpent. Raised after the server committed the upgrade.</summary>
     public event Action<int, int, int, int> Upgraded;
-    public event Action<int> UpgradeRequested;
-    public event Action<int> UpgradeFailed;
+    public event Action<int> AppearanceChangeRequested;
+    public event Action<int> AppearanceRevealCanceled;
+    public event Action<int> ColorPurchased;
     /// <summary>Raised after the panel is hidden, including external deactivation.</summary>
     public event Action Closed;
 
     private PalaceUpgradeItem item;
     private JObject quote;
     private int quoteGeneration;
-    private int upgradeRequestItemId;
+    private int appearanceRequestItemId;
+    private int? colorRevealAfterClose;
     private bool busy, closing;
     private RectTransform panelRect;
     private RectTransform anchor;
@@ -81,9 +89,14 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     private Color defaultConnectorColor;
     private UnityEngine.UI.Image badgeConnector;
     private CanvasGroup panelCanvasGroup;
+    private JArray colorOptions;
+    private string selectedColor, previewColor;
+    private string actionLabel;
+    private int? actionCost;
+    private bool actionEnabled;
 
     internal RectTransform TutorialUpgradeTarget(int itemId) =>
-        !closing && !busy && item && item.itemId == itemId && upgradeButton && upgradeButton.IsActive() &&
+        !closing && !busy && ColorPreview == null && item && item.itemId == itemId && upgradeButton && upgradeButton.IsActive() &&
         upgradeButton.interactable &&
         (GachaService.HasPendingItemUpgrade(itemId) ||
             ((int?)quote?["CoinCost"] is int cost && CanAffordUpgrade(CurrencyManager.Coin, cost)))
@@ -106,8 +119,18 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         GachaText.DetachLocalization(nameLabel, currentLevelLabel, cardsLabel, upgradeLabel, costLabel,
             lockedNameLabel, itemAvailabilityStatus);
         cardsSlider.interactable = false;
-        upgradeButton.onClick.AddListener(Upgrade);
+        upgradeButton.onClick.AddListener(SubmitAction);
         if (chestBuyViaStoreButton) chestBuyViaStoreButton.onClick.AddListener(GoToChestStore);
+        if (colorSelectionPanel)
+        {
+            foreach (var label in colorSelectionPanel.GetComponentsInChildren<TMP_Text>(true))
+                label.gameObject.SetActive(false);
+            for (int i = 0; i < colorButtons.Length; i++)
+            {
+                int index = i;
+                colorButtons[i].onClick.AddListener(() => PreviewColor(index));
+            }
+        }
 
         var backdrop = new GameObject("ItemInfoOutsideClick", typeof(RectTransform),
             typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
@@ -168,6 +191,11 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         if (outsideButton) outsideButton.gameObject.SetActive(false);
         if (badgeConnector) badgeConnector.gameObject.SetActive(false);
         Closed?.Invoke();
+        if (colorRevealAfterClose is int itemId)
+        {
+            colorRevealAfterClose = null;
+            ColorPurchased?.Invoke(itemId);
+        }
     }
 
     private void OnDestroy()
@@ -205,6 +233,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
         Init();
         item = target;
+        previewColor = null;
         closing = false;
         UpdateItemSection();
         outsideButton.transform.SetAsLastSibling();
@@ -301,10 +330,10 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     private static JObject Catalog(int id) =>
         (GachaService.CatalogSnapshot?["Items"] as JArray)?.OfType<JObject>().FirstOrDefault(i => (int)i["ItemId"] == id);
 
-    public static Sprite Appearance(PalaceUpgradeItem view, int level)
+    public static Sprite Appearance(PalaceUpgradeItem view, int level, string color = null)
     {
         int start = (int?)Catalog(view.itemId)?["StartLevel"] ?? 1;
-        return view.GetAppearance(level, start);
+        return view.GetAppearance(level, start, color);
     }
 
     public static Sprite Icon(PalaceUpgradeItem view, int level) => view.icon ? view.icon : Appearance(view, level);
@@ -317,18 +346,21 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         int level = (int?)state?["Level"] ?? 0;
         int generation = ++quoteGeneration;
         quote = null;
+        var palette = colorSelectionPanel ? snapshot?["PalaceColors"]?[id.ToString()] : null;
+        selectedColor = (string)palette?["Selected"];
+        colorOptions = palette?["Options"] as JArray;
         UpdateItemSection();
         if ((bool?)state?["Owned"] != true)
         {
             RenderLockedItem(Catalog(id), snapshot);
             return;
         }
-        SetAction(true, "در حال بررسی…");
         var catalog = Catalog(id);
         nameLabel.text = GachaText.ItemTitle(catalog?["Title"]);
         currentLevelLabel.text = "سطح " + level;
-        currentImage.sprite = Icon(item, level);
+        RenderColorSelection(level);
         currentImage.preserveAspect = true;
+        SetAction(true, "در حال بررسی…");
         string rarity = (string)catalog?["Rarity"];
         var rarityCard = cardArt ? cardArt.ForRarity(rarity) : null;
         cardsIcon.sprite = rarityCard ? rarityCard : defaultCardArt;
@@ -373,6 +405,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         bool owned = (bool?)GachaService.StateSnapshot?["Items"]?[item.itemId.ToString()]?["Owned"] == true;
         if (unlockedItems) unlockedItems.SetActive(owned);
         if (lockedItems) lockedItems.SetActive(!owned);
+        if (colorSelectionPanel) colorSelectionPanel.SetActive(owned && colorOptions != null);
         upgradeButton.gameObject.SetActive(owned);
         // A locked item's upgrade marker is hidden; connect to its visible lock instead.
         anchor = !owned && item.LockedOverlay ? item.LockedOverlay.rectTransform :
@@ -425,10 +458,69 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     private void SetAction(bool interactable, string label = "", int? cost = null)
     {
+        actionEnabled = interactable;
+        actionLabel = label;
+        actionCost = cost;
+        upgradeButton.gameObject.SetActive(true);
+        RenderAction();
+    }
+
+    private JToken ColorPreview => colorOptions?.FirstOrDefault(option => (string)option["Id"] == previewColor);
+
+    private void PreviewColor(int index)
+    {
+        if (busy || closing || !item || colorOptions == null || index >= colorOptions.Count ||
+            GachaService.HasPendingOperation) return;
+        string color = (string)colorOptions[index]["Id"];
+        previewColor = color == selectedColor || color == previewColor ? null : color;
+        int level = (int?)GachaService.StateSnapshot?["Items"]?[item.itemId.ToString()]?["Level"] ?? 0;
+        RenderColorSelection(level);
+        RenderAction();
+    }
+
+    private void RenderColorSelection(int level)
+    {
+        currentImage.sprite = colorOptions != null
+            ? Appearance(item, level, previewColor ?? selectedColor) : Icon(item, level);
+        if (!colorSelectionPanel || colorOptions == null) return;
+        for (int i = 0; i < colorButtons.Length; i++)
+        {
+            var button = colorButtons[i];
+            var option = i < colorOptions.Count ? colorOptions[i] : null;
+            string color = (string)option?["Id"];
+            button.gameObject.SetActive(option != null);
+            if (option == null) continue;
+            colorChecks[i].SetActive(color == selectedColor);
+            Color outline = button.image.color;
+            outline.a = color == (previewColor ?? selectedColor) ? 1f : .45f;
+            button.image.color = outline;
+        }
+    }
+
+    private void RenderAction()
+    {
+        var preview = ColorPreview;
+        bool pendingColor = colorOptions != null && item && GachaService.HasPendingPalaceColor(item.itemId);
+        int? cost = actionCost;
+        string label = actionLabel;
+        bool enabled = actionEnabled;
+        if (pendingColor)
+        {
+            label = "بررسی درخواست";
+            cost = null;
+            enabled = true;
+        }
+        else if (preview != null)
+        {
+            int offer = (int)preview["CoinCost"];
+            label = offer == 0 ? "انتخاب رنگ" : "خرید رنگ";
+            cost = offer == 0 ? null : offer;
+            enabled = true;
+        }
         upgradeLabel.text = label;
         costLabel.text = cost?.ToString("N0") ?? string.Empty;
-        upgradeButton.gameObject.SetActive(true);
-        SetUpgradeButtonState(interactable && !busy);
+        if (colorCoinIcon) colorCoinIcon.SetActive(cost.HasValue);
+        SetUpgradeButtonState(enabled && !busy);
     }
 
     private void SetUpgradeButtonState(bool interactable)
@@ -468,7 +560,11 @@ public sealed class ItemUpgradePanel : MonoBehaviour
             costLabel.color = disabledButtonTextColor;
             return;
         }
-        costLabel.color = (int?)quote?["CoinCost"] is int cost && !CanAffordUpgrade(coins, cost)
+        var preview = ColorPreview;
+        bool shortOnCoins = preview != null
+            ? coins < (int)preview["CoinCost"]
+            : (int?)quote?["CoinCost"] is int cost && !CanAffordUpgrade(coins, cost);
+        costLabel.color = shortOnCoins
             ? new Color(1f, .32f, .32f, defaultCostColor.a)
             : usesButtonTextColor ? enabledButtonTextColor : defaultCostColor;
     }
@@ -476,13 +572,103 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     private static bool CanAffordUpgrade(int coins, int cost) =>
         (long)coins - cost >= MinimumCoinReserve;
 
+    private void SubmitAction()
+    {
+        if (busy || closing || GachaService.IsBusy || !item) return;
+        int id = item.itemId;
+        bool retry = colorOptions != null && GachaService.HasPendingPalaceColor(id);
+        var preview = ColorPreview;
+        if (!retry && preview == null)
+        {
+            Upgrade();
+            return;
+        }
+        if (!retry && GachaService.HasPendingOperation) return;
+        int cost = (int?)preview?["CoinCost"] ?? 0;
+        if (!retry && cost > 0 && CurrencyManager.Coin < cost)
+        {
+            ShowCoinShortage(cost, reserve: 0);
+            return;
+        }
+
+        BeginAppearanceRequest(id);
+        if (retry) GachaService.RetryPending(ColorChanged, ColorError);
+        else GachaService.SetPalaceColor(id, (string)preview["Id"], cost, ColorChanged, ColorError);
+    }
+
+    private void ColorChanged(JObject receipt)
+    {
+        if (!this) return;
+        busy = false;
+        previewColor = null;
+        int id = (int)receipt["ItemId"];
+        bool needsRefresh = GachaService.Revision < (long)receipt["Revision"];
+        if ((int)receipt["CoinCost"] == 0)
+        {
+            AppearanceRevealCanceled?.Invoke(id);
+            if (isActiveAndEnabled && !closing) RefreshQuote();
+            if (needsRefresh) RefreshState();
+            return;
+        }
+
+        if (needsRefresh)
+        {
+            busy = true;
+            Close();
+            GachaService.Refresh(_ => RevealPurchasedColor(id), code =>
+            {
+                if (!this) return;
+                busy = false;
+                AppearanceRevealCanceled?.Invoke(id);
+                GameLog.LogWarning("[Gacha] Purchased color refresh failed: " + code);
+            });
+        }
+        else RevealPurchasedColor(id);
+    }
+
+    private void RevealPurchasedColor(int itemId)
+    {
+        if (!this) return;
+        busy = false;
+        if (!isActiveAndEnabled || !item || item.itemId != itemId)
+        {
+            ColorPurchased?.Invoke(itemId);
+            return;
+        }
+
+        colorRevealAfterClose = itemId;
+        Close();
+    }
+
+    private void ColorError(string code)
+    {
+        if (!this) return;
+        busy = false;
+        AppearanceRevealCanceled?.Invoke(appearanceRequestItemId);
+        GameLog.LogWarning("[Gacha] Palace color failed: " + code);
+        if (!isActiveAndEnabled || closing) return;
+        RenderAction();
+        if (code == "InsufficientCoin" && (int?)ColorPreview?["CoinCost"] is int cost)
+        {
+            int generation = quoteGeneration;
+            string color = previewColor;
+            CurrencyManager.Refresh(() =>
+            {
+                if (this && isActiveAndEnabled && !closing && generation == quoteGeneration && previewColor == color)
+                    ShowCoinShortage(cost, reserve: 0);
+            });
+        }
+        else if (code == "PriceChanged" || code == "PalaceColorLocked")
+            RefreshState();
+    }
+
     private void Upgrade()
     {
         if (busy || closing || GachaService.IsBusy || !item) return;
         int id = item.itemId;
         if (GachaService.HasPendingItemUpgrade(id))
         {
-            BeginUpgradeRequest(id);
+            BeginAppearanceRequest(id);
             GachaService.RetryPending(Success, Error);
             return;
         }
@@ -494,22 +680,22 @@ public sealed class ItemUpgradePanel : MonoBehaviour
             return;
         }
 
-        BeginUpgradeRequest(id);
+        BeginAppearanceRequest(id);
         GachaService.UpgradeItem(id, (int)quote["FromLevel"], Success, Error);
     }
 
-    private void BeginUpgradeRequest(int itemId)
+    private void BeginAppearanceRequest(int itemId)
     {
         busy = true;
-        upgradeRequestItemId = itemId;
+        appearanceRequestItemId = itemId;
         SetUpgradeButtonState(false);
         // Hold the old palace appearance before the service refreshes the committed state.
-        UpgradeRequested?.Invoke(itemId);
+        AppearanceChangeRequested?.Invoke(itemId);
     }
 
-    private void ShowCoinShortage(int cost)
+    private void ShowCoinShortage(int cost, int reserve = MinimumCoinReserve)
     {
-        int requiredCoins = cost + MinimumCoinReserve;
+        int requiredCoins = cost + reserve;
         if (NotEnoughCurrencyManager.Instance)
             NotEnoughCurrencyManager.Instance.HandleCoinShortage(requiredCoins,
                 cash => CurrencyManager.ExchangeCashForCoin(cash, null,
@@ -530,7 +716,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         if (!this) return;
         busy = false;
         GameLog.LogWarning("[Gacha] Upgrade failed: " + code);
-        UpgradeFailed?.Invoke(upgradeRequestItemId);
+        AppearanceRevealCanceled?.Invoke(appearanceRequestItemId);
         if (!isActiveAndEnabled || closing) return;
         if (GachaService.HasPendingItemUpgrade(item.itemId))
             SetAction(true, "بررسی درخواست");

@@ -12,6 +12,7 @@ using UnityEngine.UI;
 public sealed class PalaceInventoryView : MonoBehaviour
 {
     [SerializeField] private ItemUpgradePanel upgradePanel;
+    [SerializeField] private ItemUpgradePanel multiColorPanelPrefab;
     [SerializeField] private ItemUpgradeEffect upgradeEffect;
     [SerializeField] private ItemUpgradeEffect palaceUpgradeEffect;
     [SerializeField] private GameObject palaceAccessPanel;
@@ -66,6 +67,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     private enum ItemFocusState { None, FadingIn, Showing, FadingOut }
     private ItemFocusState itemFocusState;
     private PalaceUpgradeItem focusedItem;
+    private ItemUpgradePanel multiColorPanel, openUpgradePanel;
     private readonly List<(Transform transform, int siblingIndex)> focusedItemLayers = new();
     private float overlayElapsed, overlayStartAlpha;
 
@@ -130,13 +132,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
             {
                 if (palaceAvailable && !EditingLayout) palaceLevelPanel.Open(GachaService.StateSnapshot);
             });
-        if (upgradePanel)
-        {
-            upgradePanel.Upgraded += PlayUpgradeEffect;
-            upgradePanel.UpgradeRequested += HoldItemAppearance;
-            upgradePanel.UpgradeFailed += CancelItemReveal;
-            upgradePanel.Closed += OnUpgradePanelClosed;
-        }
+        if (upgradePanel) BindUpgradePanel(upgradePanel, true);
         if (narrative) narrative.Completed += CompleteNarrative;
         if (footerBadge && !footerBadgeCount) footerBadgeCount = footerBadge.GetComponentInChildren<TMPro.TMP_Text>(true);
         SetFooterBadge(0);
@@ -145,16 +141,31 @@ public sealed class PalaceInventoryView : MonoBehaviour
     private void OnDestroy()
     {
         layout?.Dispose();
-        if (upgradePanel)
-        {
-            upgradePanel.Upgraded -= PlayUpgradeEffect;
-            upgradePanel.UpgradeRequested -= HoldItemAppearance;
-            upgradePanel.UpgradeFailed -= CancelItemReveal;
-            upgradePanel.Closed -= OnUpgradePanelClosed;
-        }
+        if (upgradePanel) BindUpgradePanel(upgradePanel, false);
+        if (multiColorPanel) BindUpgradePanel(multiColorPanel, false);
         ResetItemFocus();
         CancelItemReveals(false);
         if (narrative) narrative.Completed -= CompleteNarrative;
+    }
+
+    private void BindUpgradePanel(ItemUpgradePanel panel, bool bind)
+    {
+        if (bind)
+        {
+            panel.Upgraded += PlayUpgradeEffect;
+            panel.AppearanceChangeRequested += HoldItemAppearance;
+            panel.AppearanceRevealCanceled += CancelItemReveal;
+            panel.ColorPurchased += PlayColorPurchaseEffect;
+            panel.Closed += OnUpgradePanelClosed;
+        }
+        else
+        {
+            panel.Upgraded -= PlayUpgradeEffect;
+            panel.AppearanceChangeRequested -= HoldItemAppearance;
+            panel.AppearanceRevealCanceled -= CancelItemReveal;
+            panel.ColorPurchased -= PlayColorPurchaseEffect;
+            panel.Closed -= OnUpgradePanelClosed;
+        }
     }
 
     private static void BindClick(GameObject go, System.Action click)
@@ -184,7 +195,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         FooterMenu.TabChanged -= OnTabChanged;
         CancelItemReveals(true);
         ResetItemFocus();
-        if (upgradePanel) upgradePanel.Close();
+        if (openUpgradePanel) openUpgradePanel.Close();
         if (palaceLevelPanel) palaceLevelPanel.Dismiss();
         if (narrative) narrative.Hide();
     }
@@ -196,7 +207,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
             layout?.Cancel();
             CancelItemReveals(true);
             ResetItemFocus();
-            if (upgradePanel) upgradePanel.Close();
+            if (openUpgradePanel) openUpgradePanel.Close();
             if (palaceLevelPanel) palaceLevelPanel.Dismiss();
             if (narrative) narrative.Hide();
             return;
@@ -227,7 +238,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         if (palaceAccessPanel) palaceAccessPanel.SetActive(!palaceAvailable);
         if (!palaceAvailable)
         {
-            if (upgradePanel) upgradePanel.Close();
+            if (openUpgradePanel) openUpgradePanel.Close();
             if (palaceLevelPanel) palaceLevelPanel.Dismiss();
         }
         bool waitingForFirstChest = PalaceTutorialGuide.IsFirstChestPending(snapshot);
@@ -240,7 +251,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
             if (IsPalaceTabSelected && !waitingForFirstChest && !showingNarrative && !IsPalaceUpgradePlaying &&
                 roomStage < earnedRoomStage)
             {
-                if (upgradePanel) upgradePanel.Close();
+                if (openUpgradePanel) openUpgradePanel.Close();
                 palaceLevelPanel.OpenUpgrade(snapshot, earnedRoomStage, stage =>
                 {
                     if (accountId != Tetra.TetraServer.AccountId) return;
@@ -258,6 +269,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
             }
         }
         var itemStates = snapshot?["Items"];
+        var itemColors = snapshot?["PalaceColors"];
         if (palaceLevelLabel) palaceLevelLabel.text = roomStage > 0 ? $"سطح {roomStage}" : "—";
         if (palaceAvailable && palaceLevelPanel && palaceLevelPanel.gameObject.activeSelf &&
             !palaceLevelPanel.RequiresUpgrade && !IsPalaceUpgradePlaying)
@@ -271,7 +283,9 @@ public sealed class PalaceInventoryView : MonoBehaviour
             int level = isRoom ? roomStage : ((int?)state?["Level"] ?? 0);
             if (!pendingItemReveals.ContainsKey(view.itemId) &&
                 view.levelSprites != null && view.levelSprites.Length > 0 && view.itemImage)
-                view.itemImage.sprite = unlocked ? view.GetAppearance(level, levels.startLevel) : view.levelSprites[0];
+                view.itemImage.sprite = unlocked
+                    ? view.GetAppearance(level, levels.startLevel, (string)itemColors?[view.itemId.ToString()]?["Selected"])
+                    : view.levelSprites[0];
             if (view.levelLabel)
                 view.levelLabel.text = unlocked ? (isRoom ? "مرحلهٔ " : "سطح ") + level : string.Empty;
             view.SetLocked(!unlocked);
@@ -317,10 +331,10 @@ public sealed class PalaceInventoryView : MonoBehaviour
             (palaceLevelPanel && palaceLevelPanel.gameObject.activeInHierarchy) ||
             (upgradeEffect && upgradeEffect.gameObject.activeInHierarchy)) return null;
 
-        if (upgradePanel && upgradePanel.gameObject.activeInHierarchy)
+        if (openUpgradePanel && openUpgradePanel.gameObject.activeInHierarchy)
         {
             isUpgradeButton = true;
-            return upgradePanel.TutorialUpgradeTarget(itemId);
+            return openUpgradePanel.TutorialUpgradeTarget(itemId);
         }
 
         var target = PanelItem(items.FirstOrDefault(view => view.itemId == itemId));
@@ -371,7 +385,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         if (!darkOverlay || !palaceItemsRoot || darkOverlay.transform.parent != palaceItemsRoot ||
             view.transform.parent != palaceItemsRoot)
         {
-            upgradePanel.Show(view);
+            ShowUpgradePanel(view);
             return;
         }
 
@@ -392,6 +406,21 @@ public sealed class PalaceInventoryView : MonoBehaviour
         palaceAvailable && !IsUpgradeRequired && !IsNarrativeShowing &&
         (!upgradeEffect || !upgradeEffect.gameObject.activeInHierarchy) && upgradePanel && upgradePanel.CanShow(view);
 
+    private void ShowUpgradePanel(PalaceUpgradeItem view)
+    {
+        openUpgradePanel = upgradePanel;
+        if (multiColorPanelPrefab && GachaService.HasPalaceColors(view.itemId))
+        {
+            if (!multiColorPanel)
+            {
+                multiColorPanel = Instantiate(multiColorPanelPrefab, upgradePanel.transform.parent, false);
+                BindUpgradePanel(multiColorPanel, true);
+            }
+            openUpgradePanel = multiColorPanel;
+        }
+        openUpgradePanel.Show(view);
+    }
+
     private void Update()
     {
         // Several item quotes can arrive together. Refresh the inventory once for the batch.
@@ -401,7 +430,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         if (!darkOverlay || !upgradePanel || !focusedItem || !focusedItem.isActiveAndEnabled || !palaceAvailable)
         {
             ResetItemFocus();
-            if (upgradePanel) upgradePanel.Close();
+            if (openUpgradePanel) openUpgradePanel.Close();
             return;
         }
         if (itemFocusState == ItemFocusState.FadingIn &&
@@ -420,8 +449,8 @@ public sealed class PalaceInventoryView : MonoBehaviour
         if (opening)
         {
             itemFocusState = ItemFocusState.Showing;
-            upgradePanel.Show(focusedItem);
-            if (!upgradePanel.gameObject.activeSelf) OnUpgradePanelClosed();
+            ShowUpgradePanel(focusedItem);
+            if (!openUpgradePanel.gameObject.activeSelf) OnUpgradePanelClosed();
         }
         else ResetItemFocus();
     }
@@ -429,7 +458,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     private void CloseItemFocus()
     {
         if (itemFocusState == ItemFocusState.None || itemFocusState == ItemFocusState.FadingOut) return;
-        if (upgradePanel && upgradePanel.gameObject.activeSelf) upgradePanel.Close();
+        if (openUpgradePanel && openUpgradePanel.gameObject.activeSelf) openUpgradePanel.Close();
         else OnUpgradePanelClosed();
     }
 
@@ -510,10 +539,13 @@ public sealed class PalaceInventoryView : MonoBehaviour
             HoldItemAppearance(itemId);
             reveal = pendingItemReveals[itemId];
         }
+        var snapshot = GachaService.StateSnapshot;
+        string key = itemId.ToString();
+        string color = (string)snapshot?["PalaceColors"]?[key]?["Selected"];
         // A retried receipt can arrive after another refresh already showed the new level.
         if (reveal.previousLevel != fromLevel)
             foreach (var target in reveal.previousSprites.Keys.ToArray())
-                if (target) reveal.previousSprites[target] = ItemUpgradePanel.Appearance(target, fromLevel);
+                if (target) reveal.previousSprites[target] = ItemUpgradePanel.Appearance(target, fromLevel, color);
         foreach (var pair in reveal.previousSprites)
             if (pair.Key && pair.Key.itemImage) pair.Key.itemImage.sprite = pair.Value;
         if (!upgradeEffect)
@@ -525,13 +557,19 @@ public sealed class PalaceInventoryView : MonoBehaviour
         string title = GachaText.ItemTitle(catalogItem?["Title"]);
         string rarity = (string)catalogItem?["Rarity"];
         // State was refreshed before the upgrade callback, so Cards is what is left after spending.
-        int left = (int?)GachaService.StateSnapshot?["Items"]?[itemId.ToString()]?["Cards"] ?? 0;
+        int left = (int?)snapshot?["Items"]?[key]?["Cards"] ?? 0;
         upgradeEffect.Play(title, ItemUpgradePanel.Icon(view, toLevel), rarity, fromLevel, toLevel, cardsSpent, left,
             () => BeginItemReveal(itemId, reveal));
         // Next level requirement for the "left/next" text shown after the bar drains.
         GachaService.GetUpgradeQuote(itemId,
             quote => { if (upgradeEffect) upgradeEffect.SetNextCost((int?)quote["CardsCost"] ?? 0); },
             code => { if (upgradeEffect) upgradeEffect.SetNextCost(0); if (code != "MaxLevel") LogError(code); });
+    }
+
+    private void PlayColorPurchaseEffect(int itemId)
+    {
+        if (pendingItemReveals.TryGetValue(itemId, out var reveal))
+            BeginItemReveal(itemId, reveal);
     }
 
     private void HoldItemAppearance(int itemId)
@@ -576,7 +614,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
                 playedEffect = true;
             }
         }
-        // One sound per upgraded item, even when it has multiple visuals (e.g. four chairs).
+        // Play one sound for a shared item, even when it has multiple visuals.
         if (playedEffect && itemUpgradeAudioSource && itemUpgradeSound && itemUpgradeAudioSource.isActiveAndEnabled)
             itemUpgradeAudioSource.PlayOneShot(itemUpgradeSound);
         if (itemUpgradeImageDelay > 0f) yield return new WaitForSecondsRealtime(itemUpgradeImageDelay);
@@ -618,10 +656,13 @@ public sealed class PalaceInventoryView : MonoBehaviour
                 view.itemImage.sprite = ItemUpgradePanel.Appearance(view, Mathf.Clamp(confirmedStage, 0, earnedStage));
                 continue;
             }
-            var state = GachaService.StateSnapshot?["Items"]?[itemId.ToString()];
+            var snapshot = GachaService.StateSnapshot;
+            string key = itemId.ToString();
+            var state = snapshot?["Items"]?[key];
             if (view.levelSprites != null && view.levelSprites.Length > 0)
                 view.itemImage.sprite = (bool?)state?["Owned"] == true
-                    ? ItemUpgradePanel.Appearance(view, (int?)state?["Level"] ?? 0) : view.levelSprites[0];
+                    ? ItemUpgradePanel.Appearance(view, (int?)state?["Level"] ?? 0,
+                        (string)snapshot?["PalaceColors"]?[key]?["Selected"]) : view.levelSprites[0];
         }
     }
 
