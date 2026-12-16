@@ -206,7 +206,7 @@ public class ChatMessageUI : EnhancedScrollerCellView
             if (avatarContainer != null)
                 avatarContainer.gameObject.SetActive(!isMyMessage);
 
-            if (!isMyMessage && avatarDatabase != null && !string.IsNullOrEmpty(msg.User.Avatar))
+            if (!isMyMessage && avatarDatabase != null)
             {
                 SetAvatarFromString(msg.User.Avatar);
             }
@@ -383,10 +383,7 @@ public class ChatMessageUI : EnhancedScrollerCellView
         if (avatarImage == null || avatarDatabase == null || string.IsNullOrEmpty(avatarKey)) return;
 
         Sprite sprite = avatarDatabase.GetSprite(avatarKey);
-        if (sprite != null)
-        {
-            avatarImage.sprite = sprite;
-        }
+        avatarImage.sprite = sprite != null ? sprite : avatarDatabase.GetSprite("Avatar01");
     }
 
     public static string GetRelativeTime(TimeSpan timeSpan)
