@@ -544,11 +544,13 @@ namespace Hokm.Clans
         }
         private string ReadDraft()
         {
-            var mobileText = Application.isPlaying && MobileMessageInput != null ? MobileMessageInput.Text : null;
-            return !string.IsNullOrEmpty(mobileText) ? mobileText : MessageInput.text;
+            return MobileMessageInput != null ? MobileMessageInput.Text : MessageInput.text;
         }
         private void SetDraft(string value)
-        { MessageInput.text = value; if (MobileMessageInput != null) MobileMessageInput.Text = value; }
+        {
+            if (MobileMessageInput != null) MobileMessageInput.Text = value;
+            else MessageInput.text = value;
+        }
         public void ShowNotice(string message)
         {
             if (Status != null) { Status.text = message; Status.gameObject.SetActive(!string.IsNullOrWhiteSpace(message)); }
@@ -592,7 +594,7 @@ namespace Hokm.Clans
         }
         private void Send()
         {
-            if (service == null) return;
+            if (service == null || !foreground || !ChatVisible) return;
             if (!ChatPhoneAccess.RequestSendPermission())
             {
                 if (MessageInput != null) MessageInput.DeactivateInputField();

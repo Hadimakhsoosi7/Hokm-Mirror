@@ -381,6 +381,7 @@ public class MatchmakingManager : MonoBehaviour
         CleanupLobby();
         isMatching = false;
         StopMatchmakingLoopSound();
+        UMI.MobileInput.HideSceneInputs(gameObject.scene);
         SceneManager.LoadScene("GameScene - Copy");
     }
 

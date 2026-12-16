@@ -10,9 +10,11 @@ public sealed class SocialGlobalChatPanelView : MonoBehaviour
     public ChatScrollerController Adapter;
     public TMP_Text Typing;
     public GameObject ClanHeader, TouchDismissArea;
+    private bool prepared;
 
     public bool Prepare()
     {
+        if (prepared) return true;
         if (Composer == null) Composer = GetComponentInChildren<ChatComposerView>(true);
         if (Adapter == null) Adapter = GetComponentInChildren<ChatScrollerController>(true);
         if (Composer == null || Composer.Input == null || Composer.Send == null || Adapter == null)
@@ -33,6 +35,7 @@ public sealed class SocialGlobalChatPanelView : MonoBehaviour
         Composer.Input.TouchFocusScope = (RectTransform)Composer.transform;
         Composer.transform.SetAsLastSibling();
         Composer.Send.transform.SetAsLastSibling();
+        prepared = true;
         return true;
     }
 

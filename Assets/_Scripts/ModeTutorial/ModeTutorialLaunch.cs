@@ -36,6 +36,7 @@ public static class ModeTutorialLaunch
         }
 
         PendingMode = modeName;
+        UMI.MobileInput.HideSceneInputs(SceneManager.GetActiveScene());
         SceneManager.LoadScene(GameSceneName);
     }
 
