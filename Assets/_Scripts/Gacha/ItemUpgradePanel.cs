@@ -70,6 +70,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     public event Action<int> AppearanceChangeRequested;
     public event Action<int> AppearanceRevealCanceled;
     public event Action<int> ColorPurchased;
+    public event Action<int> ColorPreviewChanged;
     /// <summary>Raised after the panel is hidden, including external deactivation.</summary>
     public event Action Closed;
 
@@ -190,6 +191,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         quoteGeneration++;
         if (outsideButton) outsideButton.gameObject.SetActive(false);
         if (badgeConnector) badgeConnector.gameObject.SetActive(false);
+        ClearColorPreview();
         Closed?.Invoke();
         if (colorRevealAfterClose is int itemId)
         {
@@ -250,6 +252,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         if (!gameObject.activeSelf || closing) return;
         closing = true;
         quoteGeneration++;
+        ClearColorPreview();
         AutoPanelAnimator.ClosePopup(gameObject);
     }
 
@@ -467,6 +470,16 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     private JToken ColorPreview => colorOptions?.FirstOrDefault(option => (string)option["Id"] == previewColor);
 
+    internal string GetColorPreview(int itemId) =>
+        isActiveAndEnabled && !closing && item && item.itemId == itemId ? (string)ColorPreview?["Id"] : null;
+
+    private void ClearColorPreview()
+    {
+        if (previewColor == null) return;
+        previewColor = null;
+        if (item) ColorPreviewChanged?.Invoke(item.itemId);
+    }
+
     private void PreviewColor(int index)
     {
         if (busy || closing || !item || colorOptions == null || index >= colorOptions.Count ||
@@ -476,6 +489,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         int level = (int?)GachaService.StateSnapshot?["Items"]?[item.itemId.ToString()]?["Level"] ?? 0;
         RenderColorSelection(level);
         RenderAction();
+        ColorPreviewChanged?.Invoke(item.itemId);
     }
 
     private void RenderColorSelection(int level)
