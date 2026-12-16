@@ -177,7 +177,8 @@ public static class GachaSceneSetup
             var item = Ensure<PalaceUpgradeItem>(go);
             var so = new SerializedObject(item);
             so.FindProperty("itemId").intValue = PlantItemId;
-            Set(so, "itemImage", Get<Image>(r, "PlantItemImage"));
+            Set(so, "visualRoot", Get<RectTransform>(r, "VisualRoot"));
+            Set(so, "itemImage", Get<Image>(r, "VisualRoot/PlantItemImage"));
             Set(so, "upgradeBadge", Need(r, "Upgrade_BTN")?.gameObject);
             // One sprite per level: Plant_SpecialMiz_0 = StartLevel, _1 = next level, ...
             var sprites = AssetDatabase.LoadAllAssetsAtPath(PlantSheetPath).OfType<Sprite>()

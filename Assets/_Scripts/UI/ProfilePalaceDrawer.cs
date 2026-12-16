@@ -86,7 +86,7 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
             var rect = (RectTransform)view.transform;
             if (!defaultPlacement.TryGetValue(view, out var home))
             {
-                home = (rect.anchorMin, rect.anchorMax, view.itemImage.transform.localScale);
+                home = (rect.anchorMin, rect.anchorMax, view.FlipRoot.localScale);
                 defaultPlacement.Add(view, home);
             }
             // This drawer is reused across profiles, including accounts without a saved layout.
@@ -96,7 +96,7 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
             rect.anchorMax = home.max + offset;
             var scale = home.scale;
             if (pose != null) scale.x = Mathf.Abs(scale.x) * (pose.flip ? -1 : 1);
-            view.itemImage.transform.localScale = scale;
+            view.FlipRoot.localScale = scale;
             if (uid == "carpet") rect.SetAsFirstSibling();
         }
 

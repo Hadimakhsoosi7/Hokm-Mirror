@@ -70,7 +70,7 @@ internal sealed class PalaceLayoutEditor
             var cells = Floor[placement.uid];
             placement.x = cells.x;
             placement.y = cells.y;
-            placement.flip = item.itemImage.transform.localScale.x < 0;
+            placement.flip = item.FlipRoot.localScale.x < 0;
             def.width = cells.width;
             def.height = cells.height;
             placement.item = def;
@@ -171,9 +171,9 @@ internal sealed class PalaceLayoutEditor
             var bounds = config.SpriteRect(config.GetItem(pose.defId), pose.x, pose.y, pose.flip);
             rect.anchorMin = new Vector2(bounds.xMin / config.roomSize.x, 1 - bounds.yMax / config.roomSize.y);
             rect.anchorMax = new Vector2(bounds.xMax / config.roomSize.x, 1 - bounds.yMin / config.roomSize.y);
-            var scale = item.itemImage.transform.localScale;
+            var scale = item.FlipRoot.localScale;
             scale.x = Mathf.Abs(scale.x) * (pose.flip ? -1 : 1);
-            item.itemImage.transform.localScale = scale;
+            item.FlipRoot.localScale = scale;
         }
     }
 
