@@ -73,7 +73,7 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
             if (view.itemId == PalaceInventoryView.RoomViewId)
             {
                 // Stage zero uses the first room sprite as the background for the locked furnishing.
-                view.ShowInProfile(Mathf.Max(1, roomStage), 1, locked: false);
+                view.ShowInProfile(Mathf.Max(1, roomStage), 1, locked: false, color: palace["RoomColor"].asStringDef(""));
                 continue;
             }
 
