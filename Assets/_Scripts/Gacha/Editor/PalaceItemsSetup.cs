@@ -75,6 +75,7 @@ public static class PalaceItemsSetup
             if (!view) view = root.AddComponent<PalaceUpgradeItem>();
             view.itemId = id;
             view.itemImage = image ? image.GetComponent<Image>() : null;
+            view.visualRoot = root.transform.Find("VisualRoot") as RectTransform;
             var badge = root.transform.Find("Upgrade_BTN");
             bool isRoom = key == "Room";
             if (isRoom && created && view.clickArea)
@@ -113,9 +114,11 @@ public static class PalaceItemsSetup
     /// <summary>Renames the template child (e.g. PlantItemImage) to the item's own name.</summary>
     private static Transform Child(Transform root, string key, string suffix)
     {
-        var t = root.Find(key + suffix);
+        var parent = root.Find("VisualRoot");
+        if (!parent) parent = root;
+        var t = parent.Find(key + suffix);
         if (t) return t;
-        t = root.Cast<Transform>().FirstOrDefault(c => c.name.EndsWith(suffix));
+        t = parent.Cast<Transform>().FirstOrDefault(c => c.name.EndsWith(suffix));
         if (t) t.name = key + suffix;
         return t;
     }
