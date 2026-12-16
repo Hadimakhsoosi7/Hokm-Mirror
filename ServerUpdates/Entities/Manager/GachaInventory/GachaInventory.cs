@@ -114,6 +114,80 @@ public class EntityCode
     private void Delta(JObject w,string key,int amount) {long n=(long)I(w,key)+amount;if(n<0)throw Fail("Insufficient"+key);if(n>int.MaxValue)throw Fail(key+"Overflow");w[key]=(int)n;}
 
     private const int MinimumPalaceCoinReserve = 500;
+    private const int PalaceColorPrice = 20000;
+    private static readonly string[] PalaceColorIds = { "red", "green", "purple", "cyan" };
+    private static readonly Dictionary<int, KeyValuePair<int, string>> PalaceColorRules =
+        new Dictionary<int, KeyValuePair<int, string>>
+        {
+            { 1, new KeyValuePair<int, string>(10, "green") }, // Table
+            { LegacyRoomItemId, new KeyValuePair<int, string>(6, "cyan") }, // Room
+            { 3, new KeyValuePair<int, string>(10, "green") }, // Carpet
+            { 6, new KeyValuePair<int, string>(9, "red") }, // Throne
+            { 13, new KeyValuePair<int, string>(10, "purple") } // Shared chairs
+        };
+
+    private bool CanUsePalaceColors(int id, int unlockLevel, int roomStage, JObject items)
+    {
+        if (id == LegacyRoomItemId) return roomStage == unlockLevel;
+        var item = items[id.ToString()] as JObject;
+        return item != null && (bool?)item["Owned"] == true && I(item, "Level") >= unlockLevel;
+    }
+
+    private bool OwnsPalaceColor(JObject colors, string defaultColor, string color)
+    {
+        var owned = colors == null ? null : colors["Owned"] as JObject;
+        return color == defaultColor || (owned != null && (bool?)owned[color] == true);
+    }
+
+    private string SelectedPalaceColor(JObject colors, string defaultColor)
+    {
+        string selected = colors == null ? null : (string)colors["Selected"];
+        return Array.IndexOf(PalaceColorIds, selected) >= 0 && OwnsPalaceColor(colors, defaultColor, selected)
+            ? selected : defaultColor;
+    }
+
+    private JObject PublicPalaceColors(JObject state, JObject items, int roomStage)
+    {
+        var result = new JObject();
+        var palette = state["PalaceColors"] as JObject;
+        foreach (var entry in PalaceColorRules)
+        {
+            int id = entry.Key;
+            if (!CanUsePalaceColors(id, entry.Value.Key, roomStage, items)) continue;
+            string defaultColor = entry.Value.Value;
+            var colors = palette == null ? null : palette[id.ToString()] as JObject;
+            var options = new JArray();
+            foreach (string color in PalaceColorIds)
+            {
+                bool owned = OwnsPalaceColor(colors, defaultColor, color);
+                options.Add(new JObject { { "Id", color }, { "Owned", owned }, { "CoinCost", owned ? 0 : PalaceColorPrice } });
+            }
+            result[id.ToString()] = new JObject { { "Selected", SelectedPalaceColor(colors, defaultColor) }, { "Options", options } };
+        }
+        return result;
+    }
+
+    private JObject SetPalaceColor(JObject state, JObject wallet, int id, string color, int maxCoinCost)
+    {
+        KeyValuePair<int, string> rule;
+        if (!PalaceColorRules.TryGetValue(id, out rule) || Array.IndexOf(PalaceColorIds, color) < 0)
+            throw Fail("InvalidPalaceColor");
+        if (!CanUsePalaceColors(id, rule.Key, I(state, "RoomStage"), Obj(state, "Items")))
+            throw Fail("PalaceColorLocked");
+
+        var palette = state["PalaceColors"] as JObject;
+        string key = id.ToString();
+        var colors = palette == null ? null : palette[key] as JObject;
+        int cost = OwnsPalaceColor(colors, rule.Value, color) ? 0 : PalaceColorPrice;
+        if (cost > maxCoinCost) throw Fail("PriceChanged");
+        if (cost > 0) Delta(wallet, "Coin", -cost);
+
+        if (palette == null) state["PalaceColors"] = palette = new JObject();
+        if (colors == null) palette[key] = colors = new JObject { { "Owned", new JObject() } };
+        if (cost > 0) colors["Owned"][color] = true;
+        colors["Selected"] = color;
+        return new JObject { { "ItemId", id }, { "Color", color }, { "CoinCost", cost } };
+    }
 
     private bool CanPayPalaceUpgrade(JObject wallet, int coinCost)
     {
@@ -205,7 +279,8 @@ public class EntityCode
  if(committed["PrestigeClaims"]!=null)u.ProfileFlexData["Progress"]["PalaceUnlocks"].asString=committed["PrestigeClaims"].ToString(Newtonsoft.Json.Formatting.None);
  RecoverGoldenPathV2Claim(u,j);
  u.ServerFlexData["GachaSafe"]["JournalJson"].asString="";
- if(committed["PalaceCoinsSpent"]!=null && I(after,"Coin")<I(before,"Coin"))PublishPalaceSpend(u,committed);
+ if(committed["PalaceCoinsSpent"]!=null && I(after,"Coin")<I(before,"Coin") &&
+    !((string)j["CashReason"]??"").StartsWith("Gacha_SetPalaceColor_",StringComparison.Ordinal))PublishPalaceSpend(u,committed);
  // Report only after the journal is cleared, including on recovery.
  ReportGachaSpend(u, before, after, (string)j["CashReason"] ?? "Gacha");
 
@@ -218,6 +293,8 @@ public class EntityCode
             int coins = I(before, "Coin") - I(after, "Coin");
             if (coins > 0 && (reason == "Gacha" || reason.StartsWith("Gacha_UpgradeItem_", StringComparison.Ordinal)))
                 user.Analytics("drain_resource", coins, "coin_Palace Upgrade");
+            else if (coins > 0 && reason.StartsWith("Gacha_SetPalaceColor_", StringComparison.Ordinal))
+                user.Analytics("drain_resource", coins, "coin_Palace Color");
 
             int cash = I(before, "Cash") - I(after, "Cash");
             if (cash <= 0) return;
@@ -357,6 +434,7 @@ public class EntityCode
             visibleItems[id.ToString()]["Level"]=0;
         }
         var result=new JObject{{"Version",2},{"Revision",s["Revision"].DeepClone()},{"Items",visibleItems},{"SelectedItems",s["SelectedItems"].DeepClone()},{"AccountLevel",accountLevel},{"RoomStage",stage},{"MaxArenaUnlocked",stage},{"RoomProgress",room},{"Wallet",Wallet(u)},{"ServerUtcTicks",Now()}};
+        result["PalaceColors"] = PublicPalaceColors(s, visibleItems, stage);
         result["PrestigeClaims"]=s["PrestigeClaims"]??new JObject();
         result["PrestigeThresholds"]=new JArray(PrestigeThresholds(u));
         result["GoldenPath"]=new JObject{{"SeasonId",u.ClientFlexData["GoldenPath"]["SeasonId"].asStringDef("")},{"HandsWon",u.ClientFlexData["GoldenPath"]["HandsWon"].asIntDef(0)}};
@@ -496,8 +574,12 @@ public class EntityCode
             string raw = user.ServerFlexData["GachaSafe"]["InventoryJson"].asStringDef("");
             var saved = string.IsNullOrEmpty(raw) ? null : JObject.Parse(raw);
             var items = new JObject();
+            JObject palette = null;
             if (saved != null && (bool?)saved[PalaceInventoryResetMarker] == true)
+            {
                 items = saved["Items"] as JObject ?? new JObject();
+                palette = saved["PalaceColors"] as JObject;
+            }
             NormalizeItems(user, items);
 
             foreach (var config in Items(user))
@@ -511,6 +593,13 @@ public class EntityCode
                     { "StartLevel", config["Type"].AsEntity["Start_level"].AsInt },
                     { "MaxLevel", config["MaxLevel"].AsInt }
                 };
+                int id = config["ItemId"].AsInt;
+                KeyValuePair<int, string> rule;
+                if (PalaceColorRules.TryGetValue(id, out rule) && CanUsePalaceColors(id, rule.Key, stage, items))
+                {
+                    var colors = palette == null ? null : palette[key] as JObject;
+                    publicItems[key]["Color"] = SelectedPalaceColor(colors, rule.Value);
+                }
             }
 
             double itemPercent = ItemProgress(user, items, stage);
@@ -588,6 +677,7 @@ public class EntityCode
                 case "SpeedupChest":result=Open(user,s,after,(string)p["ChestId"],true,p["MaxCashCost"]==null?-1:I(p,"MaxCashCost"));break;
                 case "BuyChest":result=Buy(user,s,after,(string)p["Offer"],p["MaxCashCost"]==null?-1:I(p,"MaxCashCost"));break;
                 case "SelectAppearance":result=Select(user,s,I(p,"ItemId"),I(p,"Level"));break;
+                case "SetPalaceColor":result=SetPalaceColor(s,after,I(p,"ItemId"),(string)p["Color"],I(p,"MaxCoinCost"));break;
                 case "UpgradeItem":result=UpgradeAction(user,s,after,I(p,"ItemId"),I(p,"ExpectedLevel"));break;
                 default:throw Fail("InvalidAction");
             }

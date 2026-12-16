@@ -197,6 +197,14 @@ public static class GachaService
         pending?.Action == "BuyChest" && (string)JObject.Parse(pending.Payload)["Offer"] == offer;
     public static bool HasPendingItemUpgrade(int itemId) =>
         pending?.Action == "UpgradeItem" && (int?)JObject.Parse(pending.Payload)["ItemId"] == itemId;
+    internal static bool HasPendingPalaceColor(int itemId) =>
+        pending?.Action == "SetPalaceColor" && (int?)JObject.Parse(pending.Payload)["ItemId"] == itemId;
+    internal static bool HasPalaceColors(int itemId) => state?["PalaceColors"]?[itemId.ToString()] is JObject;
+    internal static void SetPalaceColor(int itemId, string color, int maxCoinCost, Action<JObject> success, Action<string> error)
+    {
+        Mutate("SetPalaceColor", new JObject { ["ItemId"] = itemId, ["Color"] = color, ["MaxCoinCost"] = maxCoinCost },
+            success, error);
+    }
     public static void UpgradeItem(int itemId, int expectedLevel, Action<JObject> success, Action<string> error)
     { Mutate("UpgradeItem", new JObject { ["ItemId"] = itemId, ["ExpectedLevel"] = expectedLevel }, success, error); }
     public static void ClaimPrestige(int threshold, Action<JObject> success, Action<string> error)
