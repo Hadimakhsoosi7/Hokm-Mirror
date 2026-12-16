@@ -1006,7 +1006,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1091265045968623450}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 22c3b009d5d9e02499d7656814355fc4, type: 3}
   m_Name: 
@@ -1827,7 +1827,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1933059494132054245}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 22c3b009d5d9e02499d7656814355fc4, type: 3}
   m_Name: 
@@ -2616,7 +2616,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3035133201491130104}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 22c3b009d5d9e02499d7656814355fc4, type: 3}
   m_Name: 
@@ -2837,7 +2837,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3167307995148381738}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 22c3b009d5d9e02499d7656814355fc4, type: 3}
   m_Name: 
@@ -3964,7 +3964,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3706881396782645608}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 22c3b009d5d9e02499d7656814355fc4, type: 3}
   m_Name: 
@@ -4813,7 +4813,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4769208459584559854}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 22c3b009d5d9e02499d7656814355fc4, type: 3}
   m_Name: 
@@ -4998,7 +4998,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5002565388395752591}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 22c3b009d5d9e02499d7656814355fc4, type: 3}
   m_Name: 
@@ -5910,6 +5910,7 @@ GameObject:
   - component: {fileID: 854629504148934090}
   - component: {fileID: 4328202214863824363}
   - component: {fileID: 7222059676583529363}
+  - component: {fileID: 8224073102601250719}
   m_Layer: 5
   m_Name: RichLeaderbordPanel
   m_TagString: Untagged
@@ -5965,11 +5966,32 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AutoPanelAnimator
   animType: 2
   duration: 0.35
-  closeButton: {fileID: 0}
+  closeButton: {fileID: 1874693972318220695}
   playSounds: 1
   openSoundName: PanelOpen
   closeSoundName: PanelClose
   suspendMobileInputs: 0
+--- !u!114 &8224073102601250719
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6394452461741495177}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca7434b186854eca873fa0c87d918633, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::RichLeaderboardUI
+  podium:
+  - view: {fileID: 5089334461140019796}
+    badge: {fileID: 8434458599835403522}
+  - view: {fileID: 7771726185806818391}
+    badge: {fileID: 3680398041044600223}
+  - view: {fileID: 2507559103087685414}
+    badge: {fileID: 8131270153766941604}
+  scrollRect: {fileID: 4549047856016023300}
+  rowPrefab: {fileID: 2487937256636157563, guid: 5819e0734f9e22c4bbfd342b576b92d6, type: 3}
 --- !u!1 &6545755282657763021
 GameObject:
   m_ObjectHideFlags: 0
@@ -6669,7 +6691,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7190572718168913957}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 22c3b009d5d9e02499d7656814355fc4, type: 3}
   m_Name: 
@@ -6854,7 +6876,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7504339812598162763}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 22c3b009d5d9e02499d7656814355fc4, type: 3}
   m_Name: 
