@@ -75,7 +75,16 @@ public sealed class ChatEmojiKeyboard : MonoBehaviour
         BackspaceButton.onClick.AddListener(Backspace);
         EmojiTab.onClick.AddListener(() => SelectTab(false));
         StickerTab.onClick.AddListener(() => SelectTab(true));
-        StickerPicker.Initialize(owner, SectionTitle);
+        // Native input needs the focus hooks immediately. The picker grids can wait.
+        EmojiPage.SetActive(false);
+        StickerPage.SetActive(false);
+        SectionTitle.gameObject.SetActive(false);
+        SetVisible(false);
+    }
+
+    private void PrepareEmojiPage()
+    {
+        if (sectionCells != null) return;
         for (int i = 0; i < Categories.Length; i++)
         { int category = i; Categories[i].onClick.AddListener(() => ShowCategory(category)); }
         foreach (var value in PlayerPrefs.GetString(PrefsKeys.ChatRecentEmoji, "").Split('|'))
@@ -96,9 +105,6 @@ public sealed class ChatEmojiKeyboard : MonoBehaviour
         EmojiSections.SelectionChanged += CategorySelected;
         EmojiSections.Initialize();
         CategorySelected(0);
-        SectionTitle.gameObject.SetActive(false);
-        SelectTab(false);
-        SetVisible(false);
     }
 
     private static bool IsSupported(string emoji)
@@ -172,6 +178,7 @@ public sealed class ChatEmojiKeyboard : MonoBehaviour
         awaitingNative = false;
         RememberTab();
         Resize();
+        if (sectionCells == null) SelectTab(false);
         SetVisible(true);
         Visibility.blocksRaycasts = true;
         if (stickers) StickerPicker.Reveal();
@@ -230,6 +237,7 @@ public sealed class ChatEmojiKeyboard : MonoBehaviour
         Visibility.blocksRaycasts = value && emojiMode;
     }
 
+    private bool stickersPrepared;
     private void SelectTab(bool sticker)
     {
         stickers = sticker;
@@ -237,6 +245,12 @@ public sealed class ChatEmojiKeyboard : MonoBehaviour
         StickerPage.SetActive(sticker);
         CategoryBar.SetActive(!sticker);
         StickerPacksBar.SetActive(sticker);
+        if (!sticker) PrepareEmojiPage();
+        else if (!stickersPrepared)
+        {
+            StickerPicker.Initialize(owner, SectionTitle);
+            stickersPrepared = true;
+        }
         EmojiTab.GetComponentInChildren<TMP_Text>().color = sticker ? Color.gray : SelectedColor;
         StickerTab.GetComponentInChildren<TMP_Text>().color = sticker ? SelectedColor : Color.gray;
         BackspaceButton.gameObject.SetActive(!sticker);

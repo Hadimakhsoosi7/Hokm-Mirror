@@ -275,6 +275,7 @@ public class ChatRoomUI : MonoBehaviour
 
     private void OnRoomLeft()
     {
+        globalListDirty = false;
         if (globalOverlayAdapter != null) globalOverlayAdapter.SetMessages(new System.Collections.Generic.List<TetraServer.ChatRoom.Message>());
         if (globalAdapter != null) globalAdapter.SetMessages(new System.Collections.Generic.List<TetraServer.ChatRoom.Message>());
         if (privateAdapter != null) privateAdapter.SetMessages(new System.Collections.Generic.List<TetraServer.ChatRoom.Message>());
@@ -293,7 +294,7 @@ public class ChatRoomUI : MonoBehaviour
             UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
         }
 
-        ClosePanelWithAnimation(globalChatPanel);
+        if (isPV || isMatch || globalOverlayOpen) ClosePanelWithAnimation(globalChatPanel);
         ClosePanelWithAnimation(privateChatPanel);
         ClosePanelWithAnimation(matchChatPanel);
         ClosePanelWithAnimation(matchFooterPanel);
@@ -338,9 +339,9 @@ public class ChatRoomUI : MonoBehaviour
     private void OnNewMessage(TetraServer.ChatRoom.Message msg)
     {
         if (ChatRoomManager.Instance == null) return;
-        if (!ChatRoomManager.Instance.IsPrivateChat && !ChatRoomManager.Instance.IsMatchChat &&
-            !IsGlobalChatVisible() && !globalOverlayOpen)
+        if (!ChatRoomManager.Instance.IsPrivateChat && !ChatRoomManager.Instance.IsMatchChat)
         {
+            // Merge bursts into a single list update before rendering.
             globalListDirty = true;
             return;
         }
@@ -456,6 +457,12 @@ public class ChatRoomUI : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (globalListDirty && (IsGlobalChatVisible() || globalOverlayOpen))
+        {
+            var manager = ChatRoomManager.Instance;
+            if (manager != null && manager.IsConnected && !manager.IsPrivateChat && !manager.IsMatchChat)
+                UpdateCurrentList(manager.Messages);
+        }
         globalKeyboardLayout?.Update(globalChatPanel != null && globalChatPanel.activeInHierarchy && embeddedGlobalVisible);
         overlayKeyboardLayout?.Update(globalChatMenuUI != null && globalChatMenuUI.activeInHierarchy && globalOverlayOpen);
     }
