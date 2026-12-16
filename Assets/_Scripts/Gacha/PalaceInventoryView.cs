@@ -20,6 +20,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     [SerializeField] private GameObject footerBadge;
     [SerializeField] private TMP_Text footerBadgeCount;
     [SerializeField] private GameObject palaceLevelEntry;
+    [SerializeField] private GameObject richLeaderboardEntry;
     [SerializeField] private TMP_Text palaceLevelLabel;
     [SerializeField] private PalaceLevelPanelView palaceLevelPanel;
     [SerializeField] private PalaceNarrativeView narrative;
@@ -44,10 +45,13 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     [Header("Palace Item Layers")]
     [SerializeField] private RectTransform palaceItemsRoot;
+    [SerializeField] private Button layoutEditButton;
     [SerializeField] private RectTransform layoutFooter;
     [SerializeField] private AvrinGames.Palace.PalaceController layoutBoard;
     private PalaceLayoutEditor layout;
+    private bool restoreLevelEntry, restoreLeaderboardEntry;
     internal bool EditingLayout => layout?.Editing == true;
+    internal RectTransform LayoutHintAnchor => palaceLevelEntry ? palaceLevelEntry.transform as RectTransform : null;
     internal bool CanArrange => palaceAvailable && itemFocusState == ItemFocusState.None &&
         !IsNarrativeShowing && pendingItemReveals.Count == 0 && FooterMenu.Instance &&
         FooterMenu.Instance.CanArrangePalace && !(palaceLevelPanel && palaceLevelPanel.gameObject.activeInHierarchy);
@@ -103,6 +107,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         ApplyItemLayers();
         if (layoutBoard && layoutFooter && palaceItemsRoot)
             layout = new PalaceLayoutEditor(this, palaceItemsRoot, layoutFooter, layoutBoard, items);
+        if (layoutEditButton) layoutEditButton.onClick.AddListener(BeginLayoutEdit);
         if (darkOverlay)
         {
             BindClick(darkOverlay.gameObject, CloseItemFocus);
@@ -148,6 +153,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (layoutEditButton) layoutEditButton.onClick.RemoveListener(BeginLayoutEdit);
         layout?.Dispose();
         if (upgradePanel) BindUpgradePanel(upgradePanel, false);
         if (multiColorPanel) BindUpgradePanel(multiColorPanel, false);
@@ -477,11 +483,26 @@ public sealed class PalaceInventoryView : MonoBehaviour
         openUpgradePanel.Show(view);
     }
 
+    private void BeginLayoutEdit() => layout?.BeginFromButton();
+
+    internal void SetLayoutEditing(bool editing)
+    {
+        if (editing)
+        {
+            restoreLevelEntry = palaceLevelEntry && palaceLevelEntry.activeSelf;
+            restoreLeaderboardEntry = richLeaderboardEntry && richLeaderboardEntry.activeSelf;
+        }
+
+        if (restoreLevelEntry && palaceLevelEntry) palaceLevelEntry.SetActive(!editing);
+        if (restoreLeaderboardEntry && richLeaderboardEntry) richLeaderboardEntry.SetActive(!editing);
+    }
+
     private void Update()
     {
         // Several item quotes can arrive together. Refresh the inventory once for the batch.
         if (quoteRefreshPending) Changed();
         if (EditingLayout && (!CanArrange || Input.GetKeyDown(KeyCode.Escape))) layout.Cancel();
+        if (layoutEditButton) layoutEditButton.interactable = layout != null && !EditingLayout && CanArrange;
         if (itemFocusState == ItemFocusState.None) return;
         if (!darkOverlay || !upgradePanel || !focusedItem || !focusedItem.isActiveAndEnabled || !palaceAvailable)
         {

@@ -81993,7 +81993,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1155173801}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 2099570124}
+        m_TargetAssemblyTypeName: RichLeaderboardUI, Assembly-CSharp
+        m_MethodName: OpenPanel
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument:
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!1 &1156805759
 GameObject:
   m_ObjectHideFlags: 0
@@ -147345,6 +147357,17 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 854629504148934090, guid: dbca0d749382e0e4aab08e2a34f14d3e, type: 3}
   m_PrefabInstance: {fileID: 2099570122}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &2099570124 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8224073102601250719, guid: dbca0d749382e0e4aab08e2a34f14d3e, type: 3}
+  m_PrefabInstance: {fileID: 2099570122}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ca7434b186854eca873fa0c87d918633, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::RichLeaderboardUI
 --- !u!1 &2101164313
 GameObject:
   m_ObjectHideFlags: 0
@@ -150372,6 +150395,7 @@ MonoBehaviour:
   footerBadge: {fileID: 981982421}
   footerBadgeCount: {fileID: 1988235532}
   palaceLevelEntry: {fileID: 505604464}
+  richLeaderboardEntry: {fileID: 1155173799}
   palaceLevelLabel: {fileID: 1038234608}
   palaceLevelPanel: {fileID: 1307617396}
   narrative: {fileID: 1941000200}
@@ -150379,6 +150403,7 @@ MonoBehaviour:
   itemUpgradeAudioSource: {fileID: 1336912048}
   itemUpgradeSound: {fileID: 8300000, guid: df3627417f6ea9f4c9e871862cd7d695, type: 3}
   palaceItemsRoot: {fileID: 889882191}
+  layoutEditButton: {fileID: 1565522671}
   layoutFooter: {fileID: 5121345857227354823, guid: cd421631cf174085a7260faa3aad35ee, type: 3}
   layoutBoard: {fileID: 1142505380624176006, guid: 6573ac84ef244d9794a4264f7915ff04, type: 3}
   itemLayers:
