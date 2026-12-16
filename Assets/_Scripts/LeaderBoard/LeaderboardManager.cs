@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using Tetra.Data;
@@ -12,7 +13,7 @@ namespace Tetra
     {
         public int Rank;
         public int Delta;
-        public int Score;
+        public long Score;
         public string AccountId;
         public string UniqueId;
         public string Nickname;
@@ -41,6 +42,10 @@ namespace Tetra
         // لیست لیدربرد فعلی و رویداد مربوط به آپدیت آن
         public List<LeaderboardRow> Rows { get; private set; } = new List<LeaderboardRow>();
         public event Action OnLeaderboardUpdated;
+
+        public IReadOnlyList<LeaderboardRow> RichRows { get; private set; } = Array.Empty<LeaderboardRow>();
+        public event Action OnRichLeaderboardUpdated;
+        private int richRequestVersion;
 
         // لیست 3 نفر برتر دوره قبل و رویداد مربوط به آپدیت آن
         public List<LeaderboardRow> PreviousTop3Rows { get; private set; } = new List<LeaderboardRow>();
@@ -72,6 +77,18 @@ namespace Tetra
         {
             // ارسال درخواست بدون محدودیت تعداد (-1 یعنی همه ردیف‌های دریافتی خوانده شوند)
             SendLeaderboardRequest(boardType, Rows, OnLeaderboardUpdated, -1);
+        }
+
+        public void FetchRichLeaderboard()
+        {
+            int version = Interlocked.Increment(ref richRequestVersion);
+            var rows = new List<LeaderboardRow>();
+            SendLeaderboardRequest("rich", rows, () =>
+            {
+                if (version != Volatile.Read(ref richRequestVersion)) return;
+                RichRows = rows;
+                OnRichLeaderboardUpdated?.Invoke();
+            }, -1);
         }
 
         /// <summary>
@@ -222,7 +239,7 @@ namespace Tetra
                             {
                                 Rank = row["Rank"]?.Value<int>() ?? 0,
                                 Delta = row["Delta"]?.Value<int>() ?? 0,
-                                Score = row["Score"]?.Value<int>() ?? 0,
+                                Score = row["Score"]?.Value<long>() ?? 0,
                                 AccountId = info["AccountId"]?.ToString() ?? "",
                                 UniqueId = info["UniqueId"]?.ToString() ?? "",
                                 Nickname = info["Nickname"]?.ToString() ?? "Unknown",

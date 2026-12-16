@@ -1,6 +1,8 @@
 using static PalaceLayoutData;
 using System.Collections.Generic;
 using AvrinGames.Palace;
+using RTLTMPro;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -21,7 +23,8 @@ internal sealed class PalaceLayoutEditor
     private readonly RectTransform template;
     private RectTransform footer;
     private Button back, forward, flip;
-    private TMPro.TMP_Text saveLabel;
+    private TMP_Text saveLabel;
+    private CanvasGroup moveHint;
     private string remoteJson;
     private int saveAttempt;
     private bool saving;
@@ -95,6 +98,14 @@ internal sealed class PalaceLayoutEditor
         var press = target.AddComponent<PalaceLayoutPress>();
         press.editor = this;
         press.uid = uid;
+    }
+
+    internal void BeginFromButton()
+    {
+        if (Editing || !owner.CanArrange || controller.InputLocked) return;
+        controller.SetEditMode(true);
+        feedback.UiTap();
+        ShowMoveHint();
     }
 
     internal bool Press(string uid, PointerEventData e)
@@ -213,6 +224,11 @@ internal sealed class PalaceLayoutEditor
         }
         else
         {
+            if (moveHint)
+            {
+                LeanTween.cancel(moveHint.gameObject);
+                moveHint.gameObject.SetActive(false);
+            }
             foreach (var uid in items.Keys) board.GetView(uid)?.ShowCover(null);
             foreach (var pair in inventoryGroups)
                 if (pair.Key)
@@ -224,6 +240,7 @@ internal sealed class PalaceLayoutEditor
         }
         overlay.alpha = Editing ? 1 : 0;
         overlay.blocksRaycasts = Editing;
+        owner.SetLayoutEditing(Editing);
         Slide(Editing);
         Refresh();
     }
@@ -286,6 +303,11 @@ internal sealed class PalaceLayoutEditor
 
     internal void Dispose()
     {
+        if (moveHint)
+        {
+            LeanTween.cancel(moveHint.gameObject);
+            Object.Destroy(moveHint.gameObject);
+        }
         if (footer) Object.Destroy(footer.gameObject);
         if (controller) Object.Destroy(controller.gameObject);
         foreach (var def in config.catalog) Object.Destroy(def);
@@ -315,7 +337,57 @@ internal sealed class PalaceLayoutEditor
             feedback.Flip();
         });
         Bind("Reset", controller.ResetToDefault);
-        saveLabel = Bind("Done", Save).GetComponentInChildren<TMPro.TMP_Text>(true);
+        saveLabel = Bind("Done", Save).GetComponentInChildren<TMP_Text>(true);
+    }
+
+    private void ShowMoveHint()
+    {
+        if (!moveHint)
+        {
+            var anchor = owner.LayoutHintAnchor;
+            if (!anchor || !saveLabel) return;
+
+            var hintObject = new GameObject("PalaceMoveHint", typeof(RectTransform));
+            hintObject.layer = anchor.gameObject.layer;
+            var rect = (RectTransform)hintObject.transform;
+            rect.SetParent(anchor.parent, false);
+            rect.anchorMin = anchor.anchorMin;
+            rect.anchorMax = anchor.anchorMax;
+            rect.offsetMin = anchor.offsetMin;
+            rect.offsetMax = anchor.offsetMax;
+
+            var background = hintObject.AddComponent<UnityEngine.UI.Image>();
+            background.color = new Color32(38, 21, 14, 240);
+            background.raycastTarget = false;
+            moveHint = hintObject.AddComponent<CanvasGroup>();
+            moveHint.blocksRaycasts = false;
+            moveHint.interactable = false;
+
+            var labelObject = new GameObject("Label", typeof(RectTransform));
+            labelObject.layer = hintObject.layer;
+            var label = labelObject.AddComponent<RTLTextMeshPro>();
+            label.rectTransform.SetParent(rect, false);
+            label.rectTransform.anchorMin = new Vector2(.04f, .04f);
+            label.rectTransform.anchorMax = new Vector2(.96f, .96f);
+            label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
+            label.font = saveLabel.font;
+            label.fontSharedMaterial = saveLabel.fontSharedMaterial;
+            label.color = new Color32(255, 247, 224, 255);
+            label.alignment = TextAlignmentOptions.Center;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 24f;
+            label.fontSizeMax = 58f;
+            label.raycastTarget = false;
+            label.text = "برای جابجایی آیتم ها اونارو نگه دار و حرکت بده";
+        }
+
+        moveHint.alpha = 1f;
+        moveHint.gameObject.SetActive(true);
+        LeanTween.value(moveHint.gameObject, alpha => moveHint.alpha = alpha, 1f, 0f, .4f)
+            .setDelay(3f)
+            .setIgnoreTimeScale(true)
+            .setOnComplete(() => moveHint.gameObject.SetActive(false));
     }
 
     private void Refresh()
