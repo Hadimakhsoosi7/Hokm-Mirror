@@ -12,6 +12,8 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
     public int itemId;
     [Tooltip("Main item image used for the item's appearance.")]
     public Image itemImage;
+    [Tooltip("Mirrors the item image and shadow together, leaving the lock overlay and upgrade badge unchanged.")]
+    public RectTransform visualRoot;
     [Tooltip("Transparent ClickArea child used to open the item panel. Not needed for the room.")]
     public Button clickArea;
     [Tooltip("Upgrade_BTN child. Shows a dot or upgrade arrow on unlocked items.")]
@@ -41,6 +43,7 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
     [SerializeField] private TMP_Text unlockPalaceLevelLabel;
 
     internal Image LockedOverlay => lockedOverlay;
+    internal RectTransform FlipRoot => visualRoot ? visualRoot : itemImage.rectTransform;
 
     private Color? profileItemColor;
 
