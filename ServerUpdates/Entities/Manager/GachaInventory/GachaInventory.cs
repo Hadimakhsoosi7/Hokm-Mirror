@@ -582,6 +582,13 @@ public class EntityCode
             }
             NormalizeItems(user, items);
 
+            var roomColorRule = PalaceColorRules[LegacyRoomItemId];
+            if (CanUsePalaceColors(LegacyRoomItemId, roomColorRule.Key, stage, items))
+            {
+                var roomColors = palette == null ? null : palette[LegacyRoomItemId.ToString()] as JObject;
+                result["RoomColor"] = SelectedPalaceColor(roomColors, roomColorRule.Value);
+            }
+
             foreach (var config in Items(user))
             {
                 string key = config["ItemId"].AsInt.ToString();

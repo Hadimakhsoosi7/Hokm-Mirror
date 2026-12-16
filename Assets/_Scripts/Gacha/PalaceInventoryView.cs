@@ -130,9 +130,17 @@ public sealed class PalaceInventoryView : MonoBehaviour
         if (palaceLevelEntry && palaceLevelPanel)
             BindClick(palaceLevelEntry, () =>
             {
-                if (palaceAvailable && !EditingLayout) palaceLevelPanel.Open(GachaService.StateSnapshot);
+                if (palaceAvailable && !EditingLayout && !IsPalaceUpgradePlaying)
+                    palaceLevelPanel.Open(GachaService.StateSnapshot);
             });
         if (upgradePanel) BindUpgradePanel(upgradePanel, true);
+        if (palaceLevelPanel)
+        {
+            palaceLevelPanel.ColorPreviewChanged += UpdateColorPreview;
+            palaceLevelPanel.ColorChangeRequested += HoldItemAppearance;
+            palaceLevelPanel.ColorRevealCanceled += CancelItemReveal;
+            palaceLevelPanel.ColorPurchased += PlayColorPurchaseEffect;
+        }
         if (narrative) narrative.Completed += CompleteNarrative;
         if (footerBadge && !footerBadgeCount) footerBadgeCount = footerBadge.GetComponentInChildren<TMPro.TMP_Text>(true);
         SetFooterBadge(0);
@@ -143,6 +151,13 @@ public sealed class PalaceInventoryView : MonoBehaviour
         layout?.Dispose();
         if (upgradePanel) BindUpgradePanel(upgradePanel, false);
         if (multiColorPanel) BindUpgradePanel(multiColorPanel, false);
+        if (palaceLevelPanel)
+        {
+            palaceLevelPanel.ColorPreviewChanged -= UpdateColorPreview;
+            palaceLevelPanel.ColorChangeRequested -= HoldItemAppearance;
+            palaceLevelPanel.ColorRevealCanceled -= CancelItemReveal;
+            palaceLevelPanel.ColorPurchased -= PlayColorPurchaseEffect;
+        }
         ResetItemFocus();
         CancelItemReveals(false);
         if (narrative) narrative.Completed -= CompleteNarrative;
@@ -283,8 +298,9 @@ public sealed class PalaceInventoryView : MonoBehaviour
             var state = itemStates?[view.itemId.ToString()] as JObject;
             bool unlocked = palaceAvailable && (isRoom ? roomStage > 0 : (bool?)state?["Owned"] == true);
             int level = isRoom ? roomStage : ((int?)state?["Level"] ?? 0);
-            DrawItemAppearance(view, level, levels.startLevel, unlocked,
-                (string)itemColors?[view.itemId.ToString()]?["Selected"]);
+            string color = !isRoom || roomStage == earnedRoomStage
+                ? (string)itemColors?[view.itemId.ToString()]?["Selected"] : null;
+            DrawItemAppearance(view, level, isRoom ? 1 : levels.startLevel, unlocked, color);
             if (view.levelLabel)
                 view.levelLabel.text = unlocked ? (isRoom ? "مرحلهٔ " : "سطح ") + level : string.Empty;
             view.SetLocked(!unlocked);
@@ -375,8 +391,18 @@ public sealed class PalaceInventoryView : MonoBehaviour
         if (pendingItemReveals.ContainsKey(view.itemId) || !view.itemImage ||
             view.levelSprites == null || view.levelSprites.Length == 0) return;
 
-        string preview = openUpgradePanel ? openUpgradePanel.GetColorPreview(view.itemId) : null;
+        string preview = GetColorPreview(view.itemId);
         view.itemImage.sprite = unlocked ? view.GetAppearance(level, startLevel, preview ?? selectedColor) : view.levelSprites[0];
+    }
+
+    private string GetColorPreview(int itemId) => itemId == RoomViewId
+        ? (palaceLevelPanel ? palaceLevelPanel.PreviewColor : null)
+        : (openUpgradePanel ? openUpgradePanel.GetColorPreview(itemId) : null);
+
+    private static int ConfirmedRoomStage(int earnedStage)
+    {
+        int confirmed = Tetra.TetraServer.ClientFlexData["UI"]["ConfirmedPalaceStage"].asIntDef(0);
+        return Mathf.Clamp(confirmed, 0, earnedStage);
     }
 
     private void UpdateColorPreview(int itemId)
@@ -390,14 +416,16 @@ public sealed class PalaceInventoryView : MonoBehaviour
         var snapshot = GachaService.StateSnapshot;
         string key = itemId.ToString();
         var item = snapshot?["Items"]?[key];
-        if ((bool?)item?["Owned"] != true) return;
+        bool isRoom = itemId == RoomViewId;
+        int earnedStage = (int?)snapshot?["RoomStage"] ?? 0;
+        if (isRoom ? earnedStage <= 0 : (bool?)item?["Owned"] != true) return;
 
-        int level = (int)item["Level"];
-        int startLevel = GachaService.GetItemLevels(itemId).startLevel;
-        string selectedColor = (string)snapshot["PalaceColors"]?[key]?["Selected"];
+        int level = isRoom ? ConfirmedRoomStage(earnedStage) : (int)item["Level"];
+        int startLevel = isRoom ? 1 : GachaService.GetItemLevels(itemId).startLevel;
+        string selectedColor = !isRoom || level == earnedStage ? (string)snapshot["PalaceColors"]?[key]?["Selected"] : null;
         foreach (var view in items)
             if (view && view.itemId == itemId)
-                DrawItemAppearance(view, level, startLevel, palaceAvailable, selectedColor);
+                DrawItemAppearance(view, level, startLevel, palaceAvailable && level > 0, selectedColor);
     }
 
     private void Open(PalaceUpgradeItem view)
@@ -610,13 +638,15 @@ public sealed class PalaceInventoryView : MonoBehaviour
         CancelItemReveal(itemId);
         var snapshot = GachaService.StateSnapshot;
         string key = itemId.ToString();
-        string preview = openUpgradePanel ? openUpgradePanel.GetColorPreview(itemId) : null;
+        bool isRoom = itemId == RoomViewId;
+        string preview = GetColorPreview(itemId);
         string selectedColor = (string)snapshot?["PalaceColors"]?[key]?["Selected"];
-        int startLevel = GachaService.GetItemLevels(itemId).startLevel;
+        int startLevel = isRoom ? 1 : GachaService.GetItemLevels(itemId).startLevel;
         var reveal = new PendingItemReveal
         {
             accountId = Tetra.TetraServer.AccountId,
-            previousLevel = (int?)snapshot?["Items"]?[key]?["Level"] ?? 0
+            previousLevel = isRoom ? ConfirmedRoomStage((int?)snapshot?["RoomStage"] ?? 0)
+                : (int?)snapshot?["Items"]?[key]?["Level"] ?? 0
         };
         foreach (var view in items)
             if (view && view.itemId == itemId && view.itemImage)
@@ -688,19 +718,14 @@ public sealed class PalaceInventoryView : MonoBehaviour
                 if (effect) effect.CancelUpgrade();
             }
             if (!restoreImages) continue;
-            if (itemId == RoomViewId)
-            {
-                int earnedStage = (int?)GachaService.StateSnapshot?["RoomStage"] ?? 0;
-                int confirmedStage = Tetra.TetraServer.ClientFlexData["UI"]["ConfirmedPalaceStage"].asIntDef(0);
-                view.itemImage.sprite = ItemUpgradePanel.Appearance(view, Mathf.Clamp(confirmedStage, 0, earnedStage));
-                continue;
-            }
+            if (itemId == RoomViewId) continue;
             var snapshot = GachaService.StateSnapshot;
             string key = itemId.ToString();
             var state = snapshot?["Items"]?[key];
             DrawItemAppearance(view, (int?)state?["Level"] ?? 0, GachaService.GetItemLevels(itemId).startLevel,
                 (bool?)state?["Owned"] == true, (string)snapshot?["PalaceColors"]?[key]?["Selected"]);
         }
+        if (restoreImages && itemId == RoomViewId) UpdateColorPreview(itemId);
     }
 
     private void CancelItemReveals(bool restoreImages)
