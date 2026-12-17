@@ -111,14 +111,13 @@ internal sealed class PalaceLayoutEditor
     internal bool Press(string uid, PointerEventData e)
     {
         if (!owner.CanArrange || Editing || !board.GetView(uid)) return false;
-        interaction.Press(e, uid);
-        return true;
+        return interaction.Press(e, uid);
     }
 
     internal float Threshold => config.dragThreshold * Screen.width / 1080f;
     internal void Drag(PointerEventData e) => interaction.OnDrag(e);
     internal void Release(PointerEventData e) => interaction.OnPointerUp(e);
-    internal void AbortPress() => interaction.CancelPress();
+    internal void AbortPress(int? pointerId = null) => interaction.CancelPress(pointerId);
 
     internal void Load(string account, string jsonFromServer)
     {

@@ -89,20 +89,28 @@ public sealed class RichLeaderboardUI : MonoBehaviour
         foreach (var row in rows)
         {
             if (row.Rank < 1) continue;
+            string formattedScore = FormatConsumedCoins(row.Score);
 
             if (row.Rank <= podium.Length)
             {
                 var slot = podium[row.Rank - 1];
                 slot.SetVisible(true);
-                slot.view.Setup(row);
+                slot.view.Setup(row, formattedScore);
             }
             else
             {
-                Instantiate(rowPrefab, scrollRect.content).Setup(row);
+                Instantiate(rowPrefab, scrollRect.content).Setup(row, formattedScore);
             }
         }
 
         ResetScrollToTop();
+    }
+
+    private static string FormatConsumedCoins(long coins)
+    {
+        return coins >= 1_000_000
+            ? (coins / 1_000_000m).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " M"
+            : coins.ToString("N0");
     }
 
     private void ResetScrollToTop()
