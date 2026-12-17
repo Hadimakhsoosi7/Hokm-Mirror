@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using Tetra;
 using UnityEngine;
+using UnityEngine.UI;
 
 public sealed class RichLeaderboardUI : MonoBehaviour
 {
@@ -23,12 +24,62 @@ public sealed class RichLeaderboardUI : MonoBehaviour
     [SerializeField] private UnityEngine.UI.ScrollRect scrollRect;
     [SerializeField] private LeaderboardRowUI rowPrefab;
 
+    [Header("Info Popup")]
+    [SerializeField] private Button infoButton;
+    [SerializeField] private RectTransform infoPopup;
+
     private LeaderboardManager manager;
     private volatile bool needsRefresh;
     private Coroutine resetScrollCoroutine;
 
+    private void Awake()
+    {
+        SetupInfoPopup();
+        if (infoButton != null) infoButton.onClick.AddListener(OpenInfo);
+    }
+
+    private void OnDestroy()
+    {
+        if (infoButton != null) infoButton.onClick.RemoveListener(OpenInfo);
+    }
+
+    private void SetupInfoPopup()
+    {
+        if (infoPopup == null) return;
+        infoPopup.gameObject.SetActive(false);
+        var text = infoPopup.GetComponentInChildren<RTLTMPro.RTLTextMeshPro>(true);
+        if (text != null)
+            text.text = "این جدول دائمی است و بازیکنان را بر اساس مجموع سکه‌هایی که برای ارتقای وسایل قصر خرج کرده‌اند رتبه‌بندی می‌کند. امتیازها ریست نمی‌شوند.";
+        foreach (var graphic in infoPopup.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
+
+        // Match the normal leaderboard: tapping anywhere closes the info popup.
+        var blocker = new GameObject("TapToClose", typeof(RectTransform), typeof(Image), typeof(Button));
+        var rect = (RectTransform)blocker.transform;
+        rect.SetParent(infoPopup, false);
+        rect.SetAsFirstSibling();
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = new Vector2(10000f, 10000f);
+        var image = blocker.GetComponent<Image>();
+        image.color = Color.clear;
+        image.raycastTarget = true;
+        var button = blocker.GetComponent<Button>();
+        button.transition = Selectable.Transition.None;
+        button.onClick.AddListener(CloseInfo);
+    }
+
+    private void OpenInfo()
+    {
+        if (infoPopup != null) AutoPanelAnimator.OpenPopup(infoPopup.gameObject);
+    }
+
+    private void CloseInfo()
+    {
+        if (infoPopup != null) AutoPanelAnimator.ClosePopup(infoPopup.gameObject);
+    }
+
     public void OpenPanel()
     {
+        if (infoPopup != null) infoPopup.gameObject.SetActive(false);
         AutoPanelAnimator.OpenPopup(gameObject);
         ResetPanel();
         manager?.FetchRichLeaderboard();
@@ -43,6 +94,7 @@ public sealed class RichLeaderboardUI : MonoBehaviour
 
     private void OnDisable()
     {
+        if (infoPopup != null) infoPopup.gameObject.SetActive(false);
         if (manager != null)
             manager.OnRichLeaderboardUpdated -= MarkForRefresh;
         manager = null;
