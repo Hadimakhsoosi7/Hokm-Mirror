@@ -436,7 +436,17 @@ public class ChatRoomUI : MonoBehaviour
             return;
         }
 
-        string draft = activeInput.Text;
+        var room = manager.CurrentRoom;
+        activeInput.ReadForSubmit(draft =>
+        {
+            if (this == null || activeSendBtn == null || !activeSendBtn.isActiveAndEnabled ||
+                !CanSendFrom(activeInput, manager) || manager.CurrentRoom != room) return;
+            SendDraft(activeInput, activeSendBtn, manager, draft);
+        });
+    }
+
+    private void SendDraft(MobileInputField activeInput, Button activeSendBtn, ChatRoomManager manager, string draft)
+    {
         string text = draft.Trim();
         if (string.IsNullOrEmpty(text)) return;
 
@@ -446,7 +456,7 @@ public class ChatRoomUI : MonoBehaviour
 
         int ticket = ++nextSendTicket;
         pendingSends[activeInput] = (ticket, Time.unscaledTime + 3f);
-        activeInput.Text = "";
+        activeInput.ClearSubmittedText(draft);
         // Match clan chat: keep the button selectable by pointer and the native
         // editor focused. The request guard handles duplicate taps separately.
 

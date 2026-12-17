@@ -63,6 +63,17 @@ namespace Tetra.Voice.UI
         private VoiceRoomPanel managedRoomPanel;
         private bool usingManagedRooms;
         private bool UseManagedRooms => !clanScoped && enableManagedRooms && VoiceRoomsProtocol.IsSupportedVersion;
+        private bool UseManagedRoomPreview
+        {
+            get
+            {
+#if UNITY_EDITOR
+                return !clanScoped && enableManagedRooms && previewManagedRoomsInEditor;
+#else
+                return false;
+#endif
+            }
+        }
         private string clanId;
         private string clanConnectionRoom;
         private int menuSession;
@@ -219,25 +230,29 @@ namespace Tetra.Voice.UI
                 menuSession++;
                 if (clanScoped) BringToFront();
                 if (btnCreateVoiceChat != null) btnCreateVoiceChat.interactable = true;
-                bool preview = false;
-#if UNITY_EDITOR
-                preview = !clanScoped && enableManagedRooms && previewManagedRoomsInEditor;
-#endif
+                bool preview = UseManagedRoomPreview;
                 if (preview || UseManagedRooms)
                 {
-                    usingManagedRooms = true;
-                    if (voicePanel != null)
-                        foreach (Transform child in voicePanel.transform)
-                            if (managedRoomPanel == null || child != managedRoomPanel.transform)
-                                child.gameObject.SetActive(false);
                     if (managedRoomPrefab == null || voicePanel == null)
                     {
                         Debug.LogError("[Voice] LiveKitV2 lobby prefab or parent is missing.");
                         return;
                     }
-                    if (managedRoomPanel == null) managedRoomPanel = Instantiate(managedRoomPrefab, voicePanel.transform);
+
+                    usingManagedRooms = true;
+                    var backToChat = socialFooter != null ? socialFooter.BackToChatTransform : null;
+                    foreach (Transform child in voicePanel.transform)
+                    {
+                        if (child != backToChat && (managedRoomPanel == null || child != managedRoomPanel.transform))
+                            child.gameObject.SetActive(false);
+                    }
+
+                    if (managedRoomPanel == null)
+                        managedRoomPanel = Instantiate(managedRoomPrefab, voicePanel.transform);
                     managedRoomPanel.transform.SetAsLastSibling();
-                    managedRoomPanel.Open(preview, ShowPremiumPanel);
+                    if (backToChat != null && backToChat.parent == voicePanel.transform)
+                        backToChat.SetAsLastSibling();
+                    managedRoomPanel.Open(preview, ShowPremiumPanel, backToChat);
                     return;
                 }
 
@@ -385,7 +400,7 @@ namespace Tetra.Voice.UI
 
         private void RefreshVoiceRoomCount()
         {
-            if (!TetraServer.IsOnline) return;
+            if (UseManagedRoomPreview || !TetraServer.IsOnline) return;
             if (clanScoped ? string.IsNullOrEmpty(clanId) : FooterMenu.Instance == null || FooterMenu.Instance.CurrentTab != 3) return;
             if (voicePanel != null && voicePanel.activeInHierarchy) return;
             if (UseManagedRooms)

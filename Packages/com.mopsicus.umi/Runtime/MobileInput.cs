@@ -33,6 +33,7 @@ namespace UMI {
         /// Current input id
         /// </summary>
         int _id = -1;
+        protected int NativeInputId => _id;
 
         /// <summary>
         /// Init input and register interface
@@ -98,7 +99,7 @@ namespace UMI {
         /// <summary>
         /// Android plugin package name
         /// </summary>
-        const string PLUGIN_PACKAGE = "com.mopsicus.umi.Plugin";
+        internal const string PLUGIN_PACKAGE = "com.mopsicus.umi.Plugin";
 #endif
 
         /// <summary>

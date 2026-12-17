@@ -12,8 +12,18 @@ namespace Tetra.Voice.UI
 
         public VoiceRoomsPreview()
         {
-            rooms.Add(CreateRoom("preview-public", "گفتگوی دوستانه", false, true, false));
-            rooms.Add(CreateRoom("preview-private", "میز شبانه", true, true, false));
+            rooms.Add(CreateRoom("preview-public", "سارا", false, true, 1));
+            rooms.Add(CreateRoom("preview-private", "آرمان", true, true, 2));
+            rooms.Add(CreateRoom("preview-free", "نگار", false, false, 3));
+            rooms.Add(CreateRoom("preview-closed", "پارسا", true, true, 4));
+            rooms[^1].RequestsEnabled = false;
+            rooms.Add(CreateRoom("preview-full", "زهرا", false, false, 5));
+            var fullRoom = rooms[^1];
+            fullRoom.Members = fullRoom.Members.Concat(Enumerable.Range(fullRoom.Count + 1,
+                VoiceRoomsProtocol.Capacity - fullRoom.Count).Select(index =>
+                    Person($"guest-{index}", $"مهمان {index}", "member", true, index))).ToArray();
+            fullRoom.Count = fullRoom.Members.Length;
+            rooms.Add(CreateRoom("preview-last", "امیرحسین", false, false, 6));
         }
 
         public VoiceRoomReply Execute(VoiceRoomCommand command)
@@ -24,11 +34,13 @@ namespace Tetra.Voice.UI
             switch (command.Action)
             {
                 case "create":
-                    current = CreateRoom(Guid.NewGuid().ToString("N"), "اتاق شما", command.IsPrivate,
-                        command.RequireSpeakPermission, true);
+                    if (current != null) return Fail("already_in_room");
+                    current = CreateRoom(Guid.NewGuid().ToString("N"), "شما", command.IsPrivate,
+                        command.RequireSpeakPermission, 5, true);
                     rooms.Insert(0, current);
                     break;
                 case "enter":
+                    if (current != null) return Fail("already_in_room");
                     if (room == null) return Fail("room_missing");
                     if (room.Entry == "blocked") return Fail("blocked");
                     if (room.IsPrivate && room.Entry != "approved")
@@ -101,10 +113,10 @@ namespace Tetra.Voice.UI
 
         private static VoiceRoomReply Fail(string error) => new VoiceRoomReply { Error = error };
 
-        private static VoiceRoomDetails CreateRoom(string id, string name, bool isPrivate, bool moderated, bool owner)
+        private static VoiceRoomDetails CreateRoom(string id, string name, bool isPrivate, bool moderated, int avatar, bool owner = false)
         {
             var members = new[] {
-                Person("sara", "سارا", owner ? "member" : "owner", true, 1),
+                Person(owner ? "sara" : id + "-owner", owner ? "سارا" : name, owner ? "member" : "owner", true, 1),
                 Person("ali", "علی", "member", !moderated, 2),
                 Person("mina", "مینا", "member", !moderated, 3),
                 Person("reza", "رضا", "member", !moderated, 4)
@@ -114,9 +126,12 @@ namespace Tetra.Voice.UI
             members[3].LastSpokeAt = 1;
             if (moderated && owner) members[1].SpeakRequested = true;
             if (owner) members = members.Append(Person(Self, "شما", "owner", true, 5)).ToArray();
+            var creator = members.First(person => person.Role == "owner");
+            creator.Avatar = $"Avatar{avatar:00}";
 
             return new VoiceRoomDetails {
-                RoomId = id, Name = name, IsPrivate = isPrivate, RequestsEnabled = isPrivate, Entry = "open",
+                RoomId = id, Name = creator.Name, CreatorId = creator.Id, CreatorAvatarKey = creator.Avatar,
+                IsPrivate = isPrivate, RequestsEnabled = isPrivate, Entry = "open",
                 RequireSpeakPermission = moderated, SelfId = Self, Count = members.Length, Members = members,
                 Requests = isPrivate ? new[] { Person("mahsa", "مهسا", "member", false, 6), Person("nima", "نیما", "member", false, 7) }
                     : Array.Empty<VoiceRoomPerson>(),
