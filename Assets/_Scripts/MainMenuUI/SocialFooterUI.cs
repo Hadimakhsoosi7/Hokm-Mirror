@@ -26,6 +26,7 @@ public sealed class SocialFooterUI : MonoBehaviour
     private readonly System.Collections.Generic.Dictionary<UMI.MobileInputField, bool> nativeVisibility =
         new System.Collections.Generic.Dictionary<UMI.MobileInputField, bool>();
     public GameObject GlobalPage => globalPage;
+    internal RectTransform BackToChatTransform => backToChat != null ? (RectTransform)backToChat.transform : null;
     public void BindGlobalInput(UMI.MobileInputField input)
     {
         globalMessageInput = input;

@@ -5,6 +5,9 @@ using TMPro;
 using UnityEngine;
 using NiceJson;
 using UnityEngine.Events;
+#if UNITY_ANDROID && !UNITY_EDITOR
+using UnityEngine.Android;
+#endif
 
 namespace UMI {
 
@@ -257,6 +260,9 @@ namespace UMI {
         bool _isFocusOnCreate = false;
         // Only the focused field may dismiss itself on an outside touch.
         bool _hasFocus;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        Action<string> _pendingSubmit;
+#endif
 
         /// <summary>
         /// Last field position cache
@@ -361,6 +367,9 @@ namespace UMI {
             set {
                 // The TMP field is the editor/desktop input as well as the
                 // mobile text mirror. Native Ready never runs on Windows.
+#if UNITY_ANDROID && !UNITY_EDITOR
+                _pendingSubmit = null;
+#endif
                 if (_inputObject == null) {
                     _inputObject = GetComponent<TMP_InputField>();
                 }
@@ -369,6 +378,82 @@ namespace UMI {
                 }
                 if (_createRequested) SetTextNative(value ?? string.Empty);
             }
+        }
+
+        // TEXT_CHANGE may still be queued when Unity receives a button tap.
+        public void ReadForSubmit(Action<string> submit) {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (_createRequested) {
+                if (!CanShowNative || _pendingSubmit != null) return;
+                _pendingSubmit = submit;
+                int id = NativeInputId;
+                AndroidApplication.InvokeOnUIThread(() => {
+                    string draft = null;
+                    try {
+                        using var editable = GetEditable(id);
+                        draft = editable?.Call<string>("toString");
+                    } catch (Exception error) {
+                        // JNI lookup failures can also be managed exceptions.
+                        Debug.LogWarning($"[UMI] Draft read failed: {error.GetType().Name}");
+                    }
+                    AndroidApplication.InvokeOnUnityMainThread(() => {
+                        if (this == null || _pendingSubmit != submit) return;
+                        if (draft == null) {
+                            Debug.LogWarning("[UMI] Native draft unavailable, waiting for text events.");
+                            StartCoroutine(WaitForDraft(submit));
+                            return;
+                        }
+                        _pendingSubmit = null;
+                        if (CanShowNative) submit(draft);
+                    });
+                });
+                return;
+            }
+#endif
+            submit(Text);
+        }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        static AndroidJavaObject GetEditable(int id) {
+            using var plugin = new AndroidJavaClass(MobileInput.PLUGIN_PACKAGE);
+            using var layout = plugin.GetStatic<AndroidJavaObject>("layout");
+            using var field = layout?.Call<AndroidJavaObject>("findViewById", id);
+            return field?.Call<AndroidJavaObject>("getText");
+        }
+
+        IEnumerator WaitForDraft(Action<string> submit) {
+            yield return null;
+            yield return null;
+            if (_pendingSubmit != submit) yield break;
+            _pendingSubmit = null;
+            if (CanShowNative) submit(Text);
+        }
+#endif
+
+        public void ClearSubmittedText(string draft) {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (_createRequested) {
+                int id = NativeInputId;
+                if (Text == draft) _inputObject.text = string.Empty;
+                AndroidApplication.InvokeOnUIThread(() => {
+                    try {
+                        using var editable = GetEditable(id);
+                        if (editable != null) {
+                            // Preserve edits made during the trip to the Unity thread.
+                            if (editable.Call<string>("toString") == draft) editable.Call("clear");
+                            return;
+                        }
+                    } catch (Exception error) {
+                        Debug.LogWarning($"[UMI] Draft clear failed: {error.GetType().Name}");
+                    }
+                    AndroidApplication.InvokeOnUnityMainThread(() => {
+                        if (this != null && string.IsNullOrEmpty(Text)) SetTextNative(string.Empty);
+                    });
+                });
+                return;
+            }
+#endif
+            Text = string.Empty;
         }
 
         /// <summary>
@@ -800,7 +885,12 @@ namespace UMI {
         void ApplyNativeVisibility(bool force = false) {
             if (!_createRequested) return;
             bool isVisible = CanShowNative;
-            if (!isVisible) SetFocus(false);
+            if (!isVisible) {
+#if UNITY_ANDROID && !UNITY_EDITOR
+                _pendingSubmit = null;
+#endif
+                SetFocus(false);
+            }
             if (!force && Visible == isVisible) return;
             var data = new JsonObject();
             data["msg"] = SET_VISIBLE;
