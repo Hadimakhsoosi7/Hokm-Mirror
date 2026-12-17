@@ -49,7 +49,8 @@ public sealed class PalaceInventoryView : MonoBehaviour
     [SerializeField] private RectTransform layoutFooter;
     [SerializeField] private AvrinGames.Palace.PalaceController layoutBoard;
     private PalaceLayoutEditor layout;
-    private bool restoreLevelEntry, restoreLeaderboardEntry;
+    private bool layoutEntriesHidden;
+    private bool restoreEditButton, restoreLevelEntry, restoreLeaderboardEntry;
     internal bool EditingLayout => layout?.Editing == true;
     internal RectTransform LayoutHintAnchor => palaceLevelEntry ? palaceLevelEntry.transform as RectTransform : null;
     internal bool CanArrange => palaceAvailable && itemFocusState == ItemFocusState.None &&
@@ -204,6 +205,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         GachaService.StateChanged += Changed; GachaService.CatalogChanged += Changed;
         FooterMenu.TabChanged += OnTabChanged;
         Changed();
+        SetLayoutEditing(EditingLayout);
         if (ProgressManager.UsesAccountProgression && Tetra.TetraServer.IsOnline)
         {
             GachaService.Refresh(null, LogError);
@@ -213,6 +215,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     private void OnDisable()
     {
         layout?.Cancel();
+        SetLayoutEditing(false);
         GachaService.StateChanged -= Changed;
         GachaService.CatalogChanged -= Changed;
         FooterMenu.TabChanged -= OnTabChanged;
@@ -228,6 +231,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         if (!IsPalaceTabSelected)
         {
             layout?.Cancel();
+            SetLayoutEditing(false);
             CancelItemReveals(true);
             ResetItemFocus();
             if (openUpgradePanel) openUpgradePanel.Close();
@@ -487,14 +491,32 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     internal void SetLayoutEditing(bool editing)
     {
+        // Capture visibility once per edit session; repeated notifications must not capture hidden entries.
+        if (layoutEntriesHidden == editing) return;
+        layoutEntriesHidden = editing;
         if (editing)
         {
+            restoreEditButton = layoutEditButton && layoutEditButton.gameObject.activeSelf;
             restoreLevelEntry = palaceLevelEntry && palaceLevelEntry.activeSelf;
             restoreLeaderboardEntry = richLeaderboardEntry && richLeaderboardEntry.activeSelf;
+
+            if (layoutEditButton)
+            {
+                layoutEditButton.interactable = false;
+                layoutEditButton.gameObject.SetActive(false);
+            }
+            if (palaceLevelEntry) palaceLevelEntry.SetActive(false);
+            if (richLeaderboardEntry) richLeaderboardEntry.SetActive(false);
+            return;
         }
 
-        if (restoreLevelEntry && palaceLevelEntry) palaceLevelEntry.SetActive(!editing);
-        if (restoreLeaderboardEntry && richLeaderboardEntry) richLeaderboardEntry.SetActive(!editing);
+        if (layoutEditButton)
+        {
+            layoutEditButton.gameObject.SetActive(restoreEditButton);
+            layoutEditButton.interactable = layout != null && CanArrange;
+        }
+        if (palaceLevelEntry) palaceLevelEntry.SetActive(restoreLevelEntry);
+        if (richLeaderboardEntry) richLeaderboardEntry.SetActive(restoreLeaderboardEntry);
     }
 
     private void Update()

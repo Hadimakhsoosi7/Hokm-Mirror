@@ -63,7 +63,7 @@ public class LeaderboardTopRankUI : MonoBehaviour
         cupBar.anchorMax = new Vector2(cupBarMax.x + shift, cupBarMax.y);
     }
 
-    public void Setup(Tetra.LeaderboardRow row)
+    public void Setup(Tetra.LeaderboardRow row, string formattedScore = null)
     {
         clanId = null;
         SetClanLayout(false);
@@ -73,7 +73,7 @@ public class LeaderboardTopRankUI : MonoBehaviour
             nicknameText_Gold.text = string.IsNullOrEmpty(row.Nickname) ? "کاربر ناشناس" : row.Nickname;
 
         if (scoreText != null)
-            scoreText.text = row.Score.ToString("N0");
+            scoreText.text = formattedScore ?? row.Score.ToString("N0");
 
         // استخراج وضعیت طلایی بودن و اعمال آن
         bool shouldBeGolden = SetAvatarAndLevelFromData(row);
