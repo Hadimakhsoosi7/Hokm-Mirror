@@ -3,7 +3,7 @@ using UnityEngine.EventSystems;
 
 // Keep the original upgrade Button as the press target until the board takes over.
 public sealed class PalaceLayoutPress : MonoBehaviour, IPointerDownHandler, IPointerUpHandler,
-    IInitializePotentialDragHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
+    IInitializePotentialDragHandler, IBeginDragHandler, IDragHandler, IEndDragHandler, ICancelHandler
 {
     internal PalaceLayoutEditor editor;
     internal string uid;
@@ -31,7 +31,7 @@ public sealed class PalaceLayoutPress : MonoBehaviour, IPointerDownHandler, IPoi
         }
         if (!swiping && (e.position - e.pressPosition).sqrMagnitude > editor.Threshold * editor.Threshold)
         {
-            if (forwarded) editor.AbortPress();
+            if (forwarded) editor.AbortPress(e.pointerId);
             forwarded = false;
             swiping = true;
             e.eligibleForClick = false;
@@ -44,23 +44,39 @@ public sealed class PalaceLayoutPress : MonoBehaviour, IPointerDownHandler, IPoi
     {
         if (pointer != e.pointerId) return;
         if (editor.Editing || swiping) e.eligibleForClick = false;
-        if (forwarded) editor.Release(e);
+        bool release = forwarded;
         forwarded = false;
         if (!swiping) pointer = null;
+        if (release) editor.Release(e);
     }
 
     public void OnEndDrag(PointerEventData e)
     {
-        if (pointer != e.pointerId || !swiping) return;
+        if (pointer != e.pointerId) return;
+        if (!swiping) { CancelGesture(); return; }
         swiping = false;
         pointer = null;
-        FooterMenu.Instance.OnEndDrag(e);
+        if (FooterMenu.Instance) FooterMenu.Instance.OnEndDrag(e);
     }
 
-    private void OnDisable()
+    public void OnCancel(BaseEventData e) => CancelGesture();
+    private void OnDisable() => CancelGesture();
+    private void OnApplicationFocus(bool focused) { if (!focused) CancelGesture(); }
+    private void OnApplicationPause(bool paused) { if (paused) CancelGesture(); }
+
+    private void CancelGesture()
     {
-        if (forwarded) editor.AbortPress();
+        bool abort = forwarded, cancelSwipe = swiping;
+        int? cancelledPointer = pointer;
         forwarded = swiping = false;
         pointer = null;
+        try
+        {
+            if (abort) editor?.AbortPress(cancelledPointer);
+        }
+        finally
+        {
+            if (cancelSwipe && FooterMenu.Instance) FooterMenu.Instance.CancelDrag(cancelledPointer);
+        }
     }
 }
