@@ -152,15 +152,25 @@ public final class VoiceRoomMicrophone {
         MAIN.post(() -> {
             if (pending != null) pending.stop(false, "cancelled");
             Room room = getRoom();
-            if (room == null || room.getState() != Room.State.CONNECTED) {
+            if (room == null) {
                 callback.onComplete(false, "disconnected");
                 return;
             }
 
             if (!enabled) {
-                // Tetra revokes track publication separately. Silence capture immediately.
-                room.setMicrophoneMute(true);
+                // Local mute must also take effect while LiveKit is reconnecting.
+                try {
+                    room.setMicrophoneMute(true);
+                } catch (RuntimeException error) {
+                    callback.onComplete(false, error.getClass().getSimpleName());
+                    return;
+                }
                 callback.onComplete(true, "");
+                return;
+            }
+
+            if (room.getState() != Room.State.CONNECTED) {
+                callback.onComplete(false, "disconnected");
                 return;
             }
 
@@ -245,7 +255,14 @@ public final class VoiceRoomMicrophone {
             MAIN.removeCallbacks(timeout);
             MAIN.removeCallbacks(waitForPermission);
             if (!published) job.cancel(new CancellationException("Microphone publication stopped"));
-            if (isCurrentRoom()) room.setMicrophoneMute(!published);
+            if (room == getRoom()) {
+                try {
+                    room.setMicrophoneMute(!published);
+                } catch (RuntimeException failure) {
+                    callback.onComplete(false, failure.getClass().getSimpleName());
+                    return;
+                }
+            }
             callback.onComplete(published, error);
         }
     }

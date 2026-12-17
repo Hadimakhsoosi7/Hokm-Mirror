@@ -50,6 +50,8 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     public float footerVisibleY = 0f;
     public float footerHiddenY = -300f;
     public float footerSlideDuration = 0.15f;
+    [SerializeField] private GameObject fullScreenVoicePanel;
+    private CanvasGroup fullScreenFooterGroup;
     private bool isFooterVisible = true;
 
     [Header("Blocking Panels")]
@@ -75,6 +77,8 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     internal bool CanArrangePalace => IsPalaceTabSelected && !isDragging && !IsTutorialBlocked &&
         !(tutorialGuide && tutorialGuide.IsShowing) && !IsPalaceUpgradeRequired;
     private bool EditingPalace => palaceInventory && palaceInventory.EditingLayout;
+    private bool IsFullScreenVoiceOpen => currentTab == 3 && fullScreenVoicePanel != null &&
+        fullScreenVoicePanel.activeInHierarchy;
     internal bool IsHomeTabSelected => currentTab == 2;
     internal bool IsHomePageVisible => IsHomeTabSelected && isFooterVisible;
     internal static event System.Action FooterVisibilityChanged;
@@ -140,6 +144,8 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
         if (footerContainer != null)
         {
             footerContainer.anchoredPosition = new Vector2(footerContainer.anchoredPosition.x, footerVisibleY);
+            if (fullScreenVoicePanel != null)
+                fullScreenFooterGroup = footerContainer.gameObject.AddComponent<CanvasGroup>();
         }
 
         // Start on the default tab (Home). Uses the exact same GetAnimator() +
@@ -158,7 +164,14 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     void Update()
     {
         UpdateHeader();
-        bool shouldHideFooter = EditingPalace || IsAnySubPanelOpen() || IsAnyAutoClosePanelOpen();
+        bool voiceOpen = IsFullScreenVoiceOpen;
+        if (fullScreenFooterGroup != null && fullScreenFooterGroup.blocksRaycasts == voiceOpen)
+        {
+            fullScreenFooterGroup.alpha = voiceOpen ? 0f : 1f;
+            fullScreenFooterGroup.interactable = !voiceOpen;
+            fullScreenFooterGroup.blocksRaycasts = !voiceOpen;
+        }
+        bool shouldHideFooter = voiceOpen || EditingPalace || IsAnySubPanelOpen() || IsAnyAutoClosePanelOpen();
 
         if (shouldHideFooter && isFooterVisible)
         {
@@ -226,7 +239,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     {
         if (!isDragging) return;
         isDragging = false;
-        if ((tutorialGuide && tutorialGuide.IsShowing) || IsPalaceUpgradeRequired)
+        if (IsFullScreenVoiceOpen || (tutorialGuide && tutorialGuide.IsShowing) || IsPalaceUpgradeRequired)
         {
             SnapToTab(currentTab);
             return;
@@ -484,7 +497,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
     private void OpenTab(int tabIndex)
     {
-        if (IsPalaceUpgradeRequired) return;
+        if (IsFullScreenVoiceOpen || IsPalaceUpgradeRequired) return;
         CloseAutoClosePanels();
         if (mainMenuButtons != null) mainMenuButtons.CloseAllSubPanels();
 
@@ -502,6 +515,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
     private bool IsAnyBlockingPanelActive()
     {
+        if (IsFullScreenVoiceOpen) return true;
         if (blockingPanels == null) return false;
 
         foreach (GameObject panel in blockingPanels)

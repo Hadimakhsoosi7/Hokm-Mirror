@@ -601,8 +601,26 @@ namespace Hokm.Clans
                 if (MobileMessageInput != null) MobileMessageInput.SetFocus(false);
                 return;
             }
+            var sender = service;
+            var clanId = sender.Snapshot.Clan?.Id;
+            if (MobileMessageInput == null) Submit(ReadDraft());
+            else MobileMessageInput.ReadForSubmit(Submit);
+
+            void Submit(string draft)
+            {
+                if (this == null || service != sender || !foreground || !ChatVisible ||
+                    sender.Snapshot.Clan?.Id != clanId) return;
+                SendDraft(draft);
+            }
+        }
+        private void SendDraft(string draft)
+        {
             scrollAfterOwnSend = true;
-            if (service.Send(ReadDraft())) SetDraft("");
+            if (service.Send(draft))
+            {
+                if (MobileMessageInput != null) MobileMessageInput.ClearSubmittedText(draft);
+                else SetDraft("");
+            }
             else { scrollAfterOwnSend = false; GameLog.LogWarning("Clan send rejected: " + service.Notice, this); }
         }
         private async void Execute(ClanCommand command)
