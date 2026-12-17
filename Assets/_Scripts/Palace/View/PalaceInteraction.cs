@@ -9,7 +9,8 @@ namespace AvrinGames.Palace
     /// A selected item can be dragged right away, without waiting for the hold.
     /// </summary>
     public class PalaceInteraction : MonoBehaviour,
-        IPointerDownHandler, IPointerUpHandler, IDragHandler, IBeginDragHandler, IInitializePotentialDragHandler
+        IPointerDownHandler, IPointerUpHandler, IDragHandler, IBeginDragHandler, IInitializePotentialDragHandler,
+        IEndDragHandler, ICancelHandler
     {
         enum State { Idle, Pressing, Dragging, Ignoring }
 
@@ -32,6 +33,7 @@ namespace AvrinGames.Palace
         Vector2 dragStartRoom;
         int startX, startY, cellX, cellY;
         bool cellOk;
+        bool dragVisualsActive;
 
         PalaceConfig Config => controller.Config;
         float ThresholdPixels => Config.dragThreshold * Screen.width / 1080f;
@@ -41,9 +43,9 @@ namespace AvrinGames.Palace
 
         public void OnPointerDown(PointerEventData e) => Press(e, null);
 
-        internal void Press(PointerEventData e, string menuUid)
+        internal bool Press(PointerEventData e, string menuUid)
         {
-            if (state != State.Idle || controller.InputLocked) return;
+            if (state != State.Idle || controller.InputLocked) return false;
             pointerId = e.pointerId;
             eventCamera = e.pressEventCamera;
             pressScreen = currentScreen = e.position;
@@ -55,12 +57,13 @@ namespace AvrinGames.Palace
             {
                 state = State.Ignoring;
                 if (controller.IsEditMode) controller.Select(null);
-                return;
+                return true;
             }
             state = State.Pressing;
             if (controller.IsDraft && controller.IsEditMode && controller.SelectedUid != uid)
                 controller.Select(null);
             view.PressAnticipate();
+            return true;
         }
 
         public void OnDrag(PointerEventData e)
@@ -70,8 +73,16 @@ namespace AvrinGames.Palace
 
         void Update()
         {
-            if (state == State.Pressing) UpdatePress();
-            else if (state == State.Dragging) UpdateDrag();
+            try
+            {
+                if (state == State.Pressing) UpdatePress();
+                else if (state == State.Dragging) UpdateDrag();
+            }
+            catch
+            {
+                CancelPress();
+                throw;
+            }
         }
 
         void UpdatePress()
@@ -94,22 +105,23 @@ namespace AvrinGames.Palace
 
         void BeginDrag()
         {
-            state = State.Dragging;
-            controller.InputLocked = true;
-            controller.EnterEditFromHold();
-            controller.Select(uid);
-
             var item = controller.Layout.Find(uid);
             startX = cellX = item.x;
             startY = cellY = item.y;
             cellOk = true;
             velocity = Vector2.zero;
 
+            state = State.Dragging;
+            controller.InputLocked = true;
+            controller.EnterEditFromHold();
+            controller.Select(uid);
+
             board.ScreenToRoom(controller.IsDraft ? pressScreen : currentScreen, eventCamera, out dragStartRoom);
             grabOffset = view.AnchoredPosition - new Vector2(dragStartRoom.x, -dragStartRoom.y);
 
             view.StopMoving();
             view.Lift();
+            dragVisualsActive = true;
             board.BeginDragVisuals(uid);
             board.UpdateGhost(uid, cellX, cellY, true);
             feedback.Lift();
@@ -138,29 +150,41 @@ namespace AvrinGames.Palace
         public void OnPointerUp(PointerEventData e)
         {
             if (e.pointerId != pointerId) return;
-            switch (state)
+            try
             {
-                case State.Pressing:
-                    view.PressRelease();
-                    if (controller.IsEditMode)
-                    {
-                        bool wasSelected = controller.SelectedUid == uid;
-                        controller.Select(wasSelected ? null : uid);
-                        if (!wasSelected) view.Pulse();
-                        feedback.UiTap();
-                    }
-                    else controller.RaiseItemTapped(uid);
-                    break;
-                case State.Dragging:
-                    currentScreen = e.position;
-                    UpdateDrag();
-                    EndDrag();
-                    break;
+                switch (state)
+                {
+                    case State.Pressing:
+                        view.PressRelease();
+                        if (controller.IsEditMode)
+                        {
+                            bool wasSelected = controller.SelectedUid == uid;
+                            controller.Select(wasSelected ? null : uid);
+                            if (!wasSelected) view.Pulse();
+                            feedback.UiTap();
+                        }
+                        else controller.RaiseItemTapped(uid);
+                        break;
+                    case State.Dragging:
+                        currentScreen = e.position;
+                        UpdateDrag();
+                        EndDrag();
+                        break;
+                }
             }
-            state = State.Idle;
-            uid = null;
-            view = null;
+            finally { ClearPress(); }
         }
+
+        public void OnEndDrag(PointerEventData e)
+        {
+            if (e.pointerId != pointerId) return;
+            if (state == State.Dragging) OnPointerUp(e);
+            else CancelPress();
+        }
+
+        public void OnCancel(BaseEventData e) => CancelPress();
+        void OnApplicationFocus(bool focused) { if (!focused) CancelPress(); }
+        void OnApplicationPause(bool paused) { if (paused) CancelPress(); }
 
         void EndDrag()
         {
@@ -172,7 +196,7 @@ namespace AvrinGames.Palace
 
             var landed = view;
             board.EndDragVisuals();
-            controller.InputLocked = false;
+            dragVisualsActive = false;
 
             if (accepted && changed)
             {
@@ -212,18 +236,40 @@ namespace AvrinGames.Palace
             CancelPress();
         }
 
-        internal void CancelPress()
+        internal void CancelPress(int? expectedPointer = null)
         {
-            if (state == State.Dragging)
+            if (expectedPointer.HasValue && expectedPointer.Value != pointerId) return;
+            try
             {
-                cellX = startX; cellY = startY; cellOk = true;
-                EndDrag();
+                if (state == State.Dragging)
+                {
+                    cellX = startX; cellY = startY; cellOk = true;
+                    EndDrag();
+                }
+                else if (state == State.Pressing && view != null)
+                {
+                    view.PressRelease();
+                }
             }
-            else if (state == State.Pressing && view != null)
-            {
-                view.PressRelease();
-            }
+            finally { ClearPress(); }
+        }
+
+        void ClearPress()
+        {
+            bool releaseLock = state == State.Dragging;
             state = State.Idle;
+            uid = null;
+            view = null;
+            try
+            {
+                if (dragVisualsActive && board) board.EndDragVisuals();
+            }
+            finally
+            {
+                dragVisualsActive = false;
+                // An idle interaction must not clear the separate server-save lock.
+                if (releaseLock && controller) controller.InputLocked = false;
+            }
         }
     }
 }

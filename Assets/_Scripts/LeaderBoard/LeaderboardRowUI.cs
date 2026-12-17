@@ -38,14 +38,14 @@ public class LeaderboardRowUI : MonoBehaviour
         ClanPreviewOpener.Hook(profileButton != null ? (Component)profileButton : this, () => clanId);
     }
 
-    public void Setup(LeaderboardRow row)
+    public void Setup(LeaderboardRow row, string formattedScore = null)
     {
         clanId = null;
         rankText.text = row.Rank.ToString();
         nicknameText.text = string.IsNullOrEmpty(row.Nickname) ? "کاربر ناشناس" : row.Nickname;
         nicknameText_outline.text = string.IsNullOrEmpty(row.Nickname) ? "کاربر ناشناس" : row.Nickname;
         nicknameText_Gold.text = string.IsNullOrEmpty(row.Nickname) ? "کاربر ناشناس" : row.Nickname;
-        scoreText.text = row.Score.ToString("N0");
+        scoreText.text = formattedScore ?? row.Score.ToString("N0");
 
         if (row.Delta > 0)
         {

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine.UI;
 using UnityEngine.EventSystems; // این بخش برای سیستم استاندارد لمس اضافه شد
 
-public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, ICancelHandler
 {
     public static FooterMenu Instance;
 
@@ -92,6 +92,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
     private float dragStartTime; // برای محاسبه سرعت سوایپ
     private bool isDragging = false;
+    private int dragPointerId;
 
     private void Awake()
     {
@@ -191,9 +192,10 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
     public void OnBeginDrag(PointerEventData eventData)
     {
-        if (EditingPalace || (tutorialGuide && tutorialGuide.IsShowing) || IsPalaceUpgradeRequired || IsAnyBlockingPanelActive()) return;
+        if (isDragging || EditingPalace || (tutorialGuide && tutorialGuide.IsShowing) || IsPalaceUpgradeRequired || IsAnyBlockingPanelActive()) return;
 
         isDragging = true;
+        dragPointerId = eventData.pointerId;
         dragStartTime = Time.time; // ثبت زمان شروع لمس
 
         if (!IsAnySubPanelOpen() && !IsAnyAutoClosePanelOpen())
@@ -212,7 +214,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
     public void OnDrag(PointerEventData eventData)
     {
-        if (!isDragging || (tutorialGuide && tutorialGuide.IsShowing) || IsPalaceUpgradeRequired ||
+        if (!isDragging || eventData.pointerId != dragPointerId || (tutorialGuide && tutorialGuide.IsShowing) || IsPalaceUpgradeRequired ||
             IsAnyBlockingPanelActive() || IsAnySubPanelOpen() || IsAnyAutoClosePanelOpen()) return;
 
         float dragDeltaX = (eventData.position.x - eventData.pressPosition.x) / canvasScaleFactor;
@@ -237,7 +239,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
     public void OnEndDrag(PointerEventData eventData)
     {
-        if (!isDragging) return;
+        if (!isDragging || eventData.pointerId != dragPointerId) return;
         isDragging = false;
         if (IsFullScreenVoiceOpen || (tutorialGuide && tutorialGuide.IsShowing) || IsPalaceUpgradeRequired)
         {
@@ -294,6 +296,25 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     }
 
     // ==========================================
+
+    // Cancel without committing a swipe or changing the selected tab.
+    internal void CancelDrag(int? pointerId = null)
+    {
+        if (!isDragging || (pointerId.HasValue && pointerId.Value != dragPointerId)) return;
+        isDragging = false;
+        if (tabCanvases[currentTab] == null) return;
+        if (panelWindowRoutine != null) StopCoroutine(panelWindowRoutine);
+        panelWindowRoutine = null;
+        dragNeighbor = -1;
+        for (int index = 0; index < tabCanvases.Length; index++) LeanTween.cancel(GetPanel(index));
+        ShowTabs(currentTab);
+        UpdatePanelsPosition(0);
+    }
+
+    private void OnDisable() => CancelDrag();
+    public void OnCancel(BaseEventData eventData) => CancelDrag();
+    private void OnApplicationFocus(bool focused) { if (!focused) CancelDrag(); }
+    private void OnApplicationPause(bool paused) { if (paused) CancelDrag(); }
 
     private void UpdateHeader()
     {
@@ -498,6 +519,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
     private void OpenTab(int tabIndex)
     {
         if (IsFullScreenVoiceOpen || IsPalaceUpgradeRequired) return;
+        CancelDrag();
         CloseAutoClosePanels();
         if (mainMenuButtons != null) mainMenuButtons.CloseAllSubPanels();
 
