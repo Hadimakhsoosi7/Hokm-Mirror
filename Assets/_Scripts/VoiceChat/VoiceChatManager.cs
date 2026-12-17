@@ -296,6 +296,14 @@ namespace Tetra.Voice
                         if (this == null || request != managedMicRequest ||
                             CurrentState != VoiceConnectionState.Connected) return;
 
+                        if (!enabled && !success)
+                        {
+                            // Never leave an unconfirmed live microphone behind a muted UI.
+                            Disconnect();
+                            completed?.Invoke(false, reason);
+                            return;
+                        }
+
                         bool muted = !enabled || !success;
                         if (muted != IsMuted)
                         {
@@ -309,6 +317,7 @@ namespace Tetra.Voice
             catch (Exception error)
             {
                 GameLog.LogWarning("[Voice] Managed microphone: " + error.Message);
+                if (!enabled) Disconnect();
                 completed?.Invoke(false, "android_bridge");
             }
 #else

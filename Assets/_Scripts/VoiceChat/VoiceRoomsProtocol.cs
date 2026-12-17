@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Newtonsoft.Json;
 using Tetra.Core;
 using Tetra.Data;
@@ -16,6 +17,15 @@ namespace Tetra.Voice.UI
 
         public static bool IsSupportedVersion =>
             Version.TryParse(Application.version, out var version) && version >= MinimumVersion;
+
+        public static bool RequiresCreationPass()
+        {
+            if (!TetraServer.IsOnline) return false;
+            var entity = TetraServer.EntityManager.GetEntity(EntityName, EntityGroup);
+            var free = entity?.properties?.FirstOrDefault(property => property.name == "freeVoiceChat");
+            // If the setting is unavailable, let the create RPC decide.
+            return free?.AsString == "0" && TetraServer.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) != 1;
+        }
 
         public static void Send(VoiceRoomCommand command, Action<VoiceRoomReply> completed)
         {
@@ -65,6 +75,8 @@ namespace Tetra.Voice.UI
         public bool Speaking;
     }
 
+    // Newtonsoft constructs incoming objects through reflection in IL2CPP players.
+    [UnityEngine.Scripting.Preserve]
     internal sealed class VoiceRoomReply
     {
         public bool Ok;
@@ -77,16 +89,20 @@ namespace Tetra.Voice.UI
         public string LeaseId;
     }
 
+    [UnityEngine.Scripting.Preserve]
     internal class VoiceRoomSummary
     {
         public string RoomId;
         public string Name;
+        public string CreatorAvatarKey;
+        public string CreatorId;
         public bool IsPrivate;
         public bool RequestsEnabled;
         public int Count;
         public string Entry;
     }
 
+    [UnityEngine.Scripting.Preserve]
     internal sealed class VoiceRoomDetails : VoiceRoomSummary
     {
         public bool RequireSpeakPermission;
@@ -96,6 +112,7 @@ namespace Tetra.Voice.UI
         public VoiceRoomPerson[] Blocked = Array.Empty<VoiceRoomPerson>();
     }
 
+    [UnityEngine.Scripting.Preserve]
     internal sealed class VoiceRoomPerson
     {
         public string Id;
