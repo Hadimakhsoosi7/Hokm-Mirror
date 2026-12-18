@@ -21,6 +21,9 @@ public class HokmUIManager : MonoBehaviour
     [Header("Session Object")]
     public HokmGameSession session;
 
+    [Header("Match Intro")]
+    public MatchIntroUI matchIntro;
+
     [Header("Card System")]
     public CardSpriteData cardSpriteData;
     public CardView cardPrefab;
@@ -205,6 +208,9 @@ public class HokmUIManager : MonoBehaviour
 
     private void Awake()
     {
+        // The controller must run even when the intro root was hidden in the scene.
+        // Its Awake hides the visuals; the Idle clip keeps the badge children inactive.
+        if (matchIntro != null) matchIntro.gameObject.SetActive(true);
         LeanTween.init(2000);
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
     }
@@ -700,7 +706,7 @@ public class HokmUIManager : MonoBehaviour
                 SetPlayerGoldenStatus(seatIndex, false);
             }
 
-            ProfileManager.FetchUserProfileNetwork(accountId, (networkData) =>
+            FetchGameplayProfile(accountId, (networkData) =>
             {
                 if (this == null || accountId != GetPlayerAccountId(ToPlayerIndex(seatIndex))) return;
 
@@ -728,6 +734,12 @@ public class HokmUIManager : MonoBehaviour
                 }
             });
         }
+    }
+
+    private void FetchGameplayProfile(string accountId, System.Action<FlexData> onComplete)
+    {
+        if (matchIntro != null) matchIntro.FetchPlayerProfile(accountId, onComplete);
+        else ProfileManager.FetchUserProfileNetwork(accountId, onComplete);
     }
 
     public void ShowBidToast(string playerName, string message)

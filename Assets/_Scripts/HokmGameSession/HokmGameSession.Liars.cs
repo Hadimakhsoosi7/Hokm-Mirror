@@ -87,7 +87,7 @@ public partial class HokmGameSession
             $"Jokers={liarsGame.Settings.JokerCount}, Hand={liarsGame.Settings.HandSize}, " +
             $"Chambers={liarsGame.Settings.ChamberCount}, Turn={liarsGame.Settings.TurnSeconds}s");
 
-        yield return IEWait(LiarsMatchStartDelay);
+        yield return IE_WaitForOpeningDeal(LiarsMatchStartDelay);
         StartLiarsRound(hakemIndex);
     }
 
