@@ -32,14 +32,12 @@ public partial class HokmGameSession
             MinimumSafeCatchUpEnterThresholdSeconds,
             catchUpEnterThresholdSeconds);
 
-        float activeBudgetThreshold = budgetCatchUpActive
-            ? catchUpExitThresholdSeconds
-            : safeEnterThreshold;
-
+        // Enter before replay, but judge recovery only after this frame's ticks.
+        // A normal incoming packet can exceed the exit threshold on every frame.
         HokmCatchUpBudgetFrame frame = BeginHokmCatchUpBudget(
             maxSdkFixedStepsPerFrame,
             maxSimulationTicksPerFrame,
-            activeBudgetThreshold);
+            safeEnterThreshold);
 
         if (frame.BacklogDetected)
         {
@@ -82,7 +80,7 @@ public partial class HokmGameSession
         }
 
         if (budgetCatchUpActive &&
-            CatchUpBacklogSeconds > catchUpExitThresholdSeconds)
+            (IsLoading || CatchUpBacklogSeconds > catchUpExitThresholdSeconds))
         {
             MarkBudgetCatchUpWork(CatchUpBacklogSeconds);
         }
