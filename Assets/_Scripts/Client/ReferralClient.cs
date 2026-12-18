@@ -5,6 +5,37 @@ using Tetra;
 /// <summary>Transport only. Referral eligibility and rewards are decided by the server.</summary>
 public static class ReferralClient
 {
+    // Public properties can describe rewards, but never establish account eligibility.
+    public static void GetRewardPreview(Action<JObject> complete)
+    {
+        var entity = TetraServer.IsOnline
+            ? TetraServer.EntityManager.GetEntity(ServerEntities.Referral, ServerEntities.Manager)
+            : null;
+        if (entity == null) { complete(null); return; }
+        entity.Update(() =>
+        {
+            JObject preview = null;
+            try
+            {
+                var rewards = JArray.Parse(entity["RewardsJson"].AsString);
+                int steps = entity["ActiveSteps"].AsInt;
+                int level = entity["MinLevel"].AsInt;
+                int coins = entity["InviteeCoins"].AsInt;
+                if (steps >= 0 && steps <= rewards.Count && level > 0 && coins >= 0)
+                    preview = new JObject
+                    {
+                        ["Rewards"] = rewards, ["ActiveSteps"] = steps,
+                        ["MinLevel"] = level, ["InviteeCoins"] = coins
+                    };
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning($"[Referral] Cannot read public settings: {ex.Message}");
+            }
+            complete(preview);
+        });
+    }
+
     public static void GetStatus(Action<JObject> success, Action<string> error)
     {
         Call("GetStatus", success, error);
