@@ -96,7 +96,7 @@ namespace Tetra.Voice.UI
         private bool IsCurrentMenu(int session) => IsOpen && session == menuSession;
 
         private bool OwnsRoom(string roomId) => clanScoped ? clanConnectionRoom != null && clanConnectionRoom == roomId :
-            !VoiceChatManager.IsClanRoomId(roomId);
+            !VoiceChatManager.IsClanRoomId(roomId) && !(roomId?.StartsWith("friendly_") ?? false);
 
         private const string ENTITY_GROUP = "GameSetup";
         private const string ENTITY_NAME = "LiveKit";

@@ -3,6 +3,7 @@ using UnityEngine.UI;
 using TMPro;
 using Tetra;
 using Tetra.Data;
+using Tetra.Voice;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 
@@ -61,6 +62,10 @@ public class FriendlyMatchUIManager : MonoBehaviour
     public Toggle toggle3Hands;
     public Toggle toggle5Hands;
     public Toggle toggle7Hands;
+    [SerializeField] private Button voiceSwitch;
+    [SerializeField] private Image voiceTrack;
+    [SerializeField] private RectTransform voiceKnob;
+    private string voiceRoom;
 
     [Header("Swap Settings (Host Only)")]
     public Button swapButtonRight;
@@ -140,6 +145,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
         lobbyPanel.SetActive(false);
         if (resumeRoomPanel != null) resumeRoomPanel.SetActive(false);
 
+        if (voiceSwitch != null) voiceSwitch.onClick.AddListener(ToggleRoomVoice);
         BindHands(toggle1Hands, 1);
         BindHands(toggle3Hands, 3);
         BindHands(toggle5Hands, 5);
@@ -423,6 +429,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
         if (resumeRoomPanel != null) resumeRoomPanel.SetActive(false);
         hands = (int?)state["handsCount"] ?? DefaultHands;
         revision = 0;
+        voiceRoom = null;
         SyncHandsUI(hands);
         DrawSeats();
         RefreshControls();
@@ -470,6 +477,15 @@ public class FriendlyMatchUIManager : MonoBehaviour
         bool canEdit = CanEdit;
         startGameButton.gameObject.SetActive(isHostActiveRoom);
         startGameButton.interactable = canEdit;
+        if (voiceSwitch != null)
+        {
+            bool enabled = !string.IsNullOrEmpty(voiceRoom);
+            voiceSwitch.gameObject.SetActive(UsesTeamLobby);
+            voiceSwitch.interactable = canEdit;
+            voiceTrack.color = enabled ? new Color32(62, 181, 38, 255) : new Color32(109, 94, 90, 255);
+            voiceKnob.anchorMin = new Vector2(enabled ? 0.53f : 0.05f, 0.08f);
+            voiceKnob.anchorMax = new Vector2(enabled ? 0.95f : 0.47f, 0.92f);
+        }
         leaveRoomButton.interactable = !starting;
         if (toggle1Hands != null) toggle1Hands.interactable = canEdit;
         if (toggle3Hands != null) toggle3Hands.interactable = canEdit;
@@ -511,14 +527,32 @@ public class FriendlyMatchUIManager : MonoBehaviour
         EditRoom(hands, a, b);
     }
 
-    private void EditRoom(int count, int a, int b)
+    private void ToggleRoomVoice()
+    {
+        if (!UsesTeamLobby || !CanEdit) return;
+        bool enable = string.IsNullOrEmpty(voiceRoom);
+        if (enable && TetraServer.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) <= 0)
+        {
+            ShowVoicePremium();
+            return;
+        }
+        EditRoom(hands, -1, -1, enable);
+    }
+
+    private void ShowVoicePremium()
+    {
+        if (goldenPathPanel != null) AutoPanelAnimator.OpenPopup(goldenPathPanel);
+        else ShowChatActionNotice("برای فعال کردن گفتگوی صوتی اشتراک طلایی لازم است.");
+    }
+
+    private void EditRoom(int count, int a, int b, bool? voice = null)
     {
         int request = roomEpoch, sequence = ++editSequence;
         editing = true;
         editDeadline = Time.unscaledTime + 8f;
         selectedSeat = -1;
         RefreshControls();
-        friendlyMatchEntity.RPC("EditFriendlyRoom", callback =>
+        void OnEdited(RPCCallBack callback)
         {
             if (this == null || request != roomEpoch || sequence != editSequence) return;
             editing = false;
@@ -529,13 +563,18 @@ public class FriendlyMatchUIManager : MonoBehaviour
                 ready = false;
                 RefreshControls();
                 ReadRoom();
-                ShowChatActionNotice("تنظیمات میز تغییر کرد. دوباره تلاش کنید.");
+                if ((string)state?["error"] == "PremiumRequired") ShowVoicePremium();
+                else ShowChatActionNotice("تنظیمات میز تغییر کرد. دوباره تلاش کنید.");
                 return;
             }
             ApplyState(state);
             RefreshControls();
             networkManager.SendLobbyMessage("FRIENDLY_REFRESH");
-        }, lastActiveRoomCode, revision, count, a, b);
+        }
+        if (voice.HasValue)
+            friendlyMatchEntity.RPC("SetFriendlyVoice", OnEdited, lastActiveRoomCode, revision, voice.Value);
+        else
+            friendlyMatchEntity.RPC("EditFriendlyRoom", OnEdited, lastActiveRoomCode, revision, count, a, b);
     }
 
     public void OnLobbyUpdated(TetraServer.Lobby current)
@@ -622,6 +661,8 @@ public class FriendlyMatchUIManager : MonoBehaviour
         if (version < revision || (string)state["roomCode"] != lastActiveRoomCode) return;
         if (version != revision) selectedSeat = -1;
         revision = version;
+        voiceRoom = (string)state["voiceRoom"];
+        VoiceChatManager.Instance?.SetFriendlyRoom(voiceRoom);
         isHostActiveRoom = (bool?)state["isHost"] == true;
         if ((bool?)state["started"] == true || (bool?)state["starting"] == true)
         {
@@ -712,8 +753,15 @@ public class FriendlyMatchUIManager : MonoBehaviour
         ResetRoom();
     }
 
+    private void OnDestroy()
+    {
+        if (inRoom && !TetraServer.HasGameSession) VoiceChatManager.Instance?.SetFriendlyRoom(null);
+    }
+
     private void ResetRoom()
     {
+        voiceRoom = null;
+        VoiceChatManager.Instance?.SetFriendlyRoom(null);
         roomEpoch++;
         joiningRoom = false;
         joinButton.interactable = true;

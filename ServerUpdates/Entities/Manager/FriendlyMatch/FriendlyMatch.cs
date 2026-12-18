@@ -5,6 +5,7 @@ public class EntityCode
         public string Host;
         public bool Modern;
         public int Hands;
+        public string VoiceRoom = "";
         public DateTime Expires = DateTime.UtcNow.AddHours(1);
         public int Revision = 1;
         public string[] Tokens = new string[4];
@@ -58,6 +59,7 @@ public class EntityCode
         result["full"].asBool = FreeSeat(room, user) < 0;
         if (room.Users.Contains(user.UniqueId))
         {
+            result["voiceRoom"].asString = room.VoiceRoom;
             for (int i = 0; i < 4; i++)
                 result["seat" + i].asString = room.Tokens[i] ?? "";
             int hostSeat = Array.IndexOf(room.Users, room.Host);
@@ -215,6 +217,39 @@ public class EntityCode
     }
 
     [RPC]
+    public void SetFriendlyVoice(RPCResponse response, User user, string code, int revision, bool enabled)
+    {
+        FlexData result;
+        lock (Gate)
+        {
+            var room = Find(user, code);
+            bool ok = room != null && room.Modern && !room.Starting && !room.Started &&
+                room.Host == user.UniqueId && room.Users.Contains(user.UniqueId) && revision == room.Revision;
+            bool premiumRequired = ok && enabled && user.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) <= 0;
+            if (ok && !premiumRequired && enabled != (room.VoiceRoom.Length > 0))
+            {
+                room.VoiceRoom = enabled ? "friendly_" + code + "_" + Guid.NewGuid().ToString("N") : "";
+                room.Revision++;
+            }
+            result = State(room, user, code, ok && !premiumRequired);
+            if (premiumRequired) result["error"].asString = "PremiumRequired";
+        }
+        response.Echo(result);
+    }
+
+    public bool CanJoinFriendlyVoice(User user, string roomName)
+    {
+        const string prefix = "friendly_";
+        if (string.IsNullOrEmpty(roomName) || !roomName.StartsWith(prefix, StringComparison.Ordinal) ||
+            roomName.Length < prefix.Length + 4) return false;
+        lock (Gate)
+        {
+            var room = Find(user, roomName.Substring(prefix.Length, 4));
+            return room != null && room.Modern && room.VoiceRoom == roomName && room.Users.Contains(user.UniqueId);
+        }
+    }
+
+    [RPC]
     public void EditFriendlyRoom(RPCResponse response, User user, string code, int revision, int hands, int a, int b)
     {
         FlexData result;
@@ -305,10 +340,21 @@ public class EntityCode
                 return null;
 
             room.StartUntil = DateTime.UtcNow.AddSeconds(25);
-            var result = new JObject { { "hands", room.Hands } };
+            var result = new JObject { { "hands", room.Hands }, { "voiceRoom", room.VoiceRoom } };
             for (int i = 0; i < 4; i++)
                 if (room.Tokens[i] != null) result[room.Tokens[i]] = i;
             return result;
+        }
+    }
+
+    public void FinishFriendlyVoice(User user, string code, string voiceRoom)
+    {
+        lock (Gate)
+        {
+            var room = Find(user, code);
+            if (room != null && room.Started && room.Users.Contains(user.UniqueId) &&
+                !string.IsNullOrEmpty(voiceRoom) && room.VoiceRoom == voiceRoom)
+                Rooms.Remove(code);
         }
     }
 
@@ -320,7 +366,7 @@ public class EntityCode
             if (room == null || room.Started || !room.Modern) return;
             room.StartUntil = DateTime.MinValue;
             room.Started = success;
-            if (success) room.Expires = DateTime.UtcNow.AddMinutes(2);
+            if (success) room.Expires = DateTime.UtcNow.AddMinutes(room.VoiceRoom.Length > 0 ? 120 : 2);
             else room.Revision++;
         }
     }

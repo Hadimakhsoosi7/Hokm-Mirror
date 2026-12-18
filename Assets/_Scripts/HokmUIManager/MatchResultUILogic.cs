@@ -291,7 +291,8 @@ public class MatchResultUILogic
         }
 
         // تنظیمات چت صوتی در پایان بازی
-        if (ui.matchVoiceController != null)
+        if (isFriendly) ui.matchVoiceController?.DisableFriendlyResultVoice();
+        else if (ui.matchVoiceController != null)
         {
             string sessionId = session.ClientFlexData["MatchInfo"]["ChatRoomId"].asString;
 
