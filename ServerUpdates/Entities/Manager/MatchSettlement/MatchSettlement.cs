@@ -275,6 +275,9 @@ public class EntityCode
             var gacha = user.GetEntity("GachaInventory","Manager");
             bool winner = (bool)receipt["IsWinner"];
             int? accountXp = (int?)receipt["AccountXp"];
+            // Use the original settlement multiplier on retries. Keep base XP unchanged in the receipt.
+            if (winner && accountXp.HasValue)
+                accountXp = Round(accountXp.Value * ((double?)receipt["BoosterMultiplier"] ?? 1d));
             var reward = accountXp.HasValue
                 ? gacha.Invoke("RecordSettledMatch", new object[]{user,id,mode,winner,accountXp.Value}) as JObject
                 : gacha.Invoke("RecordCompletedMatch", new object[]{user,id,mode,winner}) as JObject;

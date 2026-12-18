@@ -1,62 +1,181 @@
 public class EntityCode
 {
+    private bool Linked(User user)
+    {
+        return user.IsVerifyPhoneNumber && !string.IsNullOrWhiteSpace(user.PhoneNumber);
+    }
+
+    private bool Social(string key)
+    {
+        return key == "Telegram" || key == "Instagram" || key == "Rubika";
+    }
+
+    private string Link(Entity config, string key)
+    {
+        if (!Social(key)) return "";
+        string url = (config[key + "Url"].AsString ?? "").Trim();
+        string host = key == "Telegram" ? "t.me" : key == "Instagram" ? "instagram.com" : "rubika.ir";
+        return url.StartsWith("https://" + host + "/", System.StringComparison.OrdinalIgnoreCase) ||
+            url.StartsWith("https://www." + host + "/", System.StringComparison.OrdinalIgnoreCase) ? url : "";
+    }
+
+    private JObject Status(User user, Entity config)
+    {
+        var result = new JObject();
+        result["Status"] = "Success";
+        result["Linked"] = Linked(user);
+        result["ReferralClaimed"] = user.ServerFlexData["Referral"]["InviteeClaimed"].asBoolDef(false);
+        foreach (string key in new string[] { "Account", "Telegram", "Instagram", "Rubika" })
+        {
+            var row = new JObject();
+            row["Coins"] = config[key + "Coins"].AsInt;
+            row["Url"] = Link(config, key);
+            row["Claimed"] = user.ServerFlexData["FreePrizes"][key].asBoolDef(false);
+            result[key] = row;
+        }
+        return result;
+    }
+
+    [RPC]
+    public void GetFreePrizes(RPCResponse response, User user)
+    {
+        lock (CashHistoryGate(user))
+            response.Echo(Status(user, user.GetEntity("Promo", "Manager")));
+    }
+
+    [RPC]
+    public void ClaimFreePrize(RPCResponse response, User user, string key)
+    {
+        lock (CashHistoryGate(user))
+        {
+            var config = user.GetEntity("Promo", "Manager");
+            var result = Status(user, config);
+            int granted = 0;
+            // A social click is self-reported. Never use it as proof of membership.
+            if ((key == "Account" && Linked(user)) || (Social(key) && Link(config, key) != ""))
+            {
+                int amount = config[key + "Coins"].AsInt;
+                if (amount > 0 && !user.ServerFlexData["FreePrizes"][key].asBoolDef(false)
+                    && user.ClientFlexData["Resource"]["Coin"].asInt <= int.MaxValue - amount)
+                {
+                    user.ServerFlexData["FreePrizes"][key].asBool = true;
+                    AddCoinInternal(user, amount, "FreePrize_" + key);
+                    result[key]["Claimed"] = true;
+                    granted = amount;
+                }
+            }
+            result["CoinsAdded"] = granted;
+            response.Echo(result);
+        }
+    }
+
+    private string NormalizeCode(string value)
+    {
+        return (value ?? "").Trim().Replace('ي', 'ی').Replace('ك', 'ک').ToUpperInvariant();
+    }
+
+    private bool ReadDate(string value, out System.DateTimeOffset date)
+    {
+        date = System.DateTimeOffset.MinValue;
+        if (string.IsNullOrWhiteSpace(value)) return true;
+        return System.DateTimeOffset.TryParseExact(value.Trim(), "yyyy-MM-dd HH:mm zzz",
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out date);
+    }
+
+    private JObject Reject(string code, string message)
+    {
+        return new JObject { { "Status", "Error" }, { "Code", code }, { "Message", message } };
+    }
+
     [RPC]
     public void RedeemPromoCode(RPCResponse response, User user, FlexData request)
     {
-        string activeCode = "حکم باز";
-        int rewardCoins   = 1000;
-        int rewardCash    = 0;
-
-        string inputCode = request["Code"].asString.ToUpper();
-
-        if (string.IsNullOrEmpty(inputCode))
-        {
-            var err = new JObject();
-            err["Status"] = "Error";
-            err["Message"] = "لطفا یک کد وارد کنید.";
-            response.Echo(err);
-            return;
-        }
-
-        if (inputCode != activeCode)
-        {
-            var err = new JObject();
-            err["Status"] = "Error";
-            err["Message"] = "کد وارد شده اشتباه یا منقضی شده است.";
-            response.Echo(err);
-            return;
-        }
-
-        string lastClaimed = user.ClientFlexData["Meta"]["LastPromoCode"].asStringDef("");
-        if (lastClaimed == activeCode)
-        {
-            var err = new JObject();
-            err["Status"] = "Error";
-            err["Message"] = "شما قبلاً این جایزه را دریافت کرده‌اید.";
-            response.Echo(err);
-            return;
-        }
-
+        JObject result;
         try
         {
-            if (rewardCoins > 0) AddCoinInternal(user, rewardCoins, "Promo Code");
-            if (rewardCash > 0) AddCashInternal(user, rewardCash, "Promo Code");
-
-            user.ClientFlexData["Meta"]["LastPromoCode"].asString = activeCode;
-
-            var success = new JObject();
-            success["Status"] = "Success";
-            success["CoinsAdded"] = rewardCoins;
-            success["CashAdded"] = rewardCash;
-            response.Echo(success);
+            lock (CashHistoryGate(user))
+            {
+                result = RedeemLocked(user, request);
+            }
         }
         catch (Exception ex)
         {
-            var err = new JObject();
-            err["Status"] = "Error";
-            err["Message"] = ex.Message;
-            response.Echo(err);
+            Debug.Log("Promo unavailable: " + ex.GetType().Name);
+            result = Reject("Unavailable", "ثبت کد فعلاً در دسترس نیست.");
         }
+        response.Echo(result);
+    }
+
+    private JObject RedeemLocked(User user, FlexData request)
+    {
+        var config = user.GetEntity("PromoSettings", "Manager");
+        if (config == null || !config["Enabled"].AsBool)
+            return Reject("Disabled", "ثبت کد هدیه فعلاً غیرفعال است.");
+
+        string code = NormalizeCode(config["GiftCode"].AsString);
+        int coins = config["RewardCoins"].AsInt;
+        int cash = config["RewardCash"].AsInt;
+        string start = config["StartsAt"].AsString;
+        string end = config["EndsAt"].AsString;
+        System.DateTimeOffset from, until;
+        if (code.Length == 0 || code.Length > 64 || coins < 0 || cash < 0 ||
+            (coins == 0 && cash == 0) || !ReadDate(start, out from) || !ReadDate(end, out until) ||
+            (!string.IsNullOrWhiteSpace(end) && until <= from))
+            return Reject("InvalidConfig", "ثبت کد هدیه فعلاً در دسترس نیست.");
+
+        var now = System.DateTimeOffset.UtcNow;
+        var state = user.ServerFlexData["FreePrizes"];
+        long seconds = CashUnixTime(now.UtcDateTime);
+        long window;
+        if (!long.TryParse(state["PromoWindow"].asStringDef(""), out window) ||
+            seconds < window || seconds - window >= 60)
+        {
+            state["PromoWindow"].asString = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            state["PromoAttempts"].asInt = 0;
+        }
+        int attempts = state["PromoAttempts"].asIntDef(0);
+        if (attempts >= 5)
+            return Reject("RateLimit", "تعداد تلاش‌ها زیاد است. یک دقیقه دیگر امتحان کنید.");
+
+        string raw = request == null ? "" : request["Code"].asStringDef("");
+        if (raw.Length > 64 || NormalizeCode(raw) != code)
+        {
+            state["PromoAttempts"].asInt = attempts + 1;
+            return Reject("InvalidCode", "کد هدیه درست نیست.");
+        }
+        if (now < from) return Reject("NotStarted", "زمان استفاده از این کد هنوز نرسیده است.");
+        if (!string.IsNullOrWhiteSpace(end) && now >= until)
+            return Reject("Expired", "مهلت استفاده از این کد به پایان رسیده است.");
+
+        var history = Newtonsoft.Json.Linq.JArray.Parse(state["PromoHistory"].asStringDef("[]"));
+        string previous = NormalizeCode(user.ClientFlexData["Meta"]["LastPromoCode"].asStringDef(""));
+        if (previous != "" && !ContainsCode(history, previous))
+        {
+            history.Add(previous);
+            state["PromoHistory"].asString = history.ToString(Newtonsoft.Json.Formatting.None);
+        }
+        if (ContainsCode(history, code))
+            return Reject("AlreadyClaimed", "جایزه این کد را قبلاً دریافت کرده‌اید.");
+
+        var wallet = user.ClientFlexData["Resource"];
+        if (wallet["Coin"].asInt > int.MaxValue - coins || wallet["Cash"].asInt > int.MaxValue - cash)
+            return Reject("WalletFull", "موجودی حساب به سقف مجاز رسیده است.");
+
+        // Reserve before crediting. Never automatically replay an ambiguous grant.
+        history.Add(code);
+        state["PromoHistory"].asString = history.ToString(Newtonsoft.Json.Formatting.None);
+        if (cash > 0) AddCashInternal(user, cash, "Promo Code");
+        if (coins > 0) AddCoinInternal(user, coins, "Promo Code");
+        user.ClientFlexData["Meta"]["LastPromoCode"].asString = code;
+        return new JObject { { "Status", "Success" }, { "CoinsAdded", coins }, { "CashAdded", cash } };
+    }
+
+    private bool ContainsCode(Newtonsoft.Json.Linq.JArray history, string code)
+    {
+        foreach (var item in history)
+            if (NormalizeCode((string)item) == code) return true;
+        return false;
     }
 
     #region Internal Methods (Server Authoritative)
@@ -65,19 +184,21 @@ public class EntityCode
     {
         if (amount < 0) return;
 
-        user.Analytics("source_resource", amount, "coin_" + reason);
-
         long current = user.ClientFlexData["Resource"]["Coin"].asInt;
         if (current + amount > int.MaxValue)
             user.ClientFlexData["Resource"]["Coin"].asInt = int.MaxValue;
         else
             user.ClientFlexData["Resource"]["Coin"].asInt = (int)(current + amount);
+
+        try { user.Analytics("source_resource", amount, "coin_" + reason); }
+        catch (Exception ex) { Debug.Log("Coin analytics failed: " + ex.GetType().Name); }
     }
 
     private void AddCashInternal(User user, int amount, string reason)
 {
     if (amount < 0) return;
-    user.Analytics("source_resource", amount, "cash_" + reason);
+    try { user.Analytics("source_resource", amount, "cash_" + reason); }
+    catch (Exception ex) { Debug.Log("Cash analytics failed: " + ex.GetType().Name); }
     lock (CashHistoryGate(user))
     {
         int before = user.ClientFlexData["Resource"]["Cash"].asInt;
