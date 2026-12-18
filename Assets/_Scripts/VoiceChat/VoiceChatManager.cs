@@ -75,8 +75,54 @@ namespace Tetra.Voice
             devsaeed.livekit.LiveKit.onConnectionFailed -= OnLegacyConnectionFailed;
         }
 
+        private string friendlyRoom;
+        private float nextFriendlyAttempt;
+        private int friendlyRequest;
+        internal bool InFriendlyVoice => friendlyRoom != null && CurrentRoomName == friendlyRoom &&
+            CurrentState == VoiceConnectionState.Connected && !cancellingManagedConnection;
+
+        internal void SetFriendlyRoom(string room)
+        {
+            if (string.IsNullOrEmpty(room) || !room.StartsWith("friendly_", StringComparison.Ordinal)) room = null;
+            if (friendlyRoom == room) return;
+            friendlyRequest++;
+            if (friendlyRoom != null && CurrentRoomName == friendlyRoom)
+            {
+                if (!IsMuted) SetManagedMicrophone(false, null);
+                Disconnect();
+                IsGameplayVoice = false;
+            }
+            friendlyRoom = room;
+            nextFriendlyAttempt = 0;
+            TryFriendlyVoice();
+        }
+
+        private void TryFriendlyVoice()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (friendlyRoom == null || !CanConnectToRoom || Time.realtimeSinceStartup < nextFriendlyAttempt ||
+                !TetraServer.IsOnline) return;
+
+            nextFriendlyAttempt = Time.realtimeSinceStartup + 10f;
+            int request = ++friendlyRequest;
+            string room = friendlyRoom;
+            TryVoiceOperation("Requesting friendly voice", () =>
+            {
+                var entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
+                if (entity == null) return;
+                entity.RPC("GetToken", (RPCCallBack cb) =>
+                {
+                    if (this == null || request != friendlyRequest || !CanConnectToRoom || !cb.Success) return;
+                    var address = entity.properties.FirstOrDefault(p => p.name == "serverAddress");
+                    if (address != null) ConnectManagedRoom(room, address.AsString, cb.Value);
+                }, room);
+            });
+#endif
+        }
+
         private void Update()
         {
+            TryFriendlyVoice();
             if (operationDeadline <= 0f || Time.realtimeSinceStartup < operationDeadline) return;
 
             operationDeadline = 0f;
@@ -164,7 +210,7 @@ namespace Tetra.Voice
             serverManagedRoom = true;
             cancellingManagedConnection = false;
             isConnectionInProgress = true;
-            IsGameplayVoice = false;
+            IsGameplayVoice = roomName == friendlyRoom;
             IsMuted = true;
             CurrentRoomName = roomName;
             LastRoomName = roomName;
@@ -241,7 +287,8 @@ namespace Tetra.Voice
             cancellingLegacyConnection = false;
             cancellingManagedConnection = false;
             managedMicRequest++;
-            CurrentRoomName = string.Empty; 
+            if (friendlyRoom != null && CurrentRoomName == friendlyRoom) IsGameplayVoice = false;
+            CurrentRoomName = string.Empty;
             IsMuted = true;
             RestoreGameVolume();
             LogToUI("Disconnected from Voice Server.");
@@ -597,6 +644,12 @@ namespace Tetra.Voice
 
         public void ForceHardReset()
         {
+            if (friendlyRoom != null)
+            {
+                friendlyRoom = null;
+                friendlyRequest++;
+                IsGameplayVoice = false;
+            }
             LogToUI("Forcing Hard Reset on Voice Manager...");
             isConnectionInProgress = false; 
             legacyConnectionRequest++;

@@ -329,6 +329,7 @@ public class HokmUIManager : MonoBehaviour
 
     private void OnDestroy()
     {
+        Tetra.Voice.VoiceChatManager.Instance?.SetFriendlyRoom(null);
         trumpLogic?.Dispose();
         matchResultLogic?.Dispose();
         profileLogic?.Dispose();

@@ -48,7 +48,20 @@ public class MatchVoiceController : MonoBehaviour
 
     public string matchVoiceRoomId { get; private set; }
 
+    private bool friendlyResult;
     private bool isWarningPhase = false;
+
+    public void DisableFriendlyResultVoice()
+    {
+        friendlyResult = true;
+        StopTimer();
+        if (sceneVoiceInvitePanel != null) sceneVoiceInvitePanel.SetActive(false);
+        if (chatInvitePanel != null) chatInvitePanel.SetActive(false);
+        if (paywallPanel != null) paywallPanel.SetActive(false);
+        if (voiceControlsPanels != null)
+            foreach (var panel in voiceControlsPanels)
+                if (panel != null) panel.SetActive(false);
+    }
 
     private bool hasPaid = false;
     private Coroutine timerCoroutine;
@@ -90,6 +103,11 @@ public class MatchVoiceController : MonoBehaviour
 
     public void RegisterChatInviteUI(GameObject invitePanel, Button joinBtn, string roomId)
     {
+        if (friendlyResult)
+        {
+            if (invitePanel != null) invitePanel.SetActive(false);
+            return;
+        }
         chatInvitePanel = invitePanel;
         chatBtnJoin = joinBtn;
 
@@ -110,7 +128,7 @@ public class MatchVoiceController : MonoBehaviour
 
     public void ActivateVoiceChatInScene(string roomId)
     {
-        if (ChatRoomUI.Instance == null || !ChatRoomUI.Instance.IsMatchChatOpen) return;
+        if (friendlyResult || ChatRoomUI.Instance == null || !ChatRoomUI.Instance.IsMatchChatOpen) return;
         if (matchVoiceRoomId != $"voice_match_{roomId}") SetupMatchVoice(roomId);
 
         if (sceneVoiceInvitePanel != null)
@@ -134,7 +152,7 @@ public class MatchVoiceController : MonoBehaviour
 
     private void OnJoinSceneVoiceClicked()
     {
-        if (ChatRoomUI.Instance == null || !ChatRoomUI.Instance.IsMatchChatOpen) return;
+        if (friendlyResult || ChatRoomUI.Instance == null || !ChatRoomUI.Instance.IsMatchChatOpen) return;
         if (sceneBtnJoinVoice != null) sceneBtnJoinVoice.interactable = false;
 
         if (sceneVoiceInvitePanel != null) sceneVoiceInvitePanel.SetActive(false);
@@ -145,6 +163,7 @@ public class MatchVoiceController : MonoBehaviour
 
     private void SyncVoiceUI()
     {
+        if (friendlyResult) return;
         bool isConnected = isVoiceConnected;
 
         if (sceneBtnJoinVoice != null) sceneBtnJoinVoice.gameObject.SetActive(!isConnected);
@@ -167,7 +186,7 @@ public class MatchVoiceController : MonoBehaviour
 
     private void OnJoinVoiceClicked()
     {
-        if (ChatRoomUI.Instance == null || !ChatRoomUI.Instance.IsMatchChatOpen) return;
+        if (friendlyResult || ChatRoomUI.Instance == null || !ChatRoomUI.Instance.IsMatchChatOpen) return;
         if (chatBtnJoin != null) chatBtnJoin.interactable = false;
         if (VoiceChatManager.Instance != null)
             VoiceChatManager.Instance.ConnectToRoom(matchVoiceRoomId);
@@ -191,7 +210,7 @@ public class MatchVoiceController : MonoBehaviour
     private void HandleVoiceStateChanged(VoiceConnectionState state)
     {
         // This controller's timer ends in a paywall and a return to the menu.
-        if (VoiceChatManager.Instance != null && VoiceChatManager.Instance.IsGameplayVoice) return;
+        if (friendlyResult || (VoiceChatManager.Instance != null && VoiceChatManager.Instance.IsGameplayVoice)) return;
 
         isVoiceConnected = (state == VoiceConnectionState.Connected);
 
@@ -364,7 +383,7 @@ public class MatchVoiceController : MonoBehaviour
 
     public void JoinFromChatPrefab(string matchId)
     {
-        if (ChatRoomUI.Instance == null || !ChatRoomUI.Instance.IsMatchChatOpen) return;
+        if (friendlyResult || ChatRoomUI.Instance == null || !ChatRoomUI.Instance.IsMatchChatOpen) return;
         if (matchVoiceRoomId != $"voice_match_{matchId}") SetupMatchVoice(matchId);
         OnJoinVoiceClicked();
     }
