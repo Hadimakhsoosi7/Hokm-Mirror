@@ -214,6 +214,10 @@ public partial class HokmGameSession
 
         int missedTurnCount = RegisterTimedOutAction(afkPlayer);
 
+        // Expiry is one-shot. Even the owner may lose its final echo or suspend request.
+        if (!IsTutorial)
+            IECall(IE_RecoverExpiredCardTurn(afkPlayer, timeoutContextId, timeoutTurnToken, missedTurnCount));
+
         if (MyPlayerIndex == afkPlayer)
         {
             if (HandlePendingLocalCardAtTurnTimeout())
@@ -288,6 +292,69 @@ public partial class HokmGameSession
             missedTurnCount);
     }
 
+    private const float CardRecoveryInterval = 3f;
+
+    private float CardTakeoverTime()
+    {
+        return TurnTimerManager.I.DeadlineGameTime + TurnTimerManager.ExpiryGraceSeconds
+            + Mathf.Max(1f, remoteTimeoutTakeoverDelay);
+    }
+
+    private IEnumerator IE_RecoverExpiredCardTurn(int playerIndex, int contextId, int turnToken, int missedTurns)
+    {
+        // Expiry callbacks can run on different ticks after a reconnect. Anchor
+        // every retry to the shared turn deadline, never to a local callback.
+        float firstRetryAt = CardTakeoverTime() + CardRecoveryInterval;
+        int nextSlot = Time < firstRetryAt ? 0 : (int)((Time - firstRetryAt) / CardRecoveryInterval) + 1;
+
+        while (true)
+        {
+            yield return true;
+            if (gameplayTimerContextSequence != contextId ||
+                !IsTimedOutStateCurrent(TimerType.PlayingCard, playerIndex, turnToken)) yield break;
+            if (Time < firstRetryAt + nextSlot * CardRecoveryInterval) continue;
+            int slot = nextSlot++;
+            if (IsCatchingUp || IsSessionPlayback || !Tetra.TetraServer.IsOnline) continue;
+            int sender = GetCardRecoverySender(slot);
+            if (sender < 0 || sender != MyPlayerIndex) continue;
+
+            float queued = BufferedSessionDelay;
+            if (queued >= CardRecoveryInterval) continue;
+            if (queued > 0f)
+            {
+                yield return IEWaitUnScaled(queued);
+                if (gameplayTimerContextSequence != contextId ||
+                    !IsTimedOutStateCurrent(TimerType.PlayingCard, playerIndex, turnToken)) yield break;
+                if (Time >= firstRetryAt + nextSlot * CardRecoveryInterval ||
+                    IsCatchingUp || IsSessionPlayback || !Tetra.TetraServer.IsOnline) continue;
+                if (GetCardRecoverySender(slot) != sender) continue;
+            }
+
+            GameLog.LogWarning(
+                $"[TurnRecovery] P{MyPlayerIndex} retrying expired turn {turnToken} for P{playerIndex}, slot={slot}.");
+            if (playerIndex == MyPlayerIndex && RetryPendingLocalCardAction("expired turn recovery")) continue;
+            TryProxyResolveTimedOutAction(TimerType.PlayingCard, playerIndex, missedTurns);
+        }
+    }
+
+    private int GetCardRecoverySender(int slot)
+    {
+        // A silent proxy may still appear connected. Rotate through live clients,
+        // using a suspended client only if there are no active humans left.
+        int suspended = -1;
+        for (int step = 1; step <= PLAYER_COUNT; step++)
+        {
+            int seat = (slot + step) % PLAYER_COUNT;
+            if (seat >= Members.Count) continue;
+            var member = Members[seat];
+            if (member == null || member.Type != Tetra.MemberType.Player || member.Left || member.Giveup ||
+                (hasGivenUp != null && hasGivenUp[seat])) continue;
+            if (!IsBot(seat)) return seat;
+            if (suspended < 0) suspended = seat;
+        }
+        return suspended;
+    }
+
     private void HandleTrumpTimeout(int afkPlayer, int timeoutContextId)
     {
         if (IsCatchingUp) return;
@@ -347,14 +414,27 @@ public partial class HokmGameSession
         // The owner and proxy receive expiry at nearly the same time. Give the
         // owner's auto-play/retry packet enough time to arrive before enabling
         // bot takeover. HOKM-006 rolls a lost prediction back after five seconds.
-        // Do not consume this grace window while historical ticks are replayed.
-        float remainingDelay = Mathf.Max(1f, remoteTimeoutTakeoverDelay);
-        while (remainingDelay > 0f)
+        if (timerType == TimerType.PlayingCard && !IsTutorial)
         {
-            yield return true;
-            if (!IsCatchingUp)
+            // A late first takeover must not race a later recovery or suspend
+            // a player based on a deadline that elapsed during replay.
+            float takeoverAt = CardTakeoverTime();
+            if (Time >= takeoverAt) yield break;
+            while (Time < takeoverAt) yield return true;
+            if (IsCatchingUp || IsSessionPlayback) yield break;
+            float queued = BufferedSessionDelay;
+            if (queued >= CardRecoveryInterval) yield break;
+            if (queued > 0f) yield return IEWaitUnScaled(queued);
+            if (Time >= takeoverAt + CardRecoveryInterval) yield break;
+            if (IsCatchingUp || IsSessionPlayback || !Tetra.TetraServer.IsOnline) yield break;
+        }
+        else
+        {
+            float remainingDelay = Mathf.Max(1f, remoteTimeoutTakeoverDelay);
+            while (remainingDelay > 0f)
             {
-                remainingDelay -= DeltaTime;
+                yield return true;
+                if (!IsCatchingUp) remainingDelay -= DeltaTime;
             }
         }
 

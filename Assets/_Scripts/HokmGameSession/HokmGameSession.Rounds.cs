@@ -51,7 +51,7 @@ public partial class HokmGameSession
         // catch-up can never emit a new timeout action for an old state.
         if (hasSessionStarted)
         {
-            TurnTimerManager.I.AdvanceGameTime(Time, IsCatchingUp);
+            TurnTimerManager.I.AdvanceGameTime(Time, IsCatchingUp || IsSessionPlayback);
         }
 
         netUpdatesThisFrame++;
@@ -85,6 +85,9 @@ public partial class HokmGameSession
         if (IsCatchingUp) return;
 
         IsCatchingUp = true;
+        // Invalidate decisions started before replay. OnCatchupFinished elects
+        // the current proxy again after all historical turns have been applied.
+        currentBotActionToken++;
         CardInteraction.CanAllCardsInteract = false;
 
         GameLog.Log($"<color=magenta>[HOKM-002][CatchUp] Entered: {reason}</color>");

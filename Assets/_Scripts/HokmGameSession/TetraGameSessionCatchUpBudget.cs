@@ -6,11 +6,20 @@ namespace Tetra
     // _Scripts lets Hokm budget the SDK loops without editing SDK files.
     public partial class GameSessionBase
     {
+        protected bool IsSessionPlayback => IsLoading || Close || VideoMode || IsFinishedGame;
+
+        // NetUpdate runs after Tetra applies packets due on this tick. Capture
+        // only the current queue so later traffic cannot keep extending a wait.
+        protected float BufferedSessionDelay => packetBuffer_base.Count == 0
+            ? 0f
+            : Mathf.Max(0f, packetBuffer_base[packetBuffer_base.Count - 1].serverTime - simulateTime);
+
         protected struct HokmCatchUpBudgetFrame
         {
             internal float OriginalRowServerTime;
             internal float EffectiveRowServerTime;
             internal float SimulationTimeBefore;
+            internal float MaximumSimulationWindow;
             internal bool RowServerTimeWasClamped;
 
             public bool BacklogDetected;
@@ -61,6 +70,7 @@ namespace Tetra
 
             float maximumSimulationWindow =
                 Mathf.Max(0.5f, maxSimulationTicksPerFrame - 0.5f) * updateInterval;
+            frame.MaximumSimulationWindow = maximumSimulationWindow;
 
             float budgetedOuterStart = unityTimeNow - maximumOuterWindow;
             bool outerBudgetRequired =
@@ -134,6 +144,12 @@ namespace Tetra
             }
 
             float simulationTargetDelay = Close ? 0f : updateInterval;
+            // Tetra intentionally interpolates behind the server. Counting that
+            // delay as replay work can keep timer expiry deferred indefinitely.
+            // Never discount more than one frame's simulation budget.
+            float interpolationDelay = Close || IsSandboxMode
+                ? 0f
+                : Mathf.Min(offsetTime, frame.MaximumSimulationWindow);
             float processedSimulationSeconds =
                 Mathf.Max(0f, simulateTime - frame.SimulationTimeBefore);
 
@@ -147,7 +163,7 @@ namespace Tetra
                     UnityEngine.Time.time - lastUpdated),
                 RemainingSimulationBacklogSeconds = Mathf.Max(
                     0f,
-                    RowServerTime - simulationTargetDelay - simulateTime)
+                    RowServerTime - simulationTargetDelay - simulateTime - interpolationDelay)
             };
         }
     }
