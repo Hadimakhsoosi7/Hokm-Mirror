@@ -43,7 +43,7 @@ public class EntityCode
     // accepted and deduplicated, passing the same signed trophy change as the player boards.
     public void RecordMatchScore(User user, string sessionId, int trophyDelta)
     {
-        if (trophyDelta == 0 || string.IsNullOrEmpty(sessionId)) return;
+        if (trophyDelta <= 0 || string.IsNullOrEmpty(sessionId)) return;
 
         var clan = ActiveClan(user);
         if (clan == null) return;
