@@ -78,6 +78,7 @@ public partial class HokmGameSession
         }
 
         netUpdatesThisFrame = 0;
+        TrySendMatchIntroReady();
     }
 
     private void EnterCatchUpMode(string reason)
@@ -172,6 +173,7 @@ public partial class HokmGameSession
         if (!IsTutorial) AnalyticsManager.ReportMatch(IdHash, activeModeName);
         currentHandInRound = 1;
 
+        PrepareMatchIntro();
         IECall(IsLiarsMode ? IE_LiarsStartMatch() : IE_StartRound());
     }
 
@@ -435,7 +437,7 @@ public partial class HokmGameSession
             false);
         InvokeGameEventSafely(OnDealClearAll, nameof(OnDealClearAll));
         CardInteraction.CanAllCardsInteract = false;
-        yield return IEWait(0.3f);
+        yield return IE_WaitForOpeningDeal(0.3f);
 
         roundDealerIndex = hakemIndex;
         winningBid = 0;
