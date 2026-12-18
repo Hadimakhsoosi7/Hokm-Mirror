@@ -6,7 +6,7 @@ public class EntityCode
 
     private Entity Config(User user)
     {
-        var config = user.GetEntity("Main", "ReferralConfig");
+        var config = user.GetEntity("Referral", "Manager");
         if (config == null) throw new System.InvalidOperationException("MissingReferralConfig");
         return config;
     }
