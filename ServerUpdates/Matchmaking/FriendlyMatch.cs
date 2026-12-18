@@ -182,6 +182,7 @@ public class MatchCode
         matchData.MMR = 0;
 
         matchData.InputFlexData["ModeName"].asString = "Friendly";
+        matchData.InputFlexData["FriendlyVoiceRoom"].asString = "";
         if (modern)
             matchData.InputFlexData["SeatToken"].asString = Guid.NewGuid().ToString("N");
         matchData.Key = (modern ? "FriendlyV2_" : "FriendlyRoom_") + roomCode;
@@ -246,12 +247,29 @@ public class MatchCode
     {
     }
 
+    private void CloseFriendlyVoice(GameSession session)
+    {
+        if (session.Memebers == null) return;
+        foreach (var seat in session.Memebers)
+        {
+            if (seat.Type.ToString() != "Player" || seat.User == null) continue;
+            var input = seat.MatchMakeInputFlexData;
+            string voice = input["FriendlyVoiceRoom"].asStringDef("");
+            if (string.IsNullOrEmpty(voice)) return;
+            seat.User.GetEntity("FriendlyMatch", "Manager").Invoke("FinishFriendlyVoice",
+                new object[] { seat.User, input["RoomCode"].asString, voice });
+            break;
+        }
+    }
+
     public void OnFinishedGame(GameSession session)
     {
+        CloseFriendlyVoice(session);
     }
 
     public void OnSessionTimeout(GameSession session)
     {
+        CloseFriendlyVoice(session);
     }
 
     public TVPublish PublishToTV(GameSession session)
@@ -295,6 +313,7 @@ public class MatchCode
                     fields["Seat"].asInt = (int)state[fields["SeatToken"].asString];
                     fields["WinsNeeded"].asInt = (int)state["hands"];
                     fields["HandsCount"].asInt = (int)state["hands"];
+                    fields["FriendlyVoiceRoom"].asString = (string)state["voiceRoom"] ?? "";
                     data.MatchType = TMatchType.BotAndPlayer;
                     data.ThresholdTimeout = 1;
                 }

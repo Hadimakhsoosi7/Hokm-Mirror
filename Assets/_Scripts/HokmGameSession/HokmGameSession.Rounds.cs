@@ -378,6 +378,15 @@ public partial class HokmGameSession
             gameRules = CreateSessionRules(modeName, authority);
             botPolicy = GameModes.CreateBotPolicy(modeName, gameRules);
             activeModeName = modeName;
+            if (!IsTutorial && modeName == "Friendly" && authority != null)
+            {
+                var input = authority.InputFlexData;
+                string voiceRoom = input.Exist("FriendlyVoiceRoom") ? input["FriendlyVoiceRoom"].asStringDef("") : "";
+                var voice = Tetra.Voice.VoiceChatManager.Instance;
+                if (voice == null && !string.IsNullOrEmpty(voiceRoom))
+                    voice = new GameObject("VoiceChatManager").AddComponent<Tetra.Voice.VoiceChatManager>();
+                voice?.SetFriendlyRoom(voiceRoom);
+            }
             if (!IsTutorial && MatchmakingManager.UsesTeamLobby) MatchmakingManager.RestoreSessionMode(modeName);
             liarsGame = modeName == LiarsGame.ModeName ? new LiarsGame(ReadLiarsSettings(authority)) : null;
 
@@ -647,6 +656,7 @@ public partial class HokmGameSession
     private void EndMatch(int winnerTeam)
     {
         GameLog.Log($"[MATCH] 🏆 Team {winnerTeam} wins! Final: T0={team0MatchScore} T1={team1MatchScore}");
+        Tetra.Voice.VoiceChatManager.Instance?.SetFriendlyRoom(null);
         SetPhase(GamePhase.MatchOver);
         StopAllSuspendTimers();
 
