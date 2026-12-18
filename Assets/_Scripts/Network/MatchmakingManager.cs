@@ -106,6 +106,7 @@ public class MatchmakingManager : MonoBehaviour
 
         FlexData inputFlexData = new FlexData();
         inputFlexData["ModeName"].asString = "Friendly";
+        inputFlexData[HokmGameSession.MatchIntroVersionInputKey].asInt = HokmGameSession.MatchIntroVersion;
         inputFlexData["RoomCode"].asString = roomCode;
         inputFlexData["HandsCount"].asInt = handsCount;
         inputFlexData["WinsNeeded"].asInt = handsCount;
@@ -183,6 +184,7 @@ public class MatchmakingManager : MonoBehaviour
 
         FlexData inputFlexData = new FlexData();
         inputFlexData["ModeName"].asString = selectedMode.modeName;
+        inputFlexData[HokmGameSession.MatchIntroVersionInputKey].asInt = HokmGameSession.MatchIntroVersion;
         inputFlexData["WinsNeeded"].asInt = winsNeeded;
 
         if (selectedMode.modeName == CoupRules.ModeName)
