@@ -1,264 +1,104 @@
-﻿using UnityEngine;
-using UnityEngine.UI;
+using System;
+using RTLTMPro;
 using TMPro;
-using System.Collections;
-using UMI;
-using UnityEngine.EventSystems;
+using UnityEngine;
+using UnityEngine.UI;
 
-public class PromoCodePanel : MonoBehaviour
+public sealed class PromoCodePanel : MonoBehaviour
 {
-    [Header("UI Elements")]
-    [SerializeField] private TMP_InputField codeInputField;
-    [SerializeField] private Button submitButton;
-    [SerializeField] private TextMeshProUGUI statusText; // برای نمایش پیام موفقیت یا خطا
-    [SerializeField] private TMP_Text invalidGiftCodeText;
+    [SerializeField] private GameObject giftPrefab;
+    [SerializeField] private Transform root;
 
-    private Coroutine invalidTextRoutine;
+    private GameObject popup;
+    private Button submit;
+    private TMP_InputField input;
+    private RTLTextMeshPro message;
+    private bool pending;
+    private int generation;
+    private float deadline;
 
-    private ScrollRect storeScrollRect;
-    private RectTransform storeViewport;
-    private Vector2 originalViewportOffsetMin;
-    private bool keyboardInsetApplied;
-    private bool giftCodeFocused;
-    private int screenHeightBeforeKeyboard;
-    private MobileInputField mobileCodeInput;
-    private bool? nativeVisible;
-    private RectTransform canvasRect;
-
-    private void Awake()
+    private void Update()
     {
-        if (codeInputField == null) return;
-
-        mobileCodeInput = codeInputField.GetComponent<MobileInputField>();
-        Canvas canvas = codeInputField.GetComponentInParent<Canvas>();
-        if (canvas != null)
-            canvasRect = canvas.rootCanvas.GetComponent<RectTransform>();
-
-        storeScrollRect = codeInputField.GetComponentInParent<ScrollRect>();
-        if (storeScrollRect != null)
-        {
-            storeViewport = storeScrollRect.viewport;
-            if (storeViewport != null)
-                originalViewportOffsetMin = storeViewport.offsetMin;
-        }
+        if (!pending || Time.realtimeSinceStartup < deadline) return;
+        ++generation;
+        Ready();
+        Error("پاسخ سرور نرسید. دوباره تلاش کنید.");
     }
 
-    private void OnEnable()
+    public void Open()
     {
-        screenHeightBeforeKeyboard = Screen.height;
-        MobileInput.Init();
-        nativeVisible = null;
-        SyncNativeVisibility();
-        MobileInput.OnKeyboardAction += OnKeyboardAction;
-        if (mobileCodeInput != null)
-            mobileCodeInput.OnFocusChanged += OnGiftCodeFocusChanged;
-
-        // هر بار که کاربر وارد تب فروشگاه می‌شود، فیلدها را ریست می‌کنیم
-        codeInputField.text = "";
-        if (mobileCodeInput != null) mobileCodeInput.Text = "";
-        if (statusText != null) statusText.text = "";
-        HideInvalidText();
-
-        submitButton.onClick.AddListener(OnSubmitClicked);
+        if (!popup)
+        {
+            popup = Instantiate(giftPrefab, root);
+            var body = popup.transform.Find("Panel_BG/SubPanel_BG");
+            input = body.Find("GiftCodeInput").GetComponent<TMP_InputField>();
+            input.characterLimit = 64;
+            message = body.Find("ErrorTXT").GetComponent<RTLTextMeshPro>();
+            submit = body.Find("SubmitBTN").GetComponent<Button>();
+            submit.onClick.AddListener(Submit);
+            input.onSubmit.AddListener(_ => Submit());
+        }
+        if (pending) return;
+        generation++;
+        input.text = "";
+        message.gameObject.SetActive(false);
+        submit.interactable = !pending;
+        AutoPanelAnimator.OpenPopup(popup, true);
     }
 
-    private void LateUpdate() => SyncNativeVisibility();
-
-    private void SyncNativeVisibility()
+    private void Submit()
     {
-        if (mobileCodeInput == null || !mobileCodeInput.isActiveAndEnabled)
+        if (pending || !popup.activeInHierarchy) return;
+        string code = input.text.Trim();
+        if (code.Length == 0) { Error("کد هدیه را وارد کنید."); return; }
+        if (!Tetra.TetraServer.IsOnline) { Error("اتصال به سرور برقرار نیست."); return; }
+        pending = true;
+        deadline = Time.realtimeSinceStartup + 25f;
+        int id = generation;
+        submit.interactable = false;
+        message.gameObject.SetActive(false);
+        input.DeactivateInputField();
+        PromoManager.Redeem(code, (coins, cash) =>
         {
-            nativeVisible = null;
-            return;
-        }
-        bool visible = !MobileInputField.NativeViewsSuspended &&
-            (FooterMenu.Instance == null || FooterMenu.Instance.CurrentTab == 0);
-        if (nativeVisible == visible && mobileCodeInput.Visible == visible) return;
-        nativeVisible = visible;
-        if (!visible) mobileCodeInput.SetFocus(false);
-        mobileCodeInput.SetVisible(visible);
-    }
-
-    private void OnDisable()
-    {
-        MobileInput.OnKeyboardAction -= OnKeyboardAction;
-        if (mobileCodeInput != null)
-        {
-            mobileCodeInput.OnFocusChanged -= OnGiftCodeFocusChanged;
-            mobileCodeInput.SetFocus(false);
-        }
-        giftCodeFocused = false;
-        submitButton.onClick.RemoveListener(OnSubmitClicked);
-        HideInvalidText();
-        RestoreStoreViewport();
-    }
-
-    private void OnGiftCodeFocusChanged(bool isFocused)
-    {
-        giftCodeFocused = isFocused;
-        if (!isFocused)
-            RestoreStoreViewport();
-    }
-
-    private void OnKeyboardAction(bool isVisible, int keyboardHeightPixels)
-    {
-        if (!isVisible)
-        {
-            RestoreStoreViewport();
-            return;
-        }
-
-        bool inputSelected = EventSystem.current != null &&
-            EventSystem.current.currentSelectedGameObject == codeInputField.gameObject;
-        if ((!giftCodeFocused && !inputSelected) || storeViewport == null || storeScrollRect == null || canvasRect == null)
-            return;
-
-        float inset = 0f;
-        if (Screen.height >= screenHeightBeforeKeyboard * 0.9f && keyboardHeightPixels > 0)
-        {
-            float ratio = (float)Screen.height / canvasRect.rect.height / MobileInput.GetScreenScale();
-            inset = keyboardHeightPixels / Mathf.Max(ratio, 0.01f) + 20f;
-        }
-        Vector2 targetOffset = originalViewportOffsetMin + Vector2.up * inset;
-
-        if (!keyboardInsetApplied || Mathf.Abs(storeViewport.offsetMin.y - targetOffset.y) > 1f)
-        {
-            storeViewport.offsetMin = targetOffset;
-            keyboardInsetApplied = true;
-            storeScrollRect.StopMovement();
-            Canvas.ForceUpdateCanvases();
-            storeScrollRect.verticalNormalizedPosition = 0f;
-        }
-    }
-
-    private void RestoreStoreViewport()
-    {
-        if (!keyboardInsetApplied || storeViewport == null) return;
-        storeViewport.offsetMin = originalViewportOffsetMin;
-        keyboardInsetApplied = false;
-    }
-
-    private void OnSubmitClicked()
-    {
-        string code = codeInputField.text.Trim();
-
-        if (string.IsNullOrEmpty(code))
-        {
-            ShowStatusMessage("لطفاً یک کد وارد کنید.", Color.red);
-            return;
-        }
-
-        // غیرفعال کردن دکمه برای جلوگیری از کلیک‌های پشت سر هم توسط کاربر
-        submitButton.interactable = false;
-        HideInvalidText();
-        ShowStatusMessage("در حال بررسی...", Color.gray);
-
-        PromoManager.Redeem(code,
-            onSuccess: (coins, cash) =>
+            if (!this || !popup) return;
+            if (id != generation) return;
+            if (!popup.activeInHierarchy) { Ready(); return; }
+            Fly(submit, coins, cash, () =>
             {
-                submitButton.interactable = true;
-                if (coins > 0 || cash > 0)
-                {
-                    ShowStatusMessage($"دریافت شد! {coins} سکه و {cash} اسکناس.", Color.green);
-                    PlayRewardVfx(coins, cash);
-                    if (mobileCodeInput != null)
-                    {
-                        mobileCodeInput.SetFocus(false);
-                        mobileCodeInput.Text = "";
-                    }
-                    else
-                    {
-                        codeInputField.DeactivateInputField();
-                        codeInputField.text = "";
-                    }
-                }
-                else
-                {
-                    ShowInvalidText();
-                }
-            },
-            onError: (errorMsg) =>
-            {
-                submitButton.interactable = true;
-                ShowStatusMessage(errorMsg, Color.red);
-                ShowInvalidText();
-            }
-        );
-    }
-
-    private void ShowInvalidText()
-    {
-        if (invalidGiftCodeText == null) return;
-        HideInvalidText();
-        invalidGiftCodeText.gameObject.SetActive(true);
-        invalidTextRoutine = StartCoroutine(FadeInvalidText());
-    }
-
-    private IEnumerator FadeInvalidText()
-    {
-        yield return FadeInvalidTextAlpha(0f, 1f, 0.35f);
-        yield return new WaitForSecondsRealtime(1.8f);
-        yield return FadeInvalidTextAlpha(1f, 0f, 0.45f);
-        invalidGiftCodeText.gameObject.SetActive(false);
-        invalidTextRoutine = null;
-    }
-
-    private IEnumerator FadeInvalidTextAlpha(float from, float to, float duration)
-    {
-        float elapsed = 0f;
-        while (elapsed < duration)
+                if (!this || !popup || id != generation) return;
+                Ready();
+                if (popup.activeSelf) AutoPanelAnimator.ClosePopup(popup);
+            });
+        }, error =>
         {
-            elapsed += Time.unscaledDeltaTime;
-            Color color = invalidGiftCodeText.color;
-            color.a = Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration)));
-            invalidGiftCodeText.color = color;
-            yield return null;
-        }
-
-        Color finalColor = invalidGiftCodeText.color;
-        finalColor.a = to;
-        invalidGiftCodeText.color = finalColor;
+            if (!this || !popup || id != generation) return;
+            Ready();
+            Error(error);
+        });
     }
 
-    private void HideInvalidText()
+    private void Ready()
     {
-        if (invalidTextRoutine != null)
-        {
-            StopCoroutine(invalidTextRoutine);
-            invalidTextRoutine = null;
-        }
-
-        if (invalidGiftCodeText == null) return;
-        Color color = invalidGiftCodeText.color;
-        color.a = 0f;
-        invalidGiftCodeText.color = color;
-        invalidGiftCodeText.gameObject.SetActive(false);
+        pending = false;
+        submit.interactable = true;
     }
 
-    private void PlayRewardVfx(int coins, int cash)
+    private void Error(string text)
     {
-        CurrencyVFXManager vfx = CurrencyVFXManager.Instance;
-        if (vfx == null || submitButton == null) return;
-
-        Canvas canvas = submitButton.GetComponentInParent<Canvas>();
-        Camera camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
-            ? canvas.worldCamera
-            : null;
-        Vector3 startPosition = RectTransformUtility.WorldToScreenPoint(camera, submitButton.transform.position);
-
-        if (coins > 0)
-            vfx.PlayCurrencyVFX(startPosition, coins, CurrencyVFXManager.CurrencyType.Coin);
-
-        if (cash > 0)
-            vfx.PlayCurrencyVFX(startPosition, cash, CurrencyVFXManager.CurrencyType.Cash);
+        message.gameObject.SetActive(true);
+        message.text = text;
     }
 
-    private void ShowStatusMessage(string message, Color color)
+    internal static void Fly(Button button, int coins, int cash, Action done)
     {
-        if (statusText != null)
-        {
-            statusText.text = message;
-            statusText.color = color;
-        }
+        var fx = CurrencyVFXManager.Instance;
+        int remaining = (coins > 0 ? 1 : 0) + (cash > 0 ? 1 : 0);
+        if (!fx || remaining == 0) { done(); return; }
+        var canvas = button.GetComponentInParent<Canvas>().rootCanvas;
+        var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+        var start = RectTransformUtility.WorldToScreenPoint(camera, button.transform.position);
+        void Reached() { if (--remaining == 0) done(); }
+        if (coins > 0) fx.PlayCurrencyVFX(start, coins, CurrencyVFXManager.CurrencyType.Coin, onAllTokensReached: Reached);
+        if (cash > 0) fx.PlayCurrencyVFX(start, cash, CurrencyVFXManager.CurrencyType.Cash, onAllTokensReached: Reached);
     }
 }

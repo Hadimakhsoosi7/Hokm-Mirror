@@ -15,7 +15,23 @@ public class EntityCode
     [RPC]
     public void ClaimDailyReward(RPCResponse response, User user)
     {
-        var dailyData = user.ClientFlexData["DailyReward"];
+        lock (CashHistoryGate(user))
+        {
+            ClaimLocked(response, user);
+        }
+    }
+
+    private void ClaimLocked(RPCResponse response, User user)
+    {
+        var dailyData = user.ServerFlexData["DailyReward"];
+        var mirror = user.ClientFlexData["DailyReward"];
+        if (!dailyData["Initialized"].asBoolDef(false))
+        {
+            dailyData["Completed"].asInt = mirror["Completed"].asIntDef(0);
+            dailyData["CurrentDay"].asInt = mirror["CurrentDay"].asIntDef(1);
+            dailyData["LastClaimDate"].asString = mirror["LastClaimDate"].asStringDef("");
+            dailyData["Initialized"].asBool = true;
+        }
 
         if (dailyData["Completed"].asInt == 1)
         {
@@ -39,18 +55,22 @@ public class EntityCode
         int coinPrize = DayCoinRewards[currentDay - 1];
         int cashPrize = DayCashRewards[currentDay - 1];
 
-        if (coinPrize > 0)
-            AddCoinInternal(user, coinPrize, "Daily Reward Day_" + currentDay);
-
-        if (cashPrize > 0)
-            AddCashInternal(user, cashPrize, "Daily Reward Day_" + currentDay);
-
         dailyData["LastClaimDate"].asString = todayStr;
 
         if (currentDay >= 7)
             dailyData["Completed"].asInt = 1;
         else
             dailyData["CurrentDay"].asInt = currentDay + 1;
+
+        mirror["Completed"].asInt = dailyData["Completed"].asIntDef(0);
+        mirror["CurrentDay"].asInt = dailyData["CurrentDay"].asIntDef(1);
+        mirror["LastClaimDate"].asString = todayStr;
+
+        if (coinPrize > 0)
+            AddCoinInternal(user, coinPrize, "Daily Reward Day_" + currentDay);
+
+        if (cashPrize > 0)
+            AddCashInternal(user, cashPrize, "Daily Reward Day_" + currentDay);
 
         response.Echo("Success");
     }
@@ -59,19 +79,21 @@ public class EntityCode
     {
         if (amount < 0) return;
 
-        user.Analytics("source_resource", amount, "coin_" + reason);
-
         long current = user.ClientFlexData["Resource"]["Coin"].asInt;
         if (current + amount > int.MaxValue)
             user.ClientFlexData["Resource"]["Coin"].asInt = int.MaxValue;
         else
             user.ClientFlexData["Resource"]["Coin"].asInt = (int)(current + amount);
+
+        try { user.Analytics("source_resource", amount, "coin_" + reason); }
+        catch (Exception ex) { Debug.Log("Coin analytics failed: " + ex.GetType().Name); }
     }
 
     public void AddCashInternal(User user, int amount, string reason)
 {
     if (amount < 0) return;
-    user.Analytics("source_resource", amount, "cash_" + reason);
+    try { user.Analytics("source_resource", amount, "cash_" + reason); }
+    catch (Exception ex) { Debug.Log("Cash analytics failed: " + ex.GetType().Name); }
     lock (CashHistoryGate(user))
     {
         int before = user.ClientFlexData["Resource"]["Cash"].asInt;

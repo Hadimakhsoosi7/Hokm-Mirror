@@ -30,6 +30,8 @@ namespace Hokm.UI
         private int request;
         private readonly List<Transform> rows = new();
 
+        public event System.Action InviteeClaimed;
+
         public void OpenFriendsPanel() => Open(false);
         public void OpenCodePanel() => Open(true);
 
@@ -330,6 +332,7 @@ namespace Hokm.UI
                 if (step == 0)
                 {
                     status["InviteeRewardClaimed"] = true;
+                    InviteeClaimed?.Invoke();
                     status["InviteeCoins"] = receipt["Amount"];
                 }
                 else status["ClaimedSteps"] = (string)status["ClaimedSteps"] + step + ",";
