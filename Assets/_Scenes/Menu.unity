@@ -10114,7 +10114,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &102299255
 RectTransform:
   m_ObjectHideFlags: 0
@@ -37790,9 +37790,9 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 48372190530176598}
-        m_TargetAssemblyTypeName: Hokm.UI.ReferralUI, Assembly-CSharp
-        m_MethodName: OpenFriendsPanel
+      - m_Target: {fileID: 789666006}
+        m_TargetAssemblyTypeName: FreePrizesUI, Assembly-CSharp
+        m_MethodName: Open
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -55032,6 +55032,7 @@ GameObject:
   - component: {fileID: 789666003}
   - component: {fileID: 789666005}
   - component: {fileID: 789666004}
+  - component: {fileID: 789666006}
   m_Layer: 0
   m_Name: Promo
   m_TagString: Untagged
@@ -55066,10 +55067,26 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9b1c12459be713d4c9bd5e30370f30af, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PromoCodePanel
-  codeInputField: {fileID: 1324821915}
-  submitButton: {fileID: 1293903804}
-  statusText: {fileID: 0}
-  invalidGiftCodeText: {fileID: 1015829060}
+  giftPrefab: {fileID: 5236579680872663033, guid: f5b868d2ade741b2b8abe1ef823d76b0, type: 3}
+  root: {fileID: 392424503}
+--- !u!114 &789666006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 789666002}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 170c5151728a40b6a1a1e4ce4c67fb61, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::FreePrizesUI
+  root: {fileID: 392424503}
+  panelPrefab: {fileID: 5236579680872663033, guid: 387218e71e906024bb919776cd8fad07, type: 3}
+  daily: {fileID: 855233132}
+  referrals: {fileID: 48372190530176598}
+  registration: {fileID: 1238569506}
+  gift: {fileID: 789666004}
 --- !u!225 &789666005
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -60992,7 +61009,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &881628630
 RectTransform:
   m_ObjectHideFlags: 0
