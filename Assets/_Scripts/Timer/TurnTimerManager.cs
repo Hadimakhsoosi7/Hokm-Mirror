@@ -60,6 +60,9 @@ public class TurnTimerManager : MonoBehaviour
         : 0f;
 
     public float DeadlineGameTime => _deadlineGameTime;
+    internal static float ExpiryGraceSeconds => TurnTimerConfig.I != null
+        ? Mathf.Max(0f, TurnTimerConfig.I.gracePeriod)
+        : 1f;
 
     void Awake()
     {
@@ -160,12 +163,8 @@ public class TurnTimerManager : MonoBehaviour
         // An event listener may have stopped or restarted the timer.
         if (generation != _timerGeneration) return;
 
-        float grace = TurnTimerConfig.I != null
-            ? Mathf.Max(0f, TurnTimerConfig.I.gracePeriod)
-            : 1f;
-
         _callbackPending = true;
-        _callbackDeadlineGameTime = _lastGameTime + grace;
+        _callbackDeadlineGameTime = _lastGameTime + ExpiryGraceSeconds;
         _pendingCallbackType = timerType;
         _pendingCallback = callback;
         _pendingCallbackGeneration = generation;

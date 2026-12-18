@@ -17,6 +17,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
+using Tetra;
 using Mathf = System.Math;
 
 public class RPCAttribute : Attribute {}
@@ -73,10 +74,14 @@ public class GameSession
     public string Id = "test";
     public List<SessionMember> Memebers = new List<SessionMember>();
 }
-public enum MemberType { Player, Bot }
+namespace Tetra {
+    public enum MemberType { Player, Bot }
+    public static class TetraServer { public static bool IsOnline = true; }
+}
 public class SessionMember
 {
     public int PlayerId;
+    public bool Left, Giveup;
     public User User;
     public MemberType Type;
     public FlexData InputFlexData;
@@ -319,12 +324,30 @@ public class ProxyProbe {
  enum GamePhase { Playing, ChoosingTrump, Bidding, LiarsPlaying }
  const int PLAYER_COUNT=4;
  const float remoteTimeoutTakeoverDelay=6f, DeltaTime=1f;
+ const float CardRecoveryInterval=3f;
+ float Time=1f;
+ float BufferedSessionDelay=0f;
+ IEnumerator IEWaitUnScaled(float delay) { while (delay > 0) { yield return true; delay -= DeltaTime; } }
+ static class TurnTimerManager {
+     public const float ExpiryGraceSeconds = 1f;
+     public static readonly Clock I = new Clock();
+     public class Clock { public float DeadlineGameTime = 0f; }
+ }
  int MyPlayerIndex, currentTurnIndex=3, currentTurnToken=1, gameplayTimerContextSequence=2, hakemIndex=3;
  int[] consecutiveMissedTurnCounts; bool[] timedOutActionPending;
  int localMissedTurnsCount, maxMissedTurnsBeforeAfk=3;
  bool IsCatchingUp=false, IsKittyExchangeOpen=false;
  GamePhase currentPhase=GamePhase.Playing;
  bool[] hasGivenUp=new bool[4], bot=new bool[4];
+ List<SessionMember> Members = Enumerable.Range(0,4).Select(i => new SessionMember()).ToList();
+ bool IsLoading, pendingCard, IsTutorial = false;
+ bool IsSessionPlayback => IsLoading;
+ int pendingRetries;
+ bool RetryPendingLocalCardAction(string reason) {
+     if (!pendingCard) return false;
+     pendingRetries++;
+     return true;
+ }
  bool IsBot(int i)=>bot[i];
  static class GameLog { public static void LogWarning(string s) {} }
  int sent=0;
@@ -332,9 +355,110 @@ public class ProxyProbe {
  void NetCall(string s,int i,bool b){sent++;}
  IEnumerator pending;
  void IECall(IEnumerator i){pending=i; i.MoveNext();}
+ void Tick() { Time += DeltaTime; pending.MoveNext(); }
+ void FinishTakeover()
+ {
+     for (int tick = 0; tick < 10; tick++)
+     {
+         Time += DeltaTime;
+         if (!pending.MoveNext()) return;
+     }
+     throw new Exception("Takeover did not finish");
+ }
+
+ static void CheckUnevenReplay()
+ {
+     var a = new ProxyProbe { MyPlayerIndex = 0 };
+     var b = new ProxyProbe { MyPlayerIndex = 1 };
+     foreach (var p in new[] { a, b })
+     {
+         p.Members[2].Type = p.Members[3].Type = MemberType.Bot;
+         p.bot[2] = p.bot[3] = true;
+         p.IECall(p.IE_RecoverExpiredCardTurn(3, 2, 1, 1));
+     }
+     for (int tick = 1; tick <= 30; tick++)
+     {
+         int before = a.sent + b.sent;
+         b.IsCatchingUp = tick <= 3;
+         a.Tick();
+         b.Tick();
+         int expected = tick >= 9 && tick % 3 == 0 ? 1 : 0;
+         if (a.sent + b.sent - before != expected)
+             throw new Exception("Recovery senders diverged at tick " + tick);
+     }
+     var late = new ProxyProbe { MyPlayerIndex = 0, Time = 20f };
+     late.Members[1].Left = late.Members[2].Left = late.Members[3].Left = true;
+     late.ScheduleRemoteTimeoutTakeover(TimerType.PlayingCard, 3, 2, 1, late.RegisterTimedOutAction(3));
+     if (late.pending.MoveNext() || late.sent != 0) throw new Exception("Replayed takeover");
+     late.IECall(late.IE_RecoverExpiredCardTurn(3, 2, 1, 1));
+     late.Tick();
+     if (late.sent != 0) throw new Exception("Replayed recovery");
+     late.Tick();
+     if (late.sent != 1) throw new Exception("Missing first live retry after reconnect");
+     var queued = new ProxyProbe { MyPlayerIndex = 1, BufferedSessionDelay = 1f };
+     queued.IECall(queued.IE_RecoverExpiredCardTurn(3, 2, 1, 1));
+     for (int tick = 0; tick < 9; tick++) queued.Tick();
+     if (!(queued.pending.Current is IEnumerator wait) || !wait.MoveNext())
+         throw new Exception("Recovery did not wait for buffered packets");
+     queued.currentTurnToken++;
+     if (wait.MoveNext() || queued.pending.MoveNext() || queued.sent != 0)
+         throw new Exception("Buffered card did not cancel recovery");
+     Console.WriteLine("Uneven replay and late reconnect passed.");
+ }
+
+ static void CheckRecovery()
+ {
+     // Drop the original play, proxy fallback and subsequent retries. Each live
+     // client must get a chance even if the primary proxy never disconnects.
+     for (int humans = 1; humans < 16; humans++)
+     for (int owner = 0; owner < 4; owner++)
+     {
+         var clients = new List<ProxyProbe>();
+         for (int i = 0; i < 4; i++)
+         {
+             if ((humans & (1 << i)) == 0) continue;
+             var p = new ProxyProbe { MyPlayerIndex = i, currentTurnIndex = owner };
+             for (int j = 0; j < 4; j++)
+                 if ((humans & (1 << j)) == 0) { p.bot[j] = true; p.Members[j].Type = MemberType.Bot; }
+             p.IECall(p.IE_RecoverExpiredCardTurn(owner, 2, 1, p.RegisterTimedOutAction(owner)));
+             clients.Add(p);
+         }
+         for (int tick = 1; tick <= 18; tick++)
+         {
+             foreach (var p in clients) p.Tick();
+             if (clients.Sum(p => p.sent) != Math.Max(0, (tick - 6) / 3))
+                 throw new Exception("Premature, duplicate or missing recovery");
+         }
+         foreach (var p in clients)
+         {
+             if (p.sent == 0 || p.consecutiveMissedTurnCounts[owner] != 1) throw new Exception("Rotation or AFK count");
+             p.currentTurnToken++;
+             if (p.pending.MoveNext()) throw new Exception("Retry survived turn advance");
+         }
+     }
+     var local = new ProxyProbe { MyPlayerIndex = 3, pendingCard = true };
+     local.Members[0].Left = true;
+     local.Members[1].Giveup = true;
+     local.hasGivenUp[2] = true;
+     local.bot[3] = true;
+     local.IECall(local.IE_RecoverExpiredCardTurn(3, 2, 1, 3));
+     for (int tick = 0; tick < 33; tick++)
+     {
+         local.IsCatchingUp = tick < 10;
+         local.IsLoading = tick >= 10 && tick < 20;
+         TetraServer.IsOnline = tick < 20 || tick >= 30;
+         local.Tick();
+     }
+     if (local.sent != 0 || local.pendingRetries != 1) throw new Exception("Pending play or replay guard");
+     local.gameplayTimerContextSequence++;
+     if (local.pending.MoveNext()) throw new Exception("Retry survived timer replacement");
+     Console.WriteLine("60 expired card turn combinations and replay guards passed.");
+ }
 
  public static void Check()
  {
+     CheckUnevenReplay();
+     CheckRecovery();
      int cases = 0;
      for (int target = 0; target < 4; target++)
      for (int before = 1; before < 16; before++)
@@ -349,7 +473,7 @@ public class ProxyProbe {
              for (int j = 0; j < 4; j++) p.bot[j] = j != target && (before & (1 << j)) == 0;
              p.ScheduleRemoteTimeoutTakeover(TimerType.PlayingCard, target, 2, 1, p.RegisterTimedOutAction(target));
              for (int j = 0; j < 4; j++) p.bot[j] = j != target && (after & (1 << j)) == 0;
-             if (p.pending != null) while (p.pending.MoveNext()) {}
+             if (p.pending != null) p.FinishTakeover();
              attempts += p.sent;
          }
          if (attempts != 1) throw new Exception("Missing or duplicate fallback");
@@ -362,13 +486,14 @@ public class ProxyProbe {
          p.bot[3] = true;
          p.ScheduleRemoteTimeoutTakeover(TimerType.PlayingCard, 3, 2, 1, p.RegisterTimedOutAction(3));
          if (advance) p.currentTurnToken++;
-         while (p.pending.MoveNext()) {}
+         p.FinishTakeover();
          if (p.sent != (advance ? 0 : 1)) throw new Exception("Stale or missing bot fallback");
      }
  }
 '@
 foreach ($name in 'AmIProxyForPlayer','IsTimedOutStateCurrent','RegisterTimedOutAction','IsSameMissedTurnCount',
-    'EnsureMissedTurnTracking','ScheduleRemoteTimeoutTakeover','IE_TryRemoteTimeoutTakeover') {
+    'EnsureMissedTurnTracking','ScheduleRemoteTimeoutTakeover','IE_TryRemoteTimeoutTakeover',
+    'IE_RecoverExpiredCardTurn','GetCardRecoverySender','CardTakeoverTime') {
     $code += "`n" + (Get-SessionMethod 'Timer' $name)
 }
 $code += "}`n"
