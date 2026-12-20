@@ -64,6 +64,7 @@ public class DailyRewardManager : MonoBehaviour
             UpdateAvailability();
             IsInitialized = true;
             FetchRewardConfig();
+            AnalyticsManager.Track("daily_reward_status", new { day = CurrentDay, available = IsRewardAvailable, completed = IsCompleted });
 
             if (IsRewardAvailable && !IsCompleted)
                 OnRewardAvailable?.Invoke();
@@ -164,11 +165,13 @@ public class DailyRewardManager : MonoBehaviour
         UpdateAvailability();
 
         if (!IsRewardAvailable || IsCompleted) return;
+        AnalyticsManager.Track("daily_reward_attempt", new { day = CurrentDay });
 
         Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
 
         if (entity == null)
         {
+            AnalyticsManager.Track("daily_reward_failed", new { day = CurrentDay, stage = "entity" });
             Debug.LogError($"[DailyReward] Entity '{ENTITY_NAME}' not found in group '{ENTITY_GROUP}'");
             return;
         }
@@ -205,6 +208,7 @@ public class DailyRewardManager : MonoBehaviour
             }
             else
             {
+                AnalyticsManager.Track("daily_reward_failed", new { day = dayAtRequest, stage = "rpc" });
                 Debug.LogError("[DailyReward] RPC failed.");
             }
         });

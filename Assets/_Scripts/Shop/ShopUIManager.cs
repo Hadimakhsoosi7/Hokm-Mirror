@@ -279,7 +279,7 @@ public class ShopUIManager : MonoBehaviour
         return "خطا در انجام عملیات:\n" + rawError;
     }
 
-    private int GetCashRewardAmount(string productId)
+    internal static int GetCashRewardAmount(string productId)
     {
         if (productId == "gem1") return 15;
         if (productId == "gem2") return 35;
@@ -298,7 +298,7 @@ public class ShopUIManager : MonoBehaviour
         return 0;
     }
 
-    private int GetCoinRewardAmount(string productId)
+    internal static int GetCoinRewardAmount(string productId)
     {
         if (productId == "bundle1") return 2000;
         if (productId == "bundle2") return 10000;

@@ -218,6 +218,7 @@ public class MatchVoiceController : MonoBehaviour
 
         if (state == VoiceConnectionState.Connected)
         {
+            AnalyticsManager.Track("voice_connected");
             if (timerCoroutine == null)
                 timerCoroutine = StartCoroutine(GlobalVoiceTimerRoutine(hasPaid ? extendedTimeSeconds : freeTimeSeconds));
             if (hasPaid && txtTimer != null)

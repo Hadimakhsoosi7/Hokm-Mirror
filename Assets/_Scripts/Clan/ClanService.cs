@@ -86,6 +86,7 @@ namespace Hokm.Clans
                 current.Blocked.AddRange(Snapshot.Blocked);
             }
             Snapshot = current;
+            PlayerEngagementAnalytics.Social("has_clan", current.Exists);
             foreach (var message in current.Messages) { messages.Upsert(message); ResolveDraft(message); }
             // Preserve deletions even when reconnect replaces all SDK instances.
             var ids = new HashSet<string>(current.Messages.Select(x => x.Id));
@@ -332,6 +333,7 @@ namespace Hokm.Clans
                 var result = await gateway.Execute(command, cancellation);
                 cancellation.ThrowIfCancellationRequested();
                 if (!result.Success) return result.Error;
+                AnalyticsManager.Track("clan_action", new { action = command.Operation.ToString() });
                 if (capturedClan != clanVersion && command.Operation != ClanOperation.Create && command.Operation != ClanOperation.Join)
                     return "درخواست انجام شد؛ عضویت اتحاد تغییر کرده است.";
                 if (command.Operation == ClanOperation.Block)

@@ -116,6 +116,7 @@ public sealed class SpecialOfferUI : MonoBehaviour
                     SetupButtons();
                     buyButton.interactable = true;
                     offerPanel.SetActive(true);
+                    AnalyticsManager.Track("offer_shown");
                     hasShownThisSession = true;
                     GameLog.Log("[SpecialOffersV2] Showing " + data.offerId + "; activeInHierarchy=" + offerPanel.activeInHierarchy);
                     countdownCoroutine = StartCoroutine(UpdateCountdown());
@@ -211,6 +212,7 @@ public sealed class SpecialOfferUI : MonoBehaviour
         string productId = SpecialOfferManager.ProductId;
         string offerId = SpecialOfferManager.OfferId;
         onBuyClicked?.Invoke();
+        AnalyticsManager.Track("popup_action", new { panel = "offer", action = "buy" });
 
         isPurchaseInProgress = true;
         buyButton.interactable = false;

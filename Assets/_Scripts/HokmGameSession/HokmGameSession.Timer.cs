@@ -477,6 +477,8 @@ public partial class HokmGameSession
 
         if (!timedOutActionPending[playerIndex])
         {
+            if (playerIndex == MyPlayerIndex && !IsTutorial && !IsSessionPlayback && !IsCatchingUp)
+                AnalyticsManager.Track("match_timeout", new { phase = currentPhase.ToString() });
             consecutiveMissedTurnCounts[playerIndex]++;
             timedOutActionPending[playerIndex] = true;
         }

@@ -121,6 +121,7 @@ public class GoldenPathManager : MonoBehaviour
 
         if (_rewardsSeason == null) FetchRewards();
         OnDataUpdated?.Invoke();
+        AnalyticsManager.Track("golden_progress", new { level = CurrentLevel, premium = IsPremium });
         GameLog.Log($"[GoldenPath] Initialized. Season: {CurrentSeason}, Hands Won: {HandsWon}, Level: {CurrentLevel}, Premium: {IsPremium}");
     }
 
@@ -269,6 +270,7 @@ public class GoldenPathManager : MonoBehaviour
             OnDataUpdated?.Invoke();
             if (error == null)
             {
+                AnalyticsManager.Track("golden_reward_claimed", new { level, premium = isPremium });
                 onSuccess?.Invoke(receipt);
                 if (receipt?["ChestContents"]?["Cards"] is JObject cards && cards.Count > 0)
                     GachaService.Refresh();
@@ -316,6 +318,7 @@ public class GoldenPathManager : MonoBehaviour
             if (cb.Success && cb.Value == "Success")
             {
                 GameLog.Log("[GoldenPath] Golden Pass Activated Successfully!");
+                AnalyticsManager.Track("golden_pass_activated");
             }
             else
             {

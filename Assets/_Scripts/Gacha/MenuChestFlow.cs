@@ -88,6 +88,7 @@ public sealed class MenuChestFlow : MonoBehaviour
         chestImage.sprite = icon;
         chestImage.preserveAspect = true;
         AutoPanelAnimator.OpenPopup(panel, suspendInputs: true);
+        AnalyticsManager.Track("chest_view");
         panel.transform.SetAsLastSibling();
         Render();
         GachaService.Refresh(_ => Render(), Error);

@@ -423,6 +423,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
         { ShowChatActionNotice("اتصال به میز ممکن نیست. دوباره تلاش کنید."); return; }
         roomEpoch++;
         inRoom = true;
+        AnalyticsManager.Track("friendly_room_entered", new { host = (bool?)state["isHost"] == true });
         lastActiveRoomCode = (string)state["roomCode"];
         roomCodeDisplay.text = lastActiveRoomCode;
         isHostActiveRoom = (bool?)state["isHost"] == true;

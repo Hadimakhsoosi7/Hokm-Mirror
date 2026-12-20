@@ -79,6 +79,7 @@ public sealed class RichLeaderboardUI : MonoBehaviour
 
     public void OpenPanel()
     {
+        AnalyticsManager.Track("leaderboard_open");
         if (infoPopup != null) infoPopup.gameObject.SetActive(false);
         AutoPanelAnimator.OpenPopup(gameObject);
         ResetPanel();

@@ -95,6 +95,7 @@ public class MatchmakingManager : MonoBehaviour
     {
         if (!TetraServer.IsConnected || isMatching) return;
 
+        searchStartedAt = Time.realtimeSinceStartupAsDouble;
         isMatching = true;
         int generation = ++searchGeneration;
         if (UsesTeamLobby) RestoreSessionMode("Friendly");
@@ -140,6 +141,7 @@ public class MatchmakingManager : MonoBehaviour
         if (!TetraServer.IsConnected || isMatching) return;
 
         selectedMode = selectedConfig;
+        ReportEntry("table_entry_attempt");
 
         if (selectedMode.entryType == CurrencyType.Coin)
         {
@@ -149,6 +151,7 @@ public class MatchmakingManager : MonoBehaviour
             }
             else
             {
+                ReportEntry("table_entry_shortage");
                 NotEnoughCurrencyManager.Instance.HandleCoinShortage(selectedMode.entryCost,
                     (requiredCash) => { CurrencyManager.ExchangeCashForCoin(requiredCash, StartActualMatch, (err) => Debug.LogError(err)); },
                     () => { if (FooterMenu.Instance != null) FooterMenu.Instance.OnShopClicked(); });
@@ -157,12 +160,40 @@ public class MatchmakingManager : MonoBehaviour
         else if (selectedMode.entryType == CurrencyType.Cash)
         {
             if (CurrencyManager.HasEnoughCash(selectedMode.entryCost)) StartActualMatch();
-            else NotEnoughCurrencyManager.Instance.HandleCashShortage(selectedMode.entryCost, () => { if (FooterMenu.Instance != null) FooterMenu.Instance.OnShopClicked(); });
+            else
+            {
+                ReportEntry("table_entry_shortage");
+                NotEnoughCurrencyManager.Instance.HandleCashShortage(selectedMode.entryCost, () => { if (FooterMenu.Instance != null) FooterMenu.Instance.OnShopClicked(); });
+            }
+        }
+    }
+
+    private void ReportEntry(string eventName)
+    {
+        AnalyticsManager.Track(eventName, new
+        {
+            mode = selectedMode.modeName,
+            currency = selectedMode.entryType.ToString(),
+            cost = selectedMode.entryCost
+        });
+    }
+
+    private double searchStartedAt;
+    private string SearchWait
+    {
+        get
+        {
+            double seconds = Time.realtimeSinceStartupAsDouble - searchStartedAt;
+            if (seconds < 5) return "0_5s";
+            if (seconds < 15) return "5_15s";
+            if (seconds < 30) return "15_30s";
+            return "30s_plus";
         }
     }
 
     private void StartActualMatch()
     {
+        searchStartedAt = Time.realtimeSinceStartupAsDouble;
         isMatching = true;
         int generation = ++searchGeneration;
         IsFriendlyMatch = false;
@@ -244,7 +275,7 @@ public class MatchmakingManager : MonoBehaviour
                 }
                 else
                 {
-                    AnalyticsManager.Track("matchmaking_failed", new { mode = SearchMode, stage = "server" });
+                    AnalyticsManager.Track("matchmaking_failed", new { mode = SearchMode, stage = "server", wait = SearchWait });
                     ResetMatchmaking();
                 }
                 CurrencyManager.Refresh();
@@ -386,10 +417,12 @@ public class MatchmakingManager : MonoBehaviour
             yield break;
         }
 
+        AnalyticsManager.Track("matchmaking_ready", new { mode = SearchMode, wait = SearchWait });
         CleanupLobby();
         isMatching = false;
         StopMatchmakingLoopSound();
         UMI.MobileInput.HideSceneInputs(gameObject.scene);
+        PlayerEngagementAnalytics.Loading("GameScene - Copy");
         SceneManager.LoadScene("GameScene - Copy");
     }
 
@@ -397,7 +430,7 @@ public class MatchmakingManager : MonoBehaviour
 
     private void FailMatchmaking(string stage)
     {
-        AnalyticsManager.Track("matchmaking_failed", new { mode = SearchMode, stage });
+        AnalyticsManager.Track("matchmaking_failed", new { mode = SearchMode, stage, wait = SearchWait });
         bool friendly = IsFriendlyMatch;
         CancelSearch();
         if (friendly) FriendlyMatchUIManager.Instance?.OnMatchFailed();
@@ -405,7 +438,7 @@ public class MatchmakingManager : MonoBehaviour
 
     public void CancelMatchmaking()
     {
-        if (isMatching) AnalyticsManager.Track("matchmaking_cancelled", new { mode = SearchMode });
+        if (isMatching) AnalyticsManager.Track("matchmaking_cancelled", new { mode = SearchMode, wait = SearchWait });
         CancelSearch();
     }
 
