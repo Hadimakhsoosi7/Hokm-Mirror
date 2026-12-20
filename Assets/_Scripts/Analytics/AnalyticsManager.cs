@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using GameAnalyticsSDK;
 #if UNITY_ANDROID
 using Io.AppMetrica;
@@ -29,7 +29,10 @@ public class AnalyticsManager : MonoBehaviour
     private static void ReportScene(Scene scene, LoadSceneMode mode)
     {
         if (scene.buildIndex >= 0)
+        {
             Track("scene_open", new { scene = scene.name });
+            PlayerEngagementAnalytics.Scene(scene.name);
+        }
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -61,6 +64,9 @@ public class AnalyticsManager : MonoBehaviour
                 DispatchPeriodSeconds = 30
             });
             active = true;
+            try { PlayerEngagementAnalytics.Begin(isUpdate); }
+            catch (System.Exception) { Debug.LogWarning("Engagement initialization failed."); }
+            ReportAndroidDiagnostics(isUpdate);
             SceneManager.sceneLoaded += ReportScene;
             if (!isUpdate)
             {
@@ -75,6 +81,49 @@ public class AnalyticsManager : MonoBehaviour
 #endif
     }
 
+#if UNITY_ANDROID
+    private static void ReportAndroidDiagnostics(bool existing)
+    {
+        try
+        {
+            using var unity = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var activity = unity.GetStatic<AndroidJavaObject>("currentActivity");
+            using var manager = activity.Call<AndroidJavaObject>("getPackageManager");
+            string installer = manager.Call<string>("getInstallerPackageName", Application.identifier);
+            string store = installer == "com.farsitel.bazaar" ? "bazaar" :
+                installer == "ir.mservices.market" ? "myket" : installer == "com.android.vending" ? "play" : "other";
+            using var version = new AndroidJavaClass("android.os.Build$VERSION");
+            int api = version.GetStatic<int>("SDK_INT");
+            Track("android_environment", new { store, api });
+            if (api < 30) return;
+
+            // Only OS-confirmed process exits. Never read traces or process descriptions.
+            const string key = "AppMetrica.ExitWatermark";
+            long now = System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (existing && long.TryParse(PlayerPrefs.GetString(key, ""), out long previous))
+            {
+                using var am = activity.Call<AndroidJavaObject>("getSystemService", "activity");
+                using var exits = am.Call<AndroidJavaObject>("getHistoricalProcessExitReasons", Application.identifier, 0, 10);
+                using var info = new AndroidJavaClass("android.app.ApplicationExitInfo");
+                int anr = info.GetStatic<int>("REASON_ANR");
+                int count = exits.Call<int>("size");
+                for (int i = 0; i < count; i++)
+                {
+                    using var exit = exits.Call<AndroidJavaObject>("get", i);
+                    if (exit.Call<long>("getTimestamp") <= previous) break;
+                    if (exit.Call<int>("getReason") == anr && exit.Call<string>("getProcessName") == Application.identifier)
+                        Track("previous_anr_exit", new { api });
+                }
+            }
+            PlayerPrefs.SetString(key, now.ToString());
+        }
+        catch (System.Exception)
+        {
+            Track("android_diagnostics_unavailable");
+        }
+    }
+#endif
+
     internal static bool Track(string name, object parameters = null)
     {
 #if UNITY_ANDROID
@@ -84,6 +133,8 @@ public class AnalyticsManager : MonoBehaviour
         {
             if (parameters == null) AppMetrica.ReportEvent(name);
             else AppMetrica.ReportEvent(name, JsonConvert.SerializeObject(parameters));
+            try { PlayerEngagementAnalytics.Observe(name); }
+            catch (System.Exception) { Debug.LogWarning("Engagement observation failed."); }
             return true;
         }
         catch (System.Exception exception)
@@ -101,7 +152,7 @@ public class AnalyticsManager : MonoBehaviour
 #endif
     }
 
-    internal static void ReportMatch(int sessionHash, string mode, bool? won = null)
+    internal static void ReportMatch(int sessionHash, string mode, bool? won = null, int bots = 0, int seats = 0, int? margin = null)
     {
 #if UNITY_ANDROID
         if (!active) return;
@@ -114,11 +165,13 @@ public class AnalyticsManager : MonoBehaviour
             if (string.IsNullOrEmpty(mode)) mode = "unknown";
             if (!Track(name, won.HasValue ? (object)new { mode, result = won.Value ? "win" : "loss" } : new { mode })) return;
             PlayerPrefs.SetInt(key, sessionHash);
+            PlayerEngagementAnalytics.Match(sessionHash, mode, won, bots, seats, margin);
             var profile = new UserProfile().Apply(ProfileAttribute.CustomString("last_mode").WithValue(mode));
             if (won.HasValue)
                 profile.Apply(ProfileAttribute.CustomCounter("matches_finished").WithDelta(1));
             if (won == true)
                 profile.Apply(ProfileAttribute.CustomCounter("matches_won").WithDelta(1));
+            PlayerEngagementAnalytics.Profile(profile);
             AppMetrica.ReportUserProfile(profile);
         }
         catch (System.Exception exception)
@@ -154,9 +207,15 @@ public class AnalyticsManager : MonoBehaviour
             string key = Hash128.Compute(GetInstallProfile() + ":" + orderId).ToString();
             if (purchased)
             {
-                if (PlayerPrefs.GetString("AppMetrica.LastPurchase", "") == key) return;
+                const string history = "AppMetrica.RecentPurchases";
+                string recent = PlayerPrefs.GetString(history, "");
+                if (PlayerPrefs.GetString("AppMetrica.LastPurchase", "") == key || recent.Contains(key + ",")) return;
                 if (!Track("purchase_success", new { product = productId, recovered })) return;
                 PlayerPrefs.SetString("AppMetrica.LastPurchase", key);
+                recent = key + "," + recent;
+                PlayerPrefs.SetString(history, recent.Substring(0, System.Math.Min(recent.Length, 33 * 64)));
+                try { PlayerEngagementAnalytics.Purchase(productId, recovered); }
+                catch (System.Exception) { Debug.LogWarning("Purchase context unavailable."); }
             }
 
             decimal price = getPriceRials();

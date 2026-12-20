@@ -98,6 +98,7 @@ public class AutoPanelAnimator : MonoBehaviour
     {
         LeanTween.cancel(gameObject);
         isClosing = false;
+        PlayerEngagementAnalytics.Popup(gameObject, false);
         if (!inputScope) return;
         inputScope = false;
         EndInputSuspension();
@@ -145,6 +146,7 @@ public class AutoPanelAnimator : MonoBehaviour
     {
         isClosing = false;
         SuspendInputs();
+        PlayerEngagementAnalytics.Popup(gameObject, true);
         Initialize();
         LeanTween.cancel(gameObject);
 

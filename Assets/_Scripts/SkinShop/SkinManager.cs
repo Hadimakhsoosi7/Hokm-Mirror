@@ -74,6 +74,7 @@ public static class SkinManager
 
             if (status == "Success")
             {
+                AnalyticsManager.Track(isPurchase ? "skin_bought" : "skin_equipped");
                 // سینک کردن فلکس‌دیتا برای اطمینان از اعمال تغییرات در کلاینت
                 TetraServer.CheckSyncClientFlexData(() =>
                 {

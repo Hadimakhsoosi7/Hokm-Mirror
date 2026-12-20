@@ -577,6 +577,7 @@ public class LoginManager : MonoBehaviour
 
     private IEnumerator LoadSceneAsync(string targetScene)
     {
+        PlayerEngagementAnalytics.Loading(targetScene);
         AsyncOperation operation = SceneManager.LoadSceneAsync(targetScene);
 
         while (!operation.isDone)

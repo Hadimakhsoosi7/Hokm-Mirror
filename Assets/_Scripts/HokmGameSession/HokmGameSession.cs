@@ -263,6 +263,8 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         if (playerIndex < 0 || playerIndex >= PLAYER_COUNT) return;
         if (hasGivenUp != null && hasGivenUp[playerIndex]) return;
 
+        if (playerIndex == MyPlayerIndex && !IsTutorial && !IsSessionPlayback && !IsCatchingUp)
+            AnalyticsManager.Track(isSuspended ? "match_afk" : "match_afk_return");
         if (isSuspended)
             EnableHardBotTakeover(playerIndex);
         else

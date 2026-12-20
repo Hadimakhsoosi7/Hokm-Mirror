@@ -65,6 +65,7 @@ public class DailyRewardUI : MonoBehaviour
 
     public void Open()
     {
+        AnalyticsManager.Track("daily_reward_open");
         AutoPanelAnimator.OpenPopup(rewardPanel);
         RefreshUI();
     }
