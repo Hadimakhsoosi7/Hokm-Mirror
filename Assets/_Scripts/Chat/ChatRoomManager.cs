@@ -333,6 +333,7 @@ public class ChatRoomManager : MonoBehaviour
                     SendPingToUser(targetId);
                 }
             }
+            if (result.Success) AnalyticsManager.Track(ChatStickerMessage.IsSticker(message) ? "sticker_sent" : "chat_sent");
             onComplete?.Invoke(result.Success);
         });
     }

@@ -103,6 +103,7 @@ public class SystemAndChatUILogic
 
     private void OnGiveUpConfirmed()
     {
+        if (session != null && !session.IsTutorial) AnalyticsManager.Track("match_surrender");
         GameLog.Log("[ExitTrace] Give-up confirmed");
         if (ui.giveUpConfirmPanel != null) ui.giveUpConfirmPanel.SetActive(false);
 

@@ -36,6 +36,7 @@ public sealed class GachaShopPanel : MonoBehaviour
 
     private void OnEnable()
     {
+        AnalyticsManager.Track("gacha_shop_open");
         GachaService.StateChanged += RefreshState;
         GachaService.CatalogChanged += ReadCatalog;
         ProgressManager.OnXpChanged += OnProgressChanged;

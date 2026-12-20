@@ -32,6 +32,7 @@ namespace Hokm.UI
 
         private void OnEnable()
         {
+            AnalyticsManager.Track("friends_open");
             Tetra.TetraServer.Friends.OnFriendRequest += OnFriendRequest;
             // 🟢 گوش دادن به رویداد سراسری
             FriendsButtonUI.OnForceUpdateBadges += UpdateBadge;

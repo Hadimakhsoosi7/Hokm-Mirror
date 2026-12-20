@@ -152,6 +152,7 @@ public class BoosterStatusUI : MonoBehaviour
 
     public void SetBoosterState(bool isActive)
     {
+        if (isBoosterActive != isActive) AnalyticsManager.Track("booster_state", new { active = isActive });
         isBoosterActive = isActive;
 
         if (mainBoosterIconBG != null)

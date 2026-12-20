@@ -72,6 +72,7 @@ public static class BoosterEconomyManager
                         JObject response = JObject.Parse(cb.Value);
                         if (response["Status"]?.ToString() == "Success")
                         {
+                            AnalyticsManager.Track("booster_bought");
                             TetraServer.CheckSyncClientFlexData(() =>
                             {
                                 if (CurrencyManager.IsInitialized) CurrencyManager.Refresh();

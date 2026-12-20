@@ -86,6 +86,7 @@ public partial class HokmGameSession
         if (IsCatchingUp) return;
 
         IsCatchingUp = true;
+        if (!IsTutorial) AnalyticsManager.Track("catchup_started");
         // Invalidate decisions started before replay. OnCatchupFinished elects
         // the current proxy again after all historical turns have been applied.
         currentBotActionToken++;
@@ -167,7 +168,12 @@ public partial class HokmGameSession
 
         hakemIndex = RandomRange(0, PLAYER_COUNT);
         TutorialOnSessionStart();
-        if (!IsTutorial) AnalyticsManager.ReportMatch(IdHash, activeModeName);
+        if (!IsTutorial && !IsSessionPlayback)
+        {
+            int bots = 0;
+            for (int i = 0; i < PLAYER_COUNT; i++) if (IsBot(i)) bots++;
+            AnalyticsManager.ReportMatch(IdHash, activeModeName, bots: bots, seats: PLAYER_COUNT);
+        }
         currentHandInRound = 1;
 
         PrepareMatchIntro();
@@ -417,6 +423,8 @@ public partial class HokmGameSession
         team0Tricks = team1Tricks = trickNumber = 0;
         ResetRoundPoints();
         gameRules.BeginRound(roundSeed);
+        if (!IsTutorial && !IsCatchingUp && !IsSessionPlayback)
+            PlayerEngagementAnalytics.Hand(IdHash, currentHandInRound, activeModeName, false);
         playedCardsThisRound.Clear();
         ResetSearchRoundState();
         for (int i = 0; i < PLAYER_COUNT; i++) players[i].ClearHand();
@@ -546,6 +554,8 @@ public partial class HokmGameSession
 
         team0MatchScore += roundScore.Team0Delta;
         team1MatchScore += roundScore.Team1Delta;
+        if (!IsTutorial && !IsCatchingUp && !IsSessionPlayback)
+            PlayerEngagementAnalytics.Hand(IdHash, currentHandInRound, activeModeName, true);
 
         hakemIndex = gameRules.GetNextHakem(roundDealerIndex, currentHakemTeam, winningTeam, PLAYER_COUNT);
 
@@ -684,7 +694,9 @@ public partial class HokmGameSession
         string activeModeName = PlayerPrefs.GetString(HokmMatchConfig.ActiveModePrefKey, string.Empty);
         bool isFriendlyMatch = MatchmakingManager.IsFriendlyMatch || activeModeName == "Friendly";
 
-        if (!IsTutorial) AnalyticsManager.ReportMatch(IdHash, this.activeModeName, isWinner);
+        if (!IsTutorial && !IsSessionPlayback)
+            AnalyticsManager.ReportMatch(IdHash, this.activeModeName, isWinner,
+                margin: IsLiarsMode ? (int?)null : Mathf.Abs(team0MatchScore - team1MatchScore));
         InvokeGameEventSafely(OnMatchOver, nameof(OnMatchOver), winnerTeam);
 
         RunPresentationSafely(() =>

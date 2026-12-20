@@ -72,6 +72,7 @@ public class InboxUIManager : MonoBehaviour
 
     private void OpenInboxPanel()
     {
+        AnalyticsManager.Track("inbox_open");
         // 1. نمایش پنل با استفاده از AutoPanelAnimator
         if (panelAnimator != null)
         {
