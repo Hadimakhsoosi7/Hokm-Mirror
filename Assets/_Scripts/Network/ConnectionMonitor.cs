@@ -31,11 +31,13 @@ public class ConnectionMonitor : MonoBehaviour
 
         if (currentScene == gameSceneName)
         {
+            AnalyticsManager.Track("match_disconnected", new { reason = reason.ToString() });
             GameLog.Log("<color=yellow>[ConnectionMonitor] Disconnected in-game. Attempting background reconnect...</color>");
             StartCoroutine(TryReconnectInGame());
         }
         else if (currentScene != loginSceneName)
         {
+            AnalyticsManager.Track("menu_disconnected", new { reason = reason.ToString() });
             GameLog.Log("<color=red>[ConnectionMonitor] Connection lost in Menu! Returning to LoginScene...</color>");
             SceneManager.LoadScene(loginSceneName);
         }
@@ -43,6 +45,8 @@ public class ConnectionMonitor : MonoBehaviour
 
     private IEnumerator TryReconnectInGame()
     {
+        bool inMatch = SceneManager.GetActiveScene().name == gameSceneName
+            && !PhoneRecoveryBridge.IsRecoveryActive && !AccountLoginRecoveryUI.IsOpen;
         while (!TetraServer.IsConnected)
         {
             if (Application.internetReachability != NetworkReachability.NotReachable)
@@ -53,6 +57,7 @@ public class ConnectionMonitor : MonoBehaviour
             yield return new WaitForSeconds(3f);
         }
 
+        if (inMatch) AnalyticsManager.Track("match_reconnected");
         GameLog.Log("<color=green>[ConnectionMonitor] Background reconnect successful!</color>");
     }
 

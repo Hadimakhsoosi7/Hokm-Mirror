@@ -132,6 +132,7 @@ namespace Hokm.UI
                 {
                     if (result.status == TetraServer.Friends.Result.Status.Successful)
                     {
+                        AnalyticsManager.Track("friend_accepted");
                         addButton.GetComponentInChildren<Text>().text = "دوست است";
                     }
                     else
@@ -146,6 +147,7 @@ namespace Hokm.UI
                 {
                     if (result.status == TetraServer.Friends.Result.Status.Successful)
                     {
+                        AnalyticsManager.Track("friend_requested");
                         addButton.GetComponentInChildren<Text>().text = "درخواست ارسال شده";
                     }
                     else

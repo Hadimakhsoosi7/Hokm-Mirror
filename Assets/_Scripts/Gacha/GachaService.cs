@@ -217,6 +217,7 @@ public static class GachaService
     {
         if (!IsReady) { error?.Invoke("GachaNotReady"); return; }
         if (pending != null || inFlight) { error?.Invoke("GachaOperationPending"); return; }
+        if (action != "GrantTestChest") AnalyticsManager.Track("gacha_attempt", new { action });
         pending = new Pending
         {
             Id = Guid.NewGuid().ToString("N"),
@@ -257,6 +258,7 @@ public static class GachaService
             }
             if (operation.Action != "GrantTestChest")
                 AnalyticsManager.Track("gacha_success", new { action = operation.Action });
+            if (operation.Action == "OpenChest") AnalyticsManager.Track("chest_opened");
             pending = null;
             Refresh(_ =>
             {

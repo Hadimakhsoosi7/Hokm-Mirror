@@ -315,6 +315,7 @@ public class MatchResultUILogic
     private void ShowWinPanel()
     {
         PrepareWinChest(session.ConfirmedMatchChestType);
+        if (!string.IsNullOrEmpty(session.ConfirmedMatchChestType)) AnalyticsManager.Track("chest_result_shown", new { type = session.ConfirmedMatchChestType });
         ui.winPanel.SetActive(true);
     }
 
@@ -353,6 +354,7 @@ public class MatchResultUILogic
         RewardTransitionData.XP = actualXpChange;
         RewardTransitionData.Trophies = actualTrophyChange;
 
+        PlayerEngagementAnalytics.Loading(ui.mainMenuSceneName);
         UnityEngine.SceneManagement.SceneManager.LoadScene(ui.mainMenuSceneName);
         GameLog.Log("[ExitTrace] Result LoadScene returned");
     }

@@ -189,6 +189,7 @@ public class ModeTutorialDirector : MonoBehaviour
     {
         if (session == null) return;
         session.OnHakemMustChooseTrump -= HandleTrumpChoice;
+        if (!finished && script != null) AnalyticsManager.Track("tutorial_interrupted", new { mode = script.modeName });
         session.OnTrumpChosen -= HandleTrumpChosen;
         session.OnBiddingChanged -= HandleBiddingChanged;
         session.OnBidPlaced -= HandleBidPlaced;
@@ -273,6 +274,7 @@ public class ModeTutorialDirector : MonoBehaviour
     {
         // TrickNumber already counts the trick that was just won.
         int index = TrickIndex - 1;
+        if (index >= 0) AnalyticsManager.Track("tutorial_trick", new { mode = script.modeName, trick = index + 1 });
         if (index >= 0 && index < script.tricks.Count) Enqueue(script.tricks[index].after);
     }
 

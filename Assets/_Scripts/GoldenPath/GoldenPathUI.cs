@@ -155,6 +155,7 @@ public class GoldenPathUI : MonoBehaviour
 
     public void OpenGoldenPathMenu()
     {
+        AnalyticsManager.Track("golden_path_open");
         if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
         if (goldenPathPanel != null) goldenPathPanel.SetActive(true);
 

@@ -160,6 +160,7 @@ public static class TableConfigManager
     private static void PublishModes(List<GameModeConfig> modes, Action<bool> onComplete)
     {
         LoadedModes = modes;
+        PlayerEngagementAnalytics.Snapshot();
         onComplete?.Invoke(true);
     }
 }

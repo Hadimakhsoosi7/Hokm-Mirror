@@ -34,6 +34,7 @@ namespace Hokm.UI
             ClearList();
 
             var friends = TetraServer.Friends.Members;
+            PlayerEngagementAnalytics.Social("has_friends", friends.Count > 0);
 
             if (friends.Count == 0)
             {

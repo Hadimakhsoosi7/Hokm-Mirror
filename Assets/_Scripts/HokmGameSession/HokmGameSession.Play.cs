@@ -362,6 +362,7 @@ public partial class HokmGameSession
         pendingPlayCardId = cardId;
         pendingPlayTurnToken = currentTurnToken;
         pendingPlaySendAttempts = 1;
+        if (!IsTutorial && !IsSessionPlayback) PlayerEngagementAnalytics.CardSent();
 
         pendingPlayEchoCoroutine = StartCoroutine(
             IE_WaitForLocalPlayCardEcho(
@@ -480,6 +481,7 @@ public partial class HokmGameSession
 
     private void CompletePendingLocalCardAction(string reason)
     {
+        if (!IsTutorial && !IsSessionPlayback && !IsCatchingUp) PlayerEngagementAnalytics.CardEcho(pendingPlaySendAttempts);
         ClearPendingLocalCardAction(false, reason);
     }
 
