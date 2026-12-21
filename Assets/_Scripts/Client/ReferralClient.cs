@@ -19,13 +19,12 @@ public static class ReferralClient
             {
                 var rewards = JArray.Parse(entity["RewardsJson"].AsString);
                 int steps = entity["ActiveSteps"].AsInt;
-                int level = entity["MinLevel"].AsInt;
                 int coins = entity["InviteeCoins"].AsInt;
-                if (steps >= 0 && steps <= rewards.Count && level > 0 && coins >= 0)
+                if (steps >= 0 && steps <= rewards.Count && coins >= 0)
                     preview = new JObject
                     {
                         ["Rewards"] = rewards, ["ActiveSteps"] = steps,
-                        ["MinLevel"] = level, ["InviteeCoins"] = coins
+                        ["InviteeCoins"] = coins
                     };
             }
             catch (Exception ex)
@@ -41,9 +40,9 @@ public static class ReferralClient
         Call("GetStatus", success, error);
     }
 
-    public static void Redeem(string inviterUniqueId, Action<JObject> success, Action<string> error)
+    public static void Redeem(string inviterCode, Action<JObject> success, Action<string> error)
     {
-        Call("Redeem", success, error, inviterUniqueId);
+        Call("Redeem", success, error, inviterCode);
     }
 
     public static void ClaimInviteeReward(Action<JObject> success, Action<string> error)

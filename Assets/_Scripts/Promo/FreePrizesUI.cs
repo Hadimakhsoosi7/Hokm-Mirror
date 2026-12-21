@@ -154,7 +154,7 @@ public sealed class FreePrizesUI : MonoBehaviour
         busy = true;
         deadline = Time.realtimeSinceStartup + 20f;
         Render();
-        var entity = TetraServer.IsOnline ? TetraServer.EntityManager.GetEntity("Promo", "Manager") : null;
+        var entity = TetraServer.IsOnline ? TetraServer.EntityManager.GetEntity("FreePrizes", "Manager") : null;
         if (entity == null) { Finish(null); return; }
         entity.RPC(key == null ? "GetFreePrizes" : "ClaimFreePrize", callback =>
         {

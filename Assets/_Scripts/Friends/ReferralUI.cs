@@ -66,17 +66,21 @@ namespace Hokm.UI
             if (redeem)
             {
                 input = body.Find("ReferralCodeInput").GetComponent<TMP_InputField>();
-                input.characterLimit = 33;
+                CodeInputDisplay.Bind(input);
+                input.characterLimit = 5;
                 input.lineType = TMP_InputField.LineType.SingleLine;
                 input.text = "";
                 submit = body.Find("SubmitBTN").GetComponent<Button>();
                 submit.onClick.AddListener(Submit);
                 message = body.Find("ErrorTXT").GetComponent<RTLTextMeshPro>();
-                message.gameObject.SetActive(true);
+                message.gameObject.SetActive(false);
+                var feedback = message;
+                input.onValueChanged.AddListener(_ => feedback.gameObject.SetActive(false));
             }
             else
             {
                 instructions = body.Find("InviteBanner/InstructionsTXT").GetComponent<RTLTextMeshPro>();
+                instructions.text = "دوستت رو دعوت کن\nوقتی یه دست بازی کنه و کدت رو\nثبت کنه، هر دوتون جایزه می‌گیرید";
                 message = Instantiate(instructions, instructions.transform.parent);
                 message.name = "ReferralStatusTXT";
                 message.textWrappingMode = TextWrappingModes.Normal;
@@ -102,7 +106,7 @@ namespace Hokm.UI
 
         private bool Current(int id) => this && popup && popup.activeSelf && request == id;
 
-        private void Load()
+        private void Load(string resultMessage = null)
         {
             int id = ++request;
             if (!enteringCode) code.text = count.text = "";
@@ -110,12 +114,12 @@ namespace Hokm.UI
             status = null;
             preview = null;
             busy = true;
-            Render("در حال دریافت اطلاعات…");
-            ReferralClient.GetRewardPreview(data =>
+            Render(enteringCode ? resultMessage : "در حال دریافت اطلاعات…");
+            if (!enteringCode) ReferralClient.GetRewardPreview(data =>
             {
                 if (!Current(id) || status != null || data == null) return;
                 preview = data;
-                if (!enteringCode) ShowRows(data);
+                ShowRows(data);
                 Render();
             });
             ReferralClient.GetStatus(data =>
@@ -125,15 +129,21 @@ namespace Hokm.UI
                 if (steps < 0 || !(data["Rewards"] is JArray rewards) || rewards.Count < steps ||
                     string.IsNullOrEmpty((string)data["MyCode"]))
                 {
-                    Fail(id, "InvalidReferralResponse");
+                    busy = false;
+                    Render(enteringCode ? resultMessage : Error("InvalidReferralResponse"));
                     return;
                 }
                 status = data;
                 if (!enteringCode && (rows.Count != steps || !JToken.DeepEquals(preview?["Rewards"], rewards)))
                     ShowRows(data);
                 busy = false;
-                Render();
-            }, error => Fail(id, error));
+                Render(resultMessage);
+            }, error =>
+            {
+                if (!Current(id)) return;
+                busy = false;
+                Render(enteringCode ? resultMessage : Error(error));
+            });
         }
 
         private void ClearRows()
@@ -180,43 +190,36 @@ namespace Hokm.UI
             if (status == null && preview != null)
             {
                 string state = busy ? "در حال بررسی حساب…" : "وضعیت حساب در دسترس نیست.";
-                notice = $"حداقل سطح {preview["MinLevel"]}، جایزهٔ ثبت کد {Amount(preview["InviteeCoins"])} سکه\n{state}";
+                notice = $"جایزهٔ ثبت کد {Amount(preview["InviteeCoins"])} سکه\n{state}";
             }
-            int level = (int?)status?["MinLevel"] ?? 0;
             int steps = (int?)status?["ActiveSteps"] ?? 0;
             int accepted = (int?)status?["AcceptedCount"] ?? 0;
-            bool eligible = steps > 0 && (int?)status?["MyLevel"] >= level;
-            string coins = Amount(status?["InviteeCoins"]);
-            string condition = steps == 0 ? "دعوت دوستان فعلاً غیرفعال است." :
-                $"هر دو بازیکن باید به سطح {level} برسند. دعوت‌کننده باید زودتر بازی را نصب کرده باشد.";
-
             if (enteringCode)
             {
                 string inviter = (string)status?["InviterCode"];
                 bool bound = !string.IsNullOrEmpty(inviter);
                 bool claimed = (bool?)status?["InviteeRewardClaimed"] == true;
-                if (bound) input.SetTextWithoutNotify(inviter);
-                input.interactable = !busy && eligible && !bound;
-                submit.interactable = !busy && !claimed && (status == null || bound || eligible);
+                if (bound) input.text = inviter.Length == 5 ? inviter : "";
+                input.interactable = !busy && status != null && !bound;
+                submit.interactable = !busy && !claimed;
                 submit.GetComponentInChildren<RTLTextMeshPro>().text = busy ? "صبر کن…" :
                     status == null ? "تلاش مجدد" : claimed ? "دریافت شد" : bound ? "دریافت جایزه" : "ثبت کد";
-                message.color = notice != null && !busy ? new Color(.8f, .1f, .08f) : new Color(.32f, .16f, .06f);
-                message.text = notice ?? (claimed ? "جایزهٔ کد معرف را دریافت کرده‌ای." :
-                    bound ? $"کد ثبت شد. جایزه‌ات را بگیر، {coins} سکه" :
-                    eligible ? $"با ثبت کد یک دوست قدیمی‌تر، {coins} سکه بگیر. کد قابل تغییر نیست." : condition);
+                message.gameObject.SetActive(!string.IsNullOrEmpty(notice));
+                message.color = new Color(1f, .83f, .55f);
+                message.text = notice ?? "";
                 return;
             }
 
             copy.interactable = status != null;
-            share.interactable = !busy && eligible && accepted < steps;
+            share.interactable = !busy && accepted < steps;
             share.transform.Find("InviteTXT").GetComponent<RTLTextMeshPro>().text =
                 status == null && !busy ? "تلاش مجدد" : "دعوت دوستان";
             if (status == null) share.interactable = !busy;
-            bool showInstructions = status != null && notice == null && eligible && accepted < steps;
+            bool showInstructions = status != null && notice == null && accepted < steps;
             instructions.gameObject.SetActive(showInstructions);
             message.gameObject.SetActive(!showInstructions);
             if (!showInstructions)
-                message.text = notice ?? (steps > 0 && accepted >= steps ? "ظرفیت دعوت‌هایت\nتکمیل شده است." : condition);
+                message.text = notice ?? (steps > 0 && accepted >= steps ? "ظرفیت دعوت‌هایت\nتکمیل شده است." : Error("ReferralDisabled"));
             if (status == null) return;
             code.text = (string)status["MyCode"];
             count.text = PersianDigits($"{accepted} از {steps}");
@@ -285,8 +288,7 @@ namespace Hokm.UI
             if (status == null) { Load(); return; }
             string invitation = $"حکم باز\nاز طریق این لینک بازی رو نصب کن 📲\n{InstallUrl}\n\n" +
                 $"این کد معرف من توی بازیه:\n{status["MyCode"]}\n\n" +
-                "بعد از نصب، توی بخش دوستان کد رو وارد کن تا جایزه‌تو بگیری 💯\n" +
-                "یادت نره یه دست بازی کنی تا منم جایزه‌مو بگیرم ✅";
+                "یه دست بازی رو تا آخر انجام بده، بعد کد رو توی بخش دوستان ثبت کن تا جایزه‌تو بگیری 💯";
 #if UNITY_ANDROID && !UNITY_EDITOR
             new NativeShare().SetSubject("حکم باز").SetText(invitation).Share();
 #else
@@ -299,14 +301,15 @@ namespace Hokm.UI
             if (busy) return;
             if (status == null) { Load(); return; }
             if (!string.IsNullOrEmpty((string)status["InviterCode"])) { Claim(0); return; }
-            string value = input.text.Trim().TrimStart('#');
+            string value = input.text.Trim().ToUpperInvariant();
             for (int digit = 0; digit < 10; digit++)
                 value = value.Replace((char)('۰' + digit), (char)('0' + digit))
                              .Replace((char)('٠' + digit), (char)('0' + digit));
-            if (value.Length == 0 || value.Length > 32) { Render(Error("InvalidCode")); return; }
+            if (value.Length != 5) { Render(Error("InvalidCode")); return; }
+            if ((int)status["ActiveSteps"] == 0) { Render(Error("ReferralDisabled")); return; }
             int id = ++request;
             busy = true;
-            Render("در حال ثبت کد…");
+            Render();
             ReferralClient.Redeem(value, result =>
             {
                 if (!Current(id)) return;
@@ -321,24 +324,37 @@ namespace Hokm.UI
             if (busy || status == null) return;
             int id = ++request;
             busy = true;
-            Render("در حال دریافت جایزه…");
+            Render(step == 0 ? null : "در حال دریافت جایزه…");
             void Complete(JObject receipt)
             {
+                if (step == 0)
+                {
+                    CurrencyManager.Refresh(() =>
+                    {
+                        if (!Current(id)) return;
+                        int coins = (int)receipt["Amount"];
+                        status["InviteeRewardClaimed"] = true;
+                        status["InviteeCoins"] = coins;
+                        InviteeClaimed?.Invoke();
+                        if (!Current(id)) return;
+                        PromoCodePanel.Fly(submit, coins, 0, () =>
+                        {
+                            if (!Current(id)) return;
+                            busy = false;
+                            AutoPanelAnimator.ClosePopup(popup);
+                        });
+                    });
+                    return;
+                }
+
                 CurrencyManager.Refresh();
                 var chest = receipt["ChestContents"] as JObject;
                 if (chest != null) GachaService.Refresh();
                 if (!Current(id)) return;
                 busy = false;
-                if (step == 0)
-                {
-                    status["InviteeRewardClaimed"] = true;
-                    InviteeClaimed?.Invoke();
-                    status["InviteeCoins"] = receipt["Amount"];
-                }
-                else status["ClaimedSteps"] = (string)status["ClaimedSteps"] + step + ",";
+                status["ClaimedSteps"] = (string)status["ClaimedSteps"] + step + ",";
                 Render();
-                if (step == 0) message.text = $"{Amount(receipt["Amount"])} سکه دریافت کردی.";
-                else if (receipt["Reward"] is JObject reward)
+                if (receipt["Reward"] is JObject reward)
                 {
                     instructions.gameObject.SetActive(false);
                     message.gameObject.SetActive(true);
@@ -371,26 +387,31 @@ namespace Hokm.UI
                     CurrencyManager.Refresh();
                     if (!enteringCode) GachaService.Refresh();
                 }
-                Load();
+                Load(enteringCode ? Error(error) : null);
                 return;
             }
             busy = false;
             Render(Error(error));
         }
 
-        private static string Error(string error) => error switch
+        private string Error(string error) => error switch
         {
-            "InvalidCode" => "کد معرف معتبر نیست.",
-            "SelfReferral" => "نمی‌توانی کد خودت را وارد کنی.",
-            "LevelRequired" => "هنوز هر دو بازیکن به سطح لازم نرسیده‌اید.",
-            "InstallOrderInvalid" => "معرف باید زودتر از تو بازی را نصب کرده باشد.",
-            "InviterFull" => "ظرفیت دعوت این دوست تکمیل شده است.",
-            "ReferralDisabled" => "دعوت دوستان فعلاً غیرفعال است.",
-            "GachaLocked" => "برای دریافت صندوق، ابتدا قصر را باز کن.",
-            "NoOwnedPalaceItems" => "ابتدا یک آیتم در قصر به دست بیاور.",
-            "WalletLimit" => "ظرفیت کیف پولت تکمیل شده است.",
-            "ReferralOffline" or "ReferralTransportError" => "اتصال اینترنت را بررسی کن و دوباره تلاش کن.",
-            _ => "درخواست انجام نشد. دوباره تلاش کن."
+            "InvalidCode" or "SamePhone" or "SameDevice" => "کد معرف نامعتبر است",
+            "MatchRequired" => "برای ثبت کد معرف، اول یه دست تا آخر بازی کن",
+            "LevelRequired" when (int?)status?["MinLevel"] > 0 =>
+                $"تو و معرفت هر دو باید به سطح {PersianDigits(status["MinLevel"].ToString())} رسیده باشید",
+            "LevelRequired" => "سطح تو یا معرفت برای ثبت کد کافی نیست",
+            "AlreadyInvited" => "قبلاً کد معرف ثبت کرده‌ای",
+            "AlreadyClaimed" => "جایزهٔ کد معرف را قبلاً دریافت کرده‌ای",
+            "NoInviter" => "کد معرف ثبت نشده است",
+            "SelfReferral" => "نمی‌توانی کد خودت را وارد کنی",
+            "InviterFull" => "ظرفیت دعوت این دوست تکمیل شده است",
+            "ReferralDisabled" => "دعوت دوستان فعلاً غیرفعال است",
+            "GachaLocked" => "برای دریافت صندوق، ابتدا قصر را باز کن",
+            "NoOwnedPalaceItems" => "ابتدا یک آیتم در قصر به دست بیاور",
+            "WalletLimit" => "ظرفیت کیف پولت تکمیل شده است",
+            "ReferralOffline" or "ReferralTransportError" => "اتصال اینترنت را بررسی کن و دوباره تلاش کن",
+            _ => "درخواست انجام نشد، دوباره تلاش کن"
         };
     }
 }

@@ -285,6 +285,18 @@ public class EntityCode
         }
         receipt["Status"]="Success";
         ledger["Receipts"].asString=receipts.ToString(Newtonsoft.Json.Formatting.None);
+        // Referral tracking must never interrupt settlement of legacy receipts.
+        try
+        {
+            var quit = receipt["Quit"];
+            if (quit != null && quit.Type == Newtonsoft.Json.Linq.JTokenType.Boolean &&
+                !(bool)quit && !ledger["HasCompletedMatch"].asBoolDef(false))
+                ledger["HasCompletedMatch"].asBool = true;
+        }
+        catch (Exception error)
+        {
+            Debug.Log("Referral match tracking unavailable: " + error.GetType().Name);
+        }
         user.GetEntity("Economy","Manager").Invoke("PublishMatch",
             new object[]{user,id,(int)receipt["TrophyChange"],(int)receipt["Points"]});
     }
