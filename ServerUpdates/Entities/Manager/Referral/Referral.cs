@@ -11,6 +11,20 @@ public class EntityCode
         return config;
     }
 
+    private Newtonsoft.Json.Linq.JArray Rewards(Entity config)
+    {
+        var rewards = Newtonsoft.Json.Linq.JArray.Parse(config["RewardsJson"].AsString);
+        if (rewards.Count != 10) throw new System.InvalidOperationException("InvalidRewardsConfig");
+        return rewards;
+    }
+
+    private int MinLevel(Entity config)
+    {
+        int minimum = config["MinLevel"].AsInt;
+        if (minimum < 0) throw new System.InvalidOperationException("InvalidMinLevel");
+        return minimum;
+    }
+
     private int Level(User user)
     {
         var gacha = user.GetEntity("Main", "GachaConfig");
@@ -23,13 +37,6 @@ public class EntityCode
         return level;
     }
 
-    private Newtonsoft.Json.Linq.JArray Rewards(Entity config)
-    {
-        var rewards = Newtonsoft.Json.Linq.JArray.Parse(config["RewardsJson"].AsString);
-        if (rewards.Count != 10) throw new System.InvalidOperationException("InvalidRewardsConfig");
-        return rewards;
-    }
-
     private int ActiveSteps(Entity config)
     {
         int n = config["ActiveSteps"].AsInt;
@@ -37,11 +44,98 @@ public class EntityCode
         return n;
     }
 
-    private int MinLevel(Entity config)
+    private const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private const string CodeIndex = "ReferralCodesV1";
+
+    private bool ValidCode(string code)
     {
-        int n = config["MinLevel"].AsInt;
-        if (n < 1) throw new System.InvalidOperationException("InvalidMinLevel");
-        return n;
+        if (code.Length != 5) return false;
+        bool letter = false, number = false;
+        foreach (char c in code)
+        {
+            if (Alphabet.IndexOf(c) < 0) return false;
+            if (c >= 'A') letter = true;
+            else number = true;
+        }
+        return letter && number;
+    }
+
+    // Called under ProcessGate. Do not allocate index entries for invalid guesses.
+    private string LookupId(string code)
+    {
+        if (!ValidCode(code)) return "";
+        var index = Server.FlexData[CodeIndex];
+        return index.Exist(code) ? index[code].asStringDef("") : "";
+    }
+
+    private string InviteCode(User user)
+    {
+        var state = user.ServerFlexData[StateKey];
+        var index = Server.FlexData[CodeIndex];
+        string code = state["ShortCode"].asStringDef("");
+        if (ValidCode(code))
+        {
+            string owner = LookupId(code);
+            if (owner == user.Id) return code;
+            if (owner == "")
+            {
+                index[code].asString = user.Id;
+                return code;
+            }
+        }
+        for (int attempt = 0; attempt < 128; attempt++)
+        {
+            byte[] bytes = System.Guid.NewGuid().ToByteArray();
+            char[] chars = new char[5];
+            for (int i = 0; i < chars.Length; i++) chars[i] = Alphabet[bytes[i] % Alphabet.Length];
+            code = new string(chars);
+            if (!ValidCode(code) || index.Exist(code)) continue;
+            index[code].asString = user.Id;
+            state["ShortCode"].asString = code;
+            return code;
+        }
+        throw new System.InvalidOperationException("ReferralCodeAllocationFailed");
+    }
+
+    private bool HasCompletedMatch(User user)
+    {
+        var ledger = user.ServerFlexData["MatchReward"];
+        if (ledger["HasCompletedMatch"].asBoolDef(false)) return true;
+
+        // Backfill existing accounts from settled games. TotalGames includes quits.
+        var receipts = Newtonsoft.Json.Linq.JObject.Parse(ledger["Receipts"].asStringDef("{}"));
+        foreach (var item in receipts.Properties())
+        {
+            var receipt = item.Value as Newtonsoft.Json.Linq.JObject;
+            if (receipt == null || (string)receipt["Status"] != "Success" ||
+                (bool?)receipt["Quit"] != false) continue;
+            ledger["HasCompletedMatch"].asBool = true;
+            return true;
+        }
+        return false;
+    }
+
+    private string VerifiedPhone(User user)
+    {
+        if (!user.IsVerifyPhoneNumber || string.IsNullOrWhiteSpace(user.PhoneNumber)) return "";
+        var digits = new System.Text.StringBuilder();
+        foreach (char c in user.PhoneNumber)
+            if (char.IsDigit(c)) digits.Append((char)('0' + (int)char.GetNumericValue(c)));
+        string phone = digits.ToString();
+        if (phone.StartsWith("00")) phone = phone.Substring(2);
+        if (phone.Length == 12 && phone.StartsWith("989")) phone = phone.Substring(2);
+        if (phone.Length == 11 && phone.StartsWith("09")) phone = phone.Substring(1);
+        return phone.Length >= 7 ? phone : "";
+    }
+
+    private string DeviceKey(User user)
+    {
+        var device = user.Device;
+        if (device == null) return "";
+        string id = (device.DeviceId ?? "").Trim().ToLowerInvariant().Replace("-", "");
+        if (id.Length < 8 || id.Trim('0') == "" || id == "9774d56d682e549c" ||
+            id == "unsupportedidentifier" || id == "unsupported" || id == "undefined") return "";
+        return id;
     }
 
     private Newtonsoft.Json.Linq.JArray Accepted(User user)
@@ -88,9 +182,8 @@ public class EntityCode
                 Recover(user);
                 var config = Config(user);
                 var result = Success();
-                result["MyCode"] = user.UniqueId;
+                result["MyCode"] = InviteCode(user);
                 result["MinLevel"] = MinLevel(config);
-                result["MyLevel"] = Level(user);
                 result["ActiveSteps"] = ActiveSteps(config);
                 result["InviteeCoins"] = config["InviteeCoins"].AsInt;
                 result["Rewards"] = Rewards(config);
@@ -109,29 +202,37 @@ public class EntityCode
     {
         try
         {
-            inviterCode = (inviterCode ?? "").Trim().TrimStart('#');
-            if (inviterCode.Length == 0 || inviterCode.Length > 32) { Error(response, "InvalidCode"); return; }
-            UserManager.Get_by_uniqueId(inviterCode, inviter =>
+            inviterCode = (inviterCode ?? "").Trim().TrimStart('#').ToUpperInvariant();
+            string lookup;
+            lock (ProcessGate) lookup = LookupId(inviterCode);
+            if (string.IsNullOrWhiteSpace(lookup)) { Error(response, "InvalidCode"); return; }
+            UserManager.Get(lookup, inviter =>
             {
                 try
                 {
                     if (inviter == null) { Error(response, "InvalidCode"); return; }
                     lock (ProcessGate)
                     {
+                        if (inviter.Id != lookup || LookupId(inviterCode) != lookup ||
+                            inviter.ServerFlexData[StateKey]["ShortCode"].asStringDef("") != inviterCode)
+                        { Error(response, "InvalidCode"); return; }
                         var config = Config(invitee);
                         int active = ActiveSteps(config);
                         if (active == 0) { Error(response, "ReferralDisabled"); return; }
                         if (invitee.Id == inviter.Id) { Error(response, "SelfReferral"); return; }
-                        if (Level(invitee) < MinLevel(config) || Level(inviter) < MinLevel(config))
-                        { Error(response, "LevelRequired"); return; }
-                        if (invitee.InstallDateTime == System.DateTime.MinValue ||
-                            inviter.InstallDateTime == System.DateTime.MinValue ||
-                            invitee.InstallDateTime <= inviter.InstallDateTime)
-                        { Error(response, "InstallOrderInvalid"); return; }
-
                         string previous = invitee.ServerFlexData[StateKey]["InviterAccountId"].asStringDef("");
-                        if (previous != "" && previous != inviter.Id)
+                        if (previous != "" && (previous != inviter.Id || Contains(Accepted(inviter), invitee.Id)))
                         { Error(response, "AlreadyInvited"); return; }
+                        string phone = VerifiedPhone(invitee);
+                        if (phone != "" && phone == VerifiedPhone(inviter)) { Error(response, "SamePhone"); return; }
+                        string device = DeviceKey(invitee);
+                        if (device != "" && device == DeviceKey(inviter))
+                        { Error(response, "SameDevice"); return; }
+                        if (!HasCompletedMatch(invitee))
+                        { Error(response, "MatchRequired"); return; }
+                        int minimum = MinLevel(config);
+                        if (minimum > 0 && (Level(invitee) < minimum || Level(inviter) < minimum))
+                        { Error(response, "LevelRequired"); return; }
 
                         var accepted = Accepted(inviter);
                         if (!Contains(accepted, invitee.Id) && accepted.Count >= active)
@@ -142,7 +243,7 @@ public class EntityCode
                         if (previous == "")
                         {
                             invitee.ServerFlexData[StateKey]["InviterAccountId"].asString = inviter.Id;
-                            invitee.ServerFlexData[StateKey]["InviterCode"].asString = inviter.UniqueId;
+                            invitee.ServerFlexData[StateKey]["InviterCode"].asString = inviterCode;
                             invitee.ServerFlexData[StateKey]["AcceptedUtcTicks"].asString =
                                 System.DateTime.UtcNow.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
                         }
@@ -152,7 +253,7 @@ public class EntityCode
                             SaveAccepted(inviter, accepted);
                         }
                         var result = Success();
-                        result["InviterCode"] = inviter.UniqueId;
+                        result["InviterCode"] = inviterCode;
                         result["AcceptedCount"] = accepted.Count;
                         response.Echo(result);
                     }

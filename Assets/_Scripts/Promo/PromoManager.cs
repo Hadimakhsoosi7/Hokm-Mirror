@@ -1,65 +1,44 @@
-﻿using System;
-using UnityEngine;
+using System;
 using Tetra;
-using Tetra.Data;
-using Newtonsoft.Json.Linq;
 
 public static class PromoManager
 {
-    private const string ENTITY_GROUP = "Manager";
-    private const string ENTITY_NAME = "Promo";
-
     public static void Redeem(string code, Action<int, int> onSuccess, Action<string> onError)
     {
-        Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
-
-        if (entity == null)
+        if (!TetraServer.IsOnline)
         {
-            Debug.LogError($"[PromoManager] Entity '{ENTITY_NAME}' in group '{ENTITY_GROUP}' not found!");
             onError?.Invoke("خطا در ارتباط با سرور.");
             return;
         }
 
-        FlexData requestData = new FlexData();
-        requestData["Code"].asString = code;
-
-        Action<RPCCallBack> callback = (cb) =>
+        TetraServer.Redeem.Use(code.Trim(), result =>
         {
-            if (cb.Success)
+            switch (result?.Status)
             {
-                try
-                {
-                    JObject responseJson = JObject.Parse(cb.Value);
-                    string status = responseJson["Status"]?.ToString();
-
-                    if (status == "Success")
+                case TetraServer.Redeem.Status.Success:
+                    int coins = result.FlexData?["CoinsAdded"].asIntDef(0) ?? 0;
+                    int cash = result.FlexData?["CashAdded"].asIntDef(0) ?? 0;
+                    CurrencyManager.Refresh(() =>
                     {
-                        int coinsAdded = responseJson["CoinsAdded"]?.ToObject<int>() ?? 0;
-                        int cashAdded = responseJson["CashAdded"]?.ToObject<int>() ?? 0;
-
-                        GameLog.Log($"[PromoManager] Code Redeemed: {coinsAdded} Coins, {cashAdded} Cash");
-
-                        // رفرش کردن موجودی در CurrencyManager تا بالای صفحه آپدیت شود
-                        CurrencyManager.Refresh(() => onSuccess?.Invoke(coinsAdded, cashAdded));
-                    }
-                    else
-                    {
-                        string errorMsg = responseJson["Message"]?.ToString() ?? "خطای نامشخص سرور.";
-                        onError?.Invoke(errorMsg);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogError($"[PromoManager] Parse error: {ex.Message}");
-                    onError?.Invoke("خطا در پردازش اطلاعات سرور.");
-                }
+                        if (coins < 0 || cash < 0 || (coins == 0 && cash == 0))
+                            onError?.Invoke("واریز جایزه تأیید نشد. موجودی خود را بررسی کنید.");
+                        else
+                            onSuccess?.Invoke(coins, cash);
+                    });
+                    break;
+                case TetraServer.Redeem.Status.UnValid:
+                    onError?.Invoke("کد وارد شده معتبر نیست.");
+                    break;
+                case TetraServer.Redeem.Status.Finished:
+                    onError?.Invoke("ظرفیت استفاده از این کد تمام شده است.");
+                    break;
+                case TetraServer.Redeem.Status.ExpiredTime:
+                    onError?.Invoke("مهلت استفاده از این کد تمام شده است.");
+                    break;
+                default:
+                    onError?.Invoke("این کد قبلاً استفاده شده یا دریافت جایزه ممکن نیست.");
+                    break;
             }
-            else
-            {
-                onError?.Invoke("قطعی ارتباط با سرور.");
-            }
-        };
-
-        entity.RPC("RedeemPromoCode", callback, requestData);
+        });
     }
 }
