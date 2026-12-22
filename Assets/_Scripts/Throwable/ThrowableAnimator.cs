@@ -69,8 +69,10 @@ public class ThrowableAnimator : MonoBehaviour
     /// فراخوانی اصلی برای پخش انیمیشن پرتاب
     /// توجه: ورودی سوم از Sprite به GameObject تغییر کرد
     /// </summary>
-    public void PlayThrowAnimation(int senderSeat, int targetSeat, GameObject itemPrefab, AudioClip hitSound, Action onHitCallback = null)
+    public void PlayThrowAnimation(int senderSeat, int targetSeat, ThrowableDatabase.ThrowableItem item, Action onHitCallback = null, string contentId = null)
     {
+        if (item == null) return;
+        GameObject itemPrefab = item.flyPrefab;
         if (senderSeat < 0 || senderSeat >= profileAnchors.Length || targetSeat < 0 || targetSeat >= profileAnchors.Length) return;
         if (profileAnchors[senderSeat] == null || profileAnchors[targetSeat] == null || itemPrefab == null) return;
 
@@ -78,6 +80,8 @@ public class ThrowableAnimator : MonoBehaviour
         GameObject flyingItem = Instantiate(itemPrefab, throwableParent);
         flyingItem.SetActive(true);
         flyingItem.transform.SetAsLastSibling();
+        var fortuneView = flyingItem.GetComponent<HafezFortuneView>();
+        if (fortuneView != null) fortuneView.Initialize(item.fortunes, contentId);
 
         RectTransform rt = flyingItem.GetComponent<RectTransform>();
         if (rt == null) rt = flyingItem.AddComponent<RectTransform>(); 
@@ -85,6 +89,13 @@ public class ThrowableAnimator : MonoBehaviour
         // ۲. استخراج مختصات جهانی (World Space) از انکرها
         Vector3 startWorldPos = profileAnchors[senderSeat].position;
         Vector3 endWorldPos = profileAnchors[targetSeat].position;
+
+        if (item.presentation == ThrowableDatabase.PresentationMode.AtTarget)
+        {
+            rt.position = endWorldPos;
+            HitTarget(flyingItem, profileAnchors[targetSeat].gameObject, item, onHitCallback);
+            return;
+        }
 
         rt.position = startWorldPos;
         rt.localScale = Vector3.zero;
@@ -101,30 +112,33 @@ public class ThrowableAnimator : MonoBehaviour
 
         LeanTween.move(flyingItem, bezierPath.pts, flightDuration).setEase(LeanTweenType.easeInOutQuad).setOnComplete(() =>
         {
-            HitTarget(flyingItem, profileAnchors[targetSeat].gameObject, hitSound, onHitCallback);
+            if (flyingItem != null)
+                HitTarget(flyingItem, profileAnchors[targetSeat].gameObject, item, onHitCallback);
         });
 
         // چرخش در هوا (Tumble)
         float targetRotation = (startWorldPos.x < endWorldPos.x) ? -360f * tumbleRotations : 360f * tumbleRotations;
         // آیدی این انیمیشن رو ذخیره می‌کنیم تا وقتی به هدف رسید، چرخش رو متوقف کنیم
-        LeanTween.rotateZ(flyingItem, targetRotation, flightDuration).setEase(LeanTweenType.linear).setIgnoreTimeScale(true);
+        if (item.rotateDuringFlight)
+            LeanTween.rotateZ(flyingItem, targetRotation, flightDuration).setEase(LeanTweenType.linear).setIgnoreTimeScale(true);
     }
 
     /// <summary>
     /// منطق برخورد به پروفایل هدف و پخش انیمیشن نهایی
     /// </summary>
-    private void HitTarget(GameObject flyingItem, GameObject targetProfile, AudioClip hitSound, Action onHitCallback)
+    private void HitTarget(GameObject flyingItem, GameObject targetProfile, ThrowableDatabase.ThrowableItem item, Action onHitCallback)
     {
-        if (hitSound != null && HokmAudioManager.Instance != null)
-        {
-            HokmAudioManager.Instance.PlayCustomSound(hitSound);
-        }
         // 1. متوقف کردن چرخش آیتم و صاف کردن زاویه آن (تا انیمیشن کج پخش نشه)
         LeanTween.cancel(flyingItem);
         flyingItem.transform.localRotation = Quaternion.identity;
+        var fortuneView = flyingItem.GetComponent<HafezFortuneView>();
+        if (fortuneView != null) fortuneView.OnHit();
+        if (item.hitSound != null)
+            StartCoroutine(PlayHitSound(flyingItem, item.hitSound, Mathf.Max(0f, item.hitSoundDelay)));
 
         // 2. پخش انیمیشنِ روی پریفب
         float waitTime = 1.0f;
+        if (fortuneView != null) waitTime = Mathf.Max(waitTime, fortuneView.MinimumLifetime);
         Animator anim = flyingItem.GetComponentInChildren<Animator>();
         if (anim != null)
         {
@@ -145,7 +159,8 @@ public class ThrowableAnimator : MonoBehaviour
         }
 
         // 3. افکت لرزش روی پروفایل هدف
-        ShakeProfile(targetProfile);
+        if (item.shakeTarget) ShakeProfile(targetProfile);
+        if (item.hitSound != null) waitTime = Mathf.Max(waitTime, item.hitSoundDelay);
 
         // 4. صبر کردن روی فریم آخر انیمیشن و سپس محو شدن
         LeanTween.delayedCall(waitTime, () =>
@@ -164,6 +179,13 @@ public class ThrowableAnimator : MonoBehaviour
                 });
             }
         });
+    }
+
+    private IEnumerator PlayHitSound(GameObject effect, AudioClip clip, float delay)
+    {
+        if (delay > 0f) yield return new WaitForSeconds(delay);
+        if (effect != null && isActiveAndEnabled && HokmAudioManager.Instance != null)
+            HokmAudioManager.Instance.PlayCustomSound(clip);
     }
 
     private void ShakeProfile(GameObject profile)

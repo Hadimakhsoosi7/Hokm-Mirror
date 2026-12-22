@@ -630,6 +630,16 @@ public class EntityCode
             Reply(response,new JObject{{"XpGiven",(int)receipt["XpGiven"]}});
         }catch(Exception error){Error(response,error);}
     }
+    // Server-only entry point: use the same release gate, recovery and normalization as palace upgrades.
+    public JObject GetThrowableUnlockItems(User user)
+    {
+        lock (Gate(user))
+        {
+            if (!HasAccess(user) || Arena(user) == 0) return new JObject();
+            return (JObject)Obj(Load(user), "Items").DeepClone();
+        }
+    }
+
     [RPC] public void GetInventory(RPCResponse response,User user){GetState(response,user);}
     [RPC] public void GetState(RPCResponse response,User user){lock(Gate(user))try{RequireAccess(user);var s=Load(user);EnsureFirstChest(user,s);Reply(response,PublicState(user,s));}catch(Exception e){Error(response,e);}}
     [RPC] public void GetUpgradeQuote(RPCResponse response,User user,int itemId){lock(Gate(user))try{RequireAccess(user);Reply(response,Quote(user,Load(user),itemId));}catch(Exception e){Error(response,e);}}
