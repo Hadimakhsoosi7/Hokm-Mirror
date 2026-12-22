@@ -382,22 +382,4 @@ public partial class HokmGameSession : GameSessionBase, ITimerCallback
         }
     }
 
-    public void RequestThrowItem(int targetPlayerIndex, string itemId)
-    {
-        if (!hasSessionStarted || MyPlayerIndex == -1) return;
-        if (IsLiarsGhost(MyPlayerIndex)) return;
-
-        NetCall("Net_ThrowItem", MyPlayerIndex, targetPlayerIndex, itemId);
-    }
-
-    public void Net_ThrowItem(int senderIndex, int targetIndex, string itemId)
-    {
-        if (IsLiarsGhost(senderIndex)) return;
-        InvokeGameEventSafely(
-            OnThrowableReceived,
-            nameof(OnThrowableReceived),
-            senderIndex,
-            targetIndex,
-            itemId);
-    }
 }

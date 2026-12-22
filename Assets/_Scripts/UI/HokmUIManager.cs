@@ -569,6 +569,7 @@ public class HokmUIManager : MonoBehaviour
         if (session != null)
         {
             session.OnThrowableReceived += HandleThrowableReceived;
+            session.OnThrowableContentReceived += HandleThrowableContentReceived;
         }
     }
 
@@ -577,6 +578,7 @@ public class HokmUIManager : MonoBehaviour
         if (session != null)
         {
             session.OnThrowableReceived -= HandleThrowableReceived;
+            session.OnThrowableContentReceived -= HandleThrowableContentReceived;
         }
     }
     private void HandleIncomingFriendRequest(Tetra.TetraServer.Friends.Friend friend)
@@ -615,6 +617,16 @@ public class HokmUIManager : MonoBehaviour
 
     private void HandleThrowableReceived(int senderPlayerIndex, int targetPlayerIndex, string itemId)
     {
+        PlayThrowable(senderPlayerIndex, targetPlayerIndex, itemId, null);
+    }
+
+    private void HandleThrowableContentReceived(HokmGameSession.ThrowableContentEvent data)
+    {
+        PlayThrowable(data.senderIndex, data.targetIndex, data.itemId, data.contentId);
+    }
+
+    private void PlayThrowable(int senderPlayerIndex, int targetPlayerIndex, string itemId, string contentId)
+    {
         if (throwableAnimator == null || throwableDatabase == null) return;
 
         int senderSeat = ToSeatIndex(senderPlayerIndex);
@@ -624,11 +636,10 @@ public class HokmUIManager : MonoBehaviour
 
         if (itemData != null && itemData.flyPrefab != null)
         {
-            // اضافه کردن itemData.hitSound به ورودی‌ها
-            throwableAnimator.PlayThrowAnimation(senderSeat, targetSeat, itemData.flyPrefab, itemData.hitSound, () =>
+            throwableAnimator.PlayThrowAnimation(senderSeat, targetSeat, itemData, () =>
             {
                 GameLog.Log($"Item {itemId} hit the target!");
-            });
+            }, contentId);
         }
     }
 
