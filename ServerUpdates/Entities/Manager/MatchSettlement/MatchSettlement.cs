@@ -18,6 +18,11 @@ public class EntityCode
     // Tetra uses one team per seat. Partners occupy opposite seats.
     public void Begin(User user, GameSession session, SessionMember seat)
     {
+        PrepareStart(user,session,seat,true);
+    }
+
+    private void PrepareStart(User user,GameSession session,SessionMember seat,bool atStart)
+    {
         var previous=user.ServerFlexData["MatchReward"];
         if(previous["LastSessionId"].asStringDef("")==session.Id ||
             JObject.Parse(previous["Starts"].asStringDef("{}"))[session.Id]!=null)return;
@@ -82,6 +87,9 @@ public class EntityCode
             while(snapshots.Count>8) snapshots.Properties().First().Remove();
             ledger["Starts"].asString=snapshots.ToString(Newtonsoft.Json.Formatting.None);
         }
+        if (atStart) try {
+            user.GetEntity("Guinness","Manager").Invoke("Begin",new object[]{session,mode});
+        } catch(Exception e) { Debug.Log("Guinness begin " + e.Message); }
     }
 
     private int TrophyDelta(JObject start, bool win)
@@ -113,14 +121,14 @@ public class EntityCode
 
     public void GiveUp(User user,GameSession session,SessionMember seat)
     {
-        Begin(user,session,seat);
+        PrepareStart(user,session,seat,false);
         Settle(user,session,seat,true);
     }
 
     public void Finish(User user,GameSession session,SessionMember seat)
     {
         // Recover pre-deployment sessions when the original roster is still available.
-        Begin(user,session,seat);
+        PrepareStart(user,session,seat,false);
         Settle(user,session,seat,seat.IsGiveup || seat.IsLeft);
     }
 
@@ -192,7 +200,14 @@ public class EntityCode
                     {"GamesTarget",stats["TotalGames"].asIntDef(0)+1},
                     {"WinsTarget",stats["TotalWins"].asIntDef(0)+(win?1:0)}
                 };
-                if (win) receipt["WinUtcTicks"] = DateTime.UtcNow.Ticks;
+                long ended = DateTime.UtcNow.Ticks;
+                if (win) receipt["WinUtcTicks"] = ended;
+                receipt["EndedUtcTicks"] = ended;
+                if (!quit) try {
+                    var facts = user.GetEntity("Guinness","Manager").Invoke("Snapshot",
+                        new object[]{session,(int)start["Seat"],mode}) as JObject;
+                    if (facts != null) receipt["Guinness"] = facts;
+                } catch(Exception e) { Debug.Log("Guinness snapshot " + e.Message); }
                 if (start["AccountXp"] != null) receipt["AccountXp"] = (int)start["AccountXp"];
                 receipts[id]=receipt;
                 while(receipts.Count>64){
@@ -283,6 +298,9 @@ public class EntityCode
                 : gacha.Invoke("RecordCompletedMatch", new object[]{user,id,mode,winner}) as JObject;
             if(reward!=null) { receipt["XpGiven"]=(int?)reward["XpGiven"]??0; receipt["Chest"]=reward["Chest"]; }
         }
+        if (receipt["EndedUtcTicks"] != null) try {
+            user.GetEntity("Guinness","Manager").Invoke("RecordMatch",new object[]{user,receipt});
+        } catch(Exception e) { Debug.Log("Guinness match " + e.Message); }
         receipt["Status"]="Success";
         ledger["Receipts"].asString=receipts.ToString(Newtonsoft.Json.Formatting.None);
         // Referral tracking must never interrupt settlement of legacy receipts.
