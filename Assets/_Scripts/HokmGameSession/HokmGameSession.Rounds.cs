@@ -560,6 +560,7 @@ public partial class HokmGameSession
         if (!IsTutorial && !IsCatchingUp && !IsSessionPlayback)
             PlayerEngagementAnalytics.Hand(IdHash, currentHandInRound, activeModeName, true);
 
+        ReportGuinnessHand();
         hakemIndex = gameRules.GetNextHakem(roundDealerIndex, currentHakemTeam, winningTeam, PLAYER_COUNT);
 
         lastRoundWinnerTeam = winningTeam;
