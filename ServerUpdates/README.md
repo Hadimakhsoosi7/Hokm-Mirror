@@ -23,6 +23,12 @@ python ServerUpdates/Tools/ExtractServer.py --out ServerReview
 
 [گزارش معماری](../docs/ServerArchitecture-fa.md) · [نقشه ارجاع‌ها](../docs/ServerDependencies-fa.md)
 
+## انتشار پرتاب‌کردنی‌های قصر
+
+برای افزودن **فال حافظ** به نسخهٔ قبلیِ اعمال‌شده، فقط `Manager / ThrowableManager` را دوباره Apply/Compile کنید؛ شرط کتابخانهٔ شناسهٔ ۱۱، لول ۳ و هزینهٔ ۱۵۰ سکه و ثبت ContentId در رسید اضافه شده‌اند. `GachaInventory` در این مرحله تغییر ندارد. [راهنمای فال حافظ](../docs/HafezFortune-fa.md).
+
+ابتدا کد `Manager / GachaInventory` را برای متد سروری `GetThrowableUnlockItems` و سپس `Manager / ThrowableManager` را اعمال و کامپایل کنید؛ بعد کلاینت جدید را منتشر کنید. تغییر schema یا Entity جدید لازم نیست. قیمت و لول هر ۱۰ آیتم در ابتدای `ThrowableManager.cs` قابل تغییر است؛ مقدار اولیه ۱۵۰ سکه و لول ۳ است. [تنظیمات، قرارداد درخواست‌ها و تست انتشار](../docs/PalaceThrowables-Integration-fa.md).
+
 نسخه قدیمی پوشه با ۷۹ فایل در تاریخچه Git با شناسه `6e98519bc8173e09ea4b3397f72c21189925cbb8` قابل مراجعه است.
 
 ## لیدربرد دائمی پولدارها
