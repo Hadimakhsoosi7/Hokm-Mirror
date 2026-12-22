@@ -175,6 +175,10 @@ public class EntityCode
             targetUser.ClientFlexData["Donation"]["Inbox"][giftId]["SenderAvatar"].asString = senderAvatar;
             targetUser.ClientFlexData["Donation"]["Inbox"][giftId]["Amount"].asInt = amountToDonate;
 
+            try {
+                user.GetEntity("Guinness", "Manager").Invoke("RecordGift", new object[] { user, giftId, amountToDonate });
+            } catch (System.Exception error) { Debug.Log("Guinness gift " + error.Message); }
+
             user.Analytics("drain_resource", amountToDonate, "coin_donation_sent_pkg_" + packageId.ToString());
             targetUser.Analytics("receive_gift_pending", amountToDonate, "from_" + user.UniqueId);
 
