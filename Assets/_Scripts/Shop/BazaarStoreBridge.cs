@@ -216,11 +216,14 @@ public class BazaarStoreBridge : MonoBehaviour, IStoreBridge
         {
             LogToFile($"Purchase FAILED/CANCELLED: {result.message}");
 
-            if (result.status == BZStatus.Canceled || result.message.ToLower().Contains("cancel"))
+            // Bazaar can report a failure without a message.
+            string failure = (result.message ?? "").ToLowerInvariant();
+
+            if (result.status == BZStatus.Canceled || failure.Contains("cancel"))
             {
                 callback?.Invoke(new PurchaseTransaction() { status = PurchaseStatus.Cancelled });
             }
-            else if (result.message.ToLower().Contains("owned"))
+            else if (failure.Contains("owned"))
             {
                 LogToFile("Item already owned detected! Triggering RecoverPendingPurchases...");
                 try { ShopManager.RecoverPendingPurchases(); } catch { }
