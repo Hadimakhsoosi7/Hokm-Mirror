@@ -11,9 +11,26 @@ internal static class AndroidReleaseApkSettings
     [InitializeOnLoadMethod]
     private static void Initialize()
     {
+        BuildPlayerWindow.RegisterBuildPlayerHandler(BuildWithSmallApkCompression);
+
         // Unity stores these options locally. Keep later manual changes intact.
         if (!Application.isBatchMode && !EditorPrefs.GetBool(PreferenceKey, false))
             EditorApplication.delayCall += Apply;
+    }
+
+    // LZ4 packs game data into data.unity3d, which makes the APK larger than normal APK compression.
+    // Build Profiles can restore LZ4, so remove it on every release build from the Build buttons.
+    private static void BuildWithSmallApkCompression(BuildPlayerOptions options)
+    {
+        const BuildOptions lz4 = BuildOptions.CompressWithLz4 | BuildOptions.CompressWithLz4HC;
+        if (options.target == BuildTarget.Android &&
+            (options.options & BuildOptions.Development) == 0 && (options.options & lz4) != 0)
+        {
+            options.options &= ~lz4;
+            Debug.Log("[Release APK] LZ4 replaced with Default compression for a smaller APK.");
+        }
+
+        BuildPlayerWindow.DefaultBuildMethods.BuildPlayer(options);
     }
 
     [MenuItem("Tools/Hokmbaz/Apply Android Release APK Settings")]
