@@ -43,6 +43,9 @@ public class NotificationManager : MonoBehaviour
 
     private DateTime lastScheduleTime = DateTime.MinValue;
 
+    // False when the native plugin failed to start; every later call would throw again.
+    private bool notificationsReady;
+
     private void Awake()
     {
         if (Instance == null)
@@ -66,6 +69,8 @@ public class NotificationManager : MonoBehaviour
 
     private void Start()
     {
+        if (!notificationsReady) return;
+
         RequestNotificationPermission();
         // Cancel any pending notifications while the player is actively inside the game
         AndroidNotificationCenter.CancelAllScheduledNotifications();
@@ -99,12 +104,23 @@ public class NotificationManager : MonoBehaviour
             Importance = Importance.Default,
             Description = "Game and reward reminders"
         };
-        AndroidNotificationCenter.RegisterNotificationChannel(channel);
+
+        try
+        {
+            AndroidNotificationCenter.RegisterNotificationChannel(channel);
+            notificationsReady = true;
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[Notification] Initialization failed: {e.Message}");
+        }
     }
 
     // جایگزین OnApplicationQuit برای دور زدن Swipe To Kill
     private void OnApplicationFocus(bool hasFocus)
     {
+        if (!notificationsReady) return;
+
         if (!hasFocus)
         {
             // کاربر از بازی خارج شده یا برنامه را مینیمایز کرده است
@@ -121,6 +137,8 @@ public class NotificationManager : MonoBehaviour
 
     private void OnApplicationPause(bool isPaused)
     {
+        if (!notificationsReady) return;
+
         // پشتیبان برای گوشی‌هایی که Focus در آن‌ها درست عمل نمی‌کند
         if (isPaused)
         {
@@ -136,6 +154,8 @@ public class NotificationManager : MonoBehaviour
 
     private void ScheduleAllNotifications()
     {
+        if (!notificationsReady) return;
+
         // Prevent duplicate scheduling when both OnApplicationFocus(false) and OnApplicationPause(true) fire together
         if ((DateTime.Now - lastScheduleTime).TotalSeconds < 5)
             return;
@@ -241,6 +261,8 @@ public class NotificationManager : MonoBehaviour
 
     private void SendNotification(string title, string text, DateTime fireTime)
     {
+        if (!notificationsReady) return;
+
         var notification = new AndroidNotification
         {
             Title = title,
