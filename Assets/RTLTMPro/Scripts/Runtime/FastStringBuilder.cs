@@ -54,6 +54,9 @@ namespace RTLTMPro {
             EnsureCapacity(length, false);
 
             for (int i = 0; i < text.Length; i++) {
+                // Skip half of a broken surrogate pair (e.g. a cut emoji); ConvertToUtf32 throws on it.
+                if (char.IsSurrogate(text[i]) && !char.IsSurrogatePair(text, i)) continue;
+
                 int unicode32CodePoint = char.ConvertToUtf32(text, i);
                 if (unicode32CodePoint > 0xffff) {
                     i++;
