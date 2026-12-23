@@ -1,0 +1,286 @@
+using System;
+using System.Collections.Generic;
+using Hokm;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+/// <summary>
+/// Offers the partner's cards to the local player. It animates stand-ins on their own canvas
+/// and only hides the real cards, so CardDealAnimator can keep moving, playing and destroying them.
+/// One Update moves everything, without tweens or per-frame allocations.
+/// </summary>
+public sealed class PartnerPeekHand : MonoBehaviour
+{
+    private const int SortingOrder = 50;
+    private const float OpenSeconds = 0.45f;
+    private const float PickSeconds = 0.55f;
+    private const float Stagger = 0.35f;
+    private const float ForwardCardHeights = 0.8f;
+    private const float OfferScale = 1.06f;
+    private const float RevealScale = 2f;
+    private const float RevealScreenHeight = 0.56f;
+    private const float WaveCardHeights = 0.05f;
+    private const float WaveSpeed = 4.5f;
+    private const float WavePhasePerCard = 0.6f;
+    private const float MaxStep = 1f / 20f;
+
+    private enum Step { Hidden, Offering, Revealing, Closing }
+
+    private sealed class Slot
+    {
+        public CardView view;
+        public RectTransform rect;
+        public CardView real;
+        public Vector3 restPosition;
+        public float restAngle;
+        public bool faceUp;
+    }
+
+    // Reports taps on a stand-in card. Child images bubble their clicks up to it.
+    private sealed class Tap : MonoBehaviour, IPointerClickHandler
+    {
+        public Action clicked;
+        public void OnPointerClick(PointerEventData eventData) => clicked?.Invoke();
+    }
+
+    private readonly List<Slot> pool = new List<Slot>(13);
+    private HokmUIManager ui;
+    private RectTransform rect;
+    private CanvasGroup group;
+    private Canvas canvas;
+    private Slot picked;
+    private Step step = Step.Hidden;
+    private int count;
+    private float open, pick, hold, revealSeconds, waveTime;
+
+    /// <summary>Raised when the player taps a card, before it turns over.</summary>
+    public event Action Picked;
+    /// <summary>Raised when every card is back and the real hand is visible again.</summary>
+    public event Action Closed;
+
+    public bool IsBusy => step != Step.Hidden;
+    public bool IsOffering => step == Step.Offering;
+
+    public static PartnerPeekHand Create(HokmUIManager ui)
+    {
+        var host = new GameObject("PartnerPeekHand", typeof(RectTransform));
+        host.SetActive(false);
+        Canvas parent = ui.dealAnimator.GetComponentInParent<Canvas>(true).rootCanvas;
+        host.layer = parent.gameObject.layer;
+        host.transform.SetParent(parent.transform, false);
+
+        var hand = host.AddComponent<PartnerPeekHand>();
+        hand.ui = ui;
+        hand.rect = (RectTransform)host.transform;
+        hand.rect.anchorMin = Vector2.zero;
+        hand.rect.anchorMax = Vector2.one;
+        hand.rect.offsetMin = hand.rect.offsetMax = Vector2.zero;
+        hand.canvas = host.AddComponent<Canvas>();
+        host.AddComponent<GraphicRaycaster>();
+        hand.group = host.AddComponent<CanvasGroup>();
+        return hand;
+    }
+
+    public bool Offer(int partnerIndex, float secondsToShow)
+    {
+        if (IsBusy) return false;
+
+        count = 0;
+        foreach (CardView real in ui.dealAnimator.GetHand(partnerIndex))
+        {
+            if (real == null || real.Card == null) continue;
+            Bind(count++, real);
+        }
+        if (count == 0) return false;
+
+        for (int i = count; i < pool.Count; i++) pool[i].view.gameObject.SetActive(false);
+
+        picked = null;
+        open = pick = hold = waveTime = 0f;
+        revealSeconds = secondsToShow;
+        step = Step.Offering;
+        group.blocksRaycasts = true;
+        gameObject.SetActive(true);
+        // Unity ignores overrideSorting while the canvas is inactive.
+        canvas.overrideSorting = true;
+        canvas.sortingOrder = SortingOrder;
+        Pose();
+        for (int i = 0; i < count; i++) SetRealVisible(pool[i].real, false);
+        return true;
+    }
+
+    /// <summary>Sends the cards back. A card already being shown finishes first.</summary>
+    public void CancelOffer()
+    {
+        if (step != Step.Offering) return;
+        group.blocksRaycasts = false;
+        step = Step.Closing;
+    }
+
+    /// <summary>The partner played this card, so the real one has to be seen leaving the hand.</summary>
+    public void ReleaseCard(Card card)
+    {
+        if (!IsBusy || card == null) return;
+        for (int i = 0; i < count; i++)
+        {
+            Slot slot = pool[i];
+            if (slot.real == null || slot.real.Card == null || slot.real.Card.Id != card.Id) continue;
+            SetRealVisible(slot.real, true);
+            slot.real = null;
+            slot.view.gameObject.SetActive(false);
+            if (slot != picked) return;
+            picked = null;
+            pick = 0f;
+            step = Step.Closing;
+            return;
+        }
+    }
+
+    public void HideNow()
+    {
+        if (!IsBusy) return;
+        step = Step.Hidden;
+        for (int i = 0; i < count; i++)
+        {
+            SetRealVisible(pool[i].real, true);
+            pool[i].real = null;
+        }
+        picked = null;
+        gameObject.SetActive(false);
+        Closed?.Invoke();
+    }
+
+    private void Bind(int index, CardView real)
+    {
+        if (index >= pool.Count)
+        {
+            CardView view = Instantiate(ui.cardPrefab, rect);
+            CardInteraction interaction = view.GetComponent<CardInteraction>();
+            if (interaction != null) Destroy(interaction);
+            var created = new Slot { view = view, rect = (RectTransform)view.transform };
+            view.gameObject.AddComponent<Tap>().clicked = () => Choose(created);
+            pool.Add(created);
+        }
+
+        Slot slot = pool[index];
+        slot.real = real;
+        slot.view.gameObject.SetActive(true);
+        slot.view.transform.SetSiblingIndex(index);
+        // The real card always starts face down here, so its face is not visible before a pick.
+        slot.view.Init(real.Card, ui.cardSpriteData, false);
+        slot.faceUp = false;
+
+        var source = (RectTransform)real.transform;
+        slot.rect.anchorMin = source.anchorMin;
+        slot.rect.anchorMax = source.anchorMax;
+        slot.rect.pivot = source.pivot;
+        slot.rect.sizeDelta = source.sizeDelta;
+    }
+
+    private void Choose(Slot slot)
+    {
+        if (step != Step.Offering || slot.real == null || open < 0.6f) return;
+        picked = slot;
+        hold = revealSeconds;
+        step = Step.Revealing;
+        group.blocksRaycasts = false;
+        slot.rect.SetAsLastSibling();
+        HokmAudioManager.Instance?.PlayCardPlay();
+        Picked?.Invoke();
+    }
+
+    private void Update()
+    {
+        // A long frame slows the motion a little instead of making the cards jump.
+        float delta = Mathf.Min(Time.unscaledDeltaTime, MaxStep);
+        waveTime += delta;
+
+        if (step == Step.Closing)
+        {
+            open = Mathf.MoveTowards(open, 0f, delta / OpenSeconds);
+            if (open <= 0f) { HideNow(); return; }
+        }
+        else
+        {
+            open = Mathf.MoveTowards(open, 1f, delta / OpenSeconds);
+        }
+
+        if (step == Step.Revealing)
+        {
+            if (hold > 0f)
+            {
+                pick = Mathf.MoveTowards(pick, 1f, delta / PickSeconds);
+                if (pick >= 1f) hold -= delta;
+            }
+            else
+            {
+                pick = Mathf.MoveTowards(pick, 0f, delta / PickSeconds);
+                if (pick <= 0f) step = Step.Closing;
+            }
+        }
+
+        Pose();
+    }
+
+    private void Pose()
+    {
+        float height = pool[0].rect.rect.height * rect.lossyScale.y;
+        Vector3 forward = Vector3.down * (height * ForwardCardHeights);
+        Rect area = rect.rect;
+        Vector3 center = rect.TransformPoint(new Vector3(
+            area.center.x, Mathf.Lerp(area.yMin, area.yMax, RevealScreenHeight), 0f));
+
+        for (int i = 0; i < count; i++)
+        {
+            Slot slot = pool[i];
+            if (slot.real != null)
+            {
+                // Follow the real card: the fan can re-spread while it is being offered.
+                slot.restPosition = slot.real.transform.position;
+                slot.restAngle = slot.real.transform.eulerAngles.z;
+            }
+
+            float delay = count > 1 ? Stagger * i / (count - 1) : 0f;
+            float raised = Smooth(Mathf.Clamp01(open * (1f + Stagger) - delay));
+            float wave = Mathf.Sin(waveTime * WaveSpeed - i * WavePhasePerCard) * raised;
+
+            Vector3 position = slot.restPosition + forward * raised +
+                               Vector3.down * (wave * height * WaveCardHeights);
+            float angle = slot.restAngle;
+            float scale = Mathf.Lerp(1f, OfferScale, raised) + wave * 0.012f;
+            float width = 1f;
+
+            if (slot == picked)
+            {
+                float lift = Smooth(pick);
+                position = Vector3.LerpUnclamped(position, center, lift);
+                angle = Mathf.LerpAngle(angle, 0f, lift);
+                scale = Mathf.LerpUnclamped(scale, RevealScale, lift);
+
+                // Turn over in the middle of the way.
+                float turn = Mathf.InverseLerp(0.35f, 0.9f, pick);
+                width = Mathf.Max(0.02f, Mathf.Abs(Mathf.Cos(turn * Mathf.PI)));
+                bool faceUp = turn >= 0.5f;
+                if (faceUp != slot.faceUp)
+                {
+                    slot.faceUp = faceUp;
+                    slot.view.SetFaceUp(faceUp);
+                }
+            }
+
+            slot.rect.SetPositionAndRotation(position, Quaternion.Euler(0f, 0f, angle));
+            slot.rect.localScale = new Vector3(scale * width, scale, 1f);
+        }
+    }
+
+    private static float Smooth(float value) => value * value * (3f - 2f * value);
+
+    private static void SetRealVisible(CardView real, bool visible)
+    {
+        if (real == null) return;
+        CanvasGroup realGroup = real.GetComponent<CanvasGroup>();
+        if (realGroup == null) realGroup = real.gameObject.AddComponent<CanvasGroup>();
+        realGroup.alpha = visible ? 1f : 0f;
+    }
+}
