@@ -180,12 +180,72 @@ public class FriendlyTests
         Check(Debug.Reports == 0, "Ignore reports from old clients");
         Console.WriteLine("Version gates and legacy match passed.");
     }
+    static void CheckVoice(EntityCode entity, MatchCode match, RPCResponse rpc)
+    {
+        for (int mask = 0; mask < 16; mask++)
+        {
+            var lobby = new Lobby();
+            var users = Enumerable.Range(0, 4).Select(i => new User {
+                UniqueId = "voice" + i, Version = (mask & (1 << i)) != 0 ? 1.84 : 1.83 }).ToList();
+            var host = users[0];
+            bool hostHasVoice = host.Version >= 1.84;
+            entity.CreateFriendlyRoom(rpc, host);
+            string code = rpc.Last["roomCode"].asString;
+            foreach (var user in users)
+            {
+                var seat = new Seat { User = user };
+                seat.MatchData.InputFlexData["RoomCode"].asString = code;
+                match.OnUserStartMatching(user, seat.MatchData);
+                Check(match.CanEnterToLobby(user, seat.MatchData, lobby), "1.83 and 1.84 share a table");
+                lobby.Members.Add(seat);
+                match.OnUserEnterLobby(user, seat.MatchData, lobby);
+            }
+            entity.ReadFriendlyRoom(rpc, host, code);
+            int revision = rpc.Last["revision"].asInt;
+            entity.SetFriendlyVoice(rpc, host, code, revision, true);
+            Check(!rpc.Last["success"].asBool && rpc.Last["error"].asStringDef("") == (hostHasVoice ? "PremiumRequired" : ""),
+                "Voice needs 1.84 and premium");
+            host.ProfileFlexData["GoldenPath"]["IsPremium"].asInt = 1;
+            entity.SetFriendlyVoice(rpc, host, code, revision, true);
+            Check(rpc.Last["success"].asBool == hostHasVoice, "Voice version gate");
+            string voice = rpc.Last["voiceRoom"].asStringDef("");
+            Check((voice != "") == hostHasVoice, "Voice room");
+            foreach (var user in users)
+            {
+                bool allowed = hostHasVoice && user.Version >= 1.84;
+                entity.ReadFriendlyRoom(rpc, user, code);
+                revision = rpc.Last["revision"].asInt;
+                Check(rpc.Last["success"].asBool, "Read mixed room");
+                Check(rpc.Last.Exist("voiceRoom") == (user.Version >= 1.84), "Hide voice from 1.83");
+                Check(entity.CanJoinFriendlyVoice(user, voice) == allowed, "Voice token gate");
+            }
+            Check(!entity.CanJoinFriendlyVoice(new User { UniqueId = "stranger", Version = 1.84 }, voice), "Outsider token");
+            match.OnLobbyMessage(lobby, host, "START_ROOM_" + revision);
+            Check(lobby.PlayersCapacity == 4, "Mixed start");
+            var session = new GameSession();
+            foreach (var seat in lobby.Members)
+            {
+                Check(seat.MatchData.InputFlexData["FriendlyVoiceRoom"].asString == (seat.User.Version >= 1.84 ? voice : ""),
+                    "Session voice room");
+                session.Memebers.Add(new SessionMember { User = seat.User, InputFlexData = seat.MatchData.InputFlexData });
+            }
+            // The session order must not matter: a 1.83 player may come first.
+            session.Memebers.Reverse();
+            match.OnSessionStart(session);
+            foreach (var user in users)
+                Check(entity.CanJoinFriendlyVoice(user, voice) == (hostHasVoice && user.Version >= 1.84), "Voice during match");
+            match.OnFinishedGame(session);
+            Check(users.All(user => !entity.CanJoinFriendlyVoice(user, voice)), "Voice closes with the match");
+        }
+        Console.WriteLine("16 mixed 1.83/1.84 voice tables passed.");
+    }
     public static void Run()
     {
         var entity = new EntityCode();
         var match = new MatchCode();
         var rpc = new RPCResponse();
         CheckVersions(entity, match, rpc);
+        CheckVoice(entity, match, rpc);
         for (int count = 1; count <= 4; count++)
         {
             var lobby = new Lobby();
@@ -350,6 +410,7 @@ public class ProxyProbe {
  }
  bool IsBot(int i)=>bot[i];
  static class GameLog { public static void LogWarning(string s) {} }
+ static class AnalyticsManager { public static void Track(params object[] args) {} }
  int sent=0;
  void TryProxyResolveTimedOutAction(TimerType type,int i,int count){sent++;}
  void NetCall(string s,int i,bool b){sent++;}

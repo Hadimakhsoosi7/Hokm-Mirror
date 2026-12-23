@@ -67,6 +67,12 @@ python ServerUpdates/Tools/ExtractServer.py --out ServerReview
 
 در پنل تست تترا، ابتدا [Manager / FriendlyMatch](Entities/Manager/FriendlyMatch/FriendlyMatch.cs) و [Manager / MatchEconomy](Entities/Manager/MatchEconomy/MatchEconomy.cs) و بعد [Matchmaking / FriendlyMatch](Matchmaking/FriendlyMatch.cs) را اعمال کنید. سپس کلاینت جدید را تست کنید. تعداد تیم‌ها و اعضا همان ۴ و ۱ می‌ماند. تغییر schema لازم نیست. هنگام جایگزینی کد Entity، اتاق‌های منتظر در حافظه ممکن است از بین بروند. انتشار را وقتی لابی دوستانه خالی است انجام دهید.
 
+### گفتگوی صوتی دوستانه از نسخهٔ ۱٫۸۴
+
+مرز صدا روی سرور `user.Version >= 1.84` است. نسخهٔ ۱٫۸۳ با ۱٫۸۴ سر یک میز می‌نشیند، ولی سرور نام اتاق صوتی و توکن آن را به ۱٫۸۳ نمی‌دهد. فقط میزبان ۱٫۸۴ با اشتراک پریمیوم می‌تواند صدا را روشن کند. نسخهٔ `Application.version` بیلد تست و انتشار باید ۱٫۸۴ باشد.
+
+به این ترتیب اعمال کنید: [Manager / FriendlyMatch](Entities/Manager/FriendlyMatch/FriendlyMatch.cs)، بعد `GameSetup / LiveKit`، بعد [Matchmaking / FriendlyMatch](Matchmaking/FriendlyMatch.cs). تغییر schema لازم نیست. فایل LiveKit در gitignore است و از نسخهٔ محلی برداشته می‌شود.
+
 از ۱٫۸۳ اتاق‌ها با یک دست ساخته می‌شوند. میزبان با لمس دو صندلی جایشان را عوض می‌کند. دو فلش صندلی بالا را با سمت راست یا چپ جابه‌جا می‌کنند. دو صندلی روبه‌روی هم با رنگ یکسان یک تیم هستند.
 
 برای تست محلی با PowerShell 7، از ریشهٔ پروژه `./Tests/FriendlyMatch/Run.ps1` را اجرا کنید. این تست از جایگزین محلی برای موتور تترا استفاده می‌کند. پیش از انتشار روی سرور اصلی این موارد را با دستگاه‌های جداگانه بررسی کنید.
