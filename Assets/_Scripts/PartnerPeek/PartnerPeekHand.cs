@@ -20,9 +20,10 @@ public sealed class PartnerPeekHand : MonoBehaviour
     private const float OfferScale = 1.06f;
     private const float RevealScale = 2f;
     private const float RevealScreenHeight = 0.56f;
-    private const float WaveCardHeights = 0.05f;
-    private const float WaveSpeed = 4.5f;
-    private const float WavePhasePerCard = 0.6f;
+    // One small ripple after the cards arrive, from the right card to the left one.
+    private const float WaveCardHeights = 0.1f;
+    private const float WaveCardSeconds = 0.36f;
+    private const float WaveCardDelay = 0.055f;
     private const float MaxStep = 1f / 20f;
 
     private enum Step { Hidden, Offering, Revealing, Closing }
@@ -194,7 +195,7 @@ public sealed class PartnerPeekHand : MonoBehaviour
     {
         // A long frame slows the motion a little instead of making the cards jump.
         float delta = Mathf.Min(Time.unscaledDeltaTime, MaxStep);
-        waveTime += delta;
+        if (open >= 1f) waveTime += delta;
 
         if (step == Step.Closing)
         {
@@ -243,12 +244,13 @@ public sealed class PartnerPeekHand : MonoBehaviour
 
             float delay = count > 1 ? Stagger * i / (count - 1) : 0f;
             float raised = Smooth(Mathf.Clamp01(open * (1f + Stagger) - delay));
-            float wave = Mathf.Sin(waveTime * WaveSpeed - i * WavePhasePerCard) * raised;
+            // The partner's fan is upside down, so card 0 is the rightmost one on screen.
+            float ripple = Mathf.Sin(Mathf.Clamp01((waveTime - i * WaveCardDelay) / WaveCardSeconds) * Mathf.PI);
 
             Vector3 position = slot.restPosition + forward * raised +
-                               Vector3.down * (wave * height * WaveCardHeights);
+                               Vector3.up * (ripple * ripple * raised * height * WaveCardHeights);
             float angle = slot.restAngle;
-            float scale = Mathf.Lerp(1f, OfferScale, raised) + wave * 0.012f;
+            float scale = Mathf.Lerp(1f, OfferScale, raised);
             float width = 1f;
 
             if (slot == picked)
