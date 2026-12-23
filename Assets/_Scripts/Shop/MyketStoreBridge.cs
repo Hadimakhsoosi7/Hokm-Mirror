@@ -63,6 +63,85 @@ public class MyketStoreBridge : MonoBehaviour, IStoreBridge
 
     private string error;
 
+    // Billing SDK 2.x consumes a purchase object, not just a product id.
+    private readonly Dictionary<string, MyketPurchase> ownedPurchases = new Dictionary<string, MyketPurchase>();
+
+    // The SDK rejects a query, purchase or consume while another one is running, so run them in turn.
+    private enum NativeOperation { None, Query, Purchase, Consume }
+
+    private const float NATIVE_OPERATION_TIMEOUT = 30f;
+    private const float NATIVE_PURCHASE_TIMEOUT = 600f;
+
+    private readonly Queue<KeyValuePair<NativeOperation, Action>> nativeOperations =
+        new Queue<KeyValuePair<NativeOperation, Action>>();
+    private NativeOperation activeOperation = NativeOperation.None;
+    private float activeOperationDeadline;
+
+    private void RunNative(NativeOperation operation, Action call)
+    {
+        nativeOperations.Enqueue(new KeyValuePair<NativeOperation, Action>(operation, call));
+        RunNextNative();
+    }
+
+    private void RunNextNative()
+    {
+        while (activeOperation == NativeOperation.None && nativeOperations.Count > 0)
+        {
+            var next = nativeOperations.Dequeue();
+            activeOperation = next.Key;
+            activeOperationDeadline = Time.realtimeSinceStartup +
+                (next.Key == NativeOperation.Purchase ? NATIVE_PURCHASE_TIMEOUT : NATIVE_OPERATION_TIMEOUT);
+            try
+            {
+                next.Value();
+            }
+            catch (Exception e)
+            {
+                LogToFile($"ERROR in Myket {next.Key}: {e.Message}");
+                FinishNative(next.Key, e.Message);
+            }
+        }
+    }
+
+    private void EndNative(NativeOperation operation)
+    {
+        if (activeOperation != operation) return;
+        activeOperation = NativeOperation.None;
+        RunNextNative();
+    }
+
+    // Reports a failure to whoever started the operation, then lets the next one run.
+    private void FinishNative(NativeOperation operation, string message)
+    {
+        switch (operation)
+        {
+            case NativeOperation.Query: Myket_queryInventoryFailedEvent(message); break;
+            case NativeOperation.Purchase: Myket_purchaseFailedEvent(message); break;
+            case NativeOperation.Consume: Myket_consumePurchaseFailedEvent(message); break;
+        }
+    }
+
+    void Update()
+    {
+        if (activeOperation == NativeOperation.None || Time.realtimeSinceStartup < activeOperationDeadline) return;
+        LogToFile($"WARNING: Myket {activeOperation} did not answer in time");
+        FinishNative(activeOperation, "Myket did not respond");
+    }
+
+    private void QueryInventory(RestorePurchasesCallback callback)
+    {
+        RunNative(NativeOperation.Query, () =>
+        {
+            restorePurchasesCallback = callback;
+            MyketIAB.queryInventory(GetInventoryProductIds());
+        });
+    }
+
+    private void RememberPurchase(MyketPurchase purchase)
+    {
+        if (!string.IsNullOrEmpty(purchase.ProductId)) ownedPurchases[purchase.ProductId] = purchase;
+    }
+
     private class PendingPurchaseOperation
     {
         public string productId;
@@ -176,14 +255,22 @@ public class MyketStoreBridge : MonoBehaviour, IStoreBridge
     private void Myket_queryInventoryFailedEvent(string obj)
     {
         LogToFile($"QueryInventory FAILED: {obj}");
+        var callback = restorePurchasesCallback;
+        restorePurchasesCallback = null;
+        EndNative(NativeOperation.Query);
+        callback?.Invoke(null, obj);
     }
 
     private void Myket_queryInventorySucceededEvent(List<MyketPurchase> list1, List<MyketSkuInfo> myketSkuInfos)
     {
         this.myketSkuInfos = myketSkuInfos;
         LogToFile($"QueryInventory SUCCESS: {list1.Count} purchases, {myketSkuInfos.Count} SKUs");
+        foreach (var purchase in list1) RememberPurchase(purchase);
 
-        restorePurchasesCallback?.Invoke(list1.Select(i =>
+        var callback = restorePurchasesCallback;
+        restorePurchasesCallback = null;
+        EndNative(NativeOperation.Query);
+        callback?.Invoke(list1.Select(i =>
         new PurchaseTransaction()
         {
             productId = i.ProductId,
@@ -198,7 +285,10 @@ public class MyketStoreBridge : MonoBehaviour, IStoreBridge
     private void Myket_consumePurchaseFailedEvent(string obj)
     {
         LogToFile($"ConsumePurchase FAILED: {obj}");
-        consumeProductPurchaseCallback?.Invoke(new PurchaseTransaction
+        var callback = consumeProductPurchaseCallback;
+        consumeProductPurchaseCallback = null;
+        EndNative(NativeOperation.Consume);
+        callback?.Invoke(new PurchaseTransaction
         {
             errorMessage = obj,
             status = PurchaseStatus.Failed
@@ -208,7 +298,11 @@ public class MyketStoreBridge : MonoBehaviour, IStoreBridge
     private void Myket_consumePurchaseSucceededEvent(MyketPurchase purchase)
     {
         LogToFile($"ConsumePurchase SUCCESS: {purchase.ProductId}");
-        consumeProductPurchaseCallback?.Invoke(new PurchaseTransaction()
+        ownedPurchases.Remove(purchase.ProductId);
+        var callback = consumeProductPurchaseCallback;
+        consumeProductPurchaseCallback = null;
+        EndNative(NativeOperation.Consume);
+        callback?.Invoke(new PurchaseTransaction()
         {
             productId = purchase.ProductId,
             transactionId = purchase.OrderId,
@@ -222,28 +316,35 @@ public class MyketStoreBridge : MonoBehaviour, IStoreBridge
     private void Myket_purchaseFailedEvent(string obj)
     {
         LogToFile($"Purchase FAILED: {obj}");
+        var callback = purchaseCallback;
+        purchaseCallback = null;
+        EndNative(NativeOperation.Purchase);
 
         if (obj != null && obj.Contains("User canceled"))
         {
             LogToFile("Purchase cancelled by user");
-            purchaseCallback?.Invoke(new PurchaseTransaction() { status = PurchaseStatus.Cancelled });
+            callback?.Invoke(new PurchaseTransaction() { status = PurchaseStatus.Cancelled });
         }
-        else if (obj != null && (obj.ToLower().Contains("already owned") || obj.Contains("7")))
+        else if (obj != null && obj.ToLower().Contains("already owned"))
         {
             LogToFile("Item already owned detected! Triggering RecoverPendingPurchases...");
             try { ShopManager.RecoverPendingPurchases(); } catch { }
-            purchaseCallback?.Invoke(new PurchaseTransaction() { errorMessage = "در حال بازگردانی خرید قبلی... لطفا چند ثانیه دیگر صبر کنید.", status = PurchaseStatus.Failed });
+            callback?.Invoke(new PurchaseTransaction() { errorMessage = "در حال بازگردانی خرید قبلی... لطفا چند ثانیه دیگر صبر کنید.", status = PurchaseStatus.Failed });
         }
         else
         {
-            purchaseCallback?.Invoke(new PurchaseTransaction() { errorMessage = obj, status = PurchaseStatus.Failed });
+            callback?.Invoke(new PurchaseTransaction() { errorMessage = obj, status = PurchaseStatus.Failed });
         }
     }
 
     private void Myket_purchaseSucceededEvent(MyketPurchase purchase)
     {
         LogToFile($"Purchase SUCCESS: {purchase.ProductId}, Token: {(purchase.PurchaseToken != null ? "Yes" : "No")}");
-        purchaseCallback?.Invoke(new PurchaseTransaction()
+        RememberPurchase(purchase);
+        var callback = purchaseCallback;
+        purchaseCallback = null;
+        EndNative(NativeOperation.Purchase);
+        callback?.Invoke(new PurchaseTransaction()
         {
             productId = purchase.ProductId,
             receipt = purchase.PurchaseToken,
@@ -286,7 +387,7 @@ public class MyketStoreBridge : MonoBehaviour, IStoreBridge
         }
 
         LogToFile("Calling queryInventory to get SKU details...");
-        MyketIAB.queryInventory(GetInventoryProductIds());
+        QueryInventory(null);
 
         ProcessPendingOperations();
         SaveStateWithServer();
@@ -350,8 +451,24 @@ public class MyketStoreBridge : MonoBehaviour, IStoreBridge
             return;
         }
 
-        consumeProductPurchaseCallback = callback;
-        MyketIAB.consumeProduct(productId);
+        if (!ownedPurchases.TryGetValue(productId, out MyketPurchase purchase))
+        {
+            // Still owned in Myket, so the next recovery pass finds and consumes it.
+            LogToFile($"ERROR: No Myket purchase known for {productId}");
+            callback?.Invoke(new PurchaseTransaction
+            {
+                productId = productId,
+                errorMessage = "Purchase not found",
+                status = PurchaseStatus.Failed
+            });
+            return;
+        }
+
+        RunNative(NativeOperation.Consume, () =>
+        {
+            consumeProductPurchaseCallback = callback;
+            MyketIAB.consumeProduct(productId, purchase);
+        });
     }
 
     public void Disconnect() { }
@@ -460,9 +577,12 @@ public class MyketStoreBridge : MonoBehaviour, IStoreBridge
             return;
         }
 
-        this.purchaseCallback = callback;
-        LogToFile("Calling MyketIAB.purchaseProduct...");
-        MyketIAB.purchaseProduct(productId, payload);
+        RunNative(NativeOperation.Purchase, () =>
+        {
+            purchaseCallback = callback;
+            LogToFile("Calling MyketIAB.purchaseProduct...");
+            MyketIAB.purchaseProduct(productId, payload);
+        });
     }
 
     RestorePurchasesCallback restorePurchasesCallback;
@@ -494,9 +614,8 @@ public class MyketStoreBridge : MonoBehaviour, IStoreBridge
             return;
         }
 
-        restorePurchasesCallback = callback;
         LogToFile("Calling MyketIAB.queryInventory...");
-        MyketIAB.queryInventory(GetInventoryProductIds());
+        QueryInventory(callback);
     }
 
     private static string[] GetInventoryProductIds()

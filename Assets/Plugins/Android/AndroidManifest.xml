@@ -43,18 +43,5 @@
 			<meta-data android:name="unityplayer.ForwardNativeEventsToDalvik" android:value="true" />
 		</activity>
 
-		<receiver android:name="com.myket.util.IABReceiver" android:exported="true">
-			<intent-filter>
-				<action android:name="ir.mservices.market.ping" />
-				<action android:name="ir.mservices.market.purchase" />
-				<action android:name="ir.mservices.market.getPurchase" />
-				<action android:name="ir.mservices.market.billingSupport" />
-				<action android:name="ir.mservices.market.skuDetail" />
-				<action android:name="ir.mservices.market.consume" />
-			</intent-filter>
-		</receiver>
-
-		<meta-data android:name="billing.service" android:value="myket.MyketIabService" />
-		<activity android:name="com.myket.MyketIABProxyActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen" android:exported="true" />
 	</application>
 </manifest>

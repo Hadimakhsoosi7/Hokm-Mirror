@@ -8,3 +8,9 @@
 -keepclassmembers class org.webrtc.** { *; }
 -dontwarn org.webrtc.**
 -keep class com.avringames.diagnostics.CrashRecorder { *; }
+
+# Myket Billing Rules
+-keep class ir.myket.billingclient.** { *; }
+-keep interface ir.myket.billingclient.** { *; }
+-keep class com.android.vending.billing.** { *; }
+-keep interface com.android.vending.billing.** { *; }

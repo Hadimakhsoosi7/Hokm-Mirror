@@ -19,6 +19,12 @@ dependencyResolutionManagement {
         
         // 👇 این خط برای دانلود ابزارهای صوتی لایوکیت اضافه شد 👇
         maven { url "https://jitpack.io" }
+
+        // Myket billing SDK
+        maven {
+            url "https://maven.myket.ir"
+            content { includeGroup "ir.myket" }
+        }
         
 // Android Resolver Repos Start
         def unityProjectPath = $/file:///**DIR_UNITYPROJECT**/$.replace("\\", "/")
