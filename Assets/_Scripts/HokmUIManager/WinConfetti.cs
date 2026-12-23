@@ -2,7 +2,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// One-shot confetti for the win screen, drawn with the sheet of the Super Confetti FX package.
+/// Win screen confetti: two bursts, then a rain that lasts until the panel closes. Drawn with
+/// the sheet of the Super Confetti FX package.
 /// The game canvas is Screen Space - Overlay, where particle systems are invisible, so the pieces
 /// are a UI mesh. It sits between the dark overlay and the panel content: it can never cover text
 /// or buttons. Only plain paper shapes are used, not the seasonal ones (hearts, stars, pumpkins...).
@@ -15,25 +16,27 @@ public sealed class WinConfetti : MaskableGraphic
 
     [SerializeField] private Texture2D sheet;
     [Header("Amount")]
-    [SerializeField, Range(0, 60)] private int firstBurstPerSide = 26;
-    [SerializeField, Range(0, 60)] private int secondBurstPerSide = 12;
-    [SerializeField, Range(0, 80)] private int rainPieces = 26;
+    [SerializeField, Range(0, 60)] private int firstBurstPerSide = 39;
+    [SerializeField, Range(0, 60)] private int secondBurstPerSide = 18;
+    [Tooltip("Rain pieces in the air at once.")]
+    [SerializeField, Range(0, 120)] private int rainPieces = 72;
     [Header("Timing (seconds)")]
     [SerializeField] private float startDelay = 0.3f;
     [SerializeField] private float secondBurstDelay = 0.55f;
-    [SerializeField] private float rainDuration = 3f;
+    [SerializeField] private float rainDelay = 1f;
     [Header("Look")]
     [Tooltip("Piece size as a fraction of the screen's short side.")]
     [SerializeField] private Vector2 pieceSize = new Vector2(0.018f, 0.03f);
     [Tooltip("Repeat a color to make it more common.")]
     [SerializeField] private Color[] palette =
     {
-        new Color32(247, 201, 72, 255), new Color32(247, 201, 72, 255), // gold
-        new Color32(255, 233, 168, 255),                                // light gold
-        new Color32(232, 151, 46, 255),                                 // amber
-        new Color32(206, 52, 74, 255),                                  // ruby
-        new Color32(47, 163, 124, 255),                                 // emerald
-        new Color32(255, 246, 224, 255)                                 // ivory
+        new Color32(255, 196, 31, 255), new Color32(255, 196, 31, 255), new Color32(255, 196, 31, 255), // royal gold
+        new Color32(255, 230, 138, 255), new Color32(255, 230, 138, 255),                               // champagne
+        new Color32(140, 58, 255, 255), new Color32(140, 58, 255, 255), new Color32(140, 58, 255, 255), // royal purple
+        new Color32(190, 130, 255, 255),                                                                // amethyst
+        new Color32(233, 64, 200, 255),                                                                 // magenta
+        new Color32(255, 84, 140, 255),                                                                 // rose
+        new Color32(38, 208, 206, 255)                                                                  // turquoise
     };
 
     // Positions and speeds are fractions of the rect, so every aspect ratio looks the same.
@@ -41,6 +44,7 @@ public sealed class WinConfetti : MaskableGraphic
     private const float Gravity = 0.3f;
     private const float FadeSeconds = 0.8f;
     private const float MaxStep = 0.05f;
+    private const float RainLife = 5.8f;
 
     private struct Piece
     {
@@ -49,6 +53,7 @@ public sealed class WinConfetti : MaskableGraphic
         public float angle, spin, flip, flipSpeed, sway, swaySpeed;
         public Rect uv;
         public Color color;
+        public bool rain;
     }
 
     private Piece[] pieces;
@@ -87,15 +92,20 @@ public sealed class WinConfetti : MaskableGraphic
             for (int i = 0; i < secondBurstPerSide; i++)
                 pieces[next++] = Launch(side, startDelay + secondBurstDelay + Random.Range(0f, 0.12f), 0.2f, 0.55f);
         }
+        // Spread over one lifetime, so recycling the pieces keeps the rain even.
         for (int i = 0; i < rainPieces; i++)
-        {
-            var piece = Create(startDelay + 1f + rainDuration * i / rainPieces, Random.Range(5f, 6f));
-            piece.position = new Vector2(Random.Range(0.03f, 0.97f), 1.03f);
-            piece.velocity = new Vector2(0f, -Gravity / Drag);
-            pieces[next++] = piece;
-        }
+            pieces[next++] = Drop(startDelay + rainDelay + RainLife * i / rainPieces);
         playing = true;
         SetVerticesDirty();
+    }
+
+    private Piece Drop(float delay)
+    {
+        var piece = Create(delay, RainLife + Random.Range(-0.4f, 0.4f));
+        piece.position = new Vector2(Random.Range(0.02f, 0.98f), 1.03f);
+        piece.velocity = new Vector2(0f, -Gravity / Drag);
+        piece.rain = true;
+        return piece;
     }
 
     // Two cannons just outside the lower side edges, aimed up and inwards.
@@ -142,7 +152,11 @@ public sealed class WinConfetti : MaskableGraphic
         {
             ref Piece p = ref pieces[i];
             if (p.delay > 0f) { p.delay -= step; alive = true; continue; }
-            if (p.age >= p.life) continue;
+            if (p.age >= p.life)
+            {
+                if (!p.rain) continue;
+                p = Drop(0f);
+            }
             alive = true;
             p.age += step;
             p.velocity.y -= Gravity * step;
@@ -173,7 +187,7 @@ public sealed class WinConfetti : MaskableGraphic
 
             // Tumbling paper: squash one axis and darken the back side.
             float facing = Mathf.Cos(p.flip);
-            float light = Mathf.Lerp(0.6f, 1f, facing * 0.5f + 0.5f);
+            float light = Mathf.Lerp(0.7f, 1f, facing * 0.5f + 0.5f);
             Color c = p.color * color;
             c = new Color(c.r * light, c.g * light, c.b * light, c.a * Mathf.Clamp01((p.life - p.age) / FadeSeconds));
 
