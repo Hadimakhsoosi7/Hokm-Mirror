@@ -14,7 +14,7 @@ public static class PartnerPeekApi
         public bool pending;
         public int cost;
         public int lastTrickId = -1;
-        public string message, confirmText, cancelText;
+        public string message, confirmText;
         public float revealSeconds;
 
         public bool HasState => status == "Success" || status == "PriceChanged";
@@ -73,7 +73,6 @@ public static class PartnerPeekApi
             if (int.TryParse((string)reply["LastKey"], out int trickId)) state.lastTrickId = trickId;
             state.message = (string)reply["Message"];
             state.confirmText = (string)reply["ConfirmText"];
-            state.cancelText = (string)reply["CancelText"];
             state.revealSeconds = ((int?)reply["RevealMs"] ?? 1800) / 1000f;
             return state;
         }

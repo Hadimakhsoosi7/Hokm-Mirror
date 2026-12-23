@@ -20,9 +20,12 @@ public sealed class PartnerPeekController : MonoBehaviour
     private HokmGameSession session;
     private GameObject settingsButton;
     private GameObject eyeButton;
+    private GameObject paidBadge;
+    private PartnerPeekEye eye;
     private GameObject popup;
     private TMP_Text popupMessage, popupCost;
-    private Button confirmButton, cancelButton;
+    private Button confirmButton;
+    private PartnerPeekArt art;
     private PartnerPeekHand hand;
 
     private PartnerPeekApi.State state;
@@ -68,6 +71,8 @@ public sealed class PartnerPeekController : MonoBehaviour
         bool available = canPeek && IsOpen && usedTrickId != session.PeekTrickId;
         if (!available && popup != null && popup.activeSelf) AutoPanelAnimator.ClosePopup(popup);
         ShowEyeButton(available && (hand == null || !hand.IsBusy));
+        // A paid peek is still waiting.
+        if (paidBadge != null && paidBadge.activeSelf != state.pending) paidBadge.SetActive(state.pending);
     }
 
     // Reads the server switch at the start of every hand, so turning it off reaches running matches.
@@ -109,6 +114,7 @@ public sealed class PartnerPeekController : MonoBehaviour
     private void HandleEyeClicked()
     {
         if (IsBusy || !IsOpen || !session.CanPeekPartnerNow) return;
+        eye.Wink();
         // Paid earlier, but the player's turn came before a card was chosen.
         if (state.pending) { StartOffer(); return; }
 
@@ -221,6 +227,7 @@ public sealed class PartnerPeekController : MonoBehaviour
         {
             var settings = FindFirstObjectByType<SettingsMenuAnimator>();
             settingsButton = settings.SettingsButton.gameObject;
+            art = Resources.Load<PartnerPeekArt>("PartnerPeek/PartnerPeekArt");
             BuildEyeButton();
             BuildPopup();
             hand = PartnerPeekHand.Create(ui);
@@ -251,14 +258,18 @@ public sealed class PartnerPeekController : MonoBehaviour
         rect.anchorMax = ButtonCenter + half;
         rect.anchoredPosition = Vector2.zero;
 
-        Sprite eye = Resources.Load<Sprite>("PartnerPeek/PartnerPeekEye");
-        foreach (Image image in eyeButton.GetComponentsInChildren<Image>(true))
-        {
-            if (image.gameObject == eyeButton) continue;
-            image.sprite = eye;
-            image.preserveAspect = true;
-        }
-        SetClick(eyeButton.GetComponent<Button>(), HandleEyeClicked);
+        var button = eyeButton.GetComponent<Button>();
+        for (int i = eyeButton.transform.childCount - 1; i >= 0; i--)
+            Destroy(eyeButton.transform.GetChild(i).gameObject);
+        // The background stays as an invisible tap area.
+        eyeButton.GetComponent<Image>().color = Color.clear;
+        button.transition = Selectable.Transition.None;
+        SetClick(button, HandleEyeClicked);
+        eye = PartnerPeekEye.Create(eyeButton.transform, art);
+
+        paidBadge = CreateImage("PaidBadge", eyeButton.transform, art.badge,
+            new Vector2(0.74f, 0.66f), new Vector2(1.12f, 1.04f)).gameObject;
+        paidBadge.SetActive(false);
     }
 
     private void BuildPopup()
@@ -270,9 +281,9 @@ public sealed class PartnerPeekController : MonoBehaviour
 
         // The scene's green "cancel" button is the positive choice here.
         confirmButton = Find(ui.btnCancelGiveUp, source.transform);
-        cancelButton = Find(ui.btnConfirmGiveUp, source.transform);
         SetClick(confirmButton, HandleConfirmClicked);
-        SetClick(cancelButton, () => AutoPanelAnimator.ClosePopup(popup));
+        SetAnchors((RectTransform)confirmButton.transform, new Vector2(0.3f, 0.12f), new Vector2(0.7f, 0.36f));
+        Find(ui.btnConfirmGiveUp, source.transform).gameObject.SetActive(false);
 
         foreach (TMP_Text text in popup.GetComponentsInChildren<TMP_Text>(true))
         {
@@ -283,18 +294,32 @@ public sealed class PartnerPeekController : MonoBehaviour
 
         popupCost = Instantiate(popupMessage, popupMessage.transform.parent);
         popupCost.name = "CostText";
-        SetAnchors(popupMessage.rectTransform, new Vector2(0.07f, 0.6f), new Vector2(0.93f, 0.92f));
+        SetAnchors(popupMessage.rectTransform, new Vector2(0.1f, 0.6f), new Vector2(0.88f, 0.9f));
         SetAnchors(popupCost.rectTransform, new Vector2(0.52f, 0.4f), new Vector2(0.75f, 0.58f));
         popupCost.alignment = TextAlignmentOptions.Left;
 
-        var icon = new GameObject("CostIcon", typeof(RectTransform), typeof(Image));
-        icon.layer = popup.layer;
-        icon.transform.SetParent(popupMessage.transform.parent, false);
-        SetAnchors((RectTransform)icon.transform, new Vector2(0.34f, 0.39f), new Vector2(0.5f, 0.59f));
-        var iconImage = icon.GetComponent<Image>();
-        iconImage.sprite = ui.cashSprite;
-        iconImage.preserveAspect = true;
-        iconImage.raycastTarget = false;
+        Transform panel = popupMessage.transform.parent;
+        CreateImage("CostIcon", panel, ui.cashSprite, new Vector2(0.34f, 0.39f), new Vector2(0.5f, 0.59f));
+
+        // The sprite has a wide transparent border, so its rect is larger than the visible circle.
+        Image close = CreateImage("CloseBTN", panel, art.close, new Vector2(0.835f, 0.745f), new Vector2(1.075f, 1.115f));
+        close.raycastTarget = true;
+        var closeButton = close.gameObject.AddComponent<Button>();
+        closeButton.targetGraphic = close;
+        SetClick(closeButton, () => AutoPanelAnimator.ClosePopup(popup));
+    }
+
+    private static Image CreateImage(string name, Transform parent, Sprite sprite, Vector2 anchorMin, Vector2 anchorMax)
+    {
+        var host = new GameObject(name, typeof(RectTransform), typeof(Image));
+        host.layer = parent.gameObject.layer;
+        host.transform.SetParent(parent, false);
+        SetAnchors((RectTransform)host.transform, anchorMin, anchorMax);
+        var image = host.GetComponent<Image>();
+        image.sprite = sprite;
+        image.preserveAspect = true;
+        image.raycastTarget = false;
+        return image;
     }
 
     private void UpdatePopup()
@@ -302,7 +327,6 @@ public sealed class PartnerPeekController : MonoBehaviour
         SetText(popupMessage, state.message, "می‌خوای یکی از کارت‌های یارت رو ببینی؟");
         SetText(popupCost, state.cost.ToString(), "0");
         SetText(confirmButton.GetComponentInChildren<TMP_Text>(true), state.confirmText, "ببینم");
-        SetText(cancelButton.GetComponentInChildren<TMP_Text>(true), state.cancelText, "بیخیال");
     }
 
     private static void SetText(TMP_Text target, string value, string fallback)
