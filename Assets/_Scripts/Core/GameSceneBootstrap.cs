@@ -29,26 +29,17 @@ namespace HokmOnline
                 return;
             }
 
-            // ---------- Bind Session ----------
-            try
-            {
-                GameLog.Log("<color=green>[Bootstrap] Binding HokmGameSession to TetraServer...</color>");
-
-                bool success = TetraServer.BindSession(hokmSession);
-
-                if (success)
-                {
-                    GameLog.Log("<color=green>[Bootstrap] Session bound successfully! Game will start via NetStart.</color>");
-                }
-                else
-                {
-                    Debug.LogError("[Bootstrap] BindSession returned false! Session may already be bound.");
-                }
-            }
-            catch (System.Exception ex)
-            {
-                Debug.LogError($"[Bootstrap] Failed to bind session: {ex.Message}\n{ex.StackTrace}");
-            }
+            // HOKM-007:
+            // GameSessionBase.Start() inside TetraSDK is the single owner of
+            // the BindSession call. Calling it here as well
+            // replays CurrentSession.PacketBuffer a second time because the SDK
+            // method is not idempotent.
+            //
+            // Keep this component only as a scene/setup diagnostic. Do not bind,
+            // replay packets, or mutate session lifecycle state from here.
+            GameLog.Log(
+                "<color=green>[HOKM-007][Bootstrap] Session setup validated. " +
+                "Binding is owned exclusively by GameSessionBase.Start().</color>");
         }
     }
 }
