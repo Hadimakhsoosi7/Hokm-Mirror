@@ -25406,13 +25406,14 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 731100001}
+  - component: {fileID: 731100002}
   m_Layer: 5
   m_Name: Voice Actions Parent
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &731100001
 RectTransform:
   m_ObjectHideFlags: 0
@@ -25436,6 +25437,29 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &731100002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 731100000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9e6ccfd5bd642cbbe430367aec8a34e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FriendlyVoiceSpeakers
+  ui: {fileID: 879301795}
+  speakers:
+  - seat: 1
+    button: {fileID: 731100044}
+    bars: {fileID: 731100048}
+  - seat: 2
+    button: {fileID: 731100034}
+    bars: {fileID: 731100038}
+  - seat: 3
+    button: {fileID: 731100024}
+    bars: {fileID: 731100028}
 --- !u!1 &731100010
 GameObject:
   m_ObjectHideFlags: 0
@@ -25448,6 +25472,7 @@ GameObject:
   - component: {fileID: 731100012}
   - component: {fileID: 731100013}
   - component: {fileID: 731100014}
+  - component: {fileID: 731100015}
   m_Layer: 5
   m_Name: Local Microphone Button
   m_TagString: Untagged
@@ -25556,6 +25581,20 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &731100015
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 731100010}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89e104c087a549f882f678d0b4a2d0b4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FriendlyVoiceMic
+  micOn: {fileID: 21300000, guid: 894c9866dc7d414e95a12810295be3ed, type: 3}
+  micOff: {fileID: 21300002, guid: 894c9866dc7d414e95a12810295be3ed, type: 3}
 --- !u!1 &731100020
 GameObject:
   m_ObjectHideFlags: 0
@@ -25732,9 +25771,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 731100025}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Script: {fileID: 11500000, guid: 4f2da46a6a56415590cbde957782f188, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_EditorClassIdentifier: Assembly-CSharp::VoiceBars
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
@@ -25743,16 +25782,11 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300010, guid: 894c9866dc7d414e95a12810295be3ed, type: 3}
-  m_Type: 0
-  m_PreserveAspect: 1
-  m_FillCenter: 1
-  m_FillMethod: 4
-  m_FillAmount: 1
-  m_FillClockwise: 1
-  m_FillOrigin: 0
-  m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 4
+  mutedColor: {r: 0.62, g: 0.62, b: 0.62, a: 1}
+  slashColor: {r: 0.93, g: 0.22, b: 0.18, a: 1}
+  barWidth: 0.18
+  gap: 0.12
+  speed: 11
 --- !u!1 &731100030
 GameObject:
   m_ObjectHideFlags: 0
@@ -25929,9 +25963,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 731100035}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Script: {fileID: 11500000, guid: 4f2da46a6a56415590cbde957782f188, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_EditorClassIdentifier: Assembly-CSharp::VoiceBars
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
@@ -25940,16 +25974,11 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300010, guid: 894c9866dc7d414e95a12810295be3ed, type: 3}
-  m_Type: 0
-  m_PreserveAspect: 1
-  m_FillCenter: 1
-  m_FillMethod: 4
-  m_FillAmount: 1
-  m_FillClockwise: 1
-  m_FillOrigin: 0
-  m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 4
+  mutedColor: {r: 0.62, g: 0.62, b: 0.62, a: 1}
+  slashColor: {r: 0.93, g: 0.22, b: 0.18, a: 1}
+  barWidth: 0.18
+  gap: 0.12
+  speed: 11
 --- !u!1 &731100040
 GameObject:
   m_ObjectHideFlags: 0
@@ -26126,9 +26155,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 731100045}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Script: {fileID: 11500000, guid: 4f2da46a6a56415590cbde957782f188, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_EditorClassIdentifier: Assembly-CSharp::VoiceBars
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
@@ -26137,16 +26166,11 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300010, guid: 894c9866dc7d414e95a12810295be3ed, type: 3}
-  m_Type: 0
-  m_PreserveAspect: 1
-  m_FillCenter: 1
-  m_FillMethod: 4
-  m_FillAmount: 1
-  m_FillClockwise: 1
-  m_FillOrigin: 0
-  m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 4
+  mutedColor: {r: 0.62, g: 0.62, b: 0.62, a: 1}
+  slashColor: {r: 0.93, g: 0.22, b: 0.18, a: 1}
+  barWidth: 0.18
+  gap: 0.12
+  speed: 11
 --- !u!1 &731477595
 GameObject:
   m_ObjectHideFlags: 0
