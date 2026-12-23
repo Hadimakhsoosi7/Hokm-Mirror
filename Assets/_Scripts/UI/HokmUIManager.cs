@@ -249,6 +249,7 @@ public class HokmUIManager : MonoBehaviour
         profileLogic.Initialize();
         dealTurnLogic.Initialize();
         systemChatLogic.Initialize();
+        PartnerPeekController.Attach(this);
 
         if (trumpSelectionPanel != null) trumpSelectionPanel.SetActive(false);
         if (waitingForHakemPanel != null) waitingForHakemPanel.SetActive(false);

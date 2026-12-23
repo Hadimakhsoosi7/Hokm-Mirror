@@ -21,6 +21,8 @@ public class SettingsMenuAnimator : MonoBehaviour
     private const string GameMusicPref = "GameScene_MusicMuted";
     private const string GameSFXPref = "GameScene_SFXMuted";
 
+    public Button SettingsButton => settingsButton;
+
     private bool isMusicMuted;
     private bool isSfxMuted;
 
