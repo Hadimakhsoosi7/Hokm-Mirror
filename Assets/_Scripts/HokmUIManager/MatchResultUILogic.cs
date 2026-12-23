@@ -316,6 +316,7 @@ public class MatchResultUILogic
     {
         PrepareWinChest(session.ConfirmedMatchChestType);
         if (!string.IsNullOrEmpty(session.ConfirmedMatchChestType)) AnalyticsManager.Track("chest_result_shown", new { type = session.ConfirmedMatchChestType });
+        WinConfetti.Attach(ui.winPanel);
         ui.winPanel.SetActive(true);
     }
 
