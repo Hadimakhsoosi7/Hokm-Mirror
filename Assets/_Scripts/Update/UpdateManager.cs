@@ -21,6 +21,7 @@ public class UpdateManager : MonoBehaviour
 
         optionalUpdatePanel.SetActive(false);
         forceUpdatePanel.SetActive(true);
+        BazaarUpdateBridge.RefreshState();
     }
 
     private void CheckForOptionalUpdate()
@@ -29,7 +30,13 @@ public class UpdateManager : MonoBehaviour
         if (TetraServer.IsUpdateAvailable && !forceUpdatePanel.activeSelf)
         {
             optionalUpdatePanel.SetActive(true);
+            BazaarUpdateBridge.RefreshState();
         }
+    }
+
+    public void OpenUpdate()
+    {
+        BazaarUpdateBridge.OpenUpdate();
     }
 
     public void SkipUpdate()

@@ -367,7 +367,7 @@ public class BazaarStoreBridge : MonoBehaviour, IStoreBridge
 
     public void OpenUpdateStorePage()
     {
-        OpenStorePage();
+        BazaarUpdateBridge.OpenUpdate();
     }
 
     public void OpenRateStorePage()
