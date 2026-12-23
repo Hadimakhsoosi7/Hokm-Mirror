@@ -115,7 +115,8 @@ public class HokmGameplayLifecycleHandler : MonoBehaviour
     {
         yield return null;
 
-        if (!TetraServer.IsConnected)
+        // Recover behind the game scene; only fall back to login when there is no live match.
+        if (!TetraServer.IsConnected && !InGameReconnect.TryBegin())
         {
             SceneManager.LoadScene(loginSceneName);
         }
