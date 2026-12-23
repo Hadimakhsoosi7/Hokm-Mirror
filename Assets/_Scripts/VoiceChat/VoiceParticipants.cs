@@ -66,6 +66,31 @@ namespace Tetra.Voice
             return false;
         }
 
+        /// <summary>False when the player is not in the voice room. The level is 0 while they are silent.</summary>
+        public static bool TryGetLevel(string identity, out float level)
+        {
+            level = 0f;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (string.IsNullOrEmpty(identity)) return false;
+            try
+            {
+                using (AndroidJavaObject room = GetRoom())
+                using (AndroidJavaObject participant = room == null ? null : FindParticipant(room, identity))
+                {
+                    if (participant == null) return false;
+                    if (participant.Call<bool>("isSpeaking"))
+                        level = Mathf.Clamp(participant.Call<float>("getAudioLevel"), 0.01f, 1f);
+                    return true;
+                }
+            }
+            catch (AndroidJavaException error)
+            {
+                WarnOnce(error);
+            }
+#endif
+            return false;
+        }
+
         /// <summary>Starts or stops receiving one remote player's audio on this device only.</summary>
         public static void SetListening(string identity, bool listening)
         {

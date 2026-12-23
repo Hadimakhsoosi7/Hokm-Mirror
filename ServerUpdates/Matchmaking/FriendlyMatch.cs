@@ -5,6 +5,11 @@ public class MatchCode
         return user != null && user.Version >= 1.83;
     }
 
+    private static bool SupportsVoice(User user)
+    {
+        return user != null && user.Version >= 1.84;
+    }
+
     private bool IsValidHandsCount(int hands)
     {
         return hands == 1 ||
@@ -255,7 +260,8 @@ public class MatchCode
             if (seat.Type.ToString() != "Player" || seat.User == null) continue;
             var input = seat.MatchMakeInputFlexData;
             string voice = input["FriendlyVoiceRoom"].asStringDef("");
-            if (string.IsNullOrEmpty(voice)) return;
+            // A 1.83 player has no voice room even when the rest of the table does.
+            if (string.IsNullOrEmpty(voice)) continue;
             seat.User.GetEntity("FriendlyMatch", "Manager").Invoke("FinishFriendlyVoice",
                 new object[] { seat.User, input["RoomCode"].asString, voice });
             break;
@@ -313,7 +319,8 @@ public class MatchCode
                     fields["Seat"].asInt = (int)state[fields["SeatToken"].asString];
                     fields["WinsNeeded"].asInt = (int)state["hands"];
                     fields["HandsCount"].asInt = (int)state["hands"];
-                    fields["FriendlyVoiceRoom"].asString = (string)state["voiceRoom"] ?? "";
+                    fields["FriendlyVoiceRoom"].asString =
+                        SupportsVoice(member.User) ? (string)state["voiceRoom"] ?? "" : "";
                     data.MatchType = TMatchType.BotAndPlayer;
                     data.ThresholdTimeout = 1;
                 }

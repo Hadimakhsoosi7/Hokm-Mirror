@@ -29,6 +29,12 @@ public class EntityCode
         return user != null && user.Version >= 1.83;
     }
 
+    // 1.83 shares the lobby with newer builds but must never see or join its voice room.
+    private static bool SupportsVoice(User user)
+    {
+        return user != null && user.Version >= 1.84;
+    }
+
     private static Room Find(User user, string code)
     {
         Room room;
@@ -59,7 +65,7 @@ public class EntityCode
         result["full"].asBool = FreeSeat(room, user) < 0;
         if (room.Users.Contains(user.UniqueId))
         {
-            result["voiceRoom"].asString = room.VoiceRoom;
+            if (SupportsVoice(user)) result["voiceRoom"].asString = room.VoiceRoom;
             for (int i = 0; i < 4; i++)
                 result["seat" + i].asString = room.Tokens[i] ?? "";
             int hostSeat = Array.IndexOf(room.Users, room.Host);
@@ -223,7 +229,7 @@ public class EntityCode
         lock (Gate)
         {
             var room = Find(user, code);
-            bool ok = room != null && room.Modern && !room.Starting && !room.Started &&
+            bool ok = SupportsVoice(user) && room != null && room.Modern && !room.Starting && !room.Started &&
                 room.Host == user.UniqueId && room.Users.Contains(user.UniqueId) && revision == room.Revision;
             bool premiumRequired = ok && enabled && user.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) <= 0;
             if (ok && !premiumRequired && enabled != (room.VoiceRoom.Length > 0))
@@ -240,7 +246,7 @@ public class EntityCode
     public bool CanJoinFriendlyVoice(User user, string roomName)
     {
         const string prefix = "friendly_";
-        if (string.IsNullOrEmpty(roomName) || !roomName.StartsWith(prefix, StringComparison.Ordinal) ||
+        if (!SupportsVoice(user) || string.IsNullOrEmpty(roomName) || !roomName.StartsWith(prefix, StringComparison.Ordinal) ||
             roomName.Length < prefix.Length + 4) return false;
         lock (Gate)
         {

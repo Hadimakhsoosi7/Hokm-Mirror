@@ -391,8 +391,13 @@ public partial class HokmGameSession
             activeModeName = modeName;
             if (!IsTutorial && modeName == "Friendly" && authority != null)
             {
-                var input = authority.InputFlexData;
-                string voiceRoom = input.Exist("FriendlyVoiceRoom") ? input["FriendlyVoiceRoom"].asStringDef("") : "";
+                // Voice is granted per player: the rules authority may be an older build without it.
+                FlexData input = null;
+                foreach (var member in Members)
+                    if (member != null && OwnerPlayer != null && member.PlayerId == OwnerPlayer.PlayerId)
+                        input = member.InputFlexData;
+                string voiceRoom = input != null && input.Exist("FriendlyVoiceRoom")
+                    ? input["FriendlyVoiceRoom"].asStringDef("") : "";
                 var voice = Tetra.Voice.VoiceChatManager.Instance;
                 if (voice == null && !string.IsNullOrEmpty(voiceRoom))
                     voice = new GameObject("VoiceChatManager").AddComponent<Tetra.Voice.VoiceChatManager>();
