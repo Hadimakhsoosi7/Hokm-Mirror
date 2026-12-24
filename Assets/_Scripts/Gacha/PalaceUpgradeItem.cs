@@ -16,8 +16,10 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
     public RectTransform visualRoot;
     [Tooltip("Transparent ClickArea child used to open the item panel. Not needed for the room.")]
     public Button clickArea;
-    [Tooltip("Upgrade_BTN child. Shows a dot or upgrade arrow on unlocked items.")]
+    [Tooltip("Upgrade_BTN child. Kept inactive except for the pending palace tutorial upgrade.")]
     public GameObject upgradeBadge;
+    [Tooltip("Shader-driven silhouette glow behind the item visual, shown only when its upgrade is affordable.")]
+    [SerializeField] private AvrinGames.Palace.PalaceUpgradeGlow upgradeGlow;
     [Tooltip("Card icon shown in chest rewards, the upgrade panel and the upgrade effect. Empty = level sprite.")]
     public Sprite icon;
     [Tooltip("Optional level label.")]
@@ -64,6 +66,7 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
         if (unlockPalaceLevelLabel) unlockPalaceLevelLabel.transform.parent.gameObject.SetActive(false);
         if (lockedOverlay) lockedOverlay.gameObject.SetActive(showOverlay);
         if (upgradeBadge) upgradeBadge.SetActive(false);
+        SetUpgradeGlow(false);
         if (levelLabel) levelLabel.gameObject.SetActive(false);
         gameObject.SetActive(true);
     }
@@ -104,6 +107,7 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
         // Disable only the graphic, keeping the ClickArea child available for clicks.
         if (itemImage && !isRoom) itemImage.enabled = !locked;
         if (locked && upgradeBadge) upgradeBadge.SetActive(false);
+        if (locked) SetUpgradeGlow(false);
 
         if (lockedOverlay)
             lockedOverlay.gameObject.SetActive(locked && lockedOverlay.sprite != null);
@@ -121,15 +125,22 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
             palaceLevel < requiredLevel.Value ? $"Lvl.{requiredLevel.Value}" : "کشف نشده";
     }
 
-    public void SetUpgradeBadge(bool unlocked, bool canUpgrade)
+    internal void SetUpgradeGlow(bool available)
+    {
+        if (!upgradeGlow) return;
+        bool visible = available && itemId != PalaceInventoryView.RoomViewId && itemImage && itemImage.enabled;
+        if (upgradeGlow.gameObject.activeSelf != visible) upgradeGlow.gameObject.SetActive(visible);
+    }
+
+    public void SetUpgradeBadge(bool visible, bool canUpgrade)
     {
         if (!upgradeBadge) return;
         if (!badgeDot) badgeDot = upgradeBadge.transform.Find("GlowingDot");
         if (!badgeArrow) badgeArrow = upgradeBadge.transform.Find("UpgradeUP_ARROW_IMG");
 
-        if (badgeDot) badgeDot.gameObject.SetActive(unlocked && !canUpgrade);
-        if (badgeArrow) badgeArrow.gameObject.SetActive(unlocked && canUpgrade);
-        upgradeBadge.SetActive(unlocked);
+        if (badgeDot) badgeDot.gameObject.SetActive(visible && !canUpgrade);
+        if (badgeArrow) badgeArrow.gameObject.SetActive(visible && canUpgrade);
+        upgradeBadge.SetActive(visible);
     }
 
     /// <summary>Icon of the palace item prefab with this ItemId in the loaded scenes (inactive items included).</summary>

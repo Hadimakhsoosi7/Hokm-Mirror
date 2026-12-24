@@ -49,10 +49,10 @@ namespace AvrinGames.Palace
             board.anchoredPosition = Vector2.zero;
             room.sprite = cfg.roomSprite;
 
-            Place((RectTransform)grid.transform, new Rect(cfg.gridOrigin, new Vector2(cfg.columns, cfg.rows) * cfg.cellSize));
+            Place((RectTransform)grid.transform, cfg.UsableFloorRect);
             gridTexture = CreateGridTexture();
             grid.texture = gridTexture;
-            grid.uvRect = new Rect(0, 0, cfg.columns, cfg.rows);
+            grid.uvRect = new Rect(0, 0, cfg.columns - 2 * cfg.horizontalInset, cfg.rows);
             gridGroup.alpha = 0f;
 
             ghost.gameObject.SetActive(false);

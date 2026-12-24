@@ -73,24 +73,28 @@ namespace AvrinGames.Palace
     {
         public int w, h;
         public bool isFloor;   // floor items (carpets) collide only with other floor items
-        public PalaceFootprint(int w, int h, bool isFloor) { this.w = w; this.h = h; this.isFloor = isFloor; }
+        public float offsetX, offsetY;
+        public PalaceFootprint(int w, int h, bool isFloor, float offsetX = 0f, float offsetY = 0f)
+        { this.w = w; this.h = h; this.isFloor = isFloor; this.offsetX = offsetX; this.offsetY = offsetY; }
     }
 
     public enum PalaceLayerOp { Up, Down, Front, Back }
 
     public static class PalaceRules
     {
-        public static bool InBounds(PalaceFootprint f, int x, int y, int cols, int rows) =>
-            x >= 0 && y >= 0 && x + f.w <= cols && y + f.h <= rows;
+        public static bool InBounds(PalaceFootprint f, int x, int y, int cols, int rows, int horizontalInset = 0) =>
+            x + f.offsetX >= horizontalInset && y + f.offsetY >= 0 &&
+            x + f.offsetX + f.w <= cols - horizontalInset && y + f.offsetY + f.h <= rows;
 
         static bool Overlap(int ax, int ay, PalaceFootprint a, int bx, int by, PalaceFootprint b) =>
-            ax < bx + b.w && ax + a.w > bx && ay < by + b.h && ay + a.h > by;
+            ax + a.offsetX < bx + b.offsetX + b.w && ax + a.offsetX + a.w > bx + b.offsetX &&
+            ay + a.offsetY < by + b.offsetY + b.h && ay + a.offsetY + a.h > by + b.offsetY;
 
         /// <summary>True when an item may sit at (x,y). Floor and furniture layers ignore each other.</summary>
         public static bool CanPlace(PalaceLayout layout, string uid, PalaceFootprint f, int x, int y,
-            int cols, int rows, Func<string, PalaceFootprint> footprintOf)
+            int cols, int rows, Func<string, PalaceFootprint> footprintOf, int horizontalInset = 0)
         {
-            if (!InBounds(f, x, y, cols, rows)) return false;
+            if (!InBounds(f, x, y, cols, rows, horizontalInset)) return false;
             foreach (var other in layout.items)
             {
                 if (other.uid == uid) continue;
@@ -103,7 +107,7 @@ namespace AvrinGames.Palace
 
         /// <summary>Nearest free cell to (nearX,nearY). Returns false if the room is full.</summary>
         public static bool FindFreeCell(PalaceLayout layout, string uid, PalaceFootprint f, int nearX, int nearY,
-            int cols, int rows, Func<string, PalaceFootprint> footprintOf, out int outX, out int outY)
+            int cols, int rows, Func<string, PalaceFootprint> footprintOf, out int outX, out int outY, int horizontalInset = 0)
         {
             outX = outY = 0;
             int best = int.MaxValue;
@@ -111,7 +115,7 @@ namespace AvrinGames.Palace
             for (int x = 0; x <= cols - f.w; x++)
             {
                 int d = (x - nearX) * (x - nearX) + (y - nearY) * (y - nearY);
-                if (d >= best || !CanPlace(layout, uid, f, x, y, cols, rows, footprintOf)) continue;
+                if (d >= best || !CanPlace(layout, uid, f, x, y, cols, rows, footprintOf, horizontalInset)) continue;
                 best = d; outX = x; outY = y;
             }
             return best != int.MaxValue;
@@ -154,7 +158,7 @@ namespace AvrinGames.Palace
         /// items that no longer fit, and adds new default items. Items with no free space are skipped.
         /// </summary>
         public static PalaceLayout Sanitize(PalaceLayout loaded, PalaceLayout defaults, int cols, int rows,
-            Func<string, bool> defExists, Func<string, PalaceFootprint> footprintOf)
+            Func<string, bool> defExists, Func<string, PalaceFootprint> footprintOf, int horizontalInset = 0)
         {
             var result = new PalaceLayout();
             var seen = new HashSet<string>();
@@ -162,23 +166,23 @@ namespace AvrinGames.Palace
                 foreach (var item in loaded.items)
                 {
                     if (item == null || string.IsNullOrEmpty(item.uid) || !defExists(item.defId) || !seen.Add(item.uid)) continue;
-                    TryAdd(result, item.Clone(), cols, rows, footprintOf);
+                    TryAdd(result, item.Clone(), cols, rows, footprintOf, horizontalInset);
                 }
             for (int i = 0; i < defaults.items.Count; i++)
             {
                 var d = defaults.items[i];
                 if (seen.Contains(d.uid) || !defExists(d.defId)) continue;
-                TryAdd(result, d.Clone(), cols, rows, footprintOf);
+                TryAdd(result, d.Clone(), cols, rows, footprintOf, horizontalInset);
             }
             return result;
         }
 
-        static void TryAdd(PalaceLayout layout, PalacePlacedItem item, int cols, int rows, Func<string, PalaceFootprint> footprintOf)
+        static void TryAdd(PalaceLayout layout, PalacePlacedItem item, int cols, int rows, Func<string, PalaceFootprint> footprintOf, int horizontalInset)
         {
             var f = footprintOf(item.defId);
-            if (!CanPlace(layout, item.uid, f, item.x, item.y, cols, rows, footprintOf))
+            if (!CanPlace(layout, item.uid, f, item.x, item.y, cols, rows, footprintOf, horizontalInset))
             {
-                if (!FindFreeCell(layout, item.uid, f, item.x, item.y, cols, rows, footprintOf, out int fx, out int fy)) return;
+                if (!FindFreeCell(layout, item.uid, f, item.x, item.y, cols, rows, footprintOf, out int fx, out int fy, horizontalInset)) return;
                 item.x = fx; item.y = fy;
             }
             if (f.isFloor) layout.items.Insert(CountFloor(layout, footprintOf), item);

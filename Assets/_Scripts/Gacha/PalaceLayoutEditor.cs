@@ -56,6 +56,7 @@ internal sealed class PalaceLayoutEditor
         config = Object.Instantiate(controller.Config);
         config.columns = 18;
         config.rows = 28;
+        config.horizontalInset = HorizontalInset;
         config.cellSize = config.roomSize.x * .05f;
         config.roomSize = new Vector2(config.roomSize.x, config.cellSize * 40);
         config.gridOrigin = new Vector2(1, 4) * config.cellSize;
@@ -76,6 +77,7 @@ internal sealed class PalaceLayoutEditor
             placement.flip = item.FlipRoot.localScale.x < 0;
             def.width = cells.width;
             def.height = cells.height;
+            def.footprintOffset = BaseOffset(placement.uid);
             placement.item = def;
             def.animationType = PalaceAnimationType.None;
             def.sprite = item.itemImage.sprite;
@@ -121,13 +123,14 @@ internal sealed class PalaceLayoutEditor
 
     internal void Load(string account, string jsonFromServer)
     {
-        string next = "Palace.Layout.v5." + account;
+        string next = "Palace.Layout.v6." + account;
         if (key == next && (Editing || string.IsNullOrEmpty(jsonFromServer) || remoteJson == jsonFromServer)) return;
         Cancel();
         key = next;
         PalaceLayout loaded = Decode(jsonFromServer);
         remoteJson = loaded != null ? jsonFromServer : null;
-        string source = PlayerPrefs.HasKey(key) ? key : "Palace.Layout.v4." + account;
+        string source = PlayerPrefs.HasKey(key) ? key : "Palace.Layout.v5." + account;
+        if (!PlayerPrefs.HasKey(source)) source = "Palace.Layout.v4." + account;
         if (!PlayerPrefs.HasKey(source)) source = "Palace.Layout.v3." + account;
         bool legacy = loaded == null && !PlayerPrefs.HasKey(source);
         if (loaded != null) source = key;
@@ -156,13 +159,14 @@ internal sealed class PalaceLayoutEditor
                     item.flip |= old.flip;
                     continue;
                 }
-                item.x = old.x;
-                item.y = old.y;
+                item.x = old.x + (source != key ? Floor[item.uid].x - LegacyFloor[item.uid].x : 0);
+                item.y = old.y + (source != key ? Floor[item.uid].y - LegacyFloor[item.uid].y : 0);
                 // Preserve the carpet center from v3 (14x14) and v4 (10x10).
                 if (source != key && item.uid == "carpet")
                 {
                     if (source == "Palace.Layout.v3." + account) item.x += 2;
-                    else item.y = Mathf.Clamp(item.y - 2, 0, config.rows - Floor["carpet"].height);
+                    else if (source == "Palace.Layout.v4." + account)
+                        item.y = Mathf.Clamp(item.y - 2, 0, config.rows - Floor["carpet"].height);
                 }
                 item.flip = old.flip;
             }

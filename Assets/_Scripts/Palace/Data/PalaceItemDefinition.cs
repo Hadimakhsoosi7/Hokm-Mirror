@@ -15,6 +15,8 @@ namespace AvrinGames.Palace
         [Header("Footprint (cells)")]
         [Min(1)] public int width = 1;
         [Min(1)] public int height = 1;
+        [Tooltip("Floor-contact offset in cells, relative to the item's integer placement anchor.")]
+        public Vector2 footprintOffset;
         [Tooltip("Floor items (carpets) can sit under furniture; they only collide with other floor items.")]
         public bool isFloorItem;
 
@@ -30,7 +32,7 @@ namespace AvrinGames.Palace
         [Tooltip("Clips should animate the Image sprite on the object named 'Visual'.")]
         public RuntimeAnimatorController animatorController;
 
-        public PalaceFootprint Footprint => new PalaceFootprint(width, height, isFloorItem);
+        public PalaceFootprint Footprint => new PalaceFootprint(width, height, isFloorItem, footprintOffset.x, footprintOffset.y);
 
         /// <summary>Fits the sprite to the footprint width and aligns it to the footprint bottom.</summary>
         public void AutoFitSprite(float cellSize)
