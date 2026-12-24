@@ -489,33 +489,42 @@ public class EntityCode
     }
     private void RequireAccess(User u){if(!HasAccess(u)||Arena(u)==0)throw Fail("GachaLocked");}
 
-    // V1: carpet, table, chair L/R/T/B, plant, roses, throne, clock, lion, books, fire, tea, chest, gramo.
+    // Fixed order: carpet, table, chair L/R/T/B, plant, roses, throne, clock, lion, books, fire, tea, chest, gramo.
     // Each number is x + 18*y + 504*flip. Ownership and levels never come from the layout.
-    private static readonly int[] LayoutWidths = {10,4,2,2,2,2,3,3,4,3,4,5,2,4,4,4};
-    private static readonly int[] LayoutHeights = {14,6,2,2,2,2,3,3,4,4,3,4,3,4,3,4};
+    private static readonly int[] LegacyLayoutWidths = {10,4,2,2,2,2,3,3,4,3,4,5,2,4,4,4};
+    private static readonly int[] LegacyLayoutHeights = {14,6,2,2,2,2,3,3,4,4,3,4,3,4,3,4};
+    // V2 reserves one approximate base-contact rectangle per item, independent of appearance level.
+    private static readonly int[] LayoutWidths = {10,4,2,2,2,2,2,2,4,3,3,3,2,4,4,3};
+    private static readonly int[] LayoutHeights = {14,6,1,1,1,1,1,1,1,1,1,1,1,3,1,1};
+    private static readonly float[] LayoutOffsetsX = {0,0,0,0,0,0,-.5f,-.5f,0,0,.5f,0,0,0,0,.5f};
+    private static readonly float[] LayoutOffsetsY = {0,0,-.45f,-.3f,0,-.25f,-.5f,-.15f,.5f,.5f,.75f,.5f,-.3f,0,.45f,.9f};
 
-    private bool ValidPalaceLayout(string raw)
+    private bool ValidPalaceLayout(string raw, bool allowPreviousBounds = false)
     {
-        if (string.IsNullOrEmpty(raw) || raw.Length > 67 || !raw.StartsWith("[1,") || !raw.EndsWith("]"))
+        if (string.IsNullOrEmpty(raw) || raw.Length > 83 ||
+            (!raw.StartsWith("[1,") && !raw.StartsWith("[2,")) || !raw.EndsWith("]"))
             return false;
+        bool legacy = raw.StartsWith("[1,");
+        int sideInset = legacy || allowPreviousBounds ? 0 : 1;
+        var widths = legacy ? LegacyLayoutWidths : LayoutWidths;
+        var heights = legacy ? LegacyLayoutHeights : LayoutHeights;
         var values = raw.Substring(3, raw.Length - 4).Split(',');
         if (values.Length != LayoutWidths.Length) return false;
-        var occupied = new bool[504];
+        var occupied = new List<float[]>();
         for (int i = 0; i < values.Length; i++)
         {
             int n;
             if (!int.TryParse(values[i], out n) || n < 0 || n >= 1008 || n.ToString() != values[i]) return false;
             int x = n % 18, y = n % 504 / 18;
-            int w = LayoutWidths[i], h = LayoutHeights[i];
-            if (x + w > 18 || y + h > 28) return false;
+            int w = widths[i], h = heights[i];
+            float left = x + (legacy ? 0f : LayoutOffsetsX[i]);
+            float top = y + (legacy ? 0f : LayoutOffsetsY[i]);
+            if (left < sideInset || top < 0 || left + w > 18 - sideInset || top + h > 28) return false;
             if (i == 0) continue;
-            for (int row = y; row < y + h; row++)
-                for (int col = x; col < x + w; col++)
-                {
-                    int cell = row * 18 + col;
-                    if (occupied[cell]) return false;
-                    occupied[cell] = true;
-                }
+            foreach (var other in occupied)
+                if (left < other[0] + other[2] && left + w > other[0] &&
+                    top < other[1] + other[3] && top + h > other[1]) return false;
+            occupied.Add(new[] {left, top, (float)w, (float)h});
         }
         return true;
     }
@@ -526,7 +535,8 @@ public class EntityCode
         try
         {
             string raw = user.ServerFlexData["GachaSafe"]["LayoutJson"].asStringDef("");
-            if (ValidPalaceLayout(raw)) result["LayoutJson"] = raw;
+            // Return older edge placements so the client can repair them without losing the saved arrangement.
+            if (ValidPalaceLayout(raw, true)) result["LayoutJson"] = raw;
         }
         catch (Exception) { }
     }
@@ -536,7 +546,7 @@ public class EntityCode
         lock (Gate(user)) try
         {
             RequireAccess(user);
-            if (!ValidPalaceLayout(layoutJson) || previous == null || previous.Length > 67)
+            if (!ValidPalaceLayout(layoutJson) || previous == null || previous.Length > 83)
                 throw Fail("InvalidPalaceLayout");
             var field = user.ServerFlexData["GachaSafe"]["LayoutJson"];
             string current = field.asStringDef("");
@@ -553,6 +563,14 @@ public class EntityCode
 
     // Called by Manager > Profile. Refresh the public stat from the saved inventory.
     public JObject GetProfilePalace(User user)
+    {
+        var result = GetProfilePalaceV2(user);
+        string raw = (string)result["LayoutJson"];
+        if (!string.IsNullOrEmpty(raw)) result["LayoutJson"] = LegacyProfileLayout(raw);
+        return result;
+    }
+
+    public JObject GetProfilePalaceV2(User user)
     {
         lock (Gate(user))
         {
@@ -615,6 +633,99 @@ public class EntityCode
             SavePalaceCompletion(user, itemPercent);
             return result;
         }
+    }
+
+    // Display projection only. Never write these coordinates back to the owner's saved layout.
+    private static readonly int[] LegacyLayoutShiftX = {0,0,0,0,0,0,-1,-1,0,0,0,-1,0,0,0,0};
+    private static readonly int[] LegacyLayoutShiftY = {0,0,-2,-2,-1,-2,-3,-3,-3,-3,-2,-4,-2,-2,-2,-3};
+    private static readonly int[] LegacyLayoutHomeX = {4,7,5,11,8,8,2,13,7,1,13,0,14,1,7,13};
+    private static readonly int[] LegacyLayoutHomeY = {7,11,13,13,9,17,1,1,2,5,7,14,16,22,23,22};
+
+    private string LegacyProfileLayout(string raw)
+    {
+        if (!ValidPalaceLayout(raw, true)) return null;
+        if (raw.StartsWith("[1,")) return raw;
+
+        var values = raw.Substring(3, raw.Length - 4).Split(',');
+        int count = values.Length;
+        var nearX = new int[count]; var nearY = new int[count];
+        var xs = new int[count]; var ys = new int[count];
+        var flips = new bool[count];
+        for (int i = 0; i < count; i++)
+        {
+            int n = int.Parse(values[i]);
+            nearX[i] = n % 18 + LegacyLayoutShiftX[i];
+            nearY[i] = n % 504 / 18 + LegacyLayoutShiftY[i];
+            flips[i] = n >= 504;
+        }
+
+        // Keep the exact visual displacement whenever the larger V1 boxes permit it.
+        bool exact = true;
+        for (int i = 0; i < count; i++)
+        {
+            if (!LegacyCellFits(i, nearX[i], nearY[i], nearX, nearY, count)) { exact = false; break; }
+        }
+        if (exact) { xs = nearX; ys = nearY; }
+        else
+        {
+            for (int i = 0; i < count; i++)
+            {
+                int x, y;
+                if (!FindLegacyCell(i, nearX[i], nearY[i], xs, ys, i, out x, out y))
+                {
+                    // A valid starting arrangement guarantees that no item is lost to fragmentation.
+                    xs = (int[])LegacyLayoutHomeX.Clone(); ys = (int[])LegacyLayoutHomeY.Clone();
+                    break;
+                }
+                xs[i] = x; ys[i] = y;
+            }
+            // Refine after every item has a place, allowing earlier blockers to move out of the way.
+            for (int pass = 0; pass < 3; pass++)
+            {
+                bool moved = false;
+                for (int i = 0; i < count; i++)
+                {
+                    int x, y;
+                    if (!FindLegacyCell(i, nearX[i], nearY[i], xs, ys, count, out x, out y)) continue;
+                    int oldDistance = (xs[i] - nearX[i]) * (xs[i] - nearX[i]) + (ys[i] - nearY[i]) * (ys[i] - nearY[i]);
+                    int distance = (x - nearX[i]) * (x - nearX[i]) + (y - nearY[i]) * (y - nearY[i]);
+                    if (distance >= oldDistance) continue;
+                    xs[i] = x; ys[i] = y; moved = true;
+                }
+                if (!moved) break;
+            }
+        }
+        var packed = new int[count];
+        for (int i = 0; i < count; i++) packed[i] = xs[i] + 18 * ys[i] + (flips[i] ? 504 : 0);
+        return "[1," + string.Join(",", packed) + "]";
+    }
+
+    private bool LegacyCellFits(int index, int x, int y, int[] xs, int[] ys, int count)
+    {
+        int w = LegacyLayoutWidths[index], h = LegacyLayoutHeights[index];
+        if (x < 0 || y < 0 || x + w > 18 || y + h > 28) return false;
+        if (index == 0) return true; // Carpet and furniture do not collide.
+        for (int other = 1; other < count; other++)
+        {
+            if (other == index) continue;
+            if (x < xs[other] + LegacyLayoutWidths[other] && x + w > xs[other] &&
+                y < ys[other] + LegacyLayoutHeights[other] && y + h > ys[other]) return false;
+        }
+        return true;
+    }
+
+    private bool FindLegacyCell(int index, int nearX, int nearY, int[] xs, int[] ys, int count, out int bestX, out int bestY)
+    {
+        bestX = bestY = 0;
+        int best = int.MaxValue;
+        for (int y = 0; y <= 28 - LegacyLayoutHeights[index]; y++)
+        for (int x = 0; x <= 18 - LegacyLayoutWidths[index]; x++)
+        {
+            int distance = (x - nearX) * (x - nearX) + (y - nearY) * (y - nearY);
+            if (distance >= best || !LegacyCellFits(index, x, y, xs, ys, count)) continue;
+            best = distance; bestX = x; bestY = y;
+        }
+        return best != int.MaxValue;
     }
 
     [RPC] public void GetMatchXp(RPCResponse response,User user,string sessionId)

@@ -74,7 +74,7 @@ namespace AvrinGames.Palace.EditorTools
             do uid = $"{def.id}_{n++}"; while (cfg.defaultLayout.Any(p => p.uid == uid));
 
             var layout = cfg.BuildDefaultLayout();
-            if (!PalaceRules.FindFreeCell(layout, uid, def.Footprint, 0, 0, cfg.columns, cfg.rows, cfg.FootprintOf, out int x, out int y))
+            if (!PalaceRules.FindFreeCell(layout, uid, def.Footprint, 0, 0, cfg.columns, cfg.rows, cfg.FootprintOf, out int x, out int y, cfg.horizontalInset))
                 return false;
             cfg.defaultLayout.Add(new PalaceDefaultPlacement { uid = uid, item = def, x = x, y = y });
             SortDefaultLayout(cfg);
