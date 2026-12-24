@@ -24,6 +24,10 @@ namespace AvrinGames.Palace
         public float cellSize = 52.667f;
         [Min(1)] public int columns = 9;
         [Min(1)] public int rows = 14;
+        [Min(0)] public int horizontalInset;
+
+        public Rect UsableFloorRect => new Rect(gridOrigin + Vector2.right * (horizontalInset * cellSize),
+            new Vector2(columns - 2 * horizontalInset, rows) * cellSize);
 
         [Header("Content")]
         public List<PalaceItemDefinition> catalog = new List<PalaceItemDefinition>();
@@ -94,11 +98,13 @@ namespace AvrinGames.Palace
         {
             float ox = flip && !MirrorAboutImageCenter
                 ? def.width * cellSize - (def.spriteOffset.x + def.spriteSize.x) : def.spriteOffset.x;
-            return new Rect(gridOrigin.x + x * cellSize + ox, gridOrigin.y + y * cellSize + def.spriteOffset.y,
+            return new Rect(gridOrigin.x + (x + def.footprintOffset.x) * cellSize + ox,
+                gridOrigin.y + (y + def.footprintOffset.y) * cellSize + def.spriteOffset.y,
                 def.spriteSize.x, def.spriteSize.y);
         }
 
         public Rect FootprintRect(PalaceItemDefinition def, int x, int y) =>
-            new Rect(gridOrigin.x + x * cellSize, gridOrigin.y + y * cellSize, def.width * cellSize, def.height * cellSize);
+            new Rect(gridOrigin.x + (x + def.footprintOffset.x) * cellSize,
+                gridOrigin.y + (y + def.footprintOffset.y) * cellSize, def.width * cellSize, def.height * cellSize);
     }
 }

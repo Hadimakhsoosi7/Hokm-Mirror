@@ -178,7 +178,7 @@ public static class ProfileManager
             return;
         }
 
-        profileEntity.RPC("Get", (callBack) =>
+        profileEntity.RPC("GetWithPalaceLayoutV2", (callBack) =>
         {
             if (callBack.Success && !string.IsNullOrEmpty(callBack.Value))
             {

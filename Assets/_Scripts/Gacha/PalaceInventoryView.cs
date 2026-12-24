@@ -89,7 +89,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     internal RectTransform TutorialPalaceLevelTarget => palaceLevelPanel ? palaceLevelPanel.TutorialTarget : null;
     private PalaceUpgradeItem[] items = new PalaceUpgradeItem[0];
     // Costs from GetUpgradeQuote. A negative card cost marks the max level.
-    private readonly Dictionary<long, int> upgradeCardCosts = new();
+    private readonly Dictionary<long, (int cards, int coins)> upgradeCosts = new();
     private readonly HashSet<long> quoting = new HashSet<long>();
     private bool quoteRefreshPending;
 
@@ -203,6 +203,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     private void OnEnable()
     {
         GachaService.StateChanged += Changed; GachaService.CatalogChanged += Changed;
+        CurrencyManager.OnCoinChanged += CoinChanged;
         FooterMenu.TabChanged += OnTabChanged;
         Changed();
         SetLayoutEditing(EditingLayout);
@@ -218,12 +219,14 @@ public sealed class PalaceInventoryView : MonoBehaviour
         SetLayoutEditing(false);
         GachaService.StateChanged -= Changed;
         GachaService.CatalogChanged -= Changed;
+        CurrencyManager.OnCoinChanged -= CoinChanged;
         FooterMenu.TabChanged -= OnTabChanged;
         CancelItemReveals(true);
         ResetItemFocus();
         if (openUpgradePanel) openUpgradePanel.Close();
         if (palaceLevelPanel) palaceLevelPanel.Dismiss();
         if (narrative) narrative.Hide();
+        foreach (var view in items) view.SetUpgradeGlow(false);
     }
 
     private void OnTabChanged()
@@ -269,8 +272,9 @@ public sealed class PalaceInventoryView : MonoBehaviour
             if (palaceLevelPanel) palaceLevelPanel.Dismiss();
         }
         bool waitingForFirstChest = PalaceTutorialGuide.IsFirstChestPending(snapshot);
+        int tutorialUpgradeItem = waitingForFirstChest ? 0 : PalaceTutorialGuide.PendingUpgradeItem(snapshot);
         bool showingNarrative = UpdateNarrative(accountId, palaceAvailable && !waitingForFirstChest,
-            PalaceTutorialGuide.PendingUpgradeItem(snapshot) > 0);
+            tutorialUpgradeItem > 0);
         if (palaceAvailable && palaceLevelPanel && !string.IsNullOrEmpty(accountId))
         {
             var confirmed = Tetra.TetraServer.ClientFlexData["UI"]["ConfirmedPalaceStage"];
@@ -297,6 +301,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         }
         var itemStates = snapshot?["Items"];
         var itemColors = snapshot?["PalaceColors"];
+        int coins = palaceAvailable ? CurrencyManager.Coin : 0;
         if (palaceLevelLabel) palaceLevelLabel.text = roomStage > 0 ? $"سطح {roomStage}" : "—";
         if (palaceAvailable && palaceLevelPanel && palaceLevelPanel.gameObject.activeSelf &&
             !palaceLevelPanel.RequiresUpgrade && !IsPalaceUpgradePlaying)
@@ -316,9 +321,13 @@ public sealed class PalaceInventoryView : MonoBehaviour
             view.SetLocked(!unlocked);
             layout?.InventoryChanged(view, palaceAvailable);
             if (!isRoom) view.SetUnlockRequirement(earnedRoomStage, levels.unlockRoomLevel);
+            int coinCost = int.MaxValue;
             bool hasRequiredCards = unlocked && !isRoom && level < levels.maxLevel &&
-                HasRequiredCards(view.itemId, level, (int?)state?["Cards"] ?? 0);
-            view.SetUpgradeBadge(unlocked && !isRoom, hasRequiredCards);
+                HasRequiredCards(view.itemId, level, (int?)state?["Cards"] ?? 0, out coinCost);
+            view.SetUpgradeGlow(hasRequiredCards && ItemUpgradePanel.CanAffordUpgrade(coins, coinCost) &&
+                !pendingItemReveals.ContainsKey(view.itemId));
+            // Retain markers only for the pending tutorial upgrade; normal play uses the item's ClickArea.
+            view.SetUpgradeBadge(unlocked && !isRoom && view.itemId == tutorialUpgradeItem, hasRequiredCards);
             if (hasRequiredCards) upgradable++;
         }
         SetFooterBadge(upgradable);
@@ -372,22 +381,28 @@ public sealed class PalaceInventoryView : MonoBehaviour
         if (footerBadge) footerBadge.SetActive(count > 0);
     }
 
-    private bool HasRequiredCards(int itemId, int level, int cards)
+    private void CoinChanged(int coins) => quoteRefreshPending = true;
+
+    private bool HasRequiredCards(int itemId, int level, int cards, out int coinCost)
     {
+        coinCost = int.MaxValue;
         long key = Key(itemId, level);
-        if (upgradeCardCosts.TryGetValue(key, out int cardCost))
-            return cardCost >= 0 && cards >= cardCost;
+        if (upgradeCosts.TryGetValue(key, out var cost))
+        {
+            coinCost = cost.coins;
+            return cost.cards >= 0 && cards >= cost.cards;
+        }
         if (cards <= 0 || !quoting.Add(key)) return false;
         GachaService.GetUpgradeQuote(itemId, quote =>
         {
             quoting.Remove(key);
             if ((int?)quote["FromLevel"] == level)
-                upgradeCardCosts[key] = (int?)quote["CardsCost"] ?? int.MaxValue;
-            if (this && isActiveAndEnabled && upgradeCardCosts.ContainsKey(key)) quoteRefreshPending = true;
+                upgradeCosts[key] = ((int?)quote["CardsCost"] ?? int.MaxValue, (int?)quote["CoinCost"] ?? int.MaxValue);
+            if (this && isActiveAndEnabled && upgradeCosts.ContainsKey(key)) quoteRefreshPending = true;
         }, code =>
         {
             quoting.Remove(key);
-            if (code == "MaxLevel") upgradeCardCosts[key] = -1;
+            if (code == "MaxLevel") upgradeCosts[key] = (-1, int.MaxValue);
             else LogError(code);
         });
         return false;
