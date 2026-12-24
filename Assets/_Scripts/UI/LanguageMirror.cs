@@ -8,7 +8,7 @@ using UnityEngine;
 /// </summary>
 public class LanguageMirror : MonoBehaviour
 {
-    [Tooltip("Rects whose horizontal position is mirrored inside their parent.")]
+    [Tooltip("Rects whose horizontal position and tilt are mirrored inside their parent.")]
     [SerializeField] private RectTransform[] rects = new RectTransform[0];
 
     [Tooltip("Directional art to flip. Add its text child too, so the text stays readable.")]
@@ -46,6 +46,8 @@ public class LanguageMirror : MonoBehaviour
             rect.anchorMax = new Vector2(1f - min.x, max.y);
             rect.pivot = new Vector2(1f - pivot.x, pivot.y);
             rect.anchoredPosition = new Vector2(-position.x, position.y);
+            Vector3 angles = rect.localEulerAngles;
+            rect.localEulerAngles = new Vector3(angles.x, angles.y, -angles.z);
         }
 
         foreach (RectTransform art in flippedArt)
