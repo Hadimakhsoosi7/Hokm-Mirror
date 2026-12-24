@@ -3,6 +3,17 @@ public class EntityCode
     [RPC]
     public void Get(RPCResponse response, User user, string accountId)
     {
+        GetProfile(response, user, accountId, false);
+    }
+
+    [RPC]
+    public void GetWithPalaceLayoutV2(RPCResponse response, User user, string accountId)
+    {
+        GetProfile(response, user, accountId, true);
+    }
+
+    private void GetProfile(RPCResponse response, User user, string accountId, bool palaceLayoutV2)
+    {
         UserManager.Get(accountId, (targetUser) =>
         {
             var result = new FlexData();
@@ -123,7 +134,7 @@ public class EntityCode
                     var inventory = targetUser.GetEntity("GachaInventory", "Manager");
                     if (inventory != null)
                     {
-                        var palace = inventory.Invoke("GetProfilePalace", new object[] { targetUser })
+                        var palace = inventory.Invoke(palaceLayoutV2 ? "GetProfilePalaceV2" : "GetProfilePalace", new object[] { targetUser })
                             as Newtonsoft.Json.Linq.JObject;
                         if (palace != null)
                             payload["user"]["profile"]["Palace"] = palace;

@@ -136,9 +136,13 @@ namespace AvrinGames.Palace
                 Config.dragSmoothTime, Mathf.Infinity, Time.unscaledDeltaTime);
 
             var def = Config.GetItem(controller.Layout.Find(uid).defId);
+            var footprint = def.Footprint;
             Vector2 delta = room - dragStartRoom;
-            int nx = Mathf.Clamp(Mathf.RoundToInt(startX + delta.x / Config.cellSize), 0, Config.columns - def.width);
-            int ny = Mathf.Clamp(Mathf.RoundToInt(startY + delta.y / Config.cellSize), 0, Config.rows - def.height);
+            int nx = Mathf.Clamp(Mathf.RoundToInt(startX + delta.x / Config.cellSize),
+                Mathf.CeilToInt(Config.horizontalInset - footprint.offsetX),
+                Mathf.FloorToInt(Config.columns - Config.horizontalInset - def.width - footprint.offsetX));
+            int ny = Mathf.Clamp(Mathf.RoundToInt(startY + delta.y / Config.cellSize),
+                Mathf.CeilToInt(-footprint.offsetY), Mathf.FloorToInt(Config.rows - def.height - footprint.offsetY));
 
             if (nx == cellX && ny == cellY) return;
             cellX = nx; cellY = ny;

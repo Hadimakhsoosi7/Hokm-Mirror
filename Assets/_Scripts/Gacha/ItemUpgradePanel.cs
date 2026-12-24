@@ -583,7 +583,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
             : usesButtonTextColor ? enabledButtonTextColor : defaultCostColor;
     }
 
-    private static bool CanAffordUpgrade(int coins, int cost) =>
+    internal static bool CanAffordUpgrade(int coins, int cost) =>
         (long)coins - cost >= MinimumCoinReserve;
 
     private void SubmitAction()

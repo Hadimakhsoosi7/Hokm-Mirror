@@ -88,7 +88,7 @@ namespace AvrinGames.Palace
         }
 
         PalaceLayout Repair(PalaceLayout layout) =>
-            PalaceRules.Sanitize(layout, defaults, config.columns, config.rows, config.HasItem, config.FootprintOf);
+            PalaceRules.Sanitize(layout, defaults, config.columns, config.rows, config.HasItem, config.FootprintOf, config.horizontalInset);
 
         void Persist()
         {
@@ -100,7 +100,7 @@ namespace AvrinGames.Palace
         // ---- Queries ----
 
         public bool CanPlace(string uid, string defId, int x, int y) =>
-            PalaceRules.CanPlace(Layout, uid, config.FootprintOf(defId), x, y, config.columns, config.rows, config.FootprintOf);
+            PalaceRules.CanPlace(Layout, uid, config.FootprintOf(defId), x, y, config.columns, config.rows, config.FootprintOf, config.horizontalInset);
 
         public bool IsActiveSlotDirty =>
             Save.activeSlot < 0 || !Save.slots[Save.activeSlot].layout.SameAs(Layout);
