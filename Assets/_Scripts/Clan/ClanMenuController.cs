@@ -140,7 +140,7 @@ namespace Hokm.Clans
         }
         private void CopyClanInvite(string tag)
         {
-            GUIUtility.systemCopyBuffer = "به اتحاد ما در حکم بپیوند: #" + tag;
+            GUIUtility.systemCopyBuffer = RTLLocalizationStudio.SourceTextIndex.Translate("به اتحاد ما در حکم بپیوند: #" + tag);
             view.ShowNotice("متن دعوت و شناسهٔ اتحاد کپی شد.");
         }
         private void OnDisable() { service?.SetVisible(false); }

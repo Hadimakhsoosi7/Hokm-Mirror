@@ -289,8 +289,9 @@ namespace Hokm.UI
             string invitation = $"حکم باز\nاز طریق این لینک بازی رو نصب کن 📲\n{InstallUrl}\n\n" +
                 $"این کد معرف من توی بازیه:\n{status["MyCode"]}\n\n" +
                 "یه دست بازی رو تا آخر انجام بده، بعد کد رو توی بخش دوستان ثبت کن تا جایزه‌تو بگیری 💯";
+            invitation = RTLLocalizationStudio.SourceTextIndex.Translate(invitation);
 #if UNITY_ANDROID && !UNITY_EDITOR
-            new NativeShare().SetSubject("حکم باز").SetText(invitation).Share();
+            new NativeShare().SetSubject(RTLLocalizationStudio.SourceTextIndex.Translate("حکم باز")).SetText(invitation).Share();
 #else
             GUIUtility.systemCopyBuffer = invitation;
 #endif

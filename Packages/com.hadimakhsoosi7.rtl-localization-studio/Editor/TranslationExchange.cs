@@ -11,7 +11,7 @@ namespace RTLLocalizationStudio.Editor
     public sealed class TranslationChange
     {
         public string key, language, before, after, sourceHash;
-        public bool smart;
+        public bool smart, isNew;
     }
     public sealed class TranslationImport
     {
@@ -51,13 +51,17 @@ namespace RTLLocalizationStudio.Editor
                 string key = Get("Key");
                 if (!seen.Add(key)) { result.errors.Add("Duplicate key: " + key); continue; }
                 var entry = LocalizationWorkspace.Collection.SharedData.GetEntry(key);
-                if (entry == null || entry.Id.ToString() != Get("Id")) { result.errors.Add("Unknown or changed Key/Id: " + key); continue; }
-                string source = LocalizationWorkspace.Value(key, "fa");
+                // An empty Id marks a phrase to add. Importing the same file again finds the added key.
+                bool added = Get("Id").Length == 0, isNew = added && entry == null;
+                if (added && (string.IsNullOrWhiteSpace(key) || Get("fa").Length == 0)) { result.errors.Add("New rows need a Key and Persian text: " + key); continue; }
+                if (!added && (entry == null || entry.Id.ToString() != Get("Id"))) { result.errors.Add("Unknown or changed Key/Id: " + key); continue; }
+                string source = isNew ? Get("fa") : LocalizationWorkspace.Value(key, "fa");
                 if (Get("SourceHash") != LocalizationWorkspace.SourceHash(source) || Get("fa") != source)
                 { result.errors.Add("Persian source changed; export a fresh file: " + key); continue; }
                 bool smart = LocalizationWorkspace.Table("fa").GetEntry(key)?.IsSmart ?? false;
                 if (!bool.TryParse(Get("Smart"), out bool importedSmart) || smart != importedSmart)
                 { result.errors.Add("Do not change Smart in translation files: " + key); continue; }
+                if (isNew) result.changes.Add(new TranslationChange { key = key, language = "fa", before = "", after = source, smart = smart, sourceHash = Get("SourceHash"), isNew = true });
                 foreach (string code in LocalizationWorkspace.Codes.Where(x => x != "fa" && header.Contains(x)))
                 {
                     string value = Get(code);
@@ -73,8 +77,10 @@ namespace RTLLocalizationStudio.Editor
                         if (!Arguments(source).SetEquals(Arguments(value)))
                         { result.errors.Add("Placeholder mismatch: " + key + " / " + code); continue; }
                     }
+                    else if (Regex.IsMatch(source, @"\{[0-7](?::[^{}]+)?\}") && !Arguments(source).SetEquals(Arguments(value)))
+                    { result.errors.Add("Placeholder mismatch: " + key + " / " + code); continue; }
                     string before = LocalizationWorkspace.Value(key, code);
-                    if (before != value) result.changes.Add(new TranslationChange { key = key, language = code, before = before, after = value, smart = smart, sourceHash = Get("SourceHash") });
+                    if (before != value) result.changes.Add(new TranslationChange { key = key, language = code, before = before, after = value, smart = smart, sourceHash = Get("SourceHash"), isNew = isNew });
                 }
             }
             return result;
@@ -87,7 +93,8 @@ namespace RTLLocalizationStudio.Editor
             if (import.errors.Count > 0) throw new InvalidOperationException("Resolve CSV errors before importing.");
             // Guard against edits made after the preview was generated.
             foreach (var change in import.changes)
-                if (LocalizationWorkspace.Value(change.key, change.language) != change.before ||
+                if (change.isNew ? LocalizationWorkspace.Collection.SharedData.GetEntry(change.key) != null :
+                    LocalizationWorkspace.Value(change.key, change.language) != change.before ||
                     LocalizationWorkspace.SourceHash(LocalizationWorkspace.Value(change.key, "fa")) != change.sourceHash)
                     throw new InvalidOperationException("Translation changed since preview. Reload CSV: " + change.key);
             Undo.IncrementCurrentGroup();
@@ -95,7 +102,7 @@ namespace RTLLocalizationStudio.Editor
             foreach (var change in import.changes)
             {
                 LocalizationWorkspace.SetValue(change.key, change.language, change.after, change.smart);
-                TranslationReviewState.Get().MarkReviewed(change.key, change.language);
+                if (change.language != "fa") TranslationReviewState.Get().MarkReviewed(change.key, change.language);
             }
             Undo.CollapseUndoOperations(group);
             AssetDatabase.SaveAssets();

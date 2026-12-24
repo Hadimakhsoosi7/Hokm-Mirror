@@ -198,11 +198,11 @@ public class FriendlyMatchUIManager : MonoBehaviour
                               $"✨ کد میز دوستانه من: {currentCode}\n\n" +
                               $"منتظرتم، زود بیا! 🏃‍♂️\n\n" +
                               $"📥 دانلود «حکم باز» از بازار:\nhttps://cafebazaar.ir/app/Com.awringames.Hokmbaz\n\n" +
-                              $"📥 دانلود «حکم باز» از مایکت:\nhhttps://myket.ir/app/Com.awringames.Hokmbaz";
+                              $"📥 دانلود «حکم باز» از مایکت:\nhttps://myket.ir/app/Com.awringames.Hokmbaz";
 
         new NativeShare()
-            .SetSubject("دعوت به بازی حکم باز 🃏")
-            .SetText(shareMessage)
+            .SetSubject(RTLLocalizationStudio.SourceTextIndex.Translate("دعوت به بازی حکم باز 🃏"))
+            .SetText(RTLLocalizationStudio.SourceTextIndex.Translate(shareMessage))
             .Share();
     }
 
