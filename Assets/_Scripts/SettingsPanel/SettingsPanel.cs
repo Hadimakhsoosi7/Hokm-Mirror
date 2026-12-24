@@ -5,6 +5,7 @@ using System.Collections;
 using Tetra;
 using Tetra.Data;
 using Newtonsoft.Json.Linq;
+using RTLTMPro;
 
 public class SettingsPopup : MonoBehaviour
 {
@@ -31,11 +32,13 @@ public class SettingsPopup : MonoBehaviour
     [SerializeField] private Image musicButtonImage;
     [SerializeField] private Sprite musicOnSprite;
     [SerializeField] private Sprite musicOffSprite;
+    [SerializeField] private RTLTextMeshPro musicButtonText;
 
     [SerializeField] private Button sfxButton;
     [SerializeField] private Image sfxButtonImage;
     [SerializeField] private Sprite sfxOnSprite;
     [SerializeField] private Sprite sfxOffSprite;
+    [SerializeField] private RTLTextMeshPro sfxButtonText;
 
     const int MIN_CHAR = 3;
     const int MAX_CHAR = 12;
@@ -110,11 +113,13 @@ public class SettingsPopup : MonoBehaviour
         {
             musicButtonImage.sprite = isMusicOn ? musicOnSprite : musicOffSprite;
         }
+        if (musicButtonText != null) musicButtonText.text = isMusicOn ? "روشن" : "خاموش";
 
         if (sfxButtonImage != null)
         {
             sfxButtonImage.sprite = isSfxOn ? sfxOnSprite : sfxOffSprite;
         }
+        if (sfxButtonText != null) sfxButtonText.text = isSfxOn ? "روشن" : "خاموش";
     }
 
     private void ApplyAudioSettings()

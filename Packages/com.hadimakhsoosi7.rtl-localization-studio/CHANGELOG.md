@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Digits of the fonts in `digitFonts` (profile) follow the `Digits` setting of the selected language in every text.
 - CSV import can add phrases: a row with an empty `Id` creates its key. Importing the same file again is safe.
 - Numbered placeholders are checked on import, also for entries that are not Smart Strings.
 - `{0:text}` slots accept names and other text; registered text inside a slot is translated too.

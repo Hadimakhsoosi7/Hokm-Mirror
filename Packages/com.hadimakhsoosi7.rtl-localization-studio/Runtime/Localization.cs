@@ -38,6 +38,7 @@ namespace RTLLocalizationStudio
         {
             if (!Profile || Profile.Find(code) == null) return;
             requested = code;
+            LanguageDigits.Apply(Profile, code);
             var initialization = LocalizationSettings.InitializationOperation;
             if (initialization.IsDone) Apply(code, save);
             else initialization.Completed += _ => { if (requested == code) Apply(code, save); };
