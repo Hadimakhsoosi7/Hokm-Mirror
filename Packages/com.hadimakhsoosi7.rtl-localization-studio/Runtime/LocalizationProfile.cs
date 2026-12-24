@@ -15,6 +15,8 @@ namespace RTLLocalizationStudio
         public string preferenceKey = "rtl-localization-studio.language";
         [Tooltip("At runtime, translate registered text on labels that have no LocalizedLabel. Inactive while the default language is selected.")]
         public bool translateUnboundText;
+        [Tooltip("Fonts whose digits follow the Digits setting of the selected language, for all texts.")]
+        public TMP_FontAsset[] digitFonts = Array.Empty<TMP_FontAsset>();
         [HideInInspector] public int schemaVersion;
         public LanguageStyle[] languages = {
             new LanguageStyle { code = "fa", rightToLeft = true },
