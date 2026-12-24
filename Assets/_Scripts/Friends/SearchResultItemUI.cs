@@ -59,19 +59,19 @@ namespace Hokm.UI
                 switch (row.State)
                 {
                     case TetraServer.FriendState.Accepted:
-                        addButton.GetComponentInChildren<Text>().text = "دوست است";
+                        addButton.GetComponentInChildren<Text>().text = RTLLocalizationStudio.SourceTextIndex.Translate("دوست است");
                         addButton.interactable = false;
                         break;
                     case TetraServer.FriendState.RequestPending:
-                        addButton.GetComponentInChildren<Text>().text = "درخواست ارسال شده";
+                        addButton.GetComponentInChildren<Text>().text = RTLLocalizationStudio.SourceTextIndex.Translate("درخواست ارسال شده");
                         addButton.interactable = false;
                         break;
                     case TetraServer.FriendState.Requested:
-                        addButton.GetComponentInChildren<Text>().text = "پذیرش درخواست";
+                        addButton.GetComponentInChildren<Text>().text = RTLLocalizationStudio.SourceTextIndex.Translate("پذیرش درخواست");
                         addButton.interactable = true;
                         break;
                     default:
-                        addButton.GetComponentInChildren<Text>().text = "افزودن";
+                        addButton.GetComponentInChildren<Text>().text = RTLLocalizationStudio.SourceTextIndex.Translate("افزودن");
                         addButton.interactable = true;
                         break;
                 }
@@ -133,7 +133,7 @@ namespace Hokm.UI
                     if (result.status == TetraServer.Friends.Result.Status.Successful)
                     {
                         AnalyticsManager.Track("friend_accepted");
-                        addButton.GetComponentInChildren<Text>().text = "دوست است";
+                        addButton.GetComponentInChildren<Text>().text = RTLLocalizationStudio.SourceTextIndex.Translate("دوست است");
                     }
                     else
                     {
@@ -148,7 +148,7 @@ namespace Hokm.UI
                     if (result.status == TetraServer.Friends.Result.Status.Successful)
                     {
                         AnalyticsManager.Track("friend_requested");
-                        addButton.GetComponentInChildren<Text>().text = "درخواست ارسال شده";
+                        addButton.GetComponentInChildren<Text>().text = RTLLocalizationStudio.SourceTextIndex.Translate("درخواست ارسال شده");
                     }
                     else
                     {
