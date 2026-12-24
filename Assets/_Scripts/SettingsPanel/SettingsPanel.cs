@@ -18,6 +18,11 @@ public class SettingsPopup : MonoBehaviour
     [SerializeField] private Button openSupportButton;
     [SerializeField] private Button closeSupportButton;
 
+    [Header("Language Panel")]
+    [SerializeField] private LanguagePanel languagePanel;
+    [SerializeField] private Button openLanguageButton;
+    [SerializeField] private TMP_Text currentLanguageText;
+
     [Header("Success Message")]
     [SerializeField] private TMP_Text successMessageText;
 
@@ -55,6 +60,10 @@ public class SettingsPopup : MonoBehaviour
 
         openSupportButton.onClick.AddListener(() => AutoPanelAnimator.OpenPopup(supportPanel));
         closeSupportButton.onClick.AddListener(() => ClosePanelWithAnimation(supportPanel));
+
+        languagePanel.gameObject.SetActive(false);
+        currentLanguageText.text = languagePanel.CurrentLanguageName;
+        openLanguageButton.onClick.AddListener(() => AutoPanelAnimator.OpenPopup(languagePanel.gameObject));
 
         if (musicButton != null) musicButton.onClick.AddListener(ToggleMusic);
         if (sfxButton != null) sfxButton.onClick.AddListener(ToggleSFX);
