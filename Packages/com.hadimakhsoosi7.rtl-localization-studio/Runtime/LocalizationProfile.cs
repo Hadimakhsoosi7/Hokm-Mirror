@@ -13,6 +13,8 @@ namespace RTLLocalizationStudio
         public string table = "Game";
         public string defaultLanguage = "fa";
         public string preferenceKey = "rtl-localization-studio.language";
+        [Tooltip("At runtime, translate registered text on labels that have no LocalizedLabel. Inactive while the default language is selected.")]
+        public bool translateUnboundText;
         [HideInInspector] public int schemaVersion;
         public LanguageStyle[] languages = {
             new LanguageStyle { code = "fa", rightToLeft = true },

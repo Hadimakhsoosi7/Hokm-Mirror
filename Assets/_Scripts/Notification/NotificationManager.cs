@@ -265,8 +265,8 @@ public class NotificationManager : MonoBehaviour
 
         var notification = new AndroidNotification
         {
-            Title = title,
-            Text = text,
+            Title = RTLLocalizationStudio.SourceTextIndex.Translate(title),
+            Text = RTLLocalizationStudio.SourceTextIndex.Translate(text),
             FireTime = fireTime,
             SmallIcon = "icon_small",
             LargeIcon = "icon_large"
