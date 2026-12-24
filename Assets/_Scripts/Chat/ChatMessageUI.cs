@@ -94,6 +94,10 @@ public class ChatMessageUI : EnhancedScrollerCellView
         canvasGroup = GetComponent<CanvasGroup>();
         if (canvasGroup == null)
             canvasGroup = gameObject.AddComponent<CanvasGroup>();
+        // Names and messages belong to players and must not be translated.
+        foreach (var text in new[] { usernameText, usernameText_Outline, usernameText_Gold, messageText })
+            if (text != null && text.GetComponent<RTLLocalizationStudio.LocalizationIgnore>() == null)
+                text.gameObject.AddComponent<RTLLocalizationStudio.LocalizationIgnore>();
     }
 
     public void Setup(TetraServer.ChatRoom.Message msg, bool isMyMessage, bool playAnimation = false, int dataIndex = -1)

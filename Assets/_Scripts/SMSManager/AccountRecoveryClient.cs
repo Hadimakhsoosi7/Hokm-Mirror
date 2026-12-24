@@ -186,6 +186,8 @@ public sealed class AccountRecoveryClient : MonoBehaviour
 
     private static void OpenSms(string destination, string message)
     {
+        // The server reads only the 15-digit code, so the wording around it can be localized.
+        message = RTLLocalizationStudio.SourceTextIndex.Translate(message);
 #if UNITY_EDITOR
         GUIUtility.systemCopyBuffer = message;
 #elif UNITY_ANDROID

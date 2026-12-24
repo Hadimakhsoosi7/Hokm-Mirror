@@ -49,6 +49,12 @@ namespace RTLLocalizationStudio.Editor
                 Assert(phrases.Contains("Hello") && phrases.Contains("Score: {0}") && phrases.Contains("Yes") && phrases.Contains("No"), "Static phrases were missed");
                 Assert(!phrases.Contains("comment") && !phrases.Contains("Prefix") && !phrases.Any(x => x.Contains("Player")), "Unsafe phrases were extracted");
             });
+            Check("Source phrase scan joins sentences and skips developer text", () =>
+            {
+                var phrases = ScriptSourceExtractor.ExtractSourceLanguage("[Header(\"\u0627\")] int a; void M() { Debug.Log(\"\u0628\"); if (s.Contains(\"\u062a\")) return; Show(\"\u062b \" + n + \" \u062c\"); text = $\"\u062d {n:N0} {name}\"; }",
+                    value => value.Any(c => c >= '\u0600' && c <= '\u06ff'));
+                Assert(phrases.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(new[] { "\u062b {0:text} \u062c", "\u062d {0} {1:text}" }), "Unexpected phrases: " + string.Join(" | ", phrases));
+            });
             Check("Source index resolves numeric templates and rejects ambiguous text", () =>
             {
                 var table = ScriptableObject.CreateInstance<UnityEngine.Localization.Tables.StringTable>();
@@ -58,10 +64,13 @@ namespace RTLLocalizationStudio.Editor
                 {
                     table.AddEntry("a", "\u0634\u0631\u0648\u0639"); table.AddEntry("b", "\u0634\u0631\u0648\u0639");
                     table.AddEntry("score", "\u0627\u0645\u062a\u06cc\u0627\u0632: {0}");
+                    table.AddEntry("typing", "{0:text} \u062f\u0631\u062d\u0627\u0644 \u0646\u0648\u0634\u062a\u0646");
                     SourceTextIndex.Rebuild(table);
                     Assert(!SourceTextIndex.TryResolve("\u0634\u0631\u0648\u0639", null, out _), "Ambiguous source was guessed");
                     Assert(SourceTextIndex.TryResolve("\u0634\u0631\u0648\u0639", "b", out var exact) && exact.key == "b", "Existing key was ignored");
                     Assert(SourceTextIndex.TryResolve("\u0627\u0645\u062a\u06cc\u0627\u0632: \u06f1\u06f2\u06f3", null, out var numeric) && (decimal)numeric.arguments[0] == 123, "Persian numeric argument was lost");
+                    Assert(SourceTextIndex.TryResolve("\u0627\u0645\u062a\u06cc\u0627\u0632: 1,200", null, out var grouped) && (string)grouped.arguments[0] == "1,200", "Number formatting was lost");
+                    Assert(SourceTextIndex.TryResolve("Sara \u062f\u0631\u062d\u0627\u0644 \u0646\u0648\u0634\u062a\u0646", null, out var named) && named.key == "typing" && (string)named.arguments[0] == "Sara", "Text slot was not resolved");
                     Assert(!SourceTextIndex.TryResolve("Player_123", null, out _) && !SourceTextIndex.TryResolve("\u0627\u0645\u062a\u06cc\u0627\u0632: {0}", null, out _), "Unknown/template text was translated");
                 }
                 finally { UnityEngine.Object.DestroyImmediate(table); UnityEngine.Object.DestroyImmediate(shared); }
@@ -188,6 +197,9 @@ namespace RTLLocalizationStudio.Editor
                     Assert(LocalizationWorkspace.Value(key, "en") == "Play", "Import not applied");
                     row[3] = "";
                     Assert(TranslationExchange.Preview(TranslationCsv.Write(new[] { header, row })).changes.Count == 0, "Blank would clear translation");
+                    string[] added = { key + ".new", "", "\u062a\u0627\u0632\u0647", "New", "", "False", LocalizationWorkspace.SourceHash("\u062a\u0627\u0632\u0647") };
+                    var addition = TranslationExchange.Preview(TranslationCsv.Write(new[] { header, added }));
+                    Assert(addition.errors.Count == 0 && addition.changes.Count == 2 && addition.changes.All(x => x.isNew), "New phrase was not previewed");
                     row[6] = "stale";
                     Assert(TranslationExchange.Preview(TranslationCsv.Write(new[] { header, row })).errors.Count > 0, "Stale source accepted");
                 });
