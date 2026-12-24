@@ -8,6 +8,26 @@ namespace RTLLocalizationStudio.RTL
     [DisallowMultipleComponent]
     public sealed class LocalizedRTLRenderer : MonoBehaviour, ILocalizedTextRenderer, ILocalizedTextSource
     {
+        // Texts connected at runtime get their own shaping settings back in the source language.
+        private bool keepAuthored, authoredFarsi, authoredForceFix, authoredPreserveNumbers;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void Register()
+        {
+            UnboundTextTranslator.ReadSource = text => text is RTLTextMeshPro native ? native.OriginalText : text.text;
+            UnboundTextTranslator.AttachRenderer = Attach;
+        }
+        private static void Attach(TMP_Text text)
+        {
+            if (text.GetComponent<LocalizedRTLRenderer>()) return;
+            var renderer = text.gameObject.AddComponent<LocalizedRTLRenderer>();
+            if (!(text is RTLTextMeshPro native)) return;
+            renderer.keepAuthored = true;
+            renderer.authoredFarsi = native.Farsi;
+            renderer.authoredForceFix = native.ForceFix;
+            renderer.authoredPreserveNumbers = native.PreserveNumbers;
+        }
+
         public string ReadSource(TMP_Text target) => target is RTLTextMeshPro native ? native.OriginalText : target.text;
         public void Render(TMP_Text target, string text, string language, bool rtl)
         {
@@ -20,6 +40,12 @@ namespace RTLLocalizationStudio.RTL
                 native.Farsi = language != "ar";
                 native.ForceFix = rtl;
                 native.PreserveNumbers = true;
+                if (keepAuthored && Localization.Language == Localization.Profile.defaultLanguage)
+                {
+                    native.Farsi = authoredFarsi;
+                    native.ForceFix = authoredForceFix;
+                    native.PreserveNumbers = authoredPreserveNumbers;
+                }
                 native.text = text;
                 native.UpdateText();
                 return;

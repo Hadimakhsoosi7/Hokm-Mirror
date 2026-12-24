@@ -124,6 +124,8 @@ public sealed class RuntimeDiagnostics : MonoBehaviour
             GUILayout.Label("After a crash, reopen the game and share all TXT files. Previous = last launch.");
             if (GUILayout.Button("Share TXT files", GUILayout.Height(55))) Share();
             if (GUILayout.Button("Copy folder path", GUILayout.Height(45))) GUIUtility.systemCopyBuffer = directory;
+            if (GUILayout.Button("Language: English (test)", GUILayout.Height(45))) RTLLocalizationStudio.Localization.SetLanguage("en");
+            if (GUILayout.Button("Language: Persian", GUILayout.Height(45))) RTLLocalizationStudio.Localization.SetLanguage("fa");
             if (GUILayout.Button("Hide Logs button until next launch", GUILayout.Height(45))) { showButton = false; showPanel = false; }
             GUILayout.Label(status);
             if (directory != null)

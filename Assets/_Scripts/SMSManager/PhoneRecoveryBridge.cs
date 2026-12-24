@@ -323,6 +323,8 @@ public class PhoneRecoveryBridge : MonoBehaviour
 
     public void OpenMessageAppWithText(string message, string targetContactNumber)
     {
+        // The server reads only the 15-digit code, so the wording around it can be localized.
+        message = RTLLocalizationStudio.SourceTextIndex.Translate(message);
 #if UNITY_EDITOR
         GUIUtility.systemCopyBuffer = message;
         AppLog("SMS Copied to Clipboard (Editor Mode)", "yellow");
