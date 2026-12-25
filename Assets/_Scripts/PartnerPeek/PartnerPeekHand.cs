@@ -14,12 +14,12 @@ public sealed class PartnerPeekHand : MonoBehaviour
 {
     private const int SortingOrder = 50;
     private const float OpenSeconds = 0.45f;
-    private const float PickSeconds = 0.55f;
+    private const float PickSeconds = 0.75f;
     private const float Stagger = 0.35f;
     private const float ForwardCardHeights = 0.8f;
     private const float OfferScale = 1.06f;
-    private const float RevealScale = 2f;
-    private const float RevealScreenHeight = 0.56f;
+    // How far a picked card slides out of the fan before it settles over the middle of it.
+    private const float PullCardHeights = 0.7f;
     // One small ripple after the cards arrive, from the right card to the left one.
     private const float WaveCardHeights = 0.1f;
     private const float WaveCardSeconds = 0.36f;
@@ -186,7 +186,6 @@ public sealed class PartnerPeekHand : MonoBehaviour
         hold = revealSeconds;
         step = Step.Revealing;
         group.blocksRaycasts = false;
-        slot.rect.SetAsLastSibling();
         HokmAudioManager.Instance?.PlayCardPlay();
         Picked?.Invoke();
     }
@@ -228,9 +227,6 @@ public sealed class PartnerPeekHand : MonoBehaviour
     {
         float height = pool[0].rect.rect.height * rect.lossyScale.y;
         Vector3 forward = Vector3.down * (height * ForwardCardHeights);
-        Rect area = rect.rect;
-        Vector3 center = rect.TransformPoint(new Vector3(
-            area.center.x, Mathf.Lerp(area.yMin, area.yMax, RevealScreenHeight), 0f));
 
         for (int i = 0; i < count; i++)
         {
@@ -251,30 +247,40 @@ public sealed class PartnerPeekHand : MonoBehaviour
                                Vector3.up * (ripple * ripple * raised * height * WaveCardHeights);
             float angle = slot.restAngle;
             float scale = Mathf.Lerp(1f, OfferScale, raised);
-            float width = 1f;
+            float flip = 1f;
 
             if (slot == picked)
             {
-                float lift = Smooth(pick);
-                position = Vector3.LerpUnclamped(position, center, lift);
-                angle = Mathf.LerpAngle(angle, 0f, lift);
-                scale = Mathf.LerpUnclamped(scale, RevealScale, lift);
+                // Everything depends on pick alone, so the way back is the exact reverse.
+                float glide = Smooth(Mathf.InverseLerp(0.2f, 1f, pick));
+                float pull = Mathf.Sin(pick * Mathf.PI);
+                Vector3 outward = Quaternion.Euler(0f, 0f, angle) * Vector3.up;
+                position = Vector3.LerpUnclamped(position, FanMiddle() + forward * raised, glide) +
+                           outward * (pull * pull * height * PullCardHeights);
 
-                // Turn over in the middle of the way.
-                float turn = Mathf.InverseLerp(0.35f, 0.9f, pick);
-                width = Mathf.Max(0.02f, Mathf.Abs(Mathf.Cos(turn * Mathf.PI)));
+                // The partner's cards are upside down, so turning one over its short edge
+                // leaves the face upright without spinning the card.
+                float turn = Smooth(Mathf.InverseLerp(0.25f, 0.75f, pick));
+                flip = Mathf.Max(0.02f, Mathf.Abs(Mathf.Cos(turn * Mathf.PI)));
                 bool faceUp = turn >= 0.5f;
+                angle = Mathf.LerpAngle(angle, 180f, glide) + (faceUp ? 180f : 0f);
                 if (faceUp != slot.faceUp)
                 {
                     slot.faceUp = faceUp;
                     slot.view.SetFaceUp(faceUp);
+                    // The card is edge-on here, so changing the draw order cannot be seen.
+                    if (faceUp) slot.rect.SetAsLastSibling();
+                    else slot.rect.SetSiblingIndex(i);
                 }
             }
 
             slot.rect.SetPositionAndRotation(position, Quaternion.Euler(0f, 0f, angle));
-            slot.rect.localScale = new Vector3(scale * width, scale, 1f);
+            slot.rect.localScale = new Vector3(scale, scale * flip, 1f);
         }
     }
+
+    private Vector3 FanMiddle() =>
+        (pool[(count - 1) / 2].restPosition + pool[count / 2].restPosition) * 0.5f;
 
     private static float Smooth(float value) => value * value * (3f - 2f * value);
 
