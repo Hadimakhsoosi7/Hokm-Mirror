@@ -2,8 +2,10 @@ public class EntityCode
 {
     // Test feature: pay cash to look at one of the partner's cards.
     // Every setting is a field of the PartnerPeek / Manager entity, so nothing here needs editing.
+    // Prices, tables and events are in the Config field as one JSON.
     private const string FeatureName = "PartnerPeek";
     private const int HardMaxCost = 100000;
+    private const int IranOffsetMinutes = 210;
 
     private sealed class Rules
     {
@@ -12,6 +14,7 @@ public class EntityCode
         public int CostStep;
         public int MaxCost;
         public int MaxPerMatch;
+        public int RevealMs;
     }
 
     // One record per user. A new session id starts a new match and resets the price.
@@ -134,33 +137,30 @@ public class EntityCode
         }
     }
 
-    // Order: version, blocked account, allowed account, global switch, table.
+    // Order: version, blocked account, allowed account, global switch, table, event.
     // The version limit applies to everybody, allowed accounts included.
     private Rules ReadRules(User user, string mode)
     {
         var cfg = user.GetEntity(FeatureName, "Manager");
-        var rules = new Rules {
-            BaseCost = cfg["BaseCost"].AsIntDef(1),
-            CostStep = cfg["CostStep"].AsIntDef(1),
-            MaxCost = cfg["MaxCost"].AsIntDef(0),
-            MaxPerMatch = cfg["MaxPerMatch"].AsIntDef(0)
-        };
+        var config = Newtonsoft.Json.Linq.JObject.Parse(cfg["Config"].AsStringDef("{}"));
 
-        bool tableOpen = false;
-        var tables = Newtonsoft.Json.Linq.JObject.Parse(cfg["Tables"].AsStringDef("{}"));
-        var table = tables[mode];
-        if (table is Newtonsoft.Json.Linq.JObject)
+        // Default, then the table, then every running event. Later values win.
+        var rules = new Rules { BaseCost = 1, CostStep = 1, RevealMs = 1800 };
+        ApplyRules(rules, config["Default"]);
+        rules.Enabled = false; // A table that is not listed stays closed.
+        var tables = config["Tables"] as Newtonsoft.Json.Linq.JObject;
+        var table = tables == null ? null : tables[mode];
+        if (table != null)
         {
-            // A table may override any price field.
-            tableOpen = (bool?)table["Enabled"] ?? true;
-            rules.BaseCost = (int?)table["BaseCost"] ?? rules.BaseCost;
-            rules.CostStep = (int?)table["CostStep"] ?? rules.CostStep;
-            rules.MaxCost = (int?)table["MaxCost"] ?? rules.MaxCost;
-            rules.MaxPerMatch = (int?)table["MaxPerMatch"] ?? rules.MaxPerMatch;
+            rules.Enabled = true;
+            ApplyRules(rules, table);
         }
-        else if (table != null)
+        var events = config["Events"] as Newtonsoft.Json.Linq.JArray;
+        if (events != null)
         {
-            tableOpen = (bool)table;
+            System.DateTime now = System.DateTime.UtcNow.AddMinutes(IranOffsetMinutes);
+            foreach (var item in events)
+                if (IsEventRunning(item, mode, now)) ApplyRules(rules, item);
         }
 
         double minVersion;
@@ -170,8 +170,65 @@ public class EntityCode
         if (user.Version < minVersion - 0.0001) rules.Enabled = false;
         else if (InList(user, cfg["BlockedAccounts"].AsStringDef(""))) rules.Enabled = false;
         else if (InList(user, cfg["AllowedAccounts"].AsStringDef(""))) rules.Enabled = true;
-        else rules.Enabled = cfg["Enabled"].AsBoolDef(false) && tableOpen;
+        else rules.Enabled = cfg["Enabled"].AsBoolDef(false) && rules.Enabled;
         return rules;
+    }
+
+    // A source is true, false or an object. Fields it does not have keep their value.
+    private void ApplyRules(Rules rules, Newtonsoft.Json.Linq.JToken source)
+    {
+        if (source == null) return;
+        if (source.Type == Newtonsoft.Json.Linq.JTokenType.Boolean)
+        {
+            rules.Enabled = (bool)source;
+            return;
+        }
+        rules.Enabled = (bool?)source["Enabled"] ?? rules.Enabled;
+        rules.BaseCost = (int?)source["BaseCost"] ?? rules.BaseCost;
+        rules.CostStep = (int?)source["CostStep"] ?? rules.CostStep;
+        rules.MaxCost = (int?)source["MaxCost"] ?? rules.MaxCost;
+        rules.MaxPerMatch = (int?)source["MaxPerMatch"] ?? rules.MaxPerMatch;
+        rules.RevealMs = (int?)source["RevealMs"] ?? rules.RevealMs;
+    }
+
+    // "Tables" is a list of mode names, or "*" for every table. From and To are Iran dates.
+    private bool IsEventRunning(Newtonsoft.Json.Linq.JToken item, string mode, System.DateTime now)
+    {
+        try
+        {
+            var names = item["Tables"];
+            bool matches = false;
+            if (names is Newtonsoft.Json.Linq.JArray)
+                foreach (var name in names) matches |= (string)name == mode || (string)name == "*";
+            else matches = (string)names == mode || (string)names == "*";
+            return matches && now >= ReadIranDate((string)item["From"], false) &&
+                   now < ReadIranDate((string)item["To"], true);
+        }
+        catch (System.Exception ex)
+        {
+            // One bad event must not close the feature or start by accident.
+            Debug.Log("PartnerPeek event ignored: " + ex.Message + " " + item);
+            return false;
+        }
+    }
+
+    // "1405/09/30" or "1405/09/30 18:00", with Latin or Persian digits.
+    // An end is inclusive: a date alone runs to midnight and a time runs to the end of that minute.
+    private System.DateTime ReadIranDate(string text, bool isEnd)
+    {
+        var latin = new System.Text.StringBuilder();
+        foreach (char c in text ?? "")
+            latin.Append(char.IsDigit(c) ? (char)('0' + (int)char.GetNumericValue(c)) : c);
+        var match = System.Text.RegularExpressions.Regex.Match(latin.ToString(),
+            @"^\s*(1[34]\d\d)[/-](\d{1,2})[/-](\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?\s*$");
+        if (!match.Success) throw new System.FormatException("Bad date '" + text + "'");
+
+        bool hasTime = match.Groups[4].Success;
+        var date = new System.Globalization.PersianCalendar().ToDateTime(
+            int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value), int.Parse(match.Groups[3].Value),
+            hasTime ? int.Parse(match.Groups[4].Value) : 0, hasTime ? int.Parse(match.Groups[5].Value) : 0, 0, 0);
+        if (!isEnd) return date;
+        return hasTime ? date.AddMinutes(1) : date.AddDays(1);
     }
 
     private bool InList(User user, string list)
@@ -200,14 +257,15 @@ public class EntityCode
         var cfg = user.GetEntity(FeatureName, "Manager");
         return new Newtonsoft.Json.Linq.JObject {
             { "Status", "Success" },
-            { "Enabled", rules.Enabled && (state.Pending || !LimitReached(rules, state)) },
+            // A paid peek stays usable when an event ends or the table closes during the match.
+            { "Enabled", state.Pending || (rules.Enabled && !LimitReached(rules, state)) },
             { "Cost", NextCost(rules, state) },
             { "Pending", state.Pending },
             { "LastKey", state.LastKey },
             { "Message", cfg["PopupMessage"].AsStringDef("") },
             { "ConfirmText", cfg["ConfirmText"].AsStringDef("") },
             { "CancelText", cfg["CancelText"].AsStringDef("") },
-            { "RevealMs", System.Math.Max(500, System.Math.Min(10000, cfg["RevealMs"].AsIntDef(1800))) }
+            { "RevealMs", System.Math.Max(500, System.Math.Min(10000, rules.RevealMs)) }
         };
     }
 

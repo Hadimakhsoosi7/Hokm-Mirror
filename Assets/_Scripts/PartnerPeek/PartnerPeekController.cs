@@ -12,6 +12,8 @@ using UnityEngine.UI;
 public sealed class PartnerPeekController : MonoBehaviour
 {
     private static readonly Vector2 ButtonCenter = new Vector2(0.853f, 0.212f);
+    // Relative to the settings button.
+    private const float ButtonSize = 0.75f;
     private const float RetrySeconds = 10f;
     private const int MaxTriesPerHand = 3;
     private const float RequestTimeoutSeconds = 10f;
@@ -253,7 +255,7 @@ public sealed class PartnerPeekController : MonoBehaviour
         eyeButton.SetActive(false);
 
         var rect = (RectTransform)eyeButton.transform;
-        Vector2 half = (rect.anchorMax - rect.anchorMin) * 0.5f;
+        Vector2 half = (rect.anchorMax - rect.anchorMin) * (0.5f * ButtonSize);
         rect.anchorMin = ButtonCenter - half;
         rect.anchorMax = ButtonCenter + half;
         rect.anchoredPosition = Vector2.zero;
