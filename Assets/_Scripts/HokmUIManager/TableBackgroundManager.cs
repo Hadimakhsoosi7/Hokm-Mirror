@@ -22,6 +22,7 @@ public class TableBackgroundManager : MonoBehaviour
     void Start()
     {
         if (tableBackgroundImage == null) return;
+        FriendlyPalaceTable.Attach(tableBackgroundImage, GetComponent<HokmGameSession>());
 
         string targetModeName = string.Empty;
 

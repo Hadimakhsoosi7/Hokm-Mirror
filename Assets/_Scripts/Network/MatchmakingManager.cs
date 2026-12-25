@@ -108,6 +108,9 @@ public class MatchmakingManager : MonoBehaviour
         FlexData inputFlexData = new FlexData();
         inputFlexData["ModeName"].asString = "Friendly";
         inputFlexData[HokmGameSession.MatchIntroVersionInputKey].asInt = HokmGameSession.MatchIntroVersion;
+        inputFlexData[HokmGameSession.PalaceIntroVersionInputKey].asInt = HokmGameSession.PalaceIntroVersion;
+        // The matchmaking script sets this again when the match starts, also for hosts on older versions.
+        inputFlexData[HokmGameSession.FriendlyHostInputKey].asInt = isHost ? 1 : 0;
         inputFlexData["RoomCode"].asString = roomCode;
         inputFlexData["HandsCount"].asInt = handsCount;
         inputFlexData["WinsNeeded"].asInt = handsCount;
