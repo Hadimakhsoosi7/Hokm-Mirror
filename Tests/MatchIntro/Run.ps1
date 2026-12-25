@@ -374,13 +374,13 @@ public static class IntroTests {
   float zoom=HokmGameSession.PalaceIntroSeconds;
   var s=PalaceSession(); Prepare(s);
   Check(s.HasPalaceIntro&&s.PalaceHostAccountId=="account1","All updated humans get the host palace zoom");
-  Check(!s.HasMatchIntroStarted&&s.PalaceIntroElapsed==0f,"Badges wait for the zoom");
+  Check(s.HasMatchIntroStarted&&s.MatchIntroElapsed==0f,"Badges open the match");
   var v=View(s); var group=(CanvasGroup)v.Components[typeof(CanvasGroup)];
-  s.Time=zoom-0.1f; Call(v,"LateUpdate"); Check(group.alpha==0,"Badges stay hidden during the zoom");
-  s.Time=zoom+0.46f; Call(v,"LateUpdate");
-  Check(group.alpha==1&&Math.Abs(s.MatchIntroElapsed-0.46f)<0.001f,"Badges start from their first frame after the zoom");
+  s.Time=0.46f; Call(v,"LateUpdate");
+  Check(group.alpha==1&&Math.Abs(s.MatchIntroElapsed-0.46f)<0.001f,"Badges play over the palace");
+  s.Time=2.31f; Call(v,"LateUpdate"); Check(group.alpha==0&&s.IsMatchIntroPending,"Badges leave while the zoom continues");
   var timed=PalaceSession(); Prepare(timed); Run(timed,Opening(timed,0.3f));
-  Check(Math.Abs(timed.Time-zoom-2.8f)<0.021f,"Deal follows the zoom and the badges");
+  Check(Math.Abs(timed.Time-zoom-2.8f)<0.021f,"Deal follows the badges and the zoom");
   var old=PalaceSession(); old.Members[2].InputFlexData=new FlexData();
   old.Members[2].InputFlexData[HokmGameSession.MatchIntroVersionInputKey].asInt=HokmGameSession.MatchIntroVersion;
   Prepare(old); Run(old,Opening(old,0.3f));
