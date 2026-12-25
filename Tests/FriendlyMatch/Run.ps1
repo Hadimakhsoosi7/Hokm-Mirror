@@ -227,6 +227,7 @@ public class FriendlyTests
             {
                 Check(seat.MatchData.InputFlexData["FriendlyVoiceRoom"].asString == (seat.User.Version >= 1.84 ? voice : ""),
                     "Session voice room");
+                Check(seat.MatchData.InputFlexData["FriendlyHost"].asInt == (seat.User == host ? 1 : 0), "Session host");
                 session.Memebers.Add(new SessionMember { User = seat.User, InputFlexData = seat.MatchData.InputFlexData });
             }
             // The session order must not matter: a 1.83 player may come first.
