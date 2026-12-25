@@ -91,7 +91,11 @@ namespace UnityEngine
         public Transform transform => gameObject?.transform;
         public T GetComponent<T>() where T : Component => gameObject.GetComponent<T>();
         public T GetComponentInChildren<T>() where T : Component => gameObject.GetComponent<T>();
-        public T GetComponentInParent<T>() where T : Component => gameObject.GetComponent<T>();
+        public T GetComponentInParent<T>() where T : Component
+        {
+            var own = gameObject.GetComponent<T>();
+            return own ?? transform.parent?.GetComponentInParent<T>();
+        }
         public T[] GetComponents<T>() where T : Component => Array.Empty<T>();
     }
     public class MonoBehaviour : Component
@@ -107,6 +111,7 @@ namespace UnityEngine
     {
         public RectTransform transform;
         public bool activeSelf;
+        public bool activeInHierarchy => activeSelf && (transform.parent == null || transform.parent.gameObject.activeInHierarchy);
         private readonly Dictionary<Type, Component> components = new Dictionary<Type, Component>();
         public GameObject() : this("") { }
         public GameObject(string name) { transform = new RectTransform { gameObject = this }; }
@@ -128,33 +133,73 @@ namespace UnityEngine
     }
     public class Transform : Component, IEnumerable
     {
-        public Vector3 position, localPosition, localScale = Vector3.one;
+        public Transform parent;
+        public Vector3 localPosition, localScale = Vector3.one;
+        public Vector3 position
+        {
+            get => parent == null ? localPosition : parent.TransformPoint(localPosition);
+            set => localPosition = parent == null ? value : parent.InverseTransformPoint(value);
+        }
         public Quaternion localRotation;
-        public void SetParent(Transform parent, bool world) { }
+        public void SetParent(Transform parent, bool world) { this.parent = parent; }
         public void SetAsLastSibling() { }
-        public Vector3 InverseTransformPoint(Vector3 point) => point - position;
-        public Vector3 TransformVector(Vector3 vector) => vector;
+        private Vector3 Rotate(Vector3 value, float degrees)
+        {
+            double angle = degrees * Math.PI / 180;
+            return new Vector3((float)(value.x * Math.Cos(angle) - value.y * Math.Sin(angle)),
+                (float)(value.x * Math.Sin(angle) + value.y * Math.Cos(angle)), value.z);
+        }
+        public Vector3 TransformPoint(Vector3 point)
+        {
+            var local = Rotate(new Vector3(point.x * localScale.x, point.y * localScale.y, point.z * localScale.z), localRotation.zAngle) + localPosition;
+            return parent == null ? local : parent.TransformPoint(local);
+        }
+        public Vector3 InverseTransformPoint(Vector3 point)
+        {
+            var local = Rotate((parent == null ? point : parent.InverseTransformPoint(point)) - localPosition, -localRotation.zAngle);
+            return new Vector3(local.x / localScale.x, local.y / localScale.y, local.z / localScale.z);
+        }
+        public Vector3 TransformVector(Vector3 vector)
+        {
+            var local = Rotate(new Vector3(vector.x * localScale.x, vector.y * localScale.y, vector.z * localScale.z), localRotation.zAngle);
+            return parent == null ? local : parent.TransformVector(local);
+        }
         public IEnumerator GetEnumerator() => Array.Empty<Transform>().GetEnumerator();
     }
     public class RectTransform : Transform
     {
+        public enum Axis { Horizontal, Vertical }
+        public void SetSizeWithCurrentAnchors(Axis axis, float size)
+        {
+            if (axis == Axis.Vertical) { sizeDelta.y = size; rect.height = size; }
+            else { sizeDelta.x = size; rect.width = size; }
+        }
         public Vector2 sizeDelta, anchoredPosition;
         public Rect rect;
         public void GetWorldCorners(Vector3[] corners)
         {
-            corners[0] = position + new Vector3(rect.xMin * localScale.x, rect.yMin * localScale.y, 0);
-            corners[1] = position + new Vector3(rect.xMin * localScale.x, rect.yMax * localScale.y, 0);
-            corners[2] = position + new Vector3(rect.xMax * localScale.x, rect.yMax * localScale.y, 0);
-            corners[3] = position + new Vector3(rect.xMax * localScale.x, rect.yMin * localScale.y, 0);
+            corners[0] = TransformPoint(new Vector3(rect.xMin, rect.yMin, 0));
+            corners[1] = TransformPoint(new Vector3(rect.xMin, rect.yMax, 0));
+            corners[2] = TransformPoint(new Vector3(rect.xMax, rect.yMax, 0));
+            corners[3] = TransformPoint(new Vector3(rect.xMax, rect.yMin, 0));
         }
     }
     public struct Rect
     {
         public float width, height;
-        public float xMin => -width / 2;
-        public float xMax => width / 2;
-        public float yMin => -height / 2;
-        public float yMax => height / 2;
+        private float centerX, centerY;
+        public Rect(float x, float y, float width, float height)
+        {
+            this.width = width; this.height = height;
+            centerX = x + width / 2; centerY = y + height / 2;
+        }
+        public float xMin => centerX - width / 2;
+        public float xMax => centerX + width / 2;
+        public float yMin => centerY - height / 2;
+        public float yMax => centerY + height / 2;
+        public Vector2 center => new Vector2(centerX, centerY);
+        public Vector2 min => new Vector2(xMin, yMin);
+        public Vector2 max => new Vector2(xMax, yMax);
     }
     public struct Vector2
     {
@@ -174,9 +219,36 @@ namespace UnityEngine
         public static Vector3 operator -(Vector3 a, Vector3 b) => new Vector3(a.x - b.x, a.y - b.y, a.z - b.z);
         public static Vector3 operator *(Vector3 a, float b) => new Vector3(a.x * b, a.y * b, a.z * b);
     }
-    public struct Quaternion { public static Quaternion identity => new Quaternion(); }
+    public struct Quaternion
+    {
+        public float zAngle;
+        public static Quaternion identity => new Quaternion();
+        public static Quaternion Euler(float x, float y, float z) => new Quaternion { zAngle = z };
+    }
     public struct Color { public float a; }
-    public class Canvas : Component { public Canvas rootCanvas => this; }
+    public enum RenderMode { ScreenSpaceOverlay, ScreenSpaceCamera, WorldSpace }
+    public class Camera : Object { }
+    public class Canvas : Component
+    {
+        public Canvas rootCanvas => this;
+        public RenderMode renderMode;
+        public Camera worldCamera;
+        public static void ForceUpdateCanvases() { }
+    }
+    public static class Screen
+    {
+        public static int width = 1920, height = 1080;
+        public static Rect safeArea = new Rect(0, 0, 1920, 1080);
+    }
+    public static class RectTransformUtility
+    {
+        public static bool ScreenPointToLocalPointInRectangle(RectTransform rect, Vector2 screenPoint, Camera camera, out Vector2 local)
+        {
+            local = new Vector2(rect.rect.xMin + screenPoint.x / Screen.width * rect.rect.width,
+                rect.rect.yMin + screenPoint.y / Screen.height * rect.rect.height);
+            return true;
+        }
+    }
     public class CanvasGroup : Component { public float alpha; public bool interactable, blocksRaycasts; }
     public class Sprite : Object { }
     public class AudioClip : Object { }
@@ -190,9 +262,15 @@ namespace UnityEngine
     public class RuntimeAnimatorController { public AnimationClip[] animationClips = Array.Empty<AnimationClip>(); }
     public class WaitForSeconds { public float Seconds; public WaitForSeconds(float seconds) { Seconds = seconds; } }
     public class WaitForSecondsRealtime { public float Seconds; public WaitForSecondsRealtime(float seconds) { Seconds = seconds; } }
-    public static class Mathf { public static float Max(float a, float b) => Math.Max(a, b); public static float Min(float a, float b) => Math.Min(a, b); }
+    public static class Mathf
+    {
+        public const float Rad2Deg = 57.29578f;
+        public static float Atan2(float y, float x) => (float)Math.Atan2(y, x);
+        public static float Max(float a, float b) => Math.Max(a, b);
+        public static float Min(float a, float b) => Math.Min(a, b);
+    }
     public static class Random { private static readonly System.Random Source = new System.Random(123); public static int Range(int min, int max) => Source.Next(min, max); }
-    public static class Time { public static float realtimeSinceStartup; }
+    public static class Time { public static float realtimeSinceStartup; public static float deltaTime = 1f / 60f; }
     public static class Debug { public static void LogError(string message) { } public static void LogWarning(string message) { } }
     public class SerializeField : Attribute { }
     public class HeaderAttribute : Attribute { public HeaderAttribute(string name) { } }
@@ -203,7 +281,29 @@ namespace UnityEngine
 }
 namespace UnityEngine.UI
 {
-    public class Image : Component { public Sprite sprite; public Color color; public RectTransform rectTransform => gameObject.transform; }
+    public class ScrollRect : Component
+    {
+        public RectTransform viewport;
+        public float verticalNormalizedPosition;
+        public void StopMovement() { }
+    }
+    public class GridLayoutGroup : Component
+    {
+        public enum Constraint { FixedColumnCount }
+        public Constraint constraint;
+        public int constraintCount;
+        public Vector2 cellSize, spacing;
+    }
+    public static class LayoutRebuilder { public static void ForceRebuildLayoutImmediate(RectTransform rect) { } }
+    public class Image : Component
+    {
+        public Sprite sprite;
+        private Sprite overriddenSprite;
+        public Sprite overrideSprite { get => overriddenSprite ?? sprite; set => overriddenSprite = value; }
+        public bool enabled = true;
+        public Color color;
+        public RectTransform rectTransform => gameObject.transform;
+    }
     public class Button : Component
     {
         public bool interactable;
@@ -216,6 +316,10 @@ namespace UnityEngine.UI
             public void Invoke() => listeners?.Invoke();
         }
     }
+}
+public static class AutoPanelAnimator
+{
+    public static void OpenPopup(UnityEngine.GameObject popup) => popup.SetActive(true);
 }
 namespace TMPro
 {
