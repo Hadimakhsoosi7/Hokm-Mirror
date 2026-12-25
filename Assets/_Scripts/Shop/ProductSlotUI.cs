@@ -17,6 +17,8 @@ public class ProductSlotUI : MonoBehaviour
     public Image backgroundImage;
     public Button buyButton;
     public TextMeshProUGUI buyButtonText;
+    [Tooltip("Size of the currency unit relative to the price number, in percent.")]
+    [SerializeField, Range(50, 100)] private int priceUnitScale = 100;
 
     [Header("Extra Objects to Hide On Purchase")]
     [SerializeField] private GameObject[] extraObjectsToHide;
@@ -106,10 +108,19 @@ public class ProductSlotUI : MonoBehaviour
 
         if (!product.isPurchased && buyButtonText != null)
         {
-            buyButtonText.text = string.IsNullOrEmpty(product.localizedPrice) ? "Buy" : product.localizedPrice;
+            buyButtonText.text = string.IsNullOrEmpty(product.localizedPrice) ? "Buy" : FormatPrice(product.localizedPrice);
         }
 
         SetPurchasedState(product.isPurchased);
+    }
+
+    // Keeps the number dominant: "49<size=72%> unit</size>". The space stays inside the tag,
+    // otherwise RTL shaping moves it to the wrong side of the number.
+    private string FormatPrice(string price)
+    {
+        int unitStart = price.IndexOf(' ');
+        if (priceUnitScale >= 100 || unitStart <= 0) return price;
+        return $"{price.Substring(0, unitStart)}<size={priceUnitScale}%>{price.Substring(unitStart)}</size>";
     }
 
     private void SetRewardText(ShopManager.ShopProduct product)
