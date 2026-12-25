@@ -99,31 +99,28 @@ public static partial class ThrowableChecks
 
         var go = new GameObject();
         var view = go.AddComponent<HafezFortuneView>();
-        var title = new GameObject().AddComponent<RTLTMPro.RTLTextMeshPro>();
         var verse = new GameObject().AddComponent<RTLTMPro.RTLTextMeshPro>();
-        var interpretation = new GameObject().AddComponent<RTLTMPro.RTLTextMeshPro>();
-        view.titleText = title; view.verseText = verse; view.interpretationText = interpretation;
+        view.verseText = verse;
         view.Initialize(collection, "a");
-        Check(title.text == first.title && verse.text == first.verse && interpretation.text == first.interpretation,
-            "Book labels use the selected entry as editable text");
+        Check(verse.text == first.verse && !verse.text.Contains(first.title) && !verse.text.Contains(first.interpretation),
+            "The bubble displays only the selected verse, without title or interpretation");
         Check(verse.Farsi && verse.ForceFix && verse.PreserveNumbers, "Persian text enables the project's RTL rendering");
-        Check(Math.Abs(view.MinimumLifetime - 8.65f) < .001f, "Default reading time starts after the book opens");
+        Check(Math.Abs(view.MinimumLifetime - 9f) < .001f, "Default reading time starts after the slip and bubble reveal");
         verse.textInfo.pageCount = 3;
-        interpretation.textInfo.pageCount = 2;
         view.Initialize(collection, "a");
         Check(verse.pageToDisplay == 1 && verse.overflowMode == TMPro.TextOverflowModes.Page &&
-            Math.Abs(view.MinimumLifetime - 12.65f) < .001f, "Long content pages automatically and extends the book lifetime");
+            Math.Abs(view.MinimumLifetime - 13f) < .001f, "Long verses page automatically and extend the bubble lifetime");
         view.OnHit();
         var pages = view.Coroutines[0];
-        Check(pages.Current is WaitForSeconds opening && Math.Abs(opening.Seconds - .65f) < .001f, "Paging waits for the opening animation");
+        Check(pages.Current is WaitForSeconds opening && Math.Abs(opening.Seconds - 1f) < .001f, "Paging waits for the slip and bubble reveal");
         pages.MoveNext();
         Check(pages.Current is WaitForSeconds wait && wait.Seconds == 4 && verse.pageToDisplay == 1, "The first page gets a full reading interval");
         pages.MoveNext();
-        Check(verse.pageToDisplay == 2 && interpretation.pageToDisplay == 2, "Both labels advance to their second page");
+        Check(verse.pageToDisplay == 2, "The verse advances to its second page");
         pages.MoveNext();
-        Check(verse.pageToDisplay == 3 && interpretation.pageToDisplay == 2, "Shorter interpretations remain on their last page");
+        Check(verse.pageToDisplay == 3, "The complete verse reaches its last page");
         view.Initialize(collection, "missing");
-        Check(verse.text.Contains("موجود نیست") && interpretation.text.Contains("به‌روز"), "Unknown keys request an update instead of showing a different fortune");
+        Check(verse.text.Contains("موجود نیست") && verse.text.Contains("به‌روز"), "Unknown keys request an update instead of showing a different fortune");
 
         go.AddComponent<Canvas>();
         go.transform.rect = new Rect { width = 400, height = 300 };
@@ -132,9 +129,15 @@ public static partial class ThrowableChecks
         panel.position = new Vector3(190, 140, 0);
         view.readingPanel = panel;
         view.OnHit();
+        Check(panel.position.x == 190 && panel.position.y == 140 && panel.localScale.x == 1,
+            "The impact frame stays on the recipient before easing away from the screen edge");
+        var fit = view.Coroutines[view.Coroutines.Count - 1];
+        int frames = 0;
+        while (fit.MoveNext() && frames++ < 60) { }
+        Check(frames < 60, "Fitting the presentation finishes in a short transition");
         var corners = new Vector3[4]; panel.GetWorldCorners(corners);
         Check(panel.localScale.x < 1 && corners[0].x >= -182.01f && corners[2].x <= 182.01f &&
             corners[0].y >= -132.01f && corners[2].y <= 132.01f,
-            "The open book fits inside a small canvas and shifts away from screen edges");
+            "The complete bubble presentation fits inside a small canvas and shifts away from screen edges");
     }
 }

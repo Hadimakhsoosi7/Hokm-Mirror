@@ -217,7 +217,7 @@ public static partial class ThrowableChecks
         row.lockIndicator = new GameObject();
         row.Setup(defaults, 150, new Sprite(), 1, (id, seat, sprite) => select.Invoke(panel, new object[] { "Tea", seat, sprite }));
         row.SetAvailability(lockedOffer, false);
-        Check(row.lockIndicator.activeSelf && row.itemButton.interactable && row.priceText.text == "150", "Locked overlay allows clicks and keeps the configured price");
+        Check(row.lockIndicator.activeSelf && row.itemButton.interactable && !row.priceText.gameObject.activeSelf && !row.currencyIcon.gameObject.activeSelf, "Locked overlay allows clicks and hides the price and currency");
         int beforeLockedClick = buyer.ClientFlexData["Resource"]["Coin"].asInt;
         row.itemButton.onClick.Invoke();
         Check(panel.notificationText.gameObject.activeSelf && panel.notificationText.text.Contains("چرخ چایی") &&
@@ -259,6 +259,9 @@ public static partial class ThrowableChecks
         animator.PlayThrowAnimation(0, 1, itemData);
         Check(HokmAudioManager.Instance.Played == 2, "Zero delay preserves immediate sound");
         CheckHafez();
+        CheckGiftPanel();
+        CheckGiftPanelPositioning();
+        CheckRedCarpet();
         Console.WriteLine(checks + " throwable checks passed (actual server/client code with in-memory Tetra/Unity stand-ins).");
     }
 }

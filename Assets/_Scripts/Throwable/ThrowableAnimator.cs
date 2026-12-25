@@ -82,6 +82,8 @@ public class ThrowableAnimator : MonoBehaviour
         flyingItem.transform.SetAsLastSibling();
         var fortuneView = flyingItem.GetComponent<HafezFortuneView>();
         if (fortuneView != null) fortuneView.Initialize(item.fortunes, contentId);
+        var carpetView = flyingItem.GetComponent<RedCarpetView>();
+        if (carpetView != null) carpetView.Initialize(profileAnchors[targetSeat].GetComponent<Image>());
 
         RectTransform rt = flyingItem.GetComponent<RectTransform>();
         if (rt == null) rt = flyingItem.AddComponent<RectTransform>(); 
@@ -133,6 +135,8 @@ public class ThrowableAnimator : MonoBehaviour
         flyingItem.transform.localRotation = Quaternion.identity;
         var fortuneView = flyingItem.GetComponent<HafezFortuneView>();
         if (fortuneView != null) fortuneView.OnHit();
+        var carpetView = flyingItem.GetComponent<RedCarpetView>();
+        if (carpetView != null) carpetView.OnHit();
         if (item.hitSound != null)
             StartCoroutine(PlayHitSound(flyingItem, item.hitSound, Mathf.Max(0f, item.hitSoundDelay)));
 
