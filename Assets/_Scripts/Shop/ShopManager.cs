@@ -101,13 +101,13 @@ public static class ShopManager
             Products.Clear();
             foreach (var tetraProduct in TetraServer.Market.ShopProducts)
             {
-                double priceInHezarToman = tetraProduct.IRR_Price / 10000;
+                double priceInToman = tetraProduct.IRR_Price / 10;
 
                 Products.Add(new ShopProduct
                 {
                     productId = tetraProduct.ProductId,
                     isPurchased = false,
-                    localizedPrice = priceInHezarToman.ToString("0.##") + " هزار تومان"
+                    localizedPrice = priceInToman.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " تومان"
                 });
             }
 

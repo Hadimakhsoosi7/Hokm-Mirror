@@ -114,13 +114,20 @@ public class ProductSlotUI : MonoBehaviour
         SetPurchasedState(product.isPurchased);
     }
 
-    // Keeps the number dominant: "49<size=72%> unit</size>". The space stays inside the tag,
-    // otherwise RTL shaping moves it to the wrong side of the number.
+    // "19,000 unit" with the unit drawn smaller than the number.
     private string FormatPrice(string price)
     {
         int unitStart = price.IndexOf(' ');
-        if (priceUnitScale >= 100 || unitStart <= 0) return price;
-        return $"{price.Substring(0, unitStart)}<size={priceUnitScale}%>{price.Substring(unitStart)}</size>";
+        if (unitStart <= 0) return price;
+
+        // RTL shaping lays comma groups out right to left, so pass them reversed to read 19,000.
+        string[] groups = price.Substring(0, unitStart).Split(',');
+        Array.Reverse(groups);
+        string number = string.Join(",", groups);
+
+        // The space stays inside the tag, otherwise shaping moves it to the wrong side of the number.
+        string unit = price.Substring(unitStart);
+        return priceUnitScale >= 100 ? number + unit : $"{number}<size={priceUnitScale}%>{unit}</size>";
     }
 
     private void SetRewardText(ShopManager.ShopProduct product)
