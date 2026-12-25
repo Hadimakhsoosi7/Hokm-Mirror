@@ -490,7 +490,8 @@ public class EntityCode
     private void RequireAccess(User u){if(!HasAccess(u)||Arena(u)==0)throw Fail("GachaLocked");}
 
     // Fixed order: carpet, table, chair L/R/T/B, plant, roses, throne, clock, lion, books, fire, tea, chest, gramo.
-    // Each number is x + 18*y + 504*flip. Ownership and levels never come from the layout.
+    // Each number is x + 18*y + 504*flip. In V3 the first six items store 0-3 quarter turns instead of flip.
+    // Ownership and levels never come from the layout.
     private static readonly int[] LegacyLayoutWidths = {10,4,2,2,2,2,3,3,4,3,4,5,2,4,4,4};
     private static readonly int[] LegacyLayoutHeights = {14,6,2,2,2,2,3,3,4,4,3,4,3,4,3,4};
     // V2 reserves one approximate base-contact rectangle per item, independent of appearance level.
@@ -499,12 +500,15 @@ public class EntityCode
     private static readonly float[] LayoutOffsetsX = {0,0,0,0,0,0,-.5f,-.5f,0,0,.5f,0,0,0,0,.5f};
     private static readonly float[] LayoutOffsetsY = {0,0,-.45f,-.3f,0,-.25f,-.5f,-.15f,.5f,.5f,.75f,.5f,-.3f,0,.45f,.9f};
 
+    // Carpet and table swap width and height on odd quarter turns. The chairs only change their picture.
+    private const int SpinningItems = 2, RotatingItems = 6;
+
     private bool ValidPalaceLayout(string raw, bool allowPreviousBounds = false)
     {
         if (string.IsNullOrEmpty(raw) || raw.Length > 83 ||
-            (!raw.StartsWith("[1,") && !raw.StartsWith("[2,")) || !raw.EndsWith("]"))
+            (!raw.StartsWith("[1,") && !raw.StartsWith("[2,") && !raw.StartsWith("[3,")) || !raw.EndsWith("]"))
             return false;
-        bool legacy = raw.StartsWith("[1,");
+        bool legacy = raw.StartsWith("[1,"), rotated = raw.StartsWith("[3,");
         int sideInset = legacy || allowPreviousBounds ? 0 : 1;
         var widths = legacy ? LegacyLayoutWidths : LayoutWidths;
         var heights = legacy ? LegacyLayoutHeights : LayoutHeights;
@@ -514,9 +518,11 @@ public class EntityCode
         for (int i = 0; i < values.Length; i++)
         {
             int n;
-            if (!int.TryParse(values[i], out n) || n < 0 || n >= 1008 || n.ToString() != values[i]) return false;
+            int limit = rotated && i < RotatingItems ? 2016 : 1008;
+            if (!int.TryParse(values[i], out n) || n < 0 || n >= limit || n.ToString() != values[i]) return false;
             int x = n % 18, y = n % 504 / 18;
             int w = widths[i], h = heights[i];
+            if (rotated && i < SpinningItems && n / 504 % 2 == 1) { w = heights[i]; h = widths[i]; }
             float left = x + (legacy ? 0f : LayoutOffsetsX[i]);
             float top = y + (legacy ? 0f : LayoutOffsetsY[i]);
             if (left < sideInset || top < 0 || left + w > 18 - sideInset || top + h > 28) return false;
@@ -630,6 +636,13 @@ public class EntityCode
             double itemPercent = ItemProgress(user, items, stage);
             result["ItemPercent"] = itemPercent;
             AddPalaceLayout(user, result);
+            string layout = (string)result["LayoutJson"];
+            if (layout != null && layout.StartsWith("[3,"))
+            {
+                // Released clients read LayoutJson and understand only V1 and V2.
+                result["LayoutJsonV3"] = layout;
+                result["LayoutJson"] = UnrotatedProfileLayout(layout);
+            }
             SavePalaceCompletion(user, itemPercent);
             return result;
         }
@@ -644,8 +657,36 @@ public class EntityCode
     private string LegacyProfileLayout(string raw)
     {
         if (!ValidPalaceLayout(raw, true)) return null;
-        if (raw.StartsWith("[1,")) return raw;
+        return raw.StartsWith("[1,") ? raw : FitLegacyLayout(raw);
+    }
 
+    // Display projection of a V3 layout: every rotating item returns to its original direction.
+    private string UnrotatedProfileLayout(string raw)
+    {
+        var values = raw.Substring(3, raw.Length - 4).Split(',');
+        var packed = new int[values.Length];
+        for (int i = 0; i < values.Length; i++)
+        {
+            int n = int.Parse(values[i]);
+            packed[i] = n;
+            if (i >= RotatingItems) continue;
+            int x = n % 18, y = n % 504 / 18, turns = n / 504;
+            if (i < SpinningItems && turns % 2 == 1)
+            {
+                // Keep the center of the turned rectangle.
+                x += (LayoutHeights[i] - LayoutWidths[i]) / 2;
+                y = Math.Max(0, Math.Min(28 - LayoutHeights[i], y - (LayoutHeights[i] - LayoutWidths[i]) / 2));
+            }
+            // Side chairs (2 = left, 3 = right) can show both sides with the mirror flag.
+            bool flip = (i == 2 && turns != 1) || (i == 3 && turns == 3);
+            packed[i] = x + 18 * y + (flip ? 504 : 0);
+        }
+        string result = "[2," + string.Join(",", packed) + "]";
+        return ValidPalaceLayout(result, true) ? result : FitLegacyLayout(result);
+    }
+
+    private string FitLegacyLayout(string raw)
+    {
         var values = raw.Substring(3, raw.Length - 4).Split(',');
         int count = values.Length;
         var nearX = new int[count]; var nearY = new int[count];
