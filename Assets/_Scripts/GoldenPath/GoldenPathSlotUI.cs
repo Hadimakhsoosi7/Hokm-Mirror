@@ -23,11 +23,19 @@ public class GoldenPathSlotUI : MonoBehaviour
 
     [Header("UI Elements")]
     [SerializeField] private TextMeshProUGUI levelNumberText;
-    [SerializeField] private GameObject darkOverlay;
+    [SerializeField] private Image levelBadge;
+    [Tooltip("Vertical filled image: from the previous level at the top to the next level at the bottom.")]
+    [SerializeField] private Image progressRope;
 
-    [Header("Separator Lines")]
-    [SerializeField] private GameObject highlightLine;
-    [SerializeField] private GameObject normalLine;
+    [Header("Card States")]
+    [SerializeField] private Image freeCard;
+    [SerializeField] private Image premiumCard;
+    [SerializeField] private RectTransform freeClaimBadge;
+    [SerializeField] private RectTransform premiumClaimBadge;
+    [SerializeField] private Color claimedTint = new Color(0.5f, 0.5f, 0.5f);
+    [SerializeField] private Color futureTint = new Color(0.74f, 0.64f, 0.62f);
+    [SerializeField] private Color futureBadgeTint = new Color(0.5f, 0.42f, 0.4f);
+    [SerializeField] private float currentBadgeScale = 1.15f;
 
     [Header("Free Reward")]
     [SerializeField] private Image freeRewardImage;
@@ -70,11 +78,14 @@ public class GoldenPathSlotUI : MonoBehaviour
             levelNumberText.text = level.ToString();
 
         bool isUnlocked = currentLevel >= level;
-        bool isCurrentBoundary = (currentLevel == level);
-
-        if (highlightLine != null) highlightLine.SetActive(isCurrentBoundary);
-        if (normalLine != null) normalLine.SetActive(!isCurrentBoundary);
-        if (darkOverlay != null) darkOverlay.SetActive(!isUnlocked);
+        if (levelBadge != null)
+        {
+            levelBadge.color = isUnlocked ? Color.white : futureBadgeTint;
+            levelBadge.transform.localScale = Vector3.one * (currentLevel == level ? currentBadgeScale : 1f);
+        }
+        // The rope is lit exactly up to the badge of the current level (the middle of its row).
+        if (progressRope != null)
+            progressRope.fillAmount = Mathf.Clamp01(currentLevel - level + 0.5f);
 
         SetIcon(freeRewardImage, visualData.freeRewardIcon, useLegacyIcons ? defaultFreeIcon : null);
 
@@ -86,6 +97,12 @@ public class GoldenPathSlotUI : MonoBehaviour
         if (premiumRewardAmountText != null)
             premiumRewardAmountText.text = premiumError ?? visualData.premiumRewardText;
 
+        SetCardState(freeCard, freeRewardImage, freeRewardAmountText, isUnlocked, freeClaimed);
+        SetCardState(premiumCard, premiumRewardImage, premiumRewardAmountText, isUnlocked, premiumClaimed);
+        if (freeClaimBadge != null) freeClaimBadge.gameObject.SetActive(isUnlocked && !freeClaimed);
+        if (premiumClaimBadge != null)
+            premiumClaimBadge.gameObject.SetActive(hasGoldenPass && isUnlocked && !premiumClaimed);
+
         if (freeCheckmark != null) freeCheckmark.SetActive(freeClaimed);
         if (freeRewardButton != null)
             freeRewardButton.interactable = canClaim && isUnlocked && !freeClaimed;
@@ -95,6 +112,24 @@ public class GoldenPathSlotUI : MonoBehaviour
 
         if (premiumRewardButton != null)
             premiumRewardButton.interactable = canClaim && (!hasGoldenPass || (isUnlocked && !premiumClaimed));
+    }
+
+    private void SetCardState(Image card, Image icon, TMP_Text amount, bool unlocked, bool claimed)
+    {
+        Color tint = claimed ? claimedTint : unlocked ? Color.white : futureTint;
+        if (card != null) card.color = tint;
+        if (icon != null) icon.color = tint;
+        if (amount != null) amount.alpha = claimed ? 0.6f : 1f;
+    }
+
+    private void Update()
+    {
+        // A small pulse invites the player to tap a reward that is ready.
+        float scale = 1f + 0.1f * Mathf.Sin(Time.unscaledTime * 5f);
+        if (freeClaimBadge != null && freeClaimBadge.gameObject.activeSelf)
+            freeClaimBadge.localScale = new Vector3(scale, scale, 1f);
+        if (premiumClaimBadge != null && premiumClaimBadge.gameObject.activeSelf)
+            premiumClaimBadge.localScale = new Vector3(scale, scale, 1f);
     }
 
     private static void SetIcon(Image image, Sprite icon, Sprite fallback)

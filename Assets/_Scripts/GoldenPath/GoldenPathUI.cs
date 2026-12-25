@@ -416,7 +416,7 @@ public class GoldenPathUI : MonoBehaviour
                 }
                 else if (timeRemaining.Days > 0)
                 {
-                    timerText.text = $"{timeRemaining.Days}d {timeRemaining.Hours:D2}:{timeRemaining.Minutes:D2}:{timeRemaining.Seconds:D2}";
+                    timerText.text = $"{timeRemaining.Days} روز {timeRemaining.Hours} ساعت";
                 }
                 else
                 {
