@@ -4,14 +4,19 @@ $paths = @(
     'Tests/Throwable/Host.cs',
     'Tests/Throwable/Checks.cs',
     'Tests/Throwable/HafezChecks.cs',
+    'Tests/Throwable/GiftPanelChecks.cs',
+    'Tests/Throwable/GiftPanelPositionChecks.cs',
+    'Tests/Throwable/RedCarpetChecks.cs',
     'ServerUpdates/Entities/Manager/ThrowableManager/ThrowableManager.cs',
     'Assets/_Scripts/Throwable/ThrowableDatabase.cs',
     'Assets/_Scripts/Throwable/HafezFortuneCollection.cs',
     'Assets/_Scripts/Throwable/HafezFortuneView.cs',
     'Assets/_Scripts/Throwable/ThrowableNetworkManager.cs',
     'Assets/_Scripts/Throwable/ThrowableAnimator.cs',
+    'Assets/_Scripts/Throwable/RedCarpetView.cs',
     'Assets/_Scripts/Throwable/ThrowableItemUI.cs',
     'Assets/_Scripts/Throwable/ThrowablePanelUI.cs',
+    'Assets/_Scripts/Throwable/ThrowablePanelView.cs',
     'Assets/_Scripts/Gacha/GachaText.cs',
     'Assets/_Scripts/HokmGameSession/HokmGameSession.Throwable.cs'
 )
@@ -80,5 +85,22 @@ foreach ($binding in @(@('notificationText', '1046485917', '6474716948198091487'
     if ($giftPanel -notmatch "(?m)^--- !u!\d+ &$sourceId\r?$") { throw "Missing notification source: $field" }
 }
 Write-Host 'GiftPanel UI: LockedOverlay and scene Notification inspector bindings passed.'
+$giftViewMeta = Get-Content (Join-Path $root 'Assets/_Scripts/Throwable/ThrowablePanelView.cs.meta') -Raw
+$giftViewGuid = [regex]::Match($giftViewMeta, '(?m)^guid: (\w+)').Groups[1].Value
+if (!$giftPanel.Contains($giftViewGuid)) { throw 'GiftPanel view component is not assigned' }
+foreach ($binding in @('scrollRect: {fileID: 900001}','content: {fileID: 686599956526204761}',
+    'unlockedGrid: {fileID: 920002}','lockedGrid: {fileID: 930002}',
+    'lockedHeader: {fileID: 940001}','notificationPopup: {fileID: 960000}',
+    'closeButton: {fileID: 966004}','columns: 4','visibleRows: 3')) {
+    if (!$giftPanel.Contains($binding)) { throw "Missing gift layout binding: $binding" }
+}
+if ([regex]::Matches($giftPanel, 'guid: 12061010f9563e66125aaca4fa9efe21').Count -ne 2) { throw 'Locked divider needs two ReminderDivider images' }
+if ($giftPanel -notmatch 'm_Horizontal: 0\r?\n  m_Vertical: 1') { throw 'Gift scrolling must be vertical only' }
+if ($gameScene -notmatch 'panelRect: \{fileID: 1046485919\}' -or
+    $gameScene -notmatch '(?s)--- !u!224 &1046485919 stripped\r?\nRectTransform:\r?\n  m_CorrespondingSourceObject: \{fileID: 2246133212735767142, guid: c7c0629dc3ed9c148b6b4448bfdc2e50') {
+    throw 'Only the gift frame should follow the target; the modal must remain centered'
+}
+Write-Host 'GiftPanel layout: four columns, three visible rows, vertical scrolling, two divider images and modal OK button bindings passed.'
+& (Join-Path $PSScriptRoot 'CheckRedCarpetAssets.ps1')
 & (Join-Path $PSScriptRoot 'CheckServerCompatibility.ps1')
 & (Join-Path $PSScriptRoot 'CheckPersianFonts.ps1')
