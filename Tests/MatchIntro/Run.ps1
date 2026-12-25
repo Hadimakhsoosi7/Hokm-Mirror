@@ -363,8 +363,44 @@ public static class IntroTests {
   var shortView=View(shortSession); Get<AudioClip>(shortView,"gameplayIntroSFX").length=1f; Call(shortView,"LateUpdate");
   Check(Get<AudioSource>(shortView,"introAudioSource").Plays==0,"A late entry cannot restart an already-finished sound");
  }
+ static HokmGameSession PalaceSession(int host=1) {
+  var s=Session();
+  foreach(var m in s.Members) m.InputFlexData[HokmGameSession.PalaceIntroVersionInputKey].asInt=HokmGameSession.PalaceIntroVersion;
+  s.Members[host].InputFlexData[HokmGameSession.FriendlyHostInputKey].asInt=1;
+  return s;
+ }
+ static void PalaceIntro() {
+  ProfileManager.Reset();
+  float zoom=HokmGameSession.PalaceIntroSeconds;
+  var s=PalaceSession(); Prepare(s);
+  Check(s.HasPalaceIntro&&s.PalaceHostAccountId=="account1","All updated humans get the host palace zoom");
+  Check(!s.HasMatchIntroStarted&&s.PalaceIntroElapsed==0f,"Badges wait for the zoom");
+  var v=View(s); var group=(CanvasGroup)v.Components[typeof(CanvasGroup)];
+  s.Time=zoom-0.1f; Call(v,"LateUpdate"); Check(group.alpha==0,"Badges stay hidden during the zoom");
+  s.Time=zoom+0.46f; Call(v,"LateUpdate");
+  Check(group.alpha==1&&Math.Abs(s.MatchIntroElapsed-0.46f)<0.001f,"Badges start from their first frame after the zoom");
+  var timed=PalaceSession(); Prepare(timed); Run(timed,Opening(timed,0.3f));
+  Check(Math.Abs(timed.Time-zoom-2.8f)<0.021f,"Deal follows the zoom and the badges");
+  var old=PalaceSession(); old.Members[2].InputFlexData=new FlexData();
+  old.Members[2].InputFlexData[HokmGameSession.MatchIntroVersionInputKey].asInt=HokmGameSession.MatchIntroVersion;
+  Prepare(old); Run(old,Opening(old,0.3f));
+  Check(!old.HasPalaceIntro&&old.PalaceHostAccountId=="account1"&&Math.Abs(old.Time-2.8f)<0.021f,"One older human keeps the timing every client expects, and only updated clients show the palace");
+  var oldHost=PalaceSession(); oldHost.Members[1].InputFlexData[HokmGameSession.PalaceIntroVersionInputKey].asInt=0; Prepare(oldHost);
+  Check(!oldHost.HasPalaceIntro&&oldHost.PalaceHostAccountId=="account1","An older host still has a palace");
+  var bots=PalaceSession(0);
+  for(int i=1;i<4;i++) { bots.Members[i].Type=MemberType.Bot; bots.Members[i].InputFlexData=null; }
+  Prepare(bots); Check(bots.HasPalaceIntro,"Bots do not block the zoom");
+  bots.Members[0].Type=MemberType.Bot; Prepare(bots); Check(bots.PalaceHostAccountId==null,"A bot is never the host");
+  var none=Session(); Prepare(none);
+  Check(none.IsPalaceTableResolved&&!none.HasPalaceIntro&&none.PalaceHostAccountId==null,"Normal tables have no palace");
+  var wait=PalaceSession(); UnityEngine.Time.unscaledTime=200f; Prepare(wait,false);
+  Call(wait,"TrySendMatchIntroReady"); Check(wait.ReadyPacketsSent==0,"Ready waits for the palace");
+  wait.MarkPalaceViewReady(); Call(wait,"TrySendMatchIntroReady"); Check(wait.ReadyPacketsSent==1,"Loaded palace releases ready");
+  var slow=PalaceSession(); Prepare(slow,false); UnityEngine.Time.unscaledTime=204.1f;
+  Call(slow,"TrySendMatchIntroReady"); Check(slow.ReadyPacketsSent==1,"A palace that never loads delays ready by four seconds at most");
+ }
  public static void RunAll() {
-  ProtocolAndClock(); NamesAndPremium(); Presentation(); FreshSceneAndBots(); SmoothPresentation(); IntroAudio();
+  ProtocolAndClock(); NamesAndPremium(); Presentation(); FreshSceneAndBots(); SmoothPresentation(); IntroAudio(); PalaceIntro();
   Console.WriteLine(checks+" match intro checks passed.");
  }
 }
