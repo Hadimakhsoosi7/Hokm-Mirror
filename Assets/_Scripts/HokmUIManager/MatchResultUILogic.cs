@@ -10,6 +10,8 @@ public class MatchResultUILogic
     private HokmGameSession session;
     private bool isReturningToMenu = false;
 
+    private MatchRematch rematch;
+
     private int actualTrophyChange = 0;
     private int actualCoinChange = 0;
     private int actualXpChange = 0;
@@ -46,6 +48,7 @@ public class MatchResultUILogic
         PrepareWinChest(null);
         UpdateResultPanel(ui.winPanel, 0, 0);
         UpdateResultPanel(ui.losePanel, 0, 0);
+        ArrangeButtons(false);
 
         if (ui.backToMenuButtons != null)
         {
@@ -110,9 +113,6 @@ public class MatchResultUILogic
         if (panel == null) return;
         foreach (Transform child in panel.GetComponentsInChildren<Transform>(true))
         {
-            // Rematch is reserved for a future release.
-            if (child.name == "ReMatchBtn") child.gameObject.SetActive(false);
-
             if (child.name != "GameResultsPanel" && child.name != "GameResultPanelBG") continue;
             foreach (TMPro.TMP_Text label in child.GetComponentsInChildren<TMPro.TMP_Text>(true))
             {
@@ -129,6 +129,12 @@ public class MatchResultUILogic
                 }
             }
         }
+    }
+
+    private void ArrangeButtons(bool showChat)
+    {
+        MatchResultButtons.Arrange(ui.winPanel, showChat, rematch);
+        MatchResultButtons.Arrange(ui.losePanel, showChat, rematch);
     }
 
     private void HandleMatchOver(int winningTeam)
@@ -162,6 +168,12 @@ public class MatchResultUILogic
         bool modern = ProgressManager.UsesAccountProgression;
         bool isFriendly = MatchmakingManager.IsFriendlyMatch || (modern && mode == "Friendly");
         bool givesRewards = !isFriendly;
+
+        bool canRematch = !isFriendly && !session.IsFriendlySession && !session.IsTutorial &&
+                          !session.IsSandboxMode;
+        if (canRematch && rematch == null) rematch = MatchRematch.Create(ui, OnBackToMenu);
+        ArrangeButtons(!isFriendly && session.IsMatchChatAvailable);
+
         bool givesAccountXp = !modern || ProgressManager.IsRewardTable(mode);
 
         if (didIWin)
