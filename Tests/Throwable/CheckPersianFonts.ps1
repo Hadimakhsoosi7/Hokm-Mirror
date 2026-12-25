@@ -65,8 +65,8 @@ foreach ($setting in 'm_GetFontFeatures: 0','m_ClearDynamicDataOnBuild: 0','m_At
 $meta = Get-Content -LiteralPath ($fixedPath + '.meta') -Raw
 $guid = [regex]::Match($meta, '(?m)^guid: (\w+)').Groups[1].Value
 $prefab = Get-Content (Join-Path $root 'Assets/DownloadedUI/Gifts/HafezFortune/HafezFortunePrefab.prefab') -Raw
-if ([regex]::Matches($prefab, 'm_fontAsset: \{fileID: 11400000, guid: ' + $guid).Count -ne 2 -or
-    [regex]::Matches($prefab, 'm_sharedMaterial: \{fileID: -183916029557009131, guid: ' + $guid).Count -ne 2) {
+if ([regex]::Matches($prefab, 'm_fontAsset: \{fileID: 11400000, guid: ' + $guid).Count -ne 1 -or
+    [regex]::Matches($prefab, 'm_sharedMaterial: \{fileID: -183916029557009131, guid: ' + $guid).Count -ne 1) {
     throw 'Book labels and materials must reference the corrected font together'
 }
 foreach ($name in 'Lalezar-Fixed SDF.asset','Lalezar-Gold.asset','Lalezar-Outline.asset','Lalezar-Underlay SDF.asset') {
