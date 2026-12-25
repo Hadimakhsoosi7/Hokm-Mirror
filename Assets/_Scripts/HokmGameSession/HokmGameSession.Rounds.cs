@@ -673,6 +673,22 @@ public partial class HokmGameSession
         }
     }
 
+    public bool IsFriendlySession => MatchmakingManager.IsFriendlyMatch || activeModeName == "Friendly";
+
+    /// <summary>Friendly players talk during the match; other tables chat after it when another human is left.</summary>
+    public bool IsMatchChatAvailable
+    {
+        get
+        {
+            if (IsTutorial || IsFriendlySession || ChatRoomUI.Instance == null || string.IsNullOrEmpty(PeekSessionId))
+                return false;
+            int realPlayerCount = 0;
+            for (int i = 0; i < PLAYER_COUNT; i++)
+                if (!IsBot(i)) realPlayerCount++;
+            return realPlayerCount > 1;
+        }
+    }
+
     private void EndMatch(int winnerTeam)
     {
         GameLog.Log($"[MATCH] 🏆 Team {winnerTeam} wins! Final: T0={team0MatchScore} T1={team1MatchScore}");
@@ -709,25 +725,7 @@ public partial class HokmGameSession
 
         RunPresentationSafely(() =>
         {
-            string chatRoomId = ClientFlexData["MatchInfo"]["ChatRoomId"].asString;
-
-            if (!string.IsNullOrEmpty(chatRoomId))
-            {
-                int realPlayerCount = 0;
-                for (int i = 0; i < PLAYER_COUNT; i++)
-                {
-                    if (!IsBot(i)) realPlayerCount++;
-                }
-
-                if (realPlayerCount > 1)
-                {
-                    ChatRoomUI.Instance.PrepareMatchChat($"match_{chatRoomId}");
-                }
-                else
-                {
-                    GameLog.Log("[Chat] Not enough real players to open match chat.");
-                }
-            }
+            if (IsMatchChatAvailable) ChatRoomUI.Instance.PrepareMatchChat($"match_{PeekSessionId}");
         }, "MatchEndChat");
 
         FinishInfo finishInfo = new FinishInfo();

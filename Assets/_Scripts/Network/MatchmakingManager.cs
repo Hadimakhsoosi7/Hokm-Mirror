@@ -157,7 +157,7 @@ public class MatchmakingManager : MonoBehaviour
                 ReportEntry("table_entry_shortage");
                 NotEnoughCurrencyManager.Instance.HandleCoinShortage(selectedMode.entryCost,
                     (requiredCash) => { CurrencyManager.ExchangeCashForCoin(requiredCash, StartActualMatch, (err) => Debug.LogError(err)); },
-                    () => { if (FooterMenu.Instance != null) FooterMenu.Instance.OnShopClicked(); });
+                    OpenShop);
             }
         }
         else if (selectedMode.entryType == CurrencyType.Cash)
@@ -166,9 +166,18 @@ public class MatchmakingManager : MonoBehaviour
             else
             {
                 ReportEntry("table_entry_shortage");
-                NotEnoughCurrencyManager.Instance.HandleCashShortage(selectedMode.entryCost, () => { if (FooterMenu.Instance != null) FooterMenu.Instance.OnShopClicked(); });
+                NotEnoughCurrencyManager.Instance.HandleCashShortage(selectedMode.entryCost, OpenShop);
             }
         }
+    }
+
+    /// <summary>Called instead of opening the shop in a scene without one.</summary>
+    internal Action ShopUnavailable;
+
+    private void OpenShop()
+    {
+        if (FooterMenu.Instance != null) FooterMenu.Instance.OnShopClicked();
+        else ShopUnavailable?.Invoke();
     }
 
     private void ReportEntry(string eventName)
@@ -426,7 +435,7 @@ public class MatchmakingManager : MonoBehaviour
         StopMatchmakingLoopSound();
         UMI.MobileInput.HideSceneInputs(gameObject.scene);
         PlayerEngagementAnalytics.Loading("GameScene - Copy");
-        SceneManager.LoadScene("GameScene - Copy");
+        InGameReconnect.LoadMatchScene();
     }
 
     private string SearchMode => IsFriendlyMatch ? "Friendly" : selectedMode?.modeName;
