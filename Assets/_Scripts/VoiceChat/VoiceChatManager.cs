@@ -37,7 +37,10 @@ namespace Tetra.Voice
         public VoiceConnectionState CurrentState { get; private set; } = VoiceConnectionState.Disconnected;
         public bool IsMuted { get; private set; } = true;
         public string CurrentRoomName { get; private set; }
-        internal bool CanConnectToRoom => !isConnectionInProgress && !cancellingLegacyConnection &&
+        /// <summary>A friendly table is open: every other voice room stays closed until the player leaves it.</summary>
+        internal bool IsFriendlyMode { get; private set; }
+        internal bool CanConnectToRoom => !IsFriendlyMode && IsIdle;
+        private bool IsIdle => !isConnectionInProgress && !cancellingLegacyConnection &&
             !cancellingManagedConnection &&
             (CurrentState == VoiceConnectionState.Disconnected || CurrentState == VoiceConnectionState.Error);
 
@@ -78,8 +81,23 @@ namespace Tetra.Voice
         private string friendlyRoom;
         private float nextFriendlyAttempt;
         private int friendlyRequest;
+        internal bool HasFriendlyRoom => friendlyRoom != null;
         internal bool InFriendlyVoice => friendlyRoom != null && CurrentRoomName == friendlyRoom &&
             CurrentState == VoiceConnectionState.Connected && !cancellingManagedConnection;
+
+        internal void SetFriendlyMode(bool active)
+        {
+            IsFriendlyMode = active;
+            if (!active) SetFriendlyRoom(null);
+            else if (!IsIdle && CurrentRoomName != friendlyRoom) Disconnect();
+        }
+
+        internal static bool HasMicrophonePermission =>
+#if UNITY_ANDROID && !UNITY_EDITOR
+            UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Microphone);
+#else
+            true;
+#endif
 
         internal void SetFriendlyRoom(string room)
         {
@@ -100,8 +118,8 @@ namespace Tetra.Voice
         private void TryFriendlyVoice()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            if (friendlyRoom == null || !CanConnectToRoom || Time.realtimeSinceStartup < nextFriendlyAttempt ||
-                !TetraServer.IsOnline) return;
+            if (friendlyRoom == null || !IsIdle || Time.realtimeSinceStartup < nextFriendlyAttempt ||
+                !TetraServer.IsOnline || !HasMicrophonePermission) return;
 
             nextFriendlyAttempt = Time.realtimeSinceStartup + 10f;
             int request = ++friendlyRequest;
@@ -112,7 +130,7 @@ namespace Tetra.Voice
                 if (entity == null) return;
                 entity.RPC("GetToken", (RPCCallBack cb) =>
                 {
-                    if (this == null || request != friendlyRequest || !CanConnectToRoom || !cb.Success) return;
+                    if (this == null || request != friendlyRequest || !IsIdle || !cb.Success) return;
                     var address = entity.properties.FirstOrDefault(p => p.name == "serverAddress");
                     if (address != null) ConnectManagedRoom(room, address.AsString, cb.Value);
                 }, room);
@@ -204,7 +222,8 @@ namespace Tetra.Voice
         public bool ConnectManagedRoom(string roomName, string serverUrl, string token)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            if (!CanConnectToRoom || string.IsNullOrWhiteSpace(roomName) ||
+            bool available = roomName == friendlyRoom ? IsIdle : CanConnectToRoom;
+            if (!available || string.IsNullOrWhiteSpace(roomName) ||
                 string.IsNullOrWhiteSpace(serverUrl) || string.IsNullOrWhiteSpace(token)) return false;
 
             serverManagedRoom = true;

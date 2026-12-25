@@ -276,7 +276,7 @@ namespace Tetra.Voice.UI
                 var voice = VoiceChatManager.Instance;
                 if (voice == null || !voice.CanConnectToRoom)
                 {
-                    SetStatus(voice == null ? "سرویس صدا در دسترس نیست" : "اتصال قبلی هنوز بسته نشده است");
+                    SetStatus(voice == null || voice.IsFriendlyMode ? "سرویس صدا در دسترس نیست" : "اتصال قبلی هنوز بسته نشده است");
                     Render();
                     return;
                 }
