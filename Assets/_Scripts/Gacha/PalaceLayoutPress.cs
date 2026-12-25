@@ -7,7 +7,8 @@ public sealed class PalaceLayoutPress : MonoBehaviour, IPointerDownHandler, IPoi
 {
     internal PalaceLayoutEditor editor;
     internal string uid;
-    private int? pointer;
+    // Compare instances, not ids: the menu input module rewrites pointerId when another finger lands.
+    private PointerEventData pointer;
     private bool forwarded, swiping;
 
     public void OnInitializePotentialDrag(PointerEventData e) => e.useDragThreshold = false;
@@ -15,14 +16,20 @@ public sealed class PalaceLayoutPress : MonoBehaviour, IPointerDownHandler, IPoi
 
     public void OnPointerDown(PointerEventData e)
     {
-        if (pointer.HasValue || e.button != PointerEventData.InputButton.Left) return;
-        pointer = e.pointerId;
+        if (e.button != PointerEventData.InputButton.Left) return;
+        if (pointer != null)
+        {
+            if (pointer != e && Input.touchCount > 1) return;
+            // The release of the previous press was lost.
+            CancelGesture();
+        }
+        pointer = e;
         forwarded = editor.Press(uid, e);
     }
 
     public void OnDrag(PointerEventData e)
     {
-        if (pointer != e.pointerId) return;
+        if (pointer != e) return;
         if (forwarded) editor.Drag(e);
         if (editor.Editing)
         {
@@ -31,7 +38,7 @@ public sealed class PalaceLayoutPress : MonoBehaviour, IPointerDownHandler, IPoi
         }
         if (!swiping && (e.position - e.pressPosition).sqrMagnitude > editor.Threshold * editor.Threshold)
         {
-            if (forwarded) editor.AbortPress(e.pointerId);
+            if (forwarded) editor.AbortPress(e);
             forwarded = false;
             swiping = true;
             e.eligibleForClick = false;
@@ -42,7 +49,7 @@ public sealed class PalaceLayoutPress : MonoBehaviour, IPointerDownHandler, IPoi
 
     public void OnPointerUp(PointerEventData e)
     {
-        if (pointer != e.pointerId) return;
+        if (pointer != e) return;
         if (editor.Editing || swiping) e.eligibleForClick = false;
         bool release = forwarded;
         forwarded = false;
@@ -52,11 +59,14 @@ public sealed class PalaceLayoutPress : MonoBehaviour, IPointerDownHandler, IPoi
 
     public void OnEndDrag(PointerEventData e)
     {
-        if (pointer != e.pointerId) return;
+        if (pointer != e) return;
         if (!swiping) { CancelGesture(); return; }
         swiping = false;
         pointer = null;
-        if (FooterMenu.Instance) FooterMenu.Instance.OnEndDrag(e);
+        if (!FooterMenu.Instance) return;
+        FooterMenu.Instance.OnEndDrag(e);
+        // Still dragging means the footer ignored a swapped finger. Do not leave the tab swipe locked.
+        FooterMenu.Instance.CancelDrag();
     }
 
     public void OnCancel(BaseEventData e) => CancelGesture();
@@ -67,7 +77,7 @@ public sealed class PalaceLayoutPress : MonoBehaviour, IPointerDownHandler, IPoi
     private void CancelGesture()
     {
         bool abort = forwarded, cancelSwipe = swiping;
-        int? cancelledPointer = pointer;
+        var cancelledPointer = pointer;
         forwarded = swiping = false;
         pointer = null;
         try
@@ -76,7 +86,7 @@ public sealed class PalaceLayoutPress : MonoBehaviour, IPointerDownHandler, IPoi
         }
         finally
         {
-            if (cancelSwipe && FooterMenu.Instance) FooterMenu.Instance.CancelDrag(cancelledPointer);
+            if (cancelSwipe && FooterMenu.Instance) FooterMenu.Instance.CancelDrag();
         }
     }
 }

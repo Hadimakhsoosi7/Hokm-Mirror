@@ -11,6 +11,7 @@ namespace AvrinGames.Palace
         public PalaceItemDefinition item;
         public int x, y;
         public bool flip;
+        [Range(0, 3)] public int rot;
     }
 
     /// <summary>Room geometry, item catalog, the default arrangement and feel settings.</summary>
@@ -86,25 +87,32 @@ namespace AvrinGames.Palace
             foreach (var p in defaultLayout)
             {
                 if (p.item == null) continue;
-                layout.items.Add(new PalacePlacedItem { uid = p.uid, defId = p.item.id, x = p.x, y = p.y, flip = p.flip });
+                layout.items.Add(new PalacePlacedItem { uid = p.uid, defId = p.item.id, x = p.x, y = p.y, flip = p.flip, rot = p.rot });
             }
             return layout;
         }
 
         internal bool MirrorAboutImageCenter { get; set; }
 
-        /// <summary>Menu mirrors the image in place. Test also mirrors the offset inside the footprint.</summary>
-        public Rect SpriteRect(PalaceItemDefinition def, int x, int y, bool flip)
+        /// <summary>Menu mirrors the image in place. Test also mirrors the offset inside the footprint.
+        /// The rect is always the unrotated image box; views turn it around its center.</summary>
+        public Rect SpriteRect(PalaceItemDefinition def, int x, int y, bool flip, int rot = 0)
         {
+            // Keep the image centered on the turned footprint.
+            var turned = def.Footprint.Turned(rot);
+            float cx = x + (turned.w - def.width) * .5f, cy = y + (turned.h - def.height) * .5f;
             float ox = flip && !MirrorAboutImageCenter
                 ? def.width * cellSize - (def.spriteOffset.x + def.spriteSize.x) : def.spriteOffset.x;
-            return new Rect(gridOrigin.x + (x + def.footprintOffset.x) * cellSize + ox,
-                gridOrigin.y + (y + def.footprintOffset.y) * cellSize + def.spriteOffset.y,
+            return new Rect(gridOrigin.x + (cx + def.footprintOffset.x) * cellSize + ox,
+                gridOrigin.y + (cy + def.footprintOffset.y) * cellSize + def.spriteOffset.y,
                 def.spriteSize.x, def.spriteSize.y);
         }
 
-        public Rect FootprintRect(PalaceItemDefinition def, int x, int y) =>
-            new Rect(gridOrigin.x + (x + def.footprintOffset.x) * cellSize,
-                gridOrigin.y + (y + def.footprintOffset.y) * cellSize, def.width * cellSize, def.height * cellSize);
+        public Rect FootprintRect(PalaceItemDefinition def, int x, int y, int rot = 0)
+        {
+            var f = def.Footprint.Turned(rot);
+            return new Rect(gridOrigin.x + (x + f.offsetX) * cellSize,
+                gridOrigin.y + (y + f.offsetY) * cellSize, f.w * cellSize, f.h * cellSize);
+        }
     }
 }
