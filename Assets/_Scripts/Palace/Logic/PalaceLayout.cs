@@ -12,11 +12,12 @@ namespace AvrinGames.Palace
         public string defId;    // PalaceItemDefinition.id
         public int x, y;        // top-left cell of the footprint
         public bool flip;
+        public int rot;         // clockwise quarter turns (0-3), only for items that rotate instead of mirroring
 
         public PalacePlacedItem Clone() => (PalacePlacedItem)MemberwiseClone();
 
         public bool SameAs(PalacePlacedItem o) =>
-            uid == o.uid && defId == o.defId && x == o.x && y == o.y && flip == o.flip;
+            uid == o.uid && defId == o.defId && x == o.x && y == o.y && flip == o.flip && rot == o.rot;
     }
 
     /// <summary>A whole arrangement. List order is draw order (last = on top).</summary>
@@ -74,8 +75,12 @@ namespace AvrinGames.Palace
         public int w, h;
         public bool isFloor;   // floor items (carpets) collide only with other floor items
         public float offsetX, offsetY;
+        public bool turns;     // width and height swap on odd quarter turns
         public PalaceFootprint(int w, int h, bool isFloor, float offsetX = 0f, float offsetY = 0f)
-        { this.w = w; this.h = h; this.isFloor = isFloor; this.offsetX = offsetX; this.offsetY = offsetY; }
+        { this.w = w; this.h = h; this.isFloor = isFloor; this.offsetX = offsetX; this.offsetY = offsetY; turns = false; }
+
+        public PalaceFootprint Turned(int rot) => turns && (rot & 1) == 1
+            ? new PalaceFootprint(h, w, isFloor, offsetX, offsetY) { turns = true } : this;
     }
 
     public enum PalaceLayerOp { Up, Down, Front, Back }
@@ -98,7 +103,7 @@ namespace AvrinGames.Palace
             foreach (var other in layout.items)
             {
                 if (other.uid == uid) continue;
-                var of = footprintOf(other.defId);
+                var of = footprintOf(other.defId).Turned(other.rot);
                 if (of.isFloor != f.isFloor) continue;
                 if (Overlap(x, y, f, other.x, other.y, of)) return false;
             }
@@ -119,6 +124,32 @@ namespace AvrinGames.Palace
                 best = d; outX = x; outY = y;
             }
             return best != int.MaxValue;
+        }
+
+        /// <summary>
+        /// Places an item near (x,y) and moves whatever it covers to the nearest free cells.
+        /// On failure the layout may be partly changed, so the caller must restore its copy.
+        /// </summary>
+        public static bool PlaceAndPush(PalaceLayout layout, PalacePlacedItem item, int x, int y,
+            int cols, int rows, Func<string, PalaceFootprint> footprintOf, int horizontalInset = 0)
+        {
+            var f = footprintOf(item.defId).Turned(item.rot);
+            int minX = (int)Math.Ceiling(horizontalInset - f.offsetX), minY = (int)Math.Ceiling(-f.offsetY);
+            int maxX = (int)Math.Floor(cols - horizontalInset - f.w - f.offsetX), maxY = (int)Math.Floor(rows - f.h - f.offsetY);
+            if (maxX < minX || maxY < minY) return false;
+            item.x = Math.Max(minX, Math.Min(maxX, x));
+            item.y = Math.Max(minY, Math.Min(maxY, y));
+            foreach (var other in layout.items)
+            {
+                if (other.uid == item.uid) continue;
+                var of = footprintOf(other.defId).Turned(other.rot);
+                if (of.isFloor != f.isFloor || !Overlap(item.x, item.y, f, other.x, other.y, of)) continue;
+                if (!FindFreeCell(layout, other.uid, of, other.x, other.y, cols, rows, footprintOf,
+                        out int freeX, out int freeY, horizontalInset)) return false;
+                other.x = freeX;
+                other.y = freeY;
+            }
+            return true;
         }
 
         /// <summary>
@@ -179,7 +210,7 @@ namespace AvrinGames.Palace
 
         static void TryAdd(PalaceLayout layout, PalacePlacedItem item, int cols, int rows, Func<string, PalaceFootprint> footprintOf, int horizontalInset)
         {
-            var f = footprintOf(item.defId);
+            var f = footprintOf(item.defId).Turned(item.rot);
             if (!CanPlace(layout, item.uid, f, item.x, item.y, cols, rows, footprintOf, horizontalInset))
             {
                 if (!FindFreeCell(layout, item.uid, f, item.x, item.y, cols, rows, footprintOf, out int fx, out int fy, horizontalInset)) return;

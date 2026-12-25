@@ -417,7 +417,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
             view.levelSprites == null || view.levelSprites.Length == 0) return;
 
         string preview = GetColorPreview(view.itemId);
-        view.itemImage.sprite = unlocked ? view.GetAppearance(level, startLevel, preview ?? selectedColor) : view.levelSprites[0];
+        view.itemImage.sprite = unlocked ? view.GetAppearance(level, startLevel, preview ?? selectedColor) : view.GetAppearance(startLevel, startLevel);
     }
 
     private string GetColorPreview(int itemId) => itemId == RoomViewId
@@ -429,6 +429,8 @@ public sealed class PalaceInventoryView : MonoBehaviour
         int confirmed = Tetra.TetraServer.ClientFlexData["UI"]["ConfirmedPalaceStage"].asIntDef(0);
         return Mathf.Clamp(confirmed, 0, earnedStage);
     }
+
+    internal void RedrawItem(int itemId) => UpdateColorPreview(itemId);
 
     private void UpdateColorPreview(int itemId)
     {

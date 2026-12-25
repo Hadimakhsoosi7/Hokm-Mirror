@@ -80,6 +80,8 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     private int appearanceRequestItemId;
     private int? colorRevealAfterClose;
     private bool busy, closing;
+    // Cash is being exchanged for an upgrade that starts by itself afterwards.
+    private bool exchanging;
     private RectTransform panelRect;
     private RectTransform anchor;
     private UnityEngine.UI.Button outsideButton;
@@ -237,6 +239,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         item = target;
         previewColor = null;
         closing = false;
+        exchanging = false;
         UpdateItemSection();
         outsideButton.transform.SetAsLastSibling();
         outsideButton.gameObject.SetActive(true);
@@ -482,7 +485,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     private void PreviewColor(int index)
     {
-        if (busy || closing || !item || colorOptions == null || index >= colorOptions.Count ||
+        if (busy || exchanging || closing || !item || colorOptions == null || index >= colorOptions.Count ||
             GachaService.HasPendingOperation) return;
         string color = (string)colorOptions[index]["Id"];
         previewColor = color == selectedColor || color == previewColor ? null : color;
@@ -495,7 +498,8 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     private void RenderColorSelection(int level)
     {
         currentImage.sprite = colorOptions != null
-            ? Appearance(item, level, previewColor ?? selectedColor) : Icon(item, level);
+            ? item.GetOwnAppearance(level, GachaService.GetItemLevels(item.itemId).startLevel, previewColor ?? selectedColor)
+            : Icon(item, level);
         if (!colorSelectionPanel || colorOptions == null) return;
         for (int i = 0; i < colorButtons.Length; i++)
         {
@@ -534,7 +538,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         upgradeLabel.text = label;
         costLabel.text = cost?.ToString("N0") ?? string.Empty;
         if (colorCoinIcon) colorCoinIcon.SetActive(cost.HasValue);
-        SetUpgradeButtonState(enabled && !busy);
+        SetUpgradeButtonState(enabled && !busy && !exchanging);
     }
 
     private void SetUpgradeButtonState(bool interactable)
@@ -588,7 +592,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     private void SubmitAction()
     {
-        if (busy || closing || GachaService.IsBusy || !item) return;
+        if (busy || exchanging || closing || GachaService.IsBusy || !item) return;
         int id = item.itemId;
         bool retry = colorOptions != null && GachaService.HasPendingPalaceColor(id);
         var preview = ColorPreview;
@@ -694,8 +698,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
             return;
         }
 
-        BeginAppearanceRequest(id);
-        GachaService.UpgradeItem(id, (int)quote["FromLevel"], Success, Error);
+        SendUpgrade(id, (int)quote["FromLevel"]);
     }
 
     private void BeginAppearanceRequest(int itemId)
@@ -710,11 +713,46 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     private void ShowCoinShortage(int cost, int reserve = MinimumCoinReserve)
     {
         int requiredCoins = cost + reserve;
-        if (NotEnoughCurrencyManager.Instance)
-            NotEnoughCurrencyManager.Instance.HandleCoinShortage(requiredCoins,
-                cash => CurrencyManager.ExchangeCashForCoin(cash, null,
-                    error => GameLog.LogWarning("[Gacha] Coin exchange failed: " + error)),
-                Close);
+        if (!NotEnoughCurrencyManager.Instance) return;
+        // Only a missing upgrade price continues by itself. Color purchases keep their own confirmation.
+        int id = item.itemId;
+        int? upgradeFrom = reserve > 0 ? (int?)quote?["FromLevel"] : null;
+        NotEnoughCurrencyManager.Instance.HandleCoinShortage(requiredCoins,
+            cash => ExchangeCash(cash, id, upgradeFrom), Close);
+    }
+
+    private void ExchangeCash(int cash, int itemId, int? upgradeFrom)
+    {
+        if (exchanging) return;
+        string account = Tetra.TetraServer.AccountId;
+        exchanging = true;
+        if (isActiveAndEnabled && !closing) RenderAction();
+        CurrencyManager.ExchangeCashForCoin(cash, () =>
+        {
+            if (!this) return;
+            FinishExchange();
+            // The player already confirmed the payment, so a panel closed meanwhile does not cancel the upgrade.
+            if (upgradeFrom is int level && item && item.itemId == itemId && account == Tetra.TetraServer.AccountId)
+                SendUpgrade(itemId, level);
+        }, error =>
+        {
+            GameLog.LogWarning("[Gacha] Coin exchange failed: " + error);
+            if (this) FinishExchange();
+        });
+    }
+
+    private void FinishExchange()
+    {
+        exchanging = false;
+        if (isActiveAndEnabled && !closing && item) RenderAction();
+    }
+
+    private void SendUpgrade(int itemId, int fromLevel)
+    {
+        if (busy || GachaService.IsBusy || GachaService.HasPendingOperation) return;
+        BeginAppearanceRequest(itemId);
+        // The server checks the level, the cards and the coin reserve again.
+        GachaService.UpgradeItem(itemId, fromLevel, Success, Error);
     }
 
     private void Success(JObject receipt)

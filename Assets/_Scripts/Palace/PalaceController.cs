@@ -100,7 +100,7 @@ namespace AvrinGames.Palace
         // ---- Queries ----
 
         public bool CanPlace(string uid, string defId, int x, int y) =>
-            PalaceRules.CanPlace(Layout, uid, config.FootprintOf(defId), x, y, config.columns, config.rows, config.FootprintOf, config.horizontalInset);
+            PalaceRules.CanPlace(Layout, uid, config.FootprintOf(defId).Turned(Layout.Find(uid)?.rot ?? 0), x, y, config.columns, config.rows, config.FootprintOf, config.horizontalInset);
 
         public bool IsActiveSlotDirty =>
             Save.activeSlot < 0 || !Save.slots[Save.activeSlot].layout.SameAs(Layout);
@@ -166,6 +166,28 @@ namespace AvrinGames.Palace
             Commit(before);
         }
 
+        /// <summary>Turns an item a quarter clockwise around its center, moving furniture that is in the way.</summary>
+        public bool Rotate(string uid)
+        {
+            if (InputLocked) return false;
+            var item = Layout.Find(uid);
+            var def = item != null ? config.GetItem(item.defId) : null;
+            if (def == null || def.rotation == PalaceRotation.None) return false;
+            var before = Layout.Clone();
+            var old = def.Footprint.Turned(item.rot);
+            item.rot = (item.rot + 1) & 3;
+            var turned = def.Footprint.Turned(item.rot);
+            if (turned.w != old.w && !PalaceRules.PlaceAndPush(Layout, item,
+                    item.x + (old.w - turned.w) / 2, item.y + (old.h - turned.h) / 2,
+                    config.columns, config.rows, config.FootprintOf, config.horizontalInset))
+            {
+                Layout = before;
+                return false;
+            }
+            Commit(before);
+            return true;
+        }
+
         public bool ChangeLayer(string uid, PalaceLayerOp op)
         {
             if (InputLocked) return false;
@@ -179,7 +201,7 @@ namespace AvrinGames.Palace
         {
             var ia = Layout.Find(a); var ib = Layout.Find(b);
             var da = config.GetItem(ia.defId); var db = config.GetItem(ib.defId);
-            return config.SpriteRect(da, ia.x, ia.y, ia.flip).Overlaps(config.SpriteRect(db, ib.x, ib.y, ib.flip));
+            return config.SpriteRect(da, ia.x, ia.y, ia.flip, ia.rot).Overlaps(config.SpriteRect(db, ib.x, ib.y, ib.flip, ib.rot));
         }
 
         public void Undo()
