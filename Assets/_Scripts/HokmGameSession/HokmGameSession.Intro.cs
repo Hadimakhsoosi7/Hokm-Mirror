@@ -9,23 +9,21 @@ public partial class HokmGameSession
     public const float MatchIntroAnimationSeconds = 2.3f;
     public const float MatchIntroPostDelaySeconds = 0.5f;
 
-    // Friendly tables where every human understands this protocol open with a zoom into the host's palace.
+    // Friendly tables where every human understands this protocol follow the badges with a zoom into the host's palace.
     public const string PalaceIntroVersionInputKey = "PalaceIntroVersion";
     public const int PalaceIntroVersion = 1;
     public const string FriendlyHostInputKey = "FriendlyHost";
     public const float PalaceIntroSeconds = 3.2f;
     private const float PalaceLoadGraceSeconds = 4f;
 
-    private float palaceIntroLead;
+    private float palaceIntroDuration;
     private bool palaceViewReady;
     private float palaceViewDeadline;
 
     /// <summary>True once the member list has decided whether this table shows a palace.</summary>
     public bool IsPalaceTableResolved { get; private set; }
     public string PalaceHostAccountId { get; private set; }
-    public bool HasPalaceIntro => palaceIntroLead > 0f;
-    /// <summary>Seconds into the palace zoom, or negative before the shared start.</summary>
-    public float PalaceIntroElapsed => matchIntroStarted ? Mathf.Max(0f, Time - matchIntroStartTime) : -1f;
+    public bool HasPalaceIntro => palaceIntroDuration > 0f;
 
     private bool matchIntroEnabled;
     private bool matchIntroPending;
@@ -38,10 +36,9 @@ public partial class HokmGameSession
 
     public bool HasMatchIntro => matchIntroEnabled;
     public bool IsMatchIntroPending => matchIntroPending;
-    // The badges follow the palace zoom when there is one.
-    public bool HasMatchIntroStarted => matchIntroStarted && Time >= matchIntroStartTime + palaceIntroLead;
-    public float MatchIntroElapsed =>
-        matchIntroStarted ? Mathf.Max(0f, Time - matchIntroStartTime - palaceIntroLead) : 0f;
+    // The badges play first. The palace zoom follows on the same clock when there is one.
+    public bool HasMatchIntroStarted => matchIntroStarted;
+    public float MatchIntroElapsed => matchIntroStarted ? Mathf.Max(0f, Time - matchIntroStartTime) : 0f;
 
     private void PrepareMatchIntro()
     {
@@ -74,8 +71,8 @@ public partial class HokmGameSession
             }
 
         if (string.IsNullOrEmpty(PalaceHostAccountId)) PalaceHostAccountId = null;
-        palaceIntroLead = matchIntroEnabled && allSupport && PalaceHostAccountId != null ? PalaceIntroSeconds : 0f;
-        palaceViewReady = palaceIntroLead <= 0f;
+        palaceIntroDuration = matchIntroEnabled && allSupport && PalaceHostAccountId != null ? PalaceIntroSeconds : 0f;
+        palaceViewReady = palaceIntroDuration <= 0f;
         palaceViewDeadline = UnityEngine.Time.unscaledTime + PalaceLoadGraceSeconds;
         IsPalaceTableResolved = true;
     }
@@ -115,7 +112,7 @@ public partial class HokmGameSession
         matchIntroStarted = true;
         matchIntroStartTime = Time;
         GameLog.Log($"[MatchIntro] Started at session time {Time:F2}; opening deal follows after " +
-            $"{palaceIntroLead + MatchIntroAnimationSeconds + MatchIntroPostDelaySeconds:F1} seconds.");
+            $"{palaceIntroDuration + MatchIntroAnimationSeconds + MatchIntroPostDelaySeconds:F1} seconds.");
     }
 
     private bool SupportsMatchIntro()
@@ -163,7 +160,7 @@ public partial class HokmGameSession
 
         // Both normal modes and Liars replace their initial delay with this deadline.
         // Never wait on a local Animator callback or skip this wait during replay.
-        float deadline = matchIntroStartTime + palaceIntroLead + MatchIntroAnimationSeconds + MatchIntroPostDelaySeconds;
+        float deadline = matchIntroStartTime + palaceIntroDuration + MatchIntroAnimationSeconds + MatchIntroPostDelaySeconds;
         yield return IEWait(Mathf.Max(0f, deadline - Time));
         matchIntroPending = false;
     }

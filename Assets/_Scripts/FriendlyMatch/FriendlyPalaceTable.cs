@@ -1,30 +1,59 @@
 using System.Collections.Generic;
+using Tetra;
 using Tetra.Data;
 using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
 /// Shows the host's palace behind a friendly match, zoomed until its table covers the normal table exactly.
-/// The gameplay layout never moves. When every player supports it, the match opens with a camera zoom.
+/// The gameplay layout never changes. When every player supports it, the match opens on the whole room:
+/// the badges play over it, the camera moves to the table, then the gameplay UI slides in from the edges.
 /// Presentation only: any failure leaves the normal table on screen.
 /// </summary>
 public sealed class FriendlyPalaceTable : MonoBehaviour
 {
     private const float FadeSeconds = 0.35f;
-    private const float ZoomDelay = 0.35f;
-    private const float HudFadeSeconds = 0.4f;
-    // Longest time the normal table may stay hidden while waiting for the session or the palace.
-    private const float HiddenLimitSeconds = 6f;
+    // Shared match intro clock. The camera leaves while the badges slide out.
+    private const float ZoomStart = 1.95f;
+    // Leaves room for the UI entrance and a short rest before the deal.
+    private const float ZoomEnd = HokmGameSession.MatchIntroAnimationSeconds + HokmGameSession.PalaceIntroSeconds - 0.75f;
+    // Part of the way covered by a slow drift that starts with the badges, so the camera never starts from rest.
+    private const float DriftShare = 0.08f;
+    // The last part of the landing is not visible any more, so the UI does not wait for it.
+    private const float HudStart = ZoomEnd - 0.25f;
+    private const float HudSlideSeconds = 1f;
+    private const float HudStagger = 0.05f;
+    // The badges have their own dark layer. A lighter one keeps the palace visible behind them.
+    private const float BadgeDarkness = 0.7f;
+    // Longest time the UI may stay hidden while waiting for the palace, or for the session once it is here.
+    private const float PalaceLimitSeconds = 6f;
+    private const float SessionLimitSeconds = 12f;
+    private const float PreloadSeconds = 60f;
     private const int MaxFetches = 3;
     private const float RetrySeconds = 5f;
     // The palace table art has thinner side margins than the normal table art (92.6% against 89.6% of the width).
     private const float TableWidthFit = 0.968f;
     private static readonly Color32 Backdrop = new Color32(38, 22, 12, 255);
-    private static readonly string[] HudNames =
+    // Paths under the canvas, and the screen edge each part comes from. Zero only fades.
+    private static readonly (string path, Vector2 side, int order)[] HudParts =
     {
-        "Table", "PlayerInfoPanel0", "PlayerInfoPanel1", "PlayerInfoPanel2", "PlayerInfoPanel3",
-        "ShortMessageBTN", "SettingsAndOptions", "Voice Actions Parent"
+        ("PlayerInfoPanel0", Vector2.down, 0), ("PlayerInfoPanel2", Vector2.up, 1),
+        ("PlayerInfoPanel1", Vector2.right, 1), ("PlayerInfoPanel3", Vector2.left, 1),
+        ("ShortMessageBTN", Vector2.right, 2), ("SettingsAndOptions/SettingsBTN", Vector2.right, 3),
+        ("Voice Actions Parent/Local Microphone Button", Vector2.left, 2),
+        ("Voice Actions Parent/Left Speaker Button", Vector2.left, 2),
+        ("Voice Actions Parent/Right Speaker Button", Vector2.right, 2),
+        ("Voice Actions Parent/Teammate Speaker Button", Vector2.up, 2),
+        ("Table", Vector2.zero, 3)
     };
+
+    private sealed class HudPart
+    {
+        public CanvasGroup group;
+        public RectTransform rect;
+        public Vector2 side, home, offset;
+        public float delay;
+    }
 
     private sealed class Piece
     {
@@ -44,28 +73,72 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
     private CanvasGroup viewGroup;
     private Image backdrop;
     private RectTransform room;
+    private CanvasGroup roomGroup;
     private readonly List<Piece> pieces = new List<Piece>();
-    private readonly List<CanvasGroup> hud = new List<CanvasGroup>();
+    private readonly List<HudPart> hud = new List<HudPart>();
 
     // Room proportions from the profile palace.
     private float roomAspect;
     private float tableHeight;
     private Vector2 tableCenter;
 
-    private Vector2 startPosition, endPosition, layoutSize;
+    private Vector2 startPosition, endPosition, layoutSize, layoutTable;
     private float startScale = 1f;
 
+    private float attachedAt;
     private bool hudHidden;
-    private float hiddenSince;
+    private bool entering;
+    private float enterTime;
+    // The plain backdrop hides the normal table until the palace is here.
+    private bool covered;
     private int fetches;
     private bool fetching;
     private float nextFetch;
     private bool loaded;
+    private string loadedHost;
     private bool failed;
     private bool settled;
     private float fade;
     private bool zooming;
     private float zoomTime;
+
+    private static string preloadHost;
+    private static FlexData preloadPalace;
+    private static bool preloadMixed;
+    private static float preloadAt = float.NegativeInfinity;
+
+    /// <summary>Called from the lobby with the current host and members. Repeated calls are cheap.</summary>
+    public static void Preload(TetraServer.Lobby.Member host, List<TetraServer.Lobby.Member> members)
+    {
+        string hostId = host?.AccountInfo?.AccountId;
+        if (string.IsNullOrEmpty(hostId)) return;
+
+        // Mixed versions start without the opening. Trust the list only if it carries our own version.
+        bool own = false, all = true;
+        foreach (var member in members)
+        {
+            bool supports = member.InputFlexData != null && member.InputFlexData[HokmGameSession.PalaceIntroVersionInputKey]
+                .asIntDef(0) == HokmGameSession.PalaceIntroVersion;
+            all &= supports;
+            own |= supports && member.AccountInfo != null && member.AccountInfo.IsOwner;
+        }
+        preloadMixed = own && !all;
+
+        if (hostId != preloadHost) preloadPalace = null;
+        else if (Time.unscaledTime - preloadAt < (preloadPalace != null ? PreloadSeconds : RetrySeconds)) return;
+        preloadHost = hostId;
+        preloadAt = Time.unscaledTime;
+        ProfileManager.FetchUserProfileNetwork(hostId, response =>
+        {
+            if (hostId == preloadHost) preloadPalace = PalaceOf(response) ?? preloadPalace;
+        });
+    }
+
+    private static FlexData PalaceOf(FlexData response)
+    {
+        FlexData palace = response?["user"]["profile"]["Palace"];
+        return palace != null && palace["RoomStage"].asIntDef(-1) >= 0 ? palace : null;
+    }
 
     public static void Attach(Image table, HokmGameSession session)
     {
@@ -74,25 +147,60 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
         palace.table = table;
         palace.tableRect = table.rectTransform;
         palace.session = session;
+        palace.attachedAt = Time.unscaledTime;
         var carpetTransform = table.transform.parent.Find("Carpet");
         if (carpetTransform != null) palace.carpet = carpetTransform.GetComponent<Image>();
-        // Avoid a flash of the normal table before the zoom starts.
-        if (MatchmakingManager.IsFriendlyMatch && MatchmakingManager.UsesTeamLobby) palace.HideHud();
+        if (MatchmakingManager.IsFriendlyMatch && MatchmakingManager.UsesTeamLobby) palace.Open();
+    }
+
+    // The first frame already belongs to the palace, so the normal table never flashes.
+    private void Open()
+    {
+        if (!TryBuild()) return;
+        covered = true;
+        view.gameObject.SetActive(true);
+        viewGroup.alpha = 1f;
+        SetTableAlpha(0f);
+        bool known = preloadPalace != null;
+        if (!known || !preloadMixed) HideHud();
+        if (!known) return;
+        TryApply(preloadPalace, preloadHost);
+        if (loaded) roomGroup.alpha = fade = 1f;
+        else Uncover();
     }
 
     private void Update()
     {
-        if (hudHidden && !loaded && Time.unscaledTime - hiddenSince > HiddenLimitSeconds) ShowHud();
-        if (!session.IsPalaceTableResolved) return;
-        if (session.PalaceHostAccountId == null) { Stop(); return; }
+        if (entering) EnterHud();
+
+        bool resolved = session.IsPalaceTableResolved;
+        string host = session.PalaceHostAccountId;
+        if (resolved && host == null) { Stop(); return; }
+        // The lobby knew another host.
+        if (resolved && loaded && !settled && loadedHost != host)
+        {
+            loaded = false;
+            fade = 0f;
+            room.gameObject.SetActive(false);
+        }
+
+        float waited = Time.unscaledTime - attachedAt;
+        if (!loaded && covered && waited > PalaceLimitSeconds) Uncover();
+        if (!(resolved && loaded) && waited > (loaded ? SessionLimitSeconds : PalaceLimitSeconds)) ShowHud();
 
         // Mixed versions, or a player returning after the opening, start on the table right away.
-        bool opening = session.HasPalaceIntro && session.IsMatchIntroPending &&
-                       session.PalaceIntroElapsed < HokmGameSession.PalaceIntroSeconds;
-        if (!opening && !zooming) ShowHud();
+        bool opening = resolved && session.HasPalaceIntro && session.IsMatchIntroPending &&
+                       session.MatchIntroElapsed < ZoomEnd;
+        if (resolved && !opening && !zooming && !entering) ShowHud();
 
-        if (!loaded) { Fetch(); return; }
-        if (view.rect.size != layoutSize)
+        if (!loaded)
+        {
+            if (resolved) Fetch();
+            return;
+        }
+        if (resolved) session.MarkPalaceViewReady();
+
+        if (view.rect.size != layoutSize || tableRect.rect.size != layoutTable)
         {
             Layout();
             if (settled) { Place(1f); Cull(); }
@@ -100,20 +208,20 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
         if (settled) return;
 
         fade = Mathf.Min(1f, fade + Time.unscaledDeltaTime / FadeSeconds);
-        viewGroup.alpha = fade;
+        (covered ? roomGroup : viewGroup).alpha = fade;
         if (zooming || (opening && hudHidden)) { Zoom(opening); return; }
+        if (!resolved && hudHidden) { Place(0f); return; }
 
-        // No zoom: cross-fade from the normal table in place.
+        // No zoom: already in place, or a cross-fade from the normal table.
         Place(1f);
-        SetTableAlpha(1f - fade);
-        if (fade >= 1f) Settle();
+        if (!covered) SetTableAlpha(1f - fade);
+        if (fade >= 1f && resolved) Settle();
     }
 
     private void Zoom(bool opening)
     {
-        float elapsed = session.PalaceIntroElapsed;
-        if (elapsed < 0f && opening) { Place(0f); return; }
-        if (!opening) elapsed = HokmGameSession.PalaceIntroSeconds;
+        if (opening && !session.HasMatchIntroStarted) { Place(0f); return; }
+        float elapsed = opening ? session.MatchIntroElapsed : ZoomEnd;
 
         if (!zooming)
         {
@@ -123,21 +231,30 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
         }
         else
         {
-            // The session clock moves in 50 Hz steps, so follow render time and correct only real drift.
-            zoomTime += Time.unscaledDeltaTime;
-            if (Mathf.Abs(zoomTime - elapsed) > 0.25f) zoomTime = elapsed;
+            // The session clock moves in 50 Hz steps and can jitter with the network. Follow render time and
+            // correct by changing the speed slightly, because a jump would be visible.
+            float drift = elapsed - zoomTime;
+            if (Mathf.Abs(drift) > 1f) zoomTime = elapsed;
+            else zoomTime += Time.unscaledDeltaTime * (1f + Mathf.Clamp(drift, -0.2f, 0.2f));
         }
 
-        const float length = HokmGameSession.PalaceIntroSeconds;
-        float t = Mathf.Clamp01((zoomTime - ZoomDelay) / (length - ZoomDelay - 0.1f));
-        Place(t * t * t * (t * (t * 6f - 15f) + 10f));
-        SetHudAlpha(Mathf.Clamp01((zoomTime - (length - HudFadeSeconds)) / HudFadeSeconds));
-        if (zoomTime < length) return;
+        Place(CameraProgress(zoomTime));
+        if (zoomTime >= HudStart) StartHudEntrance();
+        if (zoomTime < ZoomEnd) return;
 
         zooming = false;
-        viewGroup.alpha = 1f;
-        ShowHud();
         Settle();
+    }
+
+    // A slow drift that grows into the zoom, then a long soft landing. Speed is continuous everywhere.
+    private static float CameraProgress(float time)
+    {
+        float d = Mathf.Clamp01(time / ZoomEnd);
+        float drift = DriftShare * d * d * (3f - 2f * d);
+        float t = Mathf.Clamp01((time - ZoomStart) / (ZoomEnd - ZoomStart));
+        // Integral of t^2 (1 - t)^3, scaled to end at 1.
+        float zoom = t * t * t * (20f + t * (-45f + t * (36f - 10f * t)));
+        return 1f - (1f - drift) * (1f - zoom);
     }
 
     // ── Loading ──
@@ -145,14 +262,7 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
     private void Fetch()
     {
         if (failed || fetching || fetches >= MaxFetches || Time.unscaledTime < nextFetch) return;
-        // Copy the pictures before anyone can open a profile, which moves the items to that player's layout.
-        if (view == null && !Build())
-        {
-            failed = true;
-            session.MarkPalaceViewReady();
-            ShowHud();
-            return;
-        }
+        if (!TryBuild()) { session.MarkPalaceViewReady(); ShowHud(); return; }
         fetching = true;
         fetches++;
         nextFetch = Time.unscaledTime + RetrySeconds;
@@ -166,21 +276,39 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
     {
         if (this == null) return;
         fetching = false;
-        try
-        {
-            FlexData palace = response?["user"]["profile"]["Palace"];
-            if (palace != null && palace["RoomStage"].asIntDef(-1) >= 0) Apply(palace);
-        }
-        catch (System.Exception exception)
-        {
-            Debug.LogException(exception, this);
-            failed = true;
-            loaded = false;
-        }
+        FlexData palace = PalaceOf(response);
+        if (palace != null) TryApply(palace, session.PalaceHostAccountId);
 
         // Never hold the other players for a palace that did not arrive.
         session.MarkPalaceViewReady();
-        if (!loaded) ShowHud();
+        if (!loaded) { Uncover(); ShowHud(); }
+    }
+
+    // Copies the pictures before anyone can open a profile, which moves the items to that player's layout.
+    private bool TryBuild()
+    {
+        if (failed) return false;
+        if (view != null) return true;
+        try { failed = !Build(); }
+        catch (System.Exception exception) { Fail(exception); }
+        return !failed;
+    }
+
+    private void TryApply(FlexData palace, string host)
+    {
+        try
+        {
+            Apply(palace);
+            loadedHost = host;
+        }
+        catch (System.Exception exception) { Fail(exception); }
+    }
+
+    private void Fail(System.Exception exception)
+    {
+        Debug.LogException(exception, this);
+        failed = true;
+        loaded = false;
     }
 
     private void Apply(FlexData palace)
@@ -199,11 +327,8 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
             bool owned = stage > 0 && item["Owned"].asBoolDef(false);
             // The table set is always there, otherwise there is nothing to play on.
             bool essential = piece.uid == "table" || piece.uid == "carpet" || piece.uid.StartsWith("chair");
-            if (!owned && !essential)
-            {
-                piece.node.gameObject.SetActive(false);
-                continue;
-            }
+            piece.node.gameObject.SetActive(owned || essential);
+            if (!owned && !essential) continue;
             int startLevel = item["StartLevel"].asIntDef(1);
             piece.image.sprite = piece.source.GetOwnAppearance(
                 owned ? item["Level"].asIntDef(startLevel) : startLevel, startLevel,
@@ -211,8 +336,14 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
         }
 
         view.gameObject.SetActive(true);
+        room.gameObject.SetActive(true);
+        (covered ? roomGroup : viewGroup).alpha = 0f;
         Layout();
         loaded = true;
+
+        var badgeDark = tableRect.parent.Find("IntroBadges/DarkLayer");
+        if (badgeDark != null && badgeDark.GetComponent<CanvasGroup>() == null)
+            badgeDark.gameObject.AddComponent<CanvasGroup>().alpha = BadgeDarkness;
     }
 
     // ── View ──
@@ -255,6 +386,8 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
         room = NewRect("Room", view);
         room.anchorMin = room.anchorMax = new Vector2(0.5f, 0.5f);
         room.pivot = tableCenter;
+        roomGroup = room.gameObject.AddComponent<CanvasGroup>();
+        room.gameObject.SetActive(false);
         pieces.Add(new Piece { source = roomSource, image = Copy(roomSource.itemImage, room) });
 
         foreach (var source in sources)
@@ -285,7 +418,7 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
     private void Layout()
     {
         layoutSize = view.rect.size;
-        Vector2 tableSize = tableRect.rect.size;
+        Vector2 tableSize = layoutTable = tableRect.rect.size;
         if (layoutSize.x <= 0f || layoutSize.y <= 0f || tableSize.y <= 0f)
         {
             // The canvas has no size yet. Update tries again.
@@ -323,6 +456,7 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
     {
         settled = true;
         Place(1f);
+        viewGroup.alpha = roomGroup.alpha = 1f;
         SetTableAlpha(0f);
         backdrop.enabled = false;
         if (carpet != null) carpet.enabled = false;
@@ -360,30 +494,84 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
     {
         if (hudHidden) return;
         hudHidden = true;
-        hiddenSince = Time.unscaledTime;
-        foreach (string hudName in HudNames)
+        foreach (var (path, side, order) in HudParts)
         {
-            var target = tableRect.parent.Find(hudName);
+            var target = tableRect.parent.Find(path) as RectTransform;
             // An existing group belongs to another animation.
             if (target == null || target.GetComponent<CanvasGroup>() != null) continue;
-            hud.Add(target.gameObject.AddComponent<CanvasGroup>());
+            var group = target.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+            group.blocksRaycasts = false;
+            // Positions stay untouched until the entrance, so other scripts read the real ones on start.
+            hud.Add(new HudPart { group = group, rect = target, side = side, delay = order * HudStagger });
         }
-        SetHudAlpha(0f);
+    }
+
+    // Each part slides from its own screen edge to its place.
+    private void StartHudEntrance()
+    {
+        if (!hudHidden || entering) return;
+        foreach (var part in hud)
+        {
+            if (part.group == null) continue;
+            part.home = part.rect.anchoredPosition;
+            part.offset = Vector2.Scale(part.side, DistanceToEdge(part.rect, part.side));
+        }
+        entering = true;
+        enterTime = 0f;
+    }
+
+    private void EnterHud()
+    {
+        // A long frame must not swallow the motion.
+        enterTime += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+        bool done = true;
+        foreach (var part in hud)
+        {
+            if (part.group == null) continue;
+            float t = Mathf.Clamp01((enterTime - part.delay) / HudSlideSeconds);
+            // Integral of t (1 - t)^2, scaled to end at 1: soft start, long landing.
+            float moved = t * t * (6f + t * (-8f + 3f * t));
+            part.rect.anchoredPosition = part.home + part.offset * (1f - moved);
+            part.group.alpha = Mathf.Clamp01(t * 2f);
+            done &= t >= 1f;
+        }
+        if (done) ShowHud();
+    }
+
+    private static Vector2 DistanceToEdge(RectTransform rect, Vector2 side)
+    {
+        Rect screen = ((RectTransform)rect.parent).rect, own = rect.rect;
+        own.position += (Vector2)rect.localPosition;
+        // The extra size covers small buttons that stick out of their panel.
+        return own.size * 0.25f + new Vector2(
+            side.x > 0f ? screen.xMax - own.xMin : own.xMax - screen.xMin,
+            side.y > 0f ? screen.yMax - own.yMin : own.yMax - screen.yMin);
     }
 
     private void ShowHud()
     {
         if (!hudHidden) return;
         hudHidden = false;
-        foreach (var group in hud)
-            if (group != null) { group.alpha = 1f; Destroy(group); }
+        foreach (var part in hud)
+        {
+            if (part.group == null) continue;
+            if (entering) part.rect.anchoredPosition = part.home;
+            part.group.alpha = 1f;
+            part.group.blocksRaycasts = true;
+            Destroy(part.group);
+        }
         hud.Clear();
+        entering = false;
     }
 
-    private void SetHudAlpha(float alpha)
+    // Back to the normal table.
+    private void Uncover()
     {
-        foreach (var group in hud)
-            if (group != null) { group.alpha = alpha; group.blocksRaycasts = alpha >= 1f; }
+        if (!covered) return;
+        covered = false;
+        view.gameObject.SetActive(false);
+        SetTableAlpha(1f);
     }
 
     private void SetTableAlpha(float alpha)
@@ -396,6 +584,8 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
     private void Stop()
     {
         ShowHud();
+        Uncover();
+        if (view != null) Destroy(view.gameObject);
         Destroy(this);
     }
 
