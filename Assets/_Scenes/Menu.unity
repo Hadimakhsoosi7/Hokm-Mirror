@@ -3155,13 +3155,13 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 38770162}
-  m_LocalRotation: {x: -0, y: -0, z: 0.9063079, w: 0.42261827}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 431320460}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 130}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -89, y: -82.5}
@@ -3201,9 +3201,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 2803193a34da84b0cb6d25f56fc0ef15, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 1c4c61512813462b98a036a7378ede75, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -8229,6 +8229,38 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1168049635}
     m_Modifications:
+    - target: {fileID: 5314746151626969381, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
+      propertyPath: m_AspectMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3675105352350016957, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: 0eb5498980164f6c9b7e7981b9058459, type: 3}
+    - target: {fileID: 3675105352350016957, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
+      propertyPath: m_PreserveAspect
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 915429727466353606, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.26
+      objectReference: {fileID: 0}
+    - target: {fileID: 915429727466353606, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0.37
+      objectReference: {fileID: 0}
+    - target: {fileID: 915429727466353606, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.76
+      objectReference: {fileID: 0}
+    - target: {fileID: 915429727466353606, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0.805
+      objectReference: {fileID: 0}
+    - target: {fileID: 915429727466353606, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 915429727466353606, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
       propertyPath: m_SizeDelta.y
       value: 0.42387462
@@ -9864,9 +9896,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 074a6bc9adb5456780f8c3f75486b61b, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -13820,6 +13852,38 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1168049635}
     m_Modifications:
+    - target: {fileID: 1235331803675861452, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
+      propertyPath: m_AspectMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1089791784775639939, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: 39e2143b3c0948da897007449c486eac, type: 3}
+    - target: {fileID: 1089791784775639939, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
+      propertyPath: m_PreserveAspect
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6534760156833103725, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.24
+      objectReference: {fileID: 0}
+    - target: {fileID: 6534760156833103725, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0.41
+      objectReference: {fileID: 0}
+    - target: {fileID: 6534760156833103725, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.76
+      objectReference: {fileID: 0}
+    - target: {fileID: 6534760156833103725, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0.78
+      objectReference: {fileID: 0}
+    - target: {fileID: 6534760156833103725, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1249463478412370281, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -15431,6 +15495,46 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 92096474}
     m_Modifications:
+    - target: {fileID: 1019042950059990552, guid: 0a6266465b24e465e861f78dfdf62284, type: 3}
+      propertyPath: m_AspectMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2004160537134155423, guid: 0a6266465b24e465e861f78dfdf62284, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: 074a6bc9adb5456780f8c3f75486b61b, type: 3}
+    - target: {fileID: 2004160537134155423, guid: 0a6266465b24e465e861f78dfdf62284, type: 3}
+      propertyPath: m_PreserveAspect
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1102538217220099984, guid: 0a6266465b24e465e861f78dfdf62284, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: 345f47f460ef476d8c16d741d1016821, type: 3}
+    - target: {fileID: 1102538217220099984, guid: 0a6266465b24e465e861f78dfdf62284, type: 3}
+      propertyPath: m_PreserveAspect
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7553641920948675129, guid: 0a6266465b24e465e861f78dfdf62284, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7553641920948675129, guid: 0a6266465b24e465e861f78dfdf62284, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0.385
+      objectReference: {fileID: 0}
+    - target: {fileID: 7553641920948675129, guid: 0a6266465b24e465e861f78dfdf62284, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 7553641920948675129, guid: 0a6266465b24e465e861f78dfdf62284, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 7553641920948675129, guid: 0a6266465b24e465e861f78dfdf62284, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 86093622358187477, guid: 0a6266465b24e465e861f78dfdf62284, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -16448,10 +16552,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 151296665}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: -0.16695912, y: 0.12728356}
-  m_AnchorMax: {x: 1.054647, y: 0.99666953}
+  m_AnchorMin: {x: 0.17, y: 0.34}
+  m_AnchorMax: {x: 0.83, y: 0.79}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0.000026551987}
+  m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &218397624
 MonoBehaviour:
@@ -16517,9 +16621,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 940f80ded5ba24cde915b4ea3240a2a7, type: 3}
+  m_Sprite: {fileID: 21300000, guid: a17eeed2029a4410a663639a1be4f867, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -20613,10 +20717,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 653842913}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.07985727, y: 0.22429143}
-  m_AnchorMax: {x: 0.48873907, y: 0.87094665}
+  m_AnchorMin: {x: 0.14, y: 0.34}
+  m_AnchorMax: {x: 0.46, y: 0.79}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: -0.000008663612}
+  m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &289827563
 MonoBehaviour:
@@ -20682,9 +20786,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: b25a6c78bf6384787abec909ab86cb8d, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 345f47f460ef476d8c16d741d1016821, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -23550,10 +23654,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 1415783783}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: -0.17597204, y: 0.11586583}
-  m_AnchorMax: {x: 1.1126221, y: 1.0331433}
+  m_AnchorMin: {x: 0.17, y: 0.34}
+  m_AnchorMax: {x: 0.83, y: 0.79}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0.0000666547}
+  m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &330135178
 MonoBehaviour:
@@ -23619,9 +23723,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 9a3765574f2234afe8cc09c4d117595d, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 88b65366e07040b88752c2d4448a0094, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -35049,6 +35153,18 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1168049635}
     m_Modifications:
+    - target: {fileID: 3589506435947883910, guid: 62d782c880fe0f644b177efe7e7b576e, type: 3}
+      propertyPath: m_AspectMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3675105352350016957, guid: 62d782c880fe0f644b177efe7e7b576e, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: f4b83db646c948599b41b7edb39913ea, type: 3}
+    - target: {fileID: 3675105352350016957, guid: 62d782c880fe0f644b177efe7e7b576e, type: 3}
+      propertyPath: m_PreserveAspect
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 915429727466353606, guid: 62d782c880fe0f644b177efe7e7b576e, type: 3}
       propertyPath: m_SizeDelta.y
       value: 0.4168214
@@ -37981,7 +38097,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 074a6bc9adb5456780f8c3f75486b61b, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -53864,6 +53980,38 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1168049635}
     m_Modifications:
+    - target: {fileID: 8248377181856567535, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
+      propertyPath: m_AspectMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3734857503542216988, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: a4221da6a1a94b90897af2d597864a83, type: 3}
+    - target: {fileID: 3734857503542216988, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
+      propertyPath: m_PreserveAspect
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8075879384831094324, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.22
+      objectReference: {fileID: 0}
+    - target: {fileID: 8075879384831094324, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 8075879384831094324, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.78
+      objectReference: {fileID: 0}
+    - target: {fileID: 8075879384831094324, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0.79
+      objectReference: {fileID: 0}
+    - target: {fileID: 8075879384831094324, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2329803230728274851, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
       propertyPath: m_fontSize
       value: 32.55
@@ -54882,13 +55030,13 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 761343401}
-  m_LocalRotation: {x: -0, y: -0, z: 0.9063079, w: 0.42261827}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 433764621}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 130}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
   m_AnchoredPosition: {x: 36, y: 0}
@@ -54928,9 +55076,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 2803193a34da84b0cb6d25f56fc0ef15, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 1c4c61512813462b98a036a7378ede75, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -59175,6 +59323,38 @@ PrefabInstance:
     m_TransformParent: {fileID: 1168049635}
     m_Modifications:
     - target: {fileID: 239150197824494204, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
+      propertyPath: m_AspectMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3675105352350016957, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: 8c2cd57cf02b4ce08f4bd0e592a063eb, type: 3}
+    - target: {fileID: 3675105352350016957, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
+      propertyPath: m_PreserveAspect
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 915429727466353606, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.28
+      objectReference: {fileID: 0}
+    - target: {fileID: 915429727466353606, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0.385
+      objectReference: {fileID: 0}
+    - target: {fileID: 915429727466353606, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.72
+      objectReference: {fileID: 0}
+    - target: {fileID: 915429727466353606, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0.795
+      objectReference: {fileID: 0}
+    - target: {fileID: 915429727466353606, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 239150197824494204, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
       propertyPath: m_AspectRatio
       value: 0.7614679
       objectReference: {fileID: 0}
@@ -59517,9 +59697,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: -4942490523738365824, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 39e2143b3c0948da897007449c486eac, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -62303,13 +62483,13 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 879583638}
-  m_LocalRotation: {x: -0, y: -0, z: 0.9063079, w: 0.42261827}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 1235293840}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 130}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -89, y: -82.5}
@@ -62349,9 +62529,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 2803193a34da84b0cb6d25f56fc0ef15, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 1c4c61512813462b98a036a7378ede75, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -69569,9 +69749,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 66b53eaf29fc8214f8ab4f63849f2c61, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 9fd93128a5f94ee89585395b102ae44b, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -70303,10 +70483,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 1447317932}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: -0.24322695, y: 0.11415047}
-  m_AnchorMax: {x: 1.0458255, y: 1.0354036}
+  m_AnchorMin: {x: 0.17, y: 0.34}
+  m_AnchorMax: {x: 0.83, y: 0.79}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: -0.00000022005815}
+  m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &970433978
 MonoBehaviour:
@@ -70372,9 +70552,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 8ad6b37de333942f5bc54f8c8a4119ab, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 351ebfa5b9c24092b546198a6e72a319, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -74709,7 +74889,7 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
-  coinRewardIcon: {fileID: 21300000, guid: b5db1f003b2fe4f40b9f13e2311f2f8d, type: 3}
+  coinRewardIcon: {fileID: 21300000, guid: 88b65366e07040b88752c2d4448a0094, type: 3}
   palaceCardsVfx: {fileID: 664282441}
 --- !u!114 &1022938526
 MonoBehaviour:
@@ -82208,9 +82388,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 074a6bc9adb5456780f8c3f75486b61b, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -85314,7 +85494,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 7429795923313158116, guid: cf55f62105e9f0d4fa5dc3f958706b8a, type: 3}
+  m_Sprite: {fileID: 21300000, guid: d998d4eda2cb435f85c5a9e6756b36da, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -85977,9 +86157,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: be615c19bb0071e4bb01d042c330a558, type: 3}
+  m_Sprite: {fileID: 21300000, guid: c8b0194bd5d24dc28ee4d0d8f01145b2, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -87180,13 +87360,13 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1197156174}
-  m_LocalRotation: {x: -0, y: -0, z: 0.9063079, w: 0.42261827}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 1493039405}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 130}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -89, y: -82.5}
@@ -87226,9 +87406,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 2803193a34da84b0cb6d25f56fc0ef15, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 1c4c61512813462b98a036a7378ede75, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -89038,7 +89218,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 1740624379497050661, guid: a26f2e55d4df2384787ac881d28d2cad, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 7384b15a4c8b44c1a70c7a52877d1144, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -100948,13 +101128,13 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1393271714}
-  m_LocalRotation: {x: -0, y: -0, z: 0.9063079, w: 0.42261827}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 4277967}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 130}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -89, y: -82.5}
@@ -100994,9 +101174,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 2803193a34da84b0cb6d25f56fc0ef15, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 1c4c61512813462b98a036a7378ede75, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -109532,13 +109712,13 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1516369310}
-  m_LocalRotation: {x: -0, y: -0, z: 0.9063079, w: 0.42261827}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 75639376}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 130}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -89, y: -82.5}
@@ -109564,9 +109744,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 2803193a34da84b0cb6d25f56fc0ef15, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 1c4c61512813462b98a036a7378ede75, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -116356,8 +116536,8 @@ MonoBehaviour:
   cashUITarget: {fileID: 1167166752}
   xpUITarget: {fileID: 193151417}
   trophyUITarget: {fileID: 1108938847}
-  coinSprite: {fileID: 21300000, guid: ae57ac7ca063e404db09159e40a91546, type: 3}
-  cashSprite: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+  coinSprite: {fileID: 21300000, guid: 1c4c61512813462b98a036a7378ede75, type: 3}
+  cashSprite: {fileID: 21300000, guid: 074a6bc9adb5456780f8c3f75486b61b, type: 3}
   xpSprite: {fileID: 3019949324556446873, guid: a5404b48e3fb52149a5ae2197b8f265f, type: 3}
   trophySprite: {fileID: 21300000, guid: aeb8aeafef85a462da9b175742fb166c, type: 3}
   maxVisualTokens: 7
@@ -116391,7 +116571,7 @@ MonoBehaviour:
   clanJoinIcon: {fileID: 21300000, guid: 2f9e77b0589f80c4dac748fcb4e795f9, type: 3}
   palaceAccessIcon: {fileID: 21300000, guid: 45a8d600f6519594da9aff36918281dd, type: 3}
   clanCreateIcon: {fileID: 21300000, guid: 8977808a1d9039343b2388f6a20b691d, type: 3}
-  coinDonationIcon: {fileID: 21300000, guid: bc3af2b032bd9ec46a710a86cbacc98b, type: 3}
+  coinDonationIcon: {fileID: 21300000, guid: 62cf4a788b10494e972cebf5a8911122, type: 3}
 --- !u!1 &1609658845
 GameObject:
   m_ObjectHideFlags: 0
@@ -126661,10 +126841,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 1143582436}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: -0.22447865, y: 0.11531621}
-  m_AnchorMax: {x: 1.0631347, y: 1.0338567}
+  m_AnchorMin: {x: 0.17, y: 0.34}
+  m_AnchorMax: {x: 0.83, y: 0.79}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: -0.00007298351}
+  m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1754558278
 MonoBehaviour:
@@ -126730,9 +126910,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 8ad6b37de333942f5bc54f8c8a4119ab, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 351ebfa5b9c24092b546198a6e72a319, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -127058,302 +127238,302 @@ MonoBehaviour:
   slotPrefab: {fileID: 2527941214563955807, guid: 9dba0616db47fb143a9f82bb03ed01b1, type: 3}
   contentParent: {fileID: 843928744}
   rewardsList:
-  - freeRewardIcon: {fileID: 21300000, guid: b5db1f003b2fe4f40b9f13e2311f2f8d, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 88b65366e07040b88752c2d4448a0094, type: 3}
     freeRewardText: "150 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 150
-    premiumRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 351ebfa5b9c24092b546198a6e72a319, type: 3}
     premiumRewardText: "300 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 300
-  - freeRewardIcon: {fileID: 21300000, guid: b5db1f003b2fe4f40b9f13e2311f2f8d, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 88b65366e07040b88752c2d4448a0094, type: 3}
     freeRewardText: "200 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 200
-    premiumRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 351ebfa5b9c24092b546198a6e72a319, type: 3}
     premiumRewardText: "350 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 350
-  - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 351ebfa5b9c24092b546198a6e72a319, type: 3}
     freeRewardText: "300 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 300
-    premiumRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 074a6bc9adb5456780f8c3f75486b61b, type: 3}
     premiumRewardText: "1 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 1
-  - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 351ebfa5b9c24092b546198a6e72a319, type: 3}
     freeRewardText: "250 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 250
-    premiumRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 351ebfa5b9c24092b546198a6e72a319, type: 3}
     premiumRewardText: "400 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 400
-  - freeRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 074a6bc9adb5456780f8c3f75486b61b, type: 3}
     freeRewardText: "1 \u0627\u0633\u06A9\u0646\u0627\u0633"
     freeIsCurrency: 1
     freeCurrencyType: 1
     freeAmount: 1
-    premiumRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 351ebfa5b9c24092b546198a6e72a319, type: 3}
     premiumRewardText: "600 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 600
-  - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 351ebfa5b9c24092b546198a6e72a319, type: 3}
     freeRewardText: "300 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 300
-    premiumRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 074a6bc9adb5456780f8c3f75486b61b, type: 3}
     premiumRewardText: "1 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 1
-  - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 351ebfa5b9c24092b546198a6e72a319, type: 3}
     freeRewardText: "350 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 350
-    premiumRewardIcon: {fileID: 21300000, guid: 07624239a51ef6d41af285ca0b97f6e1, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: a17eeed2029a4410a663639a1be4f867, type: 3}
     premiumRewardText: "700 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 700
-  - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 351ebfa5b9c24092b546198a6e72a319, type: 3}
     freeRewardText: "400 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 400
-    premiumRewardIcon: {fileID: 21300000, guid: 07624239a51ef6d41af285ca0b97f6e1, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: a17eeed2029a4410a663639a1be4f867, type: 3}
     premiumRewardText: "800 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 800
-  - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 351ebfa5b9c24092b546198a6e72a319, type: 3}
     freeRewardText: "500 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 500
-    premiumRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 074a6bc9adb5456780f8c3f75486b61b, type: 3}
     premiumRewardText: "2 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 2
-  - freeRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 074a6bc9adb5456780f8c3f75486b61b, type: 3}
     freeRewardText: "2 \u0627\u0633\u06A9\u0646\u0627\u0633"
     freeIsCurrency: 1
     freeCurrencyType: 1
     freeAmount: 2
-    premiumRewardIcon: {fileID: -4942490523738365824, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 39e2143b3c0948da897007449c486eac, type: 3}
     premiumRewardText: "3 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 3
-  - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 351ebfa5b9c24092b546198a6e72a319, type: 3}
     freeRewardText: "400 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 400
-    premiumRewardIcon: {fileID: 21300000, guid: 07624239a51ef6d41af285ca0b97f6e1, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: a17eeed2029a4410a663639a1be4f867, type: 3}
     premiumRewardText: "900 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 900
-  - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 351ebfa5b9c24092b546198a6e72a319, type: 3}
     freeRewardText: "450 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 450
-    premiumRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 074a6bc9adb5456780f8c3f75486b61b, type: 3}
     premiumRewardText: "2 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 2
-  - freeRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 074a6bc9adb5456780f8c3f75486b61b, type: 3}
     freeRewardText: "1 \u0627\u0633\u06A9\u0646\u0627\u0633"
     freeIsCurrency: 1
     freeCurrencyType: 1
     freeAmount: 1
-    premiumRewardIcon: {fileID: 21300000, guid: 2d8417c4e52b77d4da20eb363c50a704, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: a4c34f27bbf5443085ceae4c33df86f4, type: 3}
     premiumRewardText: "1000 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 1000
-  - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 351ebfa5b9c24092b546198a6e72a319, type: 3}
     freeRewardText: "500 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 500
-    premiumRewardIcon: {fileID: 21300000, guid: 2d8417c4e52b77d4da20eb363c50a704, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: a4c34f27bbf5443085ceae4c33df86f4, type: 3}
     premiumRewardText: "1100 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 1100
-  - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 351ebfa5b9c24092b546198a6e72a319, type: 3}
     freeRewardText: "600 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 600
-    premiumRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 074a6bc9adb5456780f8c3f75486b61b, type: 3}
     premiumRewardText: "2 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 2
-  - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 351ebfa5b9c24092b546198a6e72a319, type: 3}
     freeRewardText: "550 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 550
-    premiumRewardIcon: {fileID: 21300000, guid: 2d8417c4e52b77d4da20eb363c50a704, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: a4c34f27bbf5443085ceae4c33df86f4, type: 3}
     premiumRewardText: "1200 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 1200
-  - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 351ebfa5b9c24092b546198a6e72a319, type: 3}
     freeRewardText: "500 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 500
-    premiumRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 074a6bc9adb5456780f8c3f75486b61b, type: 3}
     premiumRewardText: "2 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 2
-  - freeRewardIcon: {fileID: 21300000, guid: 76fffe79ee0d57a47b3857da9a37fe35, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 351ebfa5b9c24092b546198a6e72a319, type: 3}
     freeRewardText: "600 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 600
-    premiumRewardIcon: {fileID: 21300000, guid: 2d8417c4e52b77d4da20eb363c50a704, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: a4c34f27bbf5443085ceae4c33df86f4, type: 3}
     premiumRewardText: "1300 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 1300
-  - freeRewardIcon: {fileID: 21300000, guid: 07624239a51ef6d41af285ca0b97f6e1, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: a17eeed2029a4410a663639a1be4f867, type: 3}
     freeRewardText: "700 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 700
-    premiumRewardIcon: {fileID: 21300000, guid: 2d8417c4e52b77d4da20eb363c50a704, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: a4c34f27bbf5443085ceae4c33df86f4, type: 3}
     premiumRewardText: "1400 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 1400
-  - freeRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 074a6bc9adb5456780f8c3f75486b61b, type: 3}
     freeRewardText: "2 \u0627\u0633\u06A9\u0646\u0627\u0633"
     freeIsCurrency: 1
     freeCurrencyType: 1
     freeAmount: 2
-    premiumRewardIcon: {fileID: 21300000, guid: b7842d6a8b15db747b643ac14d08cd79, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 9059964c423b4d43acceee95353ce343, type: 3}
     premiumRewardText: "2000 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 2000
-  - freeRewardIcon: {fileID: 21300000, guid: 07624239a51ef6d41af285ca0b97f6e1, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: a17eeed2029a4410a663639a1be4f867, type: 3}
     freeRewardText: "750 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 750
-    premiumRewardIcon: {fileID: -4942490523738365824, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 39e2143b3c0948da897007449c486eac, type: 3}
     premiumRewardText: "3 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 3
-  - freeRewardIcon: {fileID: 21300000, guid: 07624239a51ef6d41af285ca0b97f6e1, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: a17eeed2029a4410a663639a1be4f867, type: 3}
     freeRewardText: "800 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 800
-    premiumRewardIcon: {fileID: 21300000, guid: 2d8417c4e52b77d4da20eb363c50a704, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: a4c34f27bbf5443085ceae4c33df86f4, type: 3}
     premiumRewardText: "1500 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 1500
-  - freeRewardIcon: {fileID: 21300000, guid: 2d8417c4e52b77d4da20eb363c50a704, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: a4c34f27bbf5443085ceae4c33df86f4, type: 3}
     freeRewardText: "1000 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 1000
-    premiumRewardIcon: {fileID: 21300000, guid: b7842d6a8b15db747b643ac14d08cd79, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 9059964c423b4d43acceee95353ce343, type: 3}
     premiumRewardText: "1700 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 1700
-  - freeRewardIcon: {fileID: 21300000, guid: 07624239a51ef6d41af285ca0b97f6e1, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: a17eeed2029a4410a663639a1be4f867, type: 3}
     freeRewardText: "900 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 900
-    premiumRewardIcon: {fileID: -4942490523738365824, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 39e2143b3c0948da897007449c486eac, type: 3}
     premiumRewardText: 3
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 3
-  - freeRewardIcon: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 074a6bc9adb5456780f8c3f75486b61b, type: 3}
     freeRewardText: "2 \u0627\u0633\u06A9\u0646\u0627\u0633"
     freeIsCurrency: 1
     freeCurrencyType: 1
     freeAmount: 2
-    premiumRewardIcon: {fileID: 21300000, guid: b7842d6a8b15db747b643ac14d08cd79, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 9059964c423b4d43acceee95353ce343, type: 3}
     premiumRewardText: "2000 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 2000
-  - freeRewardIcon: {fileID: 21300000, guid: 2d8417c4e52b77d4da20eb363c50a704, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: a4c34f27bbf5443085ceae4c33df86f4, type: 3}
     freeRewardText: "1200 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 1200
-    premiumRewardIcon: {fileID: -4942490523738365824, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 39e2143b3c0948da897007449c486eac, type: 3}
     premiumRewardText: "3 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 3
-  - freeRewardIcon: {fileID: 21300000, guid: 08c9026d3cd122a428698e2be57516f2, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 345f47f460ef476d8c16d741d1016821, type: 3}
     freeRewardText: "1500 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 1500
-    premiumRewardIcon: {fileID: 21300000, guid: 08c9026d3cd122a428698e2be57516f2, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 345f47f460ef476d8c16d741d1016821, type: 3}
     premiumRewardText: "2200 \u0633\u06A9\u0647"
     premiumIsCurrency: 1
     premiumCurrencyType: 0
     premiumAmount: 2200
-  - freeRewardIcon: {fileID: 21300000, guid: 08c9026d3cd122a428698e2be57516f2, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 345f47f460ef476d8c16d741d1016821, type: 3}
     freeRewardText: "2000 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 2000
-    premiumRewardIcon: {fileID: -4942490523738365824, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 39e2143b3c0948da897007449c486eac, type: 3}
     premiumRewardText: "4 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 4
-  - freeRewardIcon: {fileID: 21300000, guid: 08c9026d3cd122a428698e2be57516f2, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 345f47f460ef476d8c16d741d1016821, type: 3}
     freeRewardText: "2500 \u0633\u06A9\u0647"
     freeIsCurrency: 1
     freeCurrencyType: 0
     freeAmount: 2500
-    premiumRewardIcon: {fileID: -4942490523738365824, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 39e2143b3c0948da897007449c486eac, type: 3}
     premiumRewardText: "4 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
     premiumAmount: 4
-  - freeRewardIcon: {fileID: -4942490523738365824, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+  - freeRewardIcon: {fileID: 21300000, guid: 39e2143b3c0948da897007449c486eac, type: 3}
     freeRewardText: "3 \u0627\u0633\u06A9\u0646\u0627\u0633"
     freeIsCurrency: 1
     freeCurrencyType: 1
     freeAmount: 3
-    premiumRewardIcon: {fileID: -4942490523738365824, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+    premiumRewardIcon: {fileID: 21300000, guid: 39e2143b3c0948da897007449c486eac, type: 3}
     premiumRewardText: "7 \u0627\u0633\u06A9\u0646\u0627\u0633"
     premiumIsCurrency: 1
     premiumCurrencyType: 1
@@ -128145,13 +128325,13 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1779680641}
-  m_LocalRotation: {x: -0, y: -0, z: 0.9063079, w: 0.42261827}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 729384432}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 130}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
   m_AnchoredPosition: {x: 36, y: 0}
@@ -128191,9 +128371,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 2803193a34da84b0cb6d25f56fc0ef15, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 1c4c61512813462b98a036a7378ede75, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -128476,6 +128656,46 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 92096474}
     m_Modifications:
+    - target: {fileID: 7479949380307415893, guid: eef4f4b7cb91e487e9d8b79681a87cb3, type: 3}
+      propertyPath: m_AspectMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8395138841394199229, guid: eef4f4b7cb91e487e9d8b79681a87cb3, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: a4c34f27bbf5443085ceae4c33df86f4, type: 3}
+    - target: {fileID: 8395138841394199229, guid: eef4f4b7cb91e487e9d8b79681a87cb3, type: 3}
+      propertyPath: m_PreserveAspect
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 641195796232965317, guid: eef4f4b7cb91e487e9d8b79681a87cb3, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 641195796232965317, guid: eef4f4b7cb91e487e9d8b79681a87cb3, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0.385
+      objectReference: {fileID: 0}
+    - target: {fileID: 641195796232965317, guid: eef4f4b7cb91e487e9d8b79681a87cb3, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 641195796232965317, guid: eef4f4b7cb91e487e9d8b79681a87cb3, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 641195796232965317, guid: eef4f4b7cb91e487e9d8b79681a87cb3, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2447301767612887520, guid: eef4f4b7cb91e487e9d8b79681a87cb3, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: 074a6bc9adb5456780f8c3f75486b61b, type: 3}
+    - target: {fileID: 2447301767612887520, guid: eef4f4b7cb91e487e9d8b79681a87cb3, type: 3}
+      propertyPath: m_PreserveAspect
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 106809355144257925, guid: eef4f4b7cb91e487e9d8b79681a87cb3, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -130072,13 +130292,13 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1802903245}
-  m_LocalRotation: {x: -0, y: -0, z: 0.9063079, w: 0.42261827}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 1522959837}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 130}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
   m_AnchoredPosition: {x: 36, y: 0}
@@ -130118,9 +130338,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 2803193a34da84b0cb6d25f56fc0ef15, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 1c4c61512813462b98a036a7378ede75, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -139280,6 +139500,46 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 92096474}
     m_Modifications:
+    - target: {fileID: 3460895194977271432, guid: 9cc611dc788844ac7975d5b8290c04c1, type: 3}
+      propertyPath: m_AspectMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2880362262858778564, guid: 9cc611dc788844ac7975d5b8290c04c1, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: 074a6bc9adb5456780f8c3f75486b61b, type: 3}
+    - target: {fileID: 2880362262858778564, guid: 9cc611dc788844ac7975d5b8290c04c1, type: 3}
+      propertyPath: m_PreserveAspect
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1284082506973003243, guid: 9cc611dc788844ac7975d5b8290c04c1, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: a17eeed2029a4410a663639a1be4f867, type: 3}
+    - target: {fileID: 1284082506973003243, guid: 9cc611dc788844ac7975d5b8290c04c1, type: 3}
+      propertyPath: m_PreserveAspect
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7753107059629964313, guid: 9cc611dc788844ac7975d5b8290c04c1, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7753107059629964313, guid: 9cc611dc788844ac7975d5b8290c04c1, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0.385
+      objectReference: {fileID: 0}
+    - target: {fileID: 7753107059629964313, guid: 9cc611dc788844ac7975d5b8290c04c1, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 7753107059629964313, guid: 9cc611dc788844ac7975d5b8290c04c1, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 7753107059629964313, guid: 9cc611dc788844ac7975d5b8290c04c1, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 492716101743891990, guid: 9cc611dc788844ac7975d5b8290c04c1, type: 3}
       propertyPath: m_fontSize
       value: 44.55
@@ -139889,10 +140149,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 11658854}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: -0.17598905, y: 0.11632233}
-  m_AnchorMax: {x: 1.112633, y: 1.0325619}
+  m_AnchorMin: {x: 0.17, y: 0.34}
+  m_AnchorMax: {x: 0.83, y: 0.79}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0.00011079811}
+  m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1934952735
 MonoBehaviour:
@@ -139958,9 +140218,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 9a3765574f2234afe8cc09c4d117595d, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 88b65366e07040b88752c2d4448a0094, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -144057,13 +144317,13 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2007346319}
-  m_LocalRotation: {x: -0, y: -0, z: 0.9063079, w: 0.42261827}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 959492165}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 130}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
   m_AnchoredPosition: {x: 36, y: 0}
@@ -144103,9 +144363,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 2803193a34da84b0cb6d25f56fc0ef15, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 1c4c61512813462b98a036a7378ede75, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -148326,7 +148586,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: -2928162545124511118, guid: 56c99ba4c3c90b449930fc7d17a23fb8, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 074a6bc9adb5456780f8c3f75486b61b, type: 3}
   m_Type: 0
   m_PreserveAspect: 1
   m_FillCenter: 1
@@ -151445,6 +151705,18 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1168049635}
     m_Modifications:
+    - target: {fileID: 3589506435947883910, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
+      propertyPath: m_AspectMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3675105352350016957, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: 9d15b70e8d8d4e8a9b540fa967294811, type: 3}
+    - target: {fileID: 3675105352350016957, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
+      propertyPath: m_PreserveAspect
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 915429727466353606, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
       propertyPath: m_SizeDelta.y
       value: 0.5095087
@@ -151701,13 +151973,13 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2091739088}
-  m_LocalRotation: {x: -0, y: -0, z: 0.9063079, w: 0.42261827}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 84416848}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 130}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
   m_AnchoredPosition: {x: 36, y: 0}
@@ -151747,9 +152019,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 2803193a34da84b0cb6d25f56fc0ef15, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 1c4c61512813462b98a036a7378ede75, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -161627,7 +161899,7 @@ MonoBehaviour:
   friendsPrefab: {fileID: 5236579680872663033, guid: aac37ad97f350b641ad95d3f0ac80f22, type: 3}
   codePrefab: {fileID: 5236579680872663033, guid: ee679147748647f2b102699011af16c2, type: 3}
   rowPrefab: {fileID: 6100000000000000260, guid: 494a47a32d61445ebb106c812c23c8ad, type: 3}
-  cashIcon: {fileID: 33566475212443505, guid: c5ac9c0654f4c8942a5f6fecaad6756b, type: 3}
+  cashIcon: {fileID: 21300000, guid: a4221da6a1a94b90897af2d597864a83, type: 3}
   chestIcon: {fileID: 21300000, guid: 5122ef76a7d2ed74ea044af33a528a18, type: 3}
   chestFlow: {fileID: 1022938525}
   root: {fileID: 392424503}
