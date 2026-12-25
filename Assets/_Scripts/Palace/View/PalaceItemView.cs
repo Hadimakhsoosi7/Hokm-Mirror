@@ -6,7 +6,7 @@ namespace AvrinGames.Palace
 {
     /// <summary>
     /// One placed item. Hierarchy (each level has its own tween channel, so they never fight):
-    /// Root (position) > Juice (lift, squash) > Shaker (error shake) > Flip (mirror) > Shadow, Highlight, Visual.
+    /// Root (position) > Juice (lift, squash) > Shaker (error shake) > Flip (mirror, turn) > Shadow, Highlight, Visual.
     /// Animator clips run on Visual, so they can't conflict with these tweens.
     /// </summary>
     public class PalaceItemView : MonoBehaviour
@@ -28,6 +28,8 @@ namespace AvrinGames.Palace
         int coverIndex;
         PalaceConfig config;
         bool flipped;
+        int rotation;
+        Vector2 shadowOffset = ShadowRestOffset;
         float juiceScale = 1f, juiceY;
         float highlightPulse;
         bool selected;
@@ -159,6 +161,49 @@ namespace AvrinGames.Palace
             flipNode.localScale = new Vector3(flip ? -1 : 1, 1, 1);
         }
 
+        /// <summary>Shows the item's mirror or rotation. The owner supplies the sprite of each side for Views items.</summary>
+        internal void SetPose(PalacePlacedItem item, bool animate)
+        {
+            bool turned = rotation != item.rot;
+            rotation = item.rot;
+            switch (Definition.rotation)
+            {
+                case PalaceRotation.Spin:
+                    if (!animate) SetAngle(-90f * rotation, true);
+                    else if (turned) AnimateAngle(-90f * rotation);
+                    break;
+                case PalaceRotation.Views:
+                    ApplyFlipInstant(rotation == 3);
+                    if (animate && turned) Pulse();
+                    break;
+                default:
+                    if (animate) AnimateFlip(item.flip); else ApplyFlipInstant(item.flip);
+                    break;
+            }
+        }
+
+        void AnimateAngle(float to)
+        {
+            LeanTween.cancel(flipNode.gameObject);
+            float from = flipNode.localEulerAngles.z;
+            LeanTween.value(flipNode.gameObject, v => SetAngle(v), from, from + Mathf.DeltaAngle(from, to), 0.28f)
+                .setEase(LeanTweenType.easeOutBack);
+        }
+
+        void SetAngle(float angle, bool stop = false)
+        {
+            if (stop) LeanTween.cancel(flipNode.gameObject);
+            flipNode.localRotation = Quaternion.Euler(0f, 0f, angle);
+            SetShadowOffset(shadowOffset);
+        }
+
+        // The shadow turns with the sprite, but it must always fall toward the bottom of the screen.
+        void SetShadowOffset(Vector2 offset)
+        {
+            shadowOffset = offset;
+            shadowRect.anchoredPosition = Quaternion.Inverse(flipNode.localRotation) * offset;
+        }
+
         public void AnimateFlip(bool flip)
         {
             if (flipped == flip) return;
@@ -258,20 +303,27 @@ namespace AvrinGames.Palace
         {
             var go = shadowRect.gameObject;
             LeanTween.cancel(go);
-            Vector2 p0 = shadowRect.anchoredPosition;
+            Vector2 p0 = shadowOffset;
             Color c0 = shadow.color;
             LeanTween.value(go, t =>
                 {
-                    shadowRect.anchoredPosition = Vector2.Lerp(p0, toOffset, t);
+                    SetShadowOffset(Vector2.Lerp(p0, toOffset, t));
                     shadow.color = Color.Lerp(c0, toColor, t);
                 }, 0f, 1f, 0.2f).setEase(LeanTweenType.easeOutQuad);
         }
 
         // ---- Alpha picking ----
 
-        /// <summary>Tests a point in room pixels against the current sprite's alpha, honoring flip.</summary>
-        public bool HitTest(Rect spriteRect, Vector2 roomPoint, bool flip, float threshold)
+        /// <summary>Tests a point in room pixels against the current sprite's alpha, honoring mirror and rotation.</summary>
+        public bool HitTest(Rect spriteRect, Vector2 roomPoint, float threshold)
         {
+            if (Definition.rotation == PalaceRotation.Spin && !cover)
+            {
+                // Undo the clockwise quarter turns. Room coordinates grow downward.
+                Vector2 p = roomPoint - spriteRect.center;
+                for (int i = 0; i < rotation; i++) p = new Vector2(p.y, -p.x);
+                roomPoint = spriteRect.center + p;
+            }
             if (!spriteRect.Contains(roomPoint)) return false;
             float u = (roomPoint.x - spriteRect.x) / spriteRect.width;
             float v = 1f - (roomPoint.y - spriteRect.y) / spriteRect.height;
@@ -281,7 +333,7 @@ namespace AvrinGames.Palace
                 return u >= rect.anchorMin.x && u <= rect.anchorMax.x &&
                        v >= rect.anchorMin.y && v <= rect.anchorMax.y;
             }
-            if (flip) u = 1f - u;
+            if (flipped) u = 1f - u;
             return PalaceAlpha.Sample(visual.sprite, u, v) >= threshold;
         }
     }

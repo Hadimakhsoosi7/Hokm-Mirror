@@ -23,7 +23,8 @@ internal sealed class PalaceLayoutEditor
     private readonly RectTransform template;
     private RectTransform footer;
     private Button back, forward, flip;
-    private TMP_Text saveLabel;
+    private TMP_Text saveLabel, flipLabel;
+    private GameObject flipIcon, rotateIcon;
     private CanvasGroup moveHint;
     private string remoteJson;
     private int saveAttempt;
@@ -74,7 +75,9 @@ internal sealed class PalaceLayoutEditor
             var cells = Floor[placement.uid];
             placement.x = cells.x;
             placement.y = cells.y;
-            placement.flip = item.FlipRoot.localScale.x < 0;
+            def.rotation = RotationOf(placement.uid);
+            placement.rot = HomeRotation(placement.uid);
+            placement.flip = def.rotation == PalaceRotation.None && item.FlipRoot.localScale.x < 0;
             def.width = cells.width;
             def.height = cells.height;
             def.footprintOffset = BaseOffset(placement.uid);
@@ -90,6 +93,7 @@ internal sealed class PalaceLayoutEditor
         controller.ConfigureDraft(config);
         controller.gameObject.SetActive(true);
         controller.EditModeChanged += ShowEditor;
+        controller.LayoutChanged += ShowViews;
         controller.LayoutChanged += Refresh;
         controller.SelectionChanged += Refresh;
         controller.InputLockChanged += Refresh;
@@ -119,17 +123,20 @@ internal sealed class PalaceLayoutEditor
     internal float Threshold => config.dragThreshold * Screen.width / 1080f;
     internal void Drag(PointerEventData e) => interaction.OnDrag(e);
     internal void Release(PointerEventData e) => interaction.OnPointerUp(e);
-    internal void AbortPress(int? pointerId = null) => interaction.CancelPress(pointerId);
+    internal void AbortPress(PointerEventData pointer = null) => interaction.CancelPress(pointer);
 
     internal void Load(string account, string jsonFromServer)
     {
-        string next = "Palace.Layout.v6." + account;
+        string next = "Palace.Layout.v7." + account;
         if (key == next && (Editing || string.IsNullOrEmpty(jsonFromServer) || remoteJson == jsonFromServer)) return;
         Cancel();
         key = next;
         PalaceLayout loaded = Decode(jsonFromServer);
         remoteJson = loaded != null ? jsonFromServer : null;
-        string source = PlayerPrefs.HasKey(key) ? key : "Palace.Layout.v5." + account;
+        // v6 has the current floor areas, but stores a mirror flag for the items that now rotate.
+        string mirrorOnly = "Palace.Layout.v6." + account;
+        string source = PlayerPrefs.HasKey(key) ? key : mirrorOnly;
+        if (!PlayerPrefs.HasKey(source)) source = "Palace.Layout.v5." + account;
         if (!PlayerPrefs.HasKey(source)) source = "Palace.Layout.v4." + account;
         if (!PlayerPrefs.HasKey(source)) source = "Palace.Layout.v3." + account;
         bool legacy = loaded == null && !PlayerPrefs.HasKey(source);
@@ -143,7 +150,8 @@ internal sealed class PalaceLayoutEditor
                 catch (System.ArgumentException) { loaded = null; }
             }
         }
-        // Only accept coordinates and mirrors. Identity and draw order belong to Menu.
+        bool oldFloor = source != key && source != mirrorOnly;
+        // Only accept coordinates, mirrors and rotations. Identity and draw order belong to Menu.
         var layout = config.BuildDefaultLayout();
         if (loaded?.items != null)
             foreach (var item in layout.items)
@@ -156,19 +164,21 @@ internal sealed class PalaceLayoutEditor
                     var origin = previousCells[item.uid];
                     item.x += Mathf.RoundToInt((old.x - origin.x) * (52.666668f / 587f / .05f));
                     item.y += Mathf.RoundToInt((old.y - origin.y) * (.68f / 14 / .025f));
-                    item.flip |= old.flip;
+                    SetSavedFlip(item, item.flip || item.uid == "chairL" || old.flip);
                     continue;
                 }
-                item.x = old.x + (source != key ? Floor[item.uid].x - LegacyFloor[item.uid].x : 0);
-                item.y = old.y + (source != key ? Floor[item.uid].y - LegacyFloor[item.uid].y : 0);
+                item.x = old.x + (oldFloor ? Floor[item.uid].x - LegacyFloor[item.uid].x : 0);
+                item.y = old.y + (oldFloor ? Floor[item.uid].y - LegacyFloor[item.uid].y : 0);
                 // Preserve the carpet center from v3 (14x14) and v4 (10x10).
-                if (source != key && item.uid == "carpet")
+                if (oldFloor && item.uid == "carpet")
                 {
                     if (source == "Palace.Layout.v3." + account) item.x += 2;
                     else if (source == "Palace.Layout.v4." + account)
                         item.y = Mathf.Clamp(item.y - 2, 0, config.rows - Floor["carpet"].height);
                 }
-                item.flip = old.flip;
+                if (source != key) SetSavedFlip(item, old.flip);
+                else if (RotationOf(item.uid) == PalaceRotation.None) item.flip = old.flip;
+                else item.rot = old.rot & 3;
             }
         controller.RestoreDraft(layout);
         saved = controller.Layout.Clone();
@@ -182,12 +192,27 @@ internal sealed class PalaceLayoutEditor
         {
             var item = items[pose.uid];
             var rect = (RectTransform)item.transform;
-            var bounds = config.SpriteRect(config.GetItem(pose.defId), pose.x, pose.y, pose.flip);
+            var bounds = config.SpriteRect(config.GetItem(pose.defId), pose.x, pose.y, pose.flip, pose.rot);
             rect.anchorMin = new Vector2(bounds.xMin / config.roomSize.x, 1 - bounds.yMax / config.roomSize.y);
             rect.anchorMax = new Vector2(bounds.xMax / config.roomSize.x, 1 - bounds.yMin / config.roomSize.y);
-            var scale = item.FlipRoot.localScale;
-            scale.x = Mathf.Abs(scale.x) * (pose.flip ? -1 : 1);
-            item.FlipRoot.localScale = scale;
+            item.ApplyPose(pose);
+        }
+    }
+
+    // A turned chair borrows the picture of the chair that faces the same way, at its own level and color.
+    private void ShowViews()
+    {
+        int changedItem = 0;
+        foreach (var pose in controller.Layout.items)
+            if (RotationOf(pose.uid) == PalaceRotation.Views && items.TryGetValue(ViewUid(pose.rot), out var source) &&
+                items[pose.uid].ShowViewOf(source))
+                changedItem = items[pose.uid].itemId;
+        if (changedItem == 0) return;
+        owner.RedrawItem(changedItem);
+        foreach (var pair in items)
+        {
+            var view = pair.Value.itemId == changedItem ? board.GetView(pair.Key) : null;
+            if (view) view.Visual.sprite = pair.Value.itemImage.sprite;
         }
     }
 
@@ -336,9 +361,20 @@ internal sealed class PalaceLayoutEditor
         forward = Bind("Redo", controller.Redo);
         flip = Bind("Flip", () =>
         {
-            controller.ToggleFlip(controller.SelectedUid);
+            string uid = controller.SelectedUid;
+            if (uid == null) return;
+            if (RotationOf(uid) == PalaceRotation.None) controller.ToggleFlip(uid);
+            else if (!controller.Rotate(uid))
+            {
+                feedback.Error();
+                board.GetView(uid).Shake();
+                return;
+            }
             feedback.Flip();
         });
+        flipLabel = flip.GetComponentInChildren<TMP_Text>(true);
+        flipIcon = flip.transform.Find("Icon").gameObject;
+        rotateIcon = flip.transform.Find("RotateIcon").gameObject;
         Bind("Reset", controller.ResetToDefault);
         saveLabel = Bind("Done", Save).GetComponentInChildren<TMP_Text>(true);
     }
@@ -398,7 +434,14 @@ internal sealed class PalaceLayoutEditor
         if (!footer) return;
         back.interactable = !controller.InputLocked && controller.History.CanUndo;
         forward.interactable = !controller.InputLocked && controller.History.CanRedo;
-        flip.interactable = !controller.InputLocked && controller.SelectedUid != null;
+        string uid = controller.SelectedUid;
+        bool rotates = uid != null && RotationOf(uid) != PalaceRotation.None;
+        // The lock cover of an undiscovered item does not turn with it.
+        flip.interactable = !controller.InputLocked && uid != null && !(rotates && !items[uid].itemImage.enabled);
+        if (rotateIcon.activeSelf == rotates) return;
+        rotateIcon.SetActive(rotates);
+        flipIcon.SetActive(!rotates);
+        flipLabel.text = rotates ? "چرخش" : "قرینه";
     }
 
     private void Slide(bool show)

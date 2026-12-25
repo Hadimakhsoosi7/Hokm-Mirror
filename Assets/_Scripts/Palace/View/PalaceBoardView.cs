@@ -132,20 +132,20 @@ namespace AvrinGames.Palace
             {
                 var def = cfg.GetItem(item.defId);
                 alive.Add(item.uid);
-                var rect = cfg.SpriteRect(def, item.x, item.y, item.flip);
+                var rect = cfg.SpriteRect(def, item.x, item.y, item.flip, item.rot);
                 var target = RootPosition(rect);
 
                 if (!views.TryGetValue(item.uid, out var view))
                 {
                     view = PalaceItemView.Create(itemsLayer, def, item.uid, cfg);
                     view.AnchoredPosition = target;
-                    view.ApplyFlipInstant(item.flip);
+                    view.SetPose(item, false);
                     views[item.uid] = view;
                     continue;
                 }
                 if (item.uid == draggedUid) continue;
                 view.MoveTo(target, animate ? cfg.moveTweenSeconds : 0f, LeanTweenType.easeOutBack);
-                if (animate) view.AnimateFlip(item.flip); else view.ApplyFlipInstant(item.flip);
+                view.SetPose(item, animate);
             }
 
             List<string> dead = null;
@@ -184,7 +184,7 @@ namespace AvrinGames.Palace
                 {
                     var definition = cfg.GetItem(item.defId);
                     if (!definition.isFloorItem && GetView(item.uid).gameObject.activeSelf &&
-                        cfg.FootprintRect(definition, item.x, item.y).Contains(roomPoint))
+                        cfg.FootprintRect(definition, item.x, item.y, item.rot).Contains(roomPoint))
                         return item.uid;
                 }
             for (int i = items.Count - 1; i >= 0; i--)
@@ -192,7 +192,7 @@ namespace AvrinGames.Palace
                 var it = items[i];
                 if (!views.TryGetValue(it.uid, out var view) || !view.gameObject.activeSelf) continue;
                 var def = cfg.GetItem(it.defId);
-                if (view.HitTest(cfg.SpriteRect(def, it.x, it.y, it.flip), roomPoint, it.flip, cfg.alphaPickThreshold))
+                if (view.HitTest(cfg.SpriteRect(def, it.x, it.y, it.flip, it.rot), roomPoint, cfg.alphaPickThreshold))
                     return it.uid;
             }
             if (!cfg.pickFootprintFallback) return null;
@@ -200,7 +200,7 @@ namespace AvrinGames.Palace
             {
                 var it = items[i];
                 if (GetView(it.uid).gameObject.activeSelf &&
-                    cfg.FootprintRect(cfg.GetItem(it.defId), it.x, it.y).Contains(roomPoint)) return it.uid;
+                    cfg.FootprintRect(cfg.GetItem(it.defId), it.x, it.y, it.rot).Contains(roomPoint)) return it.uid;
             }
             return null;
         }
@@ -216,7 +216,7 @@ namespace AvrinGames.Palace
             selectRect.gameObject.SetActive(show);
             if (show)
             {
-                Place(selectRect.rectTransform, controller.Config.FootprintRect(controller.Config.GetItem(sel.defId), sel.x, sel.y));
+                Place(selectRect.rectTransform, controller.Config.FootprintRect(controller.Config.GetItem(sel.defId), sel.x, sel.y, sel.rot));
                 selectRect.color = SelectColor;
             }
         }
@@ -252,8 +252,8 @@ namespace AvrinGames.Palace
         public void UpdateGhost(string uid, int x, int y, bool ok)
         {
             var cfg = controller.Config;
-            var def = cfg.GetItem(controller.Layout.Find(uid).defId);
-            var rect = cfg.FootprintRect(def, x, y);
+            var item = controller.Layout.Find(uid);
+            var rect = cfg.FootprintRect(cfg.GetItem(item.defId), x, y, item.rot);
             var rt = ghost.rectTransform;
             Vector2 target = new Vector2(rect.x, -rect.y);
             if (!ghostInitialized)
@@ -305,7 +305,7 @@ namespace AvrinGames.Palace
                 }
                 var o = occupiedPool[used++];
                 o.gameObject.SetActive(true);
-                Place(o.rectTransform, cfg.FootprintRect(def, other.x, other.y));
+                Place(o.rectTransform, cfg.FootprintRect(def, other.x, other.y, other.rot));
             }
             for (int i = used; i < occupiedPool.Count; i++) occupiedPool[i].gameObject.SetActive(false);
         }

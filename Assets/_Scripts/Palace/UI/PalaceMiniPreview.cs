@@ -26,7 +26,7 @@ namespace AvrinGames.Palace
                     if (def == null) continue;
                     var img = Get(used++);
                     img.sprite = def.sprite;
-                    var r = cfg.SpriteRect(def, it.x, it.y, it.flip);
+                    var r = cfg.SpriteRect(def, it.x, it.y, it.flip, it.rot);
                     var rt = img.rectTransform;
                     rt.anchoredPosition = new Vector2(r.center.x * k, -r.center.y * k);
                     rt.sizeDelta = r.size * k;
