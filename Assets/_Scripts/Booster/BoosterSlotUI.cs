@@ -16,6 +16,15 @@ public class BoosterSlotUI : MonoBehaviour
     public Button buyButton;
     public TextMeshProUGUI buyButtonText;
 
+    [Header("Unavailable Look")]
+    [SerializeField] private Image buyButtonBackground;
+    [SerializeField] private GameObject priceIcon;
+    [SerializeField] private Sprite unavailableSprite;
+
+    private static readonly Color UnavailableTextColor = Color.white;
+    private Sprite availableSprite;
+    private Color availableTextColor;
+
     private float dynamicCashPrice = 0f;
     private float dynamicMultiplier = 1f;
     private float dynamicDuration = 0f;
@@ -24,7 +33,7 @@ public class BoosterSlotUI : MonoBehaviour
     private void OnEnable()
     {
         if (buyButton != null) buyButton.interactable = false;
-        if (buyButtonText != null) buyButtonText.text = "در حال بارگذاری...";
+        ShowUnavailable("در حال بارگذاری...");
 
         BoosterEconomyManager.FetchBoosterConfig((config) =>
         {
@@ -88,16 +97,40 @@ public class BoosterSlotUI : MonoBehaviour
         {
             int hoursLeft = (int)Math.Ceiling(cooldownHours - hoursElapsed);
             buyButton.interactable = false;
-            if (buyButtonText != null) buyButtonText.text = $"{hoursLeft} ساعت بعد";
+            ShowUnavailable($"{hoursLeft} ساعت بعد");
         }
         else
         {
             buyButton.interactable = true;
-            if (buyButtonText != null) buyButtonText.text = $"{dynamicCashPrice}";
+            ShowPrice($"{dynamicCashPrice}");
         }
 
         buyButton.onClick.RemoveAllListeners();
         buyButton.onClick.AddListener(OnBuyButtonClicked);
+    }
+
+    private void Awake()
+    {
+        if (buyButtonBackground != null) availableSprite = buyButtonBackground.sprite;
+        if (buyButtonText != null) availableTextColor = buyButtonText.color;
+    }
+
+    private void ShowPrice(string price) => SetButtonLook(price, true);
+
+    private void ShowUnavailable(string message) => SetButtonLook(message, false);
+
+    private void SetButtonLook(string label, bool available)
+    {
+        if (buyButtonText != null)
+        {
+            buyButtonText.text = label;
+            buyButtonText.color = available ? availableTextColor : UnavailableTextColor;
+        }
+
+        // The currency icon only makes sense next to a price.
+        if (priceIcon != null) priceIcon.SetActive(available);
+        if (buyButtonBackground != null && unavailableSprite != null)
+            buyButtonBackground.sprite = available ? availableSprite : unavailableSprite;
     }
 
     private void OnBuyButtonClicked()
@@ -111,7 +144,7 @@ public class BoosterSlotUI : MonoBehaviour
         }
 
         buyButton.interactable = false;
-        if (buyButtonText != null) buyButtonText.text = "کمی صبر کنید...";
+        ShowUnavailable("کمی صبر کنید...");
 
         BoosterEconomyManager.BuyBoosterWithCash(targetProductId,
             onSuccess: () =>
