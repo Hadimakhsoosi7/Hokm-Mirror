@@ -48,6 +48,27 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
     internal RectTransform FlipRoot => visualRoot ? visualRoot : itemImage.rectTransform;
 
     private Color? profileItemColor;
+    private PalaceUpgradeItem viewSource;
+
+    /// <summary>Use another prefab's artwork, e.g. the back view of a turned chair. Returns true when it changed.</summary>
+    internal bool ShowViewOf(PalaceUpgradeItem source)
+    {
+        if (source == this) source = null;
+        if (viewSource == source) return false;
+        viewSource = source;
+        return true;
+    }
+
+    /// <summary>Applies the saved mirror or rotation. The badge and lock overlay stay upright.</summary>
+    internal void ApplyPose(AvrinGames.Palace.PalacePlacedItem pose)
+    {
+        var scale = FlipRoot.localScale;
+        scale.x = Mathf.Abs(scale.x) * (PalaceLayoutData.IsMirrored(pose) ? -1 : 1);
+        FlipRoot.localScale = scale;
+        var turn = Quaternion.Euler(0f, 0f, PalaceLayoutData.Angle(pose));
+        FlipRoot.localRotation = turn;
+        if (clickArea) clickArea.transform.localRotation = turn;
+    }
 
     internal void ShowInProfile(int level, int startLevel, bool locked, string color = null)
     {
@@ -71,7 +92,7 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
         gameObject.SetActive(true);
     }
 
-    internal bool TryGetColorAppearance(int level, string color, out Sprite sprite)
+    private bool TryGetColorAppearance(int level, string color, out Sprite sprite)
     {
         if (!string.IsNullOrEmpty(color) && colorAppearances != null)
             foreach (var appearance in colorAppearances)
@@ -84,7 +105,11 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
         return false;
     }
 
-    internal Sprite GetAppearance(int level, int startLevel, string color = null)
+    internal Sprite GetAppearance(int level, int startLevel, string color = null) =>
+        (viewSource ? viewSource : this).GetOwnAppearance(level, startLevel, color);
+
+    /// <summary>The prefab's own artwork, ignoring the chair rotation.</summary>
+    internal Sprite GetOwnAppearance(int level, int startLevel, string color = null)
     {
         if (TryGetColorAppearance(level, color, out var sprite)) return sprite;
         if (levelSprites == null || levelSprites.Length == 0)

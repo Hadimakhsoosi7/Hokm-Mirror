@@ -66,7 +66,9 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
         }
 
         palaceItems ??= palaceItemsRoot.GetComponentsInChildren<PalaceUpgradeItem>(true);
-        var layout = PalaceLayoutData.Decode(palace["LayoutJson"].asStringDef(""));
+        // LayoutJson is a projection for clients that predate rotation.
+        var layout = PalaceLayoutData.Decode(palace["LayoutJsonV3"].asStringDef("")) ??
+            PalaceLayoutData.Decode(palace["LayoutJson"].asStringDef(""));
         FlexData items = palace["Items"];
         foreach (var view in palaceItems)
         {
@@ -77,26 +79,33 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
                 continue;
             }
 
+            PalaceLayoutData.Uids.TryGetValue(view.name, out var uid);
+            // This drawer is reused across profiles, including accounts without a saved layout.
+            var pose = uid == null ? null : layout?.Find(uid);
+            if (uid != null && PalaceLayoutData.RotationOf(uid) == AvrinGames.Palace.PalaceRotation.Views)
+            {
+                string side = PalaceLayoutData.ViewUid(pose?.rot ?? PalaceLayoutData.HomeRotation(uid));
+                view.ShowViewOf(System.Array.Find(palaceItems, other =>
+                    PalaceLayoutData.Uids.TryGetValue(other.name, out var otherUid) && otherUid == side));
+            }
             FlexData item = items[view.itemId];
             bool owned = roomStage > 0 && item["Owned"].asBoolDef(false);
             int startLevel = item["StartLevel"].asIntDef(1);
             int level = owned ? item["Level"].asIntDef(startLevel) : startLevel;
             view.ShowInProfile(level, startLevel, locked: !owned, color: owned ? item["Color"].asStringDef("") : null);
-            if (!PalaceLayoutData.Uids.TryGetValue(view.name, out var uid)) continue;
+            if (uid == null) continue;
             var rect = (RectTransform)view.transform;
             if (!defaultPlacement.TryGetValue(view, out var home))
             {
                 home = (rect.anchorMin, rect.anchorMax, view.FlipRoot.localScale);
                 defaultPlacement.Add(view, home);
             }
-            // This drawer is reused across profiles, including accounts without a saved layout.
-            var pose = layout?.Find(uid);
             var offset = pose == null ? Vector2.zero : PalaceLayoutData.Offset(pose);
             rect.anchorMin = home.min + offset;
             rect.anchorMax = home.max + offset;
-            var scale = home.scale;
-            if (pose != null) scale.x = Mathf.Abs(scale.x) * (pose.flip ? -1 : 1);
-            view.FlipRoot.localScale = scale;
+            view.FlipRoot.localScale = home.scale;
+            view.ApplyPose(pose ?? new AvrinGames.Palace.PalacePlacedItem
+                { uid = uid, flip = home.scale.x < 0, rot = PalaceLayoutData.HomeRotation(uid) });
             if (uid == "carpet") rect.SetAsFirstSibling();
         }
 

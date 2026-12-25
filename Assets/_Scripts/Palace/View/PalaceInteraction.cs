@@ -21,6 +21,9 @@ namespace AvrinGames.Palace
         [SerializeField, TextArea] string blockedMessage = "اینجا جا نیست";
 
         State state;
+        // The menu input module shares one event instance between all fingers and rewrites its pointerId.
+        // Match the press by instance; a changed id means that another finger took the pointer over.
+        PointerEventData pointer;
         int pointerId;
         Camera eventCamera;
         Vector2 pressScreen, currentScreen;
@@ -46,6 +49,7 @@ namespace AvrinGames.Palace
         internal bool Press(PointerEventData e, string menuUid)
         {
             if (state != State.Idle || controller.InputLocked) return false;
+            pointer = e;
             pointerId = e.pointerId;
             eventCamera = e.pressEventCamera;
             pressScreen = currentScreen = e.position;
@@ -68,14 +72,16 @@ namespace AvrinGames.Palace
 
         public void OnDrag(PointerEventData e)
         {
-            if (e.pointerId == pointerId) currentScreen = e.position;
+            if (e == pointer && e.pointerId == pointerId) currentScreen = e.position;
         }
 
         void Update()
         {
             try
             {
-                if (state == State.Pressing) UpdatePress();
+                if (state == State.Idle) return;
+                if (pointer.pointerId != pointerId || Input.touchCount > 1) FinishInterruptedPress();
+                else if (state == State.Pressing) UpdatePress();
                 else if (state == State.Dragging) UpdateDrag();
             }
             catch
@@ -83,6 +89,17 @@ namespace AvrinGames.Palace
                 CancelPress();
                 throw;
             }
+        }
+
+        // With a second finger on the screen the release may never arrive. Drop the item where it is now.
+        void FinishInterruptedPress()
+        {
+            try
+            {
+                if (state == State.Dragging) EndDrag();
+                else if (state == State.Pressing) view.PressRelease();
+            }
+            finally { ClearPress(); }
         }
 
         void UpdatePress()
@@ -99,7 +116,9 @@ namespace AvrinGames.Palace
             }
             else if (movedFar || pressTime >= Config.holdSeconds)
             {
-                BeginDrag();
+                // A save may have started while this press was waiting.
+                if (controller.InputLocked) CancelPress();
+                else BeginDrag();
             }
         }
 
@@ -135,14 +154,15 @@ namespace AvrinGames.Palace
             view.AnchoredPosition = Vector2.SmoothDamp(view.AnchoredPosition, target, ref velocity,
                 Config.dragSmoothTime, Mathf.Infinity, Time.unscaledDeltaTime);
 
-            var def = Config.GetItem(controller.Layout.Find(uid).defId);
-            var footprint = def.Footprint;
+            var item = controller.Layout.Find(uid);
+            var def = Config.GetItem(item.defId);
+            var footprint = def.Footprint.Turned(item.rot);
             Vector2 delta = room - dragStartRoom;
             int nx = Mathf.Clamp(Mathf.RoundToInt(startX + delta.x / Config.cellSize),
                 Mathf.CeilToInt(Config.horizontalInset - footprint.offsetX),
-                Mathf.FloorToInt(Config.columns - Config.horizontalInset - def.width - footprint.offsetX));
+                Mathf.FloorToInt(Config.columns - Config.horizontalInset - footprint.w - footprint.offsetX));
             int ny = Mathf.Clamp(Mathf.RoundToInt(startY + delta.y / Config.cellSize),
-                Mathf.CeilToInt(-footprint.offsetY), Mathf.FloorToInt(Config.rows - def.height - footprint.offsetY));
+                Mathf.CeilToInt(-footprint.offsetY), Mathf.FloorToInt(Config.rows - footprint.h - footprint.offsetY));
 
             if (nx == cellX && ny == cellY) return;
             cellX = nx; cellY = ny;
@@ -153,7 +173,7 @@ namespace AvrinGames.Palace
 
         public void OnPointerUp(PointerEventData e)
         {
-            if (e.pointerId != pointerId) return;
+            if (e != pointer) return;
             try
             {
                 switch (state)
@@ -170,8 +190,11 @@ namespace AvrinGames.Palace
                         else controller.RaiseItemTapped(uid);
                         break;
                     case State.Dragging:
-                        currentScreen = e.position;
-                        UpdateDrag();
+                        if (e.pointerId == pointerId)
+                        {
+                            currentScreen = e.position;
+                            UpdateDrag();
+                        }
                         EndDrag();
                         break;
                 }
@@ -181,7 +204,7 @@ namespace AvrinGames.Palace
 
         public void OnEndDrag(PointerEventData e)
         {
-            if (e.pointerId != pointerId) return;
+            if (e != pointer) return;
             if (state == State.Dragging) OnPointerUp(e);
             else CancelPress();
         }
@@ -205,8 +228,8 @@ namespace AvrinGames.Palace
             if (accepted && changed)
             {
                 controller.MoveItem(uid, cellX, cellY);
-                var rect = cfg.SpriteRect(def, cellX, cellY, item.flip);
-                var footprint = cfg.FootprintRect(def, cellX, cellY);
+                var rect = cfg.SpriteRect(def, cellX, cellY, item.flip, item.rot);
+                var footprint = cfg.FootprintRect(def, cellX, cellY, item.rot);
                 if (!def.isFloorItem) landed.Root.SetAsLastSibling();
                 landed.MoveTo(PalaceBoardView.RootPosition(rect), 0.16f, LeanTweenType.easeOutQuad, () =>
                 {
@@ -218,7 +241,7 @@ namespace AvrinGames.Palace
             }
 
             // Rejected or unmoved: fly home.
-            var home = PalaceBoardView.RootPosition(cfg.SpriteRect(def, item.x, item.y, item.flip));
+            var home = PalaceBoardView.RootPosition(cfg.SpriteRect(def, item.x, item.y, item.flip, item.rot));
             if (accepted)
             {
                 landed.MoveTo(home, 0.16f, LeanTweenType.easeOutQuad, board.ApplyDrawOrder);
@@ -240,9 +263,9 @@ namespace AvrinGames.Palace
             CancelPress();
         }
 
-        internal void CancelPress(int? expectedPointer = null)
+        internal void CancelPress(PointerEventData expectedPointer = null)
         {
-            if (expectedPointer.HasValue && expectedPointer.Value != pointerId) return;
+            if (expectedPointer != null && expectedPointer != pointer) return;
             try
             {
                 if (state == State.Dragging)
@@ -262,6 +285,7 @@ namespace AvrinGames.Palace
         {
             bool releaseLock = state == State.Dragging;
             state = State.Idle;
+            pointer = null;
             uid = null;
             view = null;
             try

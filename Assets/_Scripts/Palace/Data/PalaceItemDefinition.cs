@@ -4,6 +4,12 @@ namespace AvrinGames.Palace
 {
     public enum PalaceAnimationType { None, Flipbook, Animator }
 
+    /// <summary>
+    /// None mirrors the item. Spin turns the top-down sprite and its footprint.
+    /// Views keeps the footprint and swaps the sprite: 0 front, 1 facing left, 2 back, 3 facing right (view 1 mirrored).
+    /// </summary>
+    public enum PalaceRotation { None, Spin, Views }
+
     /// <summary>One kind of furniture. Create via Tools > Palace > Item Creator.</summary>
     [CreateAssetMenu(menuName = "Palace/Item Definition", fileName = "PalaceItem")]
     public class PalaceItemDefinition : ScriptableObject
@@ -19,6 +25,7 @@ namespace AvrinGames.Palace
         public Vector2 footprintOffset;
         [Tooltip("Floor items (carpets) can sit under furniture; they only collide with other floor items.")]
         public bool isFloorItem;
+        public PalaceRotation rotation;
 
         [Header("Sprite placement (room pixels)")]
         public Vector2 spriteSize = new Vector2(52, 52);
@@ -32,7 +39,8 @@ namespace AvrinGames.Palace
         [Tooltip("Clips should animate the Image sprite on the object named 'Visual'.")]
         public RuntimeAnimatorController animatorController;
 
-        public PalaceFootprint Footprint => new PalaceFootprint(width, height, isFloorItem, footprintOffset.x, footprintOffset.y);
+        public PalaceFootprint Footprint => new PalaceFootprint(width, height, isFloorItem, footprintOffset.x, footprintOffset.y)
+            { turns = rotation == PalaceRotation.Spin };
 
         /// <summary>Fits the sprite to the footprint width and aligns it to the footprint bottom.</summary>
         public void AutoFitSprite(float cellSize)
