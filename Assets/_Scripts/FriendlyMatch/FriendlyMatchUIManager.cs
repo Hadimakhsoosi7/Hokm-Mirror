@@ -141,6 +141,9 @@ public class FriendlyMatchUIManager : MonoBehaviour
         if (clearResumeButton != null)
             clearResumeButton.onClick.AddListener(ClearActiveRoom);
 
+        // Back in the menu, so the previous friendly match no longer blocks other voice rooms.
+        VoiceChatManager.Instance?.SetFriendlyMode(false);
+
         createJoinPanel.SetActive(false);
         lobbyPanel.SetActive(false);
         if (resumeRoomPanel != null) resumeRoomPanel.SetActive(false);
@@ -423,6 +426,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
         { ShowChatActionNotice("اتصال به میز ممکن نیست. دوباره تلاش کنید."); return; }
         roomEpoch++;
         inRoom = true;
+        VoiceChatManager.Instance?.SetFriendlyMode(true);
         AnalyticsManager.Track("friendly_room_entered", new { host = (bool?)state["isHost"] == true });
         lastActiveRoomCode = (string)state["roomCode"];
         roomCodeDisplay.text = lastActiveRoomCode;
@@ -662,8 +666,8 @@ public class FriendlyMatchUIManager : MonoBehaviour
         if (version < revision || (string)state["roomCode"] != lastActiveRoomCode) return;
         if (version != revision) selectedSeat = -1;
         revision = version;
+        // Only the host's setting. Players join the voice room when the match starts.
         voiceRoom = (string)state["voiceRoom"];
-        VoiceChatManager.Instance?.SetFriendlyRoom(voiceRoom);
         isHostActiveRoom = (bool?)state["isHost"] == true;
         if ((bool?)state["started"] == true || (bool?)state["starting"] == true)
         {
@@ -756,13 +760,13 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (inRoom && !TetraServer.HasGameSession) VoiceChatManager.Instance?.SetFriendlyRoom(null);
+        if (inRoom && !TetraServer.HasGameSession) VoiceChatManager.Instance?.SetFriendlyMode(false);
     }
 
     private void ResetRoom()
     {
         voiceRoom = null;
-        VoiceChatManager.Instance?.SetFriendlyRoom(null);
+        VoiceChatManager.Instance?.SetFriendlyMode(false);
         roomEpoch++;
         joiningRoom = false;
         joinButton.interactable = true;

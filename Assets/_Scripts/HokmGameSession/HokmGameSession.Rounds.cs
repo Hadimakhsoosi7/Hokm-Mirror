@@ -386,6 +386,7 @@ public partial class HokmGameSession
             gameRules = CreateSessionRules(modeName, authority);
             botPolicy = GameModes.CreateBotPolicy(modeName, gameRules);
             activeModeName = modeName;
+            Tetra.Voice.VoiceChatManager.Instance?.SetFriendlyMode(!IsTutorial && modeName == "Friendly");
             if (!IsTutorial && modeName == "Friendly" && authority != null)
             {
                 // Voice is granted per player: the rules authority may be an older build without it.
@@ -398,6 +399,7 @@ public partial class HokmGameSession
                 var voice = Tetra.Voice.VoiceChatManager.Instance;
                 if (voice == null && !string.IsNullOrEmpty(voiceRoom))
                     voice = new GameObject("VoiceChatManager").AddComponent<Tetra.Voice.VoiceChatManager>();
+                voice?.SetFriendlyMode(true);
                 voice?.SetFriendlyRoom(voiceRoom);
             }
             if (!IsTutorial && MatchmakingManager.UsesTeamLobby) MatchmakingManager.RestoreSessionMode(modeName);
