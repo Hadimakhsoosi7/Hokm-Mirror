@@ -20,29 +20,9 @@
     "data": ""
   },
   {
-    "name": "Tables",
+    "name": "Config",
     "type": "String",
-    "data": "{\"Table_1_v2\":true,\"Table_2_v2\":true,\"Table_2\":true,\"Table_3\":true,\"Table_4\":true,\"Friendly\":false,\"Tarneeb\":false,\"Shelem\":false,\"Coup\":false,\"Upside\":false,\"Treasure\":false,\"Thunder\":false}"
-  },
-  {
-    "name": "BaseCost",
-    "type": "Int",
-    "data": "1"
-  },
-  {
-    "name": "CostStep",
-    "type": "Int",
-    "data": "1"
-  },
-  {
-    "name": "MaxCost",
-    "type": "Int",
-    "data": "0"
-  },
-  {
-    "name": "MaxPerMatch",
-    "type": "Int",
-    "data": "0"
+    "data": "{\"Default\":{\"BaseCost\":1,\"CostStep\":1,\"MaxCost\":0,\"MaxPerMatch\":0,\"RevealMs\":1800},\"Tables\":{\"Table_1_v2\":{\"Enabled\":true,\"BaseCost\":1,\"CostStep\":1},\"Table_2_v2\":{\"Enabled\":true,\"BaseCost\":1,\"CostStep\":1},\"Table_2\":{\"Enabled\":true,\"BaseCost\":1,\"CostStep\":1},\"Table_3\":{\"Enabled\":true,\"BaseCost\":1,\"CostStep\":1},\"Table_4\":{\"Enabled\":true,\"BaseCost\":1,\"CostStep\":1},\"Friendly\":{\"Enabled\":false,\"BaseCost\":1,\"CostStep\":1},\"Tarneeb\":false,\"Shelem\":false,\"Coup\":false,\"Upside\":false,\"Treasure\":false,\"Thunder\":false},\"Events\":[]}"
   },
   {
     "name": "PopupMessage",
@@ -58,10 +38,5 @@
     "name": "CancelText",
     "type": "String",
     "data": "بیخیال"
-  },
-  {
-    "name": "RevealMs",
-    "type": "Int",
-    "data": "1800"
   }
 ]
