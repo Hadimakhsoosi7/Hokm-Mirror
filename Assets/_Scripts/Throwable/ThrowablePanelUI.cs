@@ -10,13 +10,8 @@ public class ThrowablePanelUI : MonoBehaviour
     public GameObject panelContainer;       // خود پنل که خاموش و روشن می‌شود
     public RectTransform panelRect;         // ترانسفورم پنل برای جابجایی
 
-    // (تغییر جدید): آرایه‌ای برای ۴ بازیکن تا بتوانی مکان پنل را برای هرکدام جداگانه تنظیم کنی
-    public Vector2[] panelOffsets = new Vector2[4] {
-        new Vector2(0f, 150f),   // جایگاه 0 (معمولاً پایین)
-        new Vector2(-150f, 0f),  // جایگاه 1 (معمولاً راست)
-        new Vector2(0f, -150f),  // جایگاه 2 (معمولاً بالا)
-        new Vector2(150f, 0f)    // جایگاه 3 (معمولاً چپ)
-    };
+    [Tooltip("Additional offset in canvas units after placing the panel beside the target.")]
+    public Vector2[] panelOffsets = new Vector2[4];
 
     public Button backgroundCloseButton;    // (جدید): دکمه نامرئی پس‌زمینه برای بستن پنل
 
@@ -29,6 +24,7 @@ public class ThrowablePanelUI : MonoBehaviour
     public CanvasGroup notificationGroup;
     [Min(0.1f)] public float notificationDuration = 3f;
     private Coroutine notificationRoutine;
+    private ThrowablePanelView panelView;
 
     [Header("Currency Sprites")]
     public Sprite coinSprite;
@@ -75,31 +71,27 @@ public class ThrowablePanelUI : MonoBehaviour
         activeTargetSeatIndex = targetSeatIndex;
         panelContainer.SetActive(true);
 
-        // --- منطق جدید جابجایی پنل با آفست‌های مجزا ---
-        if (panelRect != null && targetSeatIndex >= 0 && targetSeatIndex < profileAddButtonImages.Length)
+        Image targetButton = profileAddButtonImages != null && targetSeatIndex >= 0 &&
+            targetSeatIndex < profileAddButtonImages.Length ? profileAddButtonImages[targetSeatIndex] : null;
+        Vector2 offset = panelOffsets != null && targetSeatIndex >= 0 && targetSeatIndex < panelOffsets.Length
+            ? panelOffsets[targetSeatIndex] : Vector2.zero;
+        var view = GetPanelView();
+        if (view == null || !view.PositionPanel(panelRect, targetButton != null ? targetButton.rectTransform : null, targetSeatIndex, offset))
         {
-            Image targetButton = profileAddButtonImages[targetSeatIndex];
-            if (targetButton != null)
+            if (panelRect != null && targetButton != null)
             {
                 panelRect.position = targetButton.rectTransform.position;
-
-                // گرفتن آفست مخصوص همان Seat Index
-                Vector2 currentOffset = Vector2.zero;
-                if (targetSeatIndex < panelOffsets.Length)
-                {
-                    currentOffset = panelOffsets[targetSeatIndex];
-                }
-
-                panelRect.anchoredPosition += currentOffset;
+                panelRect.anchoredPosition += offset;
             }
+            view?.FitPanelToCanvas(panelRect);
         }
-
         RefreshCatalog();
     }
 
     public void ClosePanel()
     {
         HideNotification();
+        GetPanelView()?.ClearPositioning();
         catalogRequest++;
         panelContainer.SetActive(false);
         activeTargetSeatIndex = -1;
@@ -112,6 +104,7 @@ public class ThrowablePanelUI : MonoBehaviour
 
     private void HideNotification()
     {
+        GetPanelView()?.HideNotificationPopup();
         if (notificationRoutine != null)
         {
             StopCoroutine(notificationRoutine);
@@ -144,6 +137,7 @@ public class ThrowablePanelUI : MonoBehaviour
         notificationText.gameObject.SetActive(true);
         var localized = notificationText.GetComponent<RTLLocalizationStudio.LocalizedLabel>();
         if (localized != null) localized.RefreshWrittenText();
+        if (GetPanelView()?.ShowNotificationPopup() == true) return;
         notificationRoutine = StartCoroutine(HideNotificationAfterDelay());
     }
 
@@ -184,7 +178,7 @@ public class ThrowablePanelUI : MonoBehaviour
     {
         int request = ++catalogRequest;
         offers.Clear();
-        GenerateItems();
+        GenerateItems(true);
         ThrowableNetworkManager.FetchThrowableCatalog(result =>
         {
             if (!this || request != catalogRequest || activeTargetSeatIndex < 0) return;
@@ -204,12 +198,31 @@ public class ThrowablePanelUI : MonoBehaviour
         else GameLog.LogWarning(message);
     }
 
-    private void GenerateItems()
+    private ThrowablePanelView GetPanelView()
     {
-        foreach (Transform child in itemsParent)
+        if (panelView == null && panelContainer != null) panelView = panelContainer.GetComponent<ThrowablePanelView>();
+        return panelView;
+    }
+
+    private static void ClearItems(Transform parent)
+    {
+        if (parent == null) return;
+        foreach (Transform child in parent)
         {
+            child.gameObject.SetActive(false);
             Destroy(child.gameObject);
         }
+    }
+
+    private void GenerateItems(bool resetScroll = false)
+    {
+        var view = GetPanelView();
+        Transform openParent = view != null && view.UnlockedParent != null ? view.UnlockedParent : itemsParent;
+        Transform closedParent = view != null && view.LockedParent != null ? view.LockedParent : openParent;
+        ClearItems(openParent);
+        if (closedParent != openParent) ClearItems(closedParent);
+        int openCount = 0, closedCount = 0;
+        if (database == null || database.items == null || openParent == null) return;
 
         foreach (var item in database.items)
         {
@@ -234,10 +247,14 @@ public class ThrowablePanelUI : MonoBehaviour
                 }
             }
 
-            ThrowableItemUI uiItem = Instantiate(itemPrefab, itemsParent);
+            bool locked = offer != null && offer.available && !offer.unlocked;
+            Transform parent = locked ? closedParent : openParent;
+            if (locked) closedCount++; else openCount++;
+            ThrowableItemUI uiItem = Instantiate(itemPrefab, parent);
             uiItem.Setup(item, price, currSprite, activeTargetSeatIndex, OnItemSelected);
             uiItem.SetAvailability(offer, purchasePending);
         }
+        if (view != null) view.RefreshSections(openCount, closedCount, resetScroll);
     }
 
     private void OnItemSelected(string itemId, int targetSeat, Sprite itemIcon)

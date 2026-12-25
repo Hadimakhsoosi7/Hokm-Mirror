@@ -6,16 +6,15 @@ public class HafezFortuneView : MonoBehaviour
 {
     public HafezFortuneCollection fortunes;
     public RectTransform readingPanel;
-    public TMP_Text titleText;
     public TMP_Text verseText;
-    public TMP_Text interpretationText;
-    [Min(0f)] public float openingSeconds = 0.65f;
+    [Min(0f)] public float openingSeconds = 1f;
     [Min(0f)] public float canvasPadding = 18f;
-    private int versePages = 1, interpretationPages = 1;
+    private int versePages = 1;
     private Coroutine pageRoutine;
+    private Coroutine fitRoutine;
 
     private float PageSeconds => ValidSeconds(fortunes != null ? fortunes.secondsPerPage : 4f, 4f);
-    private int PageCount => System.Math.Max(versePages, interpretationPages);
+    private int PageCount => versePages;
 
     private static float ValidSeconds(float value, float fallback)
     {
@@ -35,11 +34,8 @@ public class HafezFortuneView : MonoBehaviour
     {
         if (collection != null) fortunes = collection;
         var fortune = fortunes != null ? fortunes.Find(fortuneId) : null;
-        SetText(titleText, fortune != null && !string.IsNullOrWhiteSpace(fortune.title) ? fortune.title : "فال حافظ");
-        SetText(verseText, fortune != null ? fortune.verse : "این فال در نسخهٔ فعلی بازی موجود نیست.");
-        SetText(interpretationText, fortune != null ? fortune.interpretation : "لطفاً بازی را به‌روز کنید.");
+        SetText(verseText, fortune != null ? fortune.verse : "این فال در نسخهٔ فعلی بازی موجود نیست.\nلطفاً بازی را به‌روز کنید.");
         versePages = PreparePages(verseText);
-        interpretationPages = PreparePages(interpretationText);
     }
 
     private static int PreparePages(TMP_Text label)
@@ -68,13 +64,16 @@ public class HafezFortuneView : MonoBehaviour
     public void OnHit()
     {
         if (pageRoutine != null) StopCoroutine(pageRoutine);
+        if (fitRoutine != null) StopCoroutine(fitRoutine);
         pageRoutine = StartCoroutine(AdvancePages());
-        // The large reading panel must remain on-screen even when the recipient sits at an edge.
+        // Fit the book, flying slip and reading bubble together near screen-edge recipients.
         var canvas = GetComponentInParent<Canvas>();
         if (readingPanel == null || canvas == null || canvas.rootCanvas == null) return;
         var canvasRect = canvas.rootCanvas.transform as RectTransform;
         if (canvasRect == null) return;
         var corners = new Vector3[4];
+        Vector3 startPosition = readingPanel.position;
+        Vector3 startScale = readingPanel.localScale;
         readingPanel.localScale = Vector3.one;
         BoundsInCanvas(readingPanel, canvasRect, corners, out Vector2 min, out Vector2 max);
         float width = max.x - min.x, height = max.y - min.y;
@@ -90,7 +89,31 @@ public class HafezFortuneView : MonoBehaviour
         else if (max.x > right) delta.x = right - max.x;
         if (min.y < bottom) delta.y = bottom - min.y;
         else if (max.y > top) delta.y = top - max.y;
-        readingPanel.position += canvasRect.TransformVector(delta);
+        Vector3 endPosition = startPosition + canvasRect.TransformVector(delta);
+        Vector3 endScale = readingPanel.localScale;
+        readingPanel.localScale = startScale;
+        // Keep the first impact frame on the recipient, then ease the complete presentation into view.
+        fitRoutine = StartCoroutine(FitPresentation(startPosition, endPosition, startScale, endScale));
+    }
+
+    private IEnumerator FitPresentation(Vector3 startPosition, Vector3 endPosition, Vector3 startScale, Vector3 endScale)
+    {
+        const float duration = 0.28f;
+        for (float elapsed = 0f; elapsed < duration; elapsed += UnityEngine.Time.deltaTime)
+        {
+            if (readingPanel == null) yield break;
+            float t = elapsed / duration;
+            float eased = t * t * (3f - 2f * t);
+            readingPanel.position = startPosition + (endPosition - startPosition) * eased;
+            readingPanel.localScale = startScale + (endScale - startScale) * eased;
+            yield return null;
+        }
+        if (readingPanel != null)
+        {
+            readingPanel.position = endPosition;
+            readingPanel.localScale = endScale;
+        }
+        fitRoutine = null;
     }
 
     private IEnumerator AdvancePages()
@@ -100,7 +123,6 @@ public class HafezFortuneView : MonoBehaviour
         {
             yield return new WaitForSeconds(PageSeconds);
             if (verseText != null) verseText.pageToDisplay = System.Math.Min(page, versePages);
-            if (interpretationText != null) interpretationText.pageToDisplay = System.Math.Min(page, interpretationPages);
         }
         pageRoutine = null;
     }

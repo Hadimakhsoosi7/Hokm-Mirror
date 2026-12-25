@@ -61,7 +61,9 @@ public class ThrowableItemUI : MonoBehaviour
         }
         if (!available) priceText.text = "—";
         else if (!unlocked && unlockRequirementText == null && lockIndicator == null) priceText.text = requirement;
-        if (currencyIcon != null) currencyIcon.gameObject.SetActive(available && (unlocked || lockIndicator != null));
+        bool showRequirementFallback = available && !unlocked && unlockRequirementText == null && lockIndicator == null;
+        priceText.gameObject.SetActive(unlocked || !available || showRequirementFallback);
+        if (currencyIcon != null) currencyIcon.gameObject.SetActive(unlocked);
         Color tint = iconImage.color;
         tint.a = available && (unlocked || lockIndicator != null) ? 1f : 0.4f;
         iconImage.color = tint;
