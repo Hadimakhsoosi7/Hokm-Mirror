@@ -40,6 +40,7 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
     private readonly System.Collections.Generic.Dictionary<PalaceUpgradeItem, (Vector2 min, Vector2 max, Vector3 scale)>
         defaultPlacement = new();
 
+    internal RectTransform PalaceItemsRoot => palaceItemsRoot;
     public bool IsOpen => target > 0.5f;
     public float OpenFraction => progress;
 

@@ -321,6 +321,8 @@ public class MatchCode
                     fields["HandsCount"].asInt = (int)state["hands"];
                     fields["FriendlyVoiceRoom"].asString =
                         SupportsVoice(member.User) ? (string)state["voiceRoom"] ?? "" : "";
+                    // Updated clients show this player's palace. Older clients ignore the field.
+                    fields["FriendlyHost"].asInt = member.User.UniqueId == fromUser.UniqueId ? 1 : 0;
                     data.MatchType = TMatchType.BotAndPlayer;
                     data.ThresholdTimeout = 1;
                 }
