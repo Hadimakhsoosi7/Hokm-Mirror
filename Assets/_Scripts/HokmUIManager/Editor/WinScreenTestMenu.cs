@@ -11,6 +11,8 @@ public static class WinScreenTestMenu
     private const string PendingKey = "Hokm.WinScreenTest.Pending";
     private const float SettleSeconds = 0.5f;
 
+    private static MatchRematch rematch;
+
     [MenuItem(MenuPath)]
     public static void Open()
     {
@@ -63,6 +65,8 @@ public static class WinScreenTestMenu
         if (ui.reconnectingPanel != null) ui.reconnectingPanel.SetActive(false);
         if (ui.losePanel != null) ui.losePanel.SetActive(false);
 
+        if (rematch == null) rematch = MatchRematch.Create(ui, null);
+        MatchResultButtons.Arrange(ui.winPanel, true, rematch);
         WinConfetti.Attach(ui.winPanel);
         ui.winPanel.SetActive(false);
         ui.winPanel.SetActive(true);

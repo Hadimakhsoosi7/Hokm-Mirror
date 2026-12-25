@@ -75,6 +75,16 @@ public class InGameReconnect : MonoBehaviour
         return true;
     }
 
+    /// <summary>
+    /// Opens the game scene for a new match. When a finished match is still on screen, its teardown
+    /// clears the SDK's current match, so the new one is handed over like after a reconnect.
+    /// </summary>
+    public static void LoadMatchScene()
+    {
+        if (instance != null) instance.pendingMatch = TetraServer.GetCurrentSessionMatch();
+        SceneManager.LoadScene(GameSceneName);
+    }
+
     private static bool InGameScene => SceneManager.GetActiveScene().name == GameSceneName;
 
     private IEnumerator Recover()
