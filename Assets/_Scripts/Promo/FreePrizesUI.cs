@@ -119,9 +119,19 @@ public sealed class FreePrizesUI : MonoBehaviour
             row.Button.interactable = !busy && (state == null || enabled);
             row.Label.text = state == null ? (busy ? "…" : "تلاش مجدد") :
                 !enabled ? "به‌زودی" :
-                key != "Account" ? "بازدید" :
-                (bool?)state["Linked"] == true ? "دریافت" : "اتصال";
+                GetActionLabel(key);
         }
+    }
+
+    private string GetActionLabel(string key)
+    {
+        return key switch
+        {
+            "Account" => (bool?)state["Linked"] == true ? "دریافت" : "اتصال",
+            "Instagram" => "فالو کن",
+            "Telegram" or "Rubika" => "عضو شو",
+            _ => "دریافت"
+        };
     }
 
     private void Click(string key)
