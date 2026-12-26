@@ -358,20 +358,16 @@ public class HokmUIManager : MonoBehaviour
     {
         string rawName = $"P{playerIndex}";
 
-        if (session.Members != null && playerIndex < session.Members.Count)
+        if (session?.Members != null && playerIndex >= 0 && playerIndex < session.Members.Count)
         {
-            rawName = session.Members[playerIndex].Nickname ?? rawName;
+            var member = session.Members[playerIndex];
+            if (member != null && session.IsFriendlySession && member.Type == Tetra.MemberType.Bot)
+                return "ربات";
+            rawName = member?.Nickname ?? rawName;
         }
-        else if (session.Players != null && playerIndex < session.Players.Length)
+        else if (session?.Players != null && playerIndex >= 0 && playerIndex < session.Players.Length)
         {
-            rawName = session.Players[playerIndex].DisplayName ?? rawName;
-        }
-
-        bool isFriendlyMatch = PlayerPrefs.GetString(Hokm.HokmMatchConfig.ActiveModePrefKey, "") == "Friendly";
-
-        if (isFriendlyMatch && rawName.ToLower().StartsWith("player"))
-        {
-            return "ربات";
+            rawName = session.Players[playerIndex]?.DisplayName ?? rawName;
         }
 
         return rawName;

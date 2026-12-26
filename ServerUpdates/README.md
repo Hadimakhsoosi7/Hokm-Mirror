@@ -1,5 +1,11 @@
 # روش توسعه سرور حکم‌باز
 
+## انتشار لایک قصر و جدول محبوب‌ترین قصرها
+
+ابتدا فایل کامل [Manager / Leaderboard](Entities/Manager/Leaderboard/Leaderboard.cs) را جایگزین و کامپایل کنید. سپس Entity عمومی `PalaceLikes` با گروه `Manager` و schema خالی بسازید و [کد آن](Entities/Manager/PalaceLikes/PalaceLikes.cs) را Apply/Compile کنید. پس از آماده‌شدن هر دو، کلاینت جدید را منتشر کنید. تغییر `Profile`، `GachaInventory`، `UserActivity` یا تنظیم ریست لازم نیست.
+
+سابقهٔ دائمی لایک‌کننده‌ها در `palace_likes_ledger_v1` و جدول عمومی در `palace_likes_all_time` نگه‌داری می‌شوند. سابقه را ریست یا کوتاه نکنید؛ هر حساب برای هر صاحب قصر فقط یک بار پذیرفته می‌شود. خواندن جدول از `Leaderboard.Global` با `{"Type":"palace_likes"}` است. [راهنمای انتشار، قراردادها و بررسی](../docs/PalaceLikes-fa.md).
+
 فایل اصلی را همین‌جا ویرایش کن. برای هر تغییر پوشه یا نسخه دوم نساز. پنل تترا مقصد انتشار دستی صاحب پروژه است. هیچ ابزار این پوشه دیتابیس را تغییر نمی‌دهد.
 
 - مسیر Entity به شکل `Entities/<group>/<name>/` است. فایل schema شامل properties و مقدارهای آن‌هاست. JSON اصلی مشخصات رکورد و ارجاع $source به فایل C# را نگه می‌دارد. مسیر ارجاع از ریشه ServerUpdates محاسبه می‌شود. نبود فایل C# برای رکورد بدون کد طبیعی است.

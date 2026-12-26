@@ -270,6 +270,81 @@ public class EntityCode
     
 
     private const string RichBoardId = "rich_all_time";
+    private const string PalaceLikesBoardId = "palace_likes_all_time";
+
+    private static readonly System.Collections.Generic.Dictionary<string, System.Threading.Tasks.Task> PalaceLikesWrites =
+        new System.Collections.Generic.Dictionary<string, System.Threading.Tasks.Task>();
+
+    // Server-only metadata snapshot; the private voter ledger is never part of a public row.
+    public string CreatePalaceLikesMetadata(User user)
+    {
+        var metadata = Newtonsoft.Json.Linq.JObject.Parse(GenerateLeaderboardMetaData(user, 0));
+        metadata.Remove("PalaceCoinsSpent");
+        return metadata.ToString(Newtonsoft.Json.Formatting.None);
+    }
+
+    public System.Threading.Tasks.Task SetPalaceLikesScore(string accountId, long total, string snapshot)
+    {
+        var metadata = Newtonsoft.Json.Linq.JObject.Parse(snapshot);
+        metadata["PalaceLikes"] = total;
+        string json = metadata.ToString(Newtonsoft.Json.Formatting.None);
+        lock (PalaceLikesWrites)
+        {
+            System.Threading.Tasks.Task previous;
+            PalaceLikesWrites.TryGetValue(accountId, out previous);
+            var write = System.Threading.Tasks.Task.Run(async () =>
+            {
+                try
+                {
+                    if (previous != null) await previous.ConfigureAwait(false);
+                    await TetraGameServerEngine.modules.custom_leaderboard.logic.CustomLeaderboardManager.Instance
+                        .SetValue(PalaceLikesBoardId, accountId, total, json).ConfigureAwait(false);
+                }
+                catch (System.Exception error) { Debug.Log("Palace likes leaderboard pending: " + error.Message); }
+            });
+            PalaceLikesWrites[accountId] = write;
+            write.ContinueWith(done =>
+            {
+                lock (PalaceLikesWrites)
+                {
+                    System.Threading.Tasks.Task latest;
+                    if (PalaceLikesWrites.TryGetValue(accountId, out latest) && latest == done) PalaceLikesWrites.Remove(accountId);
+                }
+            }, System.Threading.Tasks.TaskScheduler.Default);
+            return write;
+        }
+    }
+
+    private async void OpenPalaceLikesLeaderboard(RPCResponse response, User user)
+    {
+        try
+        {
+            var service = user.GetEntity("PalaceLikes", "Manager");
+            if (service != null)
+            {
+                var sync = service.Invoke("SyncLeaderboard", new object[] { user }) as System.Threading.Tasks.Task;
+                if (sync != null) await System.Threading.Tasks.Task.WhenAny(sync, System.Threading.Tasks.Task.Delay(1500));
+            }
+            ReadPlayerLeaderboard(response, user, PalaceLikesBoardId);
+        }
+        catch (System.Exception error)
+        {
+            Debug.Log("Palace likes leaderboard read: " + error.Message);
+            var result = PalaceLikesResult();
+            result["rows"] = new Newtonsoft.Json.Linq.JArray();
+            result["Status"] = "Error";
+            response.Echo(result);
+        }
+    }
+
+    private Newtonsoft.Json.Linq.JObject PalaceLikesResult()
+    {
+        return new Newtonsoft.Json.Linq.JObject {
+            { "Type", "palace_likes" }, { "LeaderboardId", PalaceLikesBoardId },
+            { "Title", "محبوب‌ترین قصرها" }, { "ScoreUnit", "Like" },
+            { "MyRank", null }, { "MyScore", 0L }
+        };
+    }
 
     private static readonly System.Collections.Generic.Dictionary<string, System.Threading.Tasks.Task> RichWrites =
         new System.Collections.Generic.Dictionary<string, System.Threading.Tasks.Task>();
@@ -381,6 +456,12 @@ public class EntityCode
             return;
         }
 
+        if (requestedType == "palace_likes")
+        {
+            OpenPalaceLikesLeaderboard(response, user);
+            return;
+        }
+
         string targetId = GetMonthlyLeaderboardId();
 
         if (requestedType == "daily")
@@ -414,11 +495,14 @@ public class EntityCode
     private void ReadPlayerLeaderboard(RPCResponse response, User user, string targetId)
     {
         bool rich = targetId == RichBoardId;
+        bool palaceLikes = targetId == PalaceLikesBoardId;
+        bool allTime = rich || palaceLikes;
+        string scoreKey = palaceLikes ? "PalaceLikes" : "PalaceCoinsSpent";
         CustomLeaderboardManager.Get(targetId, (CustomLeaderboard leaderboard) =>
         {
             if (leaderboard == null)
             {
-                var emptyResult = rich ? RichResult() : new Newtonsoft.Json.Linq.JObject();
+                var emptyResult = palaceLikes ? PalaceLikesResult() : rich ? RichResult() : new Newtonsoft.Json.Linq.JObject();
                 emptyResult["rows"] = new Newtonsoft.Json.Linq.JArray();
                 response.Echo(emptyResult);
                 return;
@@ -426,7 +510,7 @@ public class EntityCode
 
             leaderboard.TopList(50, (rowsResult) =>
             {
-                var result = rich ? RichResult() : new Newtonsoft.Json.Linq.JObject();
+                var result = palaceLikes ? PalaceLikesResult() : rich ? RichResult() : new Newtonsoft.Json.Linq.JObject();
                 var rowJArray = new Newtonsoft.Json.Linq.JArray();
                 int firstRank = 0;
 
@@ -518,10 +602,10 @@ public class EntityCode
 
                         rowObject["Rank"] = rank;
                         rowObject["Delta"] = lRow.deltaRank;
-                        if (rich)
+                        if (allTime)
                         {
                             if (rank == 1) firstRank = lRow.rank;
-                            rowObject["Score"] = (long?)metaData["PalaceCoinsSpent"] ?? System.Convert.ToInt64(lRow.score);
+                            rowObject["Score"] = (long?)metaData[scoreKey] ?? System.Convert.ToInt64(lRow.score);
                             if (lRow.entityId == user.Id)
                             {
                                 result["MyRank"] = rank;
@@ -544,7 +628,7 @@ public class EntityCode
                     else
                         response.Echo(result);
                 };
-                if (rich && rowJArray.Count > 0 && result["MyRank"].Type == Newtonsoft.Json.Linq.JTokenType.Null)
+                if (allTime && rowJArray.Count > 0 && result["MyRank"].Type == Newtonsoft.Json.Linq.JTokenType.Null)
                 {
                     leaderboard.GetItem(user.Id, own =>
                     {
@@ -555,7 +639,7 @@ public class EntityCode
                             try
                             {
                                 var metadata = Newtonsoft.Json.Linq.JObject.Parse(own.metaData ?? "{}");
-                                score = (long?)metadata["PalaceCoinsSpent"] ?? score;
+                                score = (long?)metadata[scoreKey] ?? score;
                             }
                             catch { }
                             result["MyScore"] = score;
