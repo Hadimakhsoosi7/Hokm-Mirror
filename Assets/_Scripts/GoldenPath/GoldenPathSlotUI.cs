@@ -37,6 +37,17 @@ public class GoldenPathSlotUI : MonoBehaviour
     [SerializeField] private Color futureBadgeTint = new Color(0.5f, 0.42f, 0.4f);
     [SerializeField] private float currentBadgeScale = 1.15f;
 
+    [System.Serializable]
+    private struct CurrencyIconTier
+    {
+        [Min(1)] public int minimumAmount;
+        public Sprite icon;
+    }
+
+    [Header("Currency Rewards")]
+    [SerializeField] private CurrencyIconTier[] coinIconTiers = System.Array.Empty<CurrencyIconTier>();
+    [SerializeField] private CurrencyIconTier[] cashIconTiers = System.Array.Empty<CurrencyIconTier>();
+
     [Header("Free Reward")]
     [SerializeField] private Image freeRewardImage;
     [SerializeField] private TextMeshProUGUI freeRewardAmountText;
@@ -72,6 +83,11 @@ public class GoldenPathSlotUI : MonoBehaviour
         GoldenPathRewardData visualData, bool canClaim, bool useLegacyIcons)
     {
         _level = level;
+        if (visualData.freeIsCurrency)
+            visualData.freeRewardIcon = CurrencyIcon(visualData.freeCurrencyType, visualData.freeAmount, visualData.freeRewardIcon);
+        if (visualData.premiumIsCurrency)
+            visualData.premiumRewardIcon = CurrencyIcon(visualData.premiumCurrencyType, visualData.premiumAmount, visualData.premiumRewardIcon);
+
         _rewardData = visualData; // ذخیره اطلاعات برای استفاده موقع کلیک
 
         if (levelNumberText != null)
@@ -130,6 +146,29 @@ public class GoldenPathSlotUI : MonoBehaviour
             freeClaimBadge.localScale = new Vector3(scale, scale, 1f);
         if (premiumClaimBadge != null && premiumClaimBadge.gameObject.activeSelf)
             premiumClaimBadge.localScale = new Vector3(scale, scale, 1f);
+    }
+
+    private Sprite CurrencyIcon(CurrencyVFXManager.CurrencyType type, int amount, Sprite fallback)
+    {
+        var tiers = type switch
+        {
+            CurrencyVFXManager.CurrencyType.Coin => coinIconTiers,
+            CurrencyVFXManager.CurrencyType.Cash => cashIconTiers,
+            _ => null
+        };
+        if (tiers == null) return fallback;
+
+        int bestMinimum = 0;
+        Sprite icon = fallback;
+        foreach (var tier in tiers)
+        {
+            if (tier.icon && tier.minimumAmount <= amount && tier.minimumAmount > bestMinimum)
+            {
+                bestMinimum = tier.minimumAmount;
+                icon = tier.icon;
+            }
+        }
+        return icon;
     }
 
     private static void SetIcon(Image image, Sprite icon, Sprite fallback)
