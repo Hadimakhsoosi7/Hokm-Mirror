@@ -9,7 +9,8 @@ if ($start -lt 0 -or $end -lt 0) { throw 'Missing all-time leaderboard block' }
 $read = [regex]::Match($leaderboard, '(?ms)^    private void ReadPlayerLeaderboard\(.*?^    }').Value
 if (!$read) { throw 'Missing production leaderboard reader' }
 $probe = "public partial class LeaderboardProbe {`n" + $leaderboard.Substring($start, $end - $start) + $read + "`n}"
-$code = (Get-Content (Join-Path $PSScriptRoot 'Host.cs') -Raw) + "`n" + $server + "`n" + $probe + "`n" + (Get-Content (Join-Path $PSScriptRoot 'Checks.cs') -Raw)
+$avatar = (Get-Content (Join-Path $root 'ServerUpdates/Entities/Manager/Avatar/Avatar.cs') -Raw).Replace('public class EntityCode', 'public class AvatarProbe')
+$code = (Get-Content (Join-Path $PSScriptRoot 'Host.cs') -Raw) + "`n" + $server + "`n" + $probe + "`n" + $avatar + "`n" + (Get-Content (Join-Path $PSScriptRoot 'Checks.cs') -Raw)
 $references = (Get-ChildItem (Join-Path $PSHOME 'ref/*.dll')).FullName + [Newtonsoft.Json.Linq.JObject].Assembly.Location
 # Tetra's script compiler uses C# 5; compile the real server methods with that constraint.
 Add-Type -TypeDefinition $code -ReferencedAssemblies $references -CompilerOptions '/langversion:5','/nowarn:1701,0649'
@@ -20,6 +21,7 @@ $clientPaths = @(
     'Assets/_Scripts/ServerEntities.cs',
     'Assets/_Scripts/Palace/PalaceLikesClient.cs',
     'Assets/_Scripts/Palace/ProfilePalaceLikesUI.cs',
+    'Assets/_Scripts/Client/NotEnoughCurrencyManager.cs',
     'Assets/_Scripts/LeaderBoard/LeaderboardManager.cs',
     'Tests/PalaceLikes/ClientChecks.cs'
 )

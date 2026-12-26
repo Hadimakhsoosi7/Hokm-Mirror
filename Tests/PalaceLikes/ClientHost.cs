@@ -17,6 +17,7 @@ namespace UnityEngine
     {
         public bool activeSelf=true;
         public MonoBehaviour Owner;
+        public T GetComponent<T>() where T:class {return null;}
         public void SetActive(bool value)
         {
             bool disable=activeSelf&&!value;activeSelf=value;
@@ -24,14 +25,18 @@ namespace UnityEngine
         }
     }
     public class Component : Object {public GameObject gameObject=new GameObject();}
-    public class MonoBehaviour : Component {public MonoBehaviour(){gameObject.Owner=this;}}
+    public class MonoBehaviour : Component {public MonoBehaviour(){gameObject.Owner=this;}public bool isActiveAndEnabled=>gameObject.activeSelf;}
+    public class Sprite : Object { }
     public class SerializeField : Attribute { }
+    public class HeaderAttribute:Attribute{public HeaderAttribute(string text){}}
+    public class TooltipAttribute:Attribute{public TooltipAttribute(string text){}}
     public static class Time {public static float unscaledTime;}
-    public static class Mathf {public static int Min(int a,int b)=>Math.Min(a,b);}
-    public static class Debug {public static void LogError(object value) { }}
+    public static class Mathf {public static int Min(int a,int b)=>Math.Min(a,b);public static int CeilToInt(float value)=>(int)Math.Ceiling(value);}
+    public static class Debug {public static void LogError(object value,object context=null) { }}
 }
 namespace UnityEngine.UI
 {
+    public class Image:Component {public UnityEngine.Sprite sprite;}
     public class Button : Component
     {
         public bool interactable=true;
@@ -43,12 +48,32 @@ namespace UnityEngine.UI
         private event Action clicked;
         public void AddListener(Action action){clicked+=action;}
         public void RemoveListener(Action action){clicked-=action;}
+        public void RemoveAllListeners(){clicked=null;}
         public void Invoke(){clicked?.Invoke();}
     }
 }
-namespace TMPro {public class TMP_Text:UnityEngine.Component{public string text;}}
+namespace TMPro {public class TMP_Text:UnityEngine.Component{public string text;}public class TextMeshProUGUI:TMP_Text{}}
 public static class GachaText {public static void DetachLocalization(params TMPro.TMP_Text[] labels) { }}
-public static class GameLog {public static void LogWarning(object message) { }}
+public class ProfilePalaceLikeAnimation:UnityEngine.MonoBehaviour
+{
+    public int Plays,Stops;
+    public void Play(){Plays++;}
+    public void Stop(){Stops++;}
+}
+public static class GameLog {public static void LogWarning(object message) { }public static void Log(object message) { }}
+public static class CurrencyManager
+{
+    public static int Cash=100,Coin=100,Refreshes;
+    public static bool HasEnoughCash(int amount)=>Cash>=amount;
+    public static void Refresh(Action callback=null){Refreshes++;callback?.Invoke();}
+}
+public class FooterMenu {public static FooterMenu Instance;public void OnShopClicked(){}}
+public class AutoPanelAnimator:UnityEngine.MonoBehaviour
+{
+    public static void OpenPopup(UnityEngine.GameObject obj){obj.SetActive(true);}
+    public static void ClosePopup(UnityEngine.GameObject obj){obj.SetActive(false);}
+    public void ClosePanel(){gameObject.SetActive(false);}
+}
 namespace Tetra.Data
 {
     public class FlexData
@@ -56,6 +81,7 @@ namespace Tetra.Data
         private readonly Dictionary<string,FlexData> values=new Dictionary<string,FlexData>();
         public FlexData this[string key]{get{if(!values.ContainsKey(key))values[key]=new FlexData();return values[key];}}
         public string asString;
+        public bool asBool;
     }
 }
 namespace Tetra
