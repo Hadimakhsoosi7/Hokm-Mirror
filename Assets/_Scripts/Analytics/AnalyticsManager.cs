@@ -2,7 +2,6 @@ using UnityEngine;
 using GameAnalyticsSDK;
 #if UNITY_ANDROID
 using Io.AppMetrica;
-using Io.AppMetrica.Ecommerce;
 using Io.AppMetrica.Profile;
 using ProfileAttribute = Io.AppMetrica.Profile.Attribute;
 using Newtonsoft.Json;
@@ -184,15 +183,7 @@ public class AnalyticsManager : MonoBehaviour
     internal static void ReportShopOpen()
     {
 #if UNITY_ANDROID
-        if (!Track("shop_open")) return;
-        try
-        {
-            AppMetrica.ReportECommerce(ECommerceEvent.ShowScreenEvent(new ECommerceScreen { Name = "Shop" }));
-        }
-        catch (System.Exception exception)
-        {
-            Debug.LogWarning($"AppMetrica shop report failed: {exception.GetType().Name}");
-        }
+        Track("shop_open");
 #endif
     }
 
@@ -200,49 +191,36 @@ public class AnalyticsManager : MonoBehaviour
         bool purchased, bool recovered = false)
     {
 #if UNITY_ANDROID
-        if (!active || string.IsNullOrEmpty(orderId)) return;
+        if (!active || !purchased || string.IsNullOrEmpty(orderId)) return;
         try
         {
-            // Link checkout to payment without exposing the server order ID or receipt.
+            // Deduplicate completed purchases without exposing the server order ID or receipt.
             string key = Hash128.Compute(GetInstallProfile() + ":" + orderId).ToString();
-            if (purchased)
-            {
-                const string history = "AppMetrica.RecentPurchases";
-                string recent = PlayerPrefs.GetString(history, "");
-                if (PlayerPrefs.GetString("AppMetrica.LastPurchase", "") == key || recent.Contains(key + ",")) return;
-                if (!Track("purchase_success", new { product = productId, recovered })) return;
-                PlayerPrefs.SetString("AppMetrica.LastPurchase", key);
-                recent = key + "," + recent;
-                PlayerPrefs.SetString(history, recent.Substring(0, System.Math.Min(recent.Length, 33 * 64)));
-                try { PlayerEngagementAnalytics.Purchase(productId, recovered); }
-                catch (System.Exception) { Debug.LogWarning("Purchase context unavailable."); }
-            }
+            const string history = "AppMetrica.RecentPurchases";
+            string recent = PlayerPrefs.GetString(history, "");
+            if (PlayerPrefs.GetString("AppMetrica.LastPurchase", "") == key || recent.Contains(key + ",")) return;
+            if (!Track("purchase_success", new { product = productId, recovered })) return;
+            PlayerPrefs.SetString("AppMetrica.LastPurchase", key);
+            recent = key + "," + recent;
+            PlayerPrefs.SetString(history, recent.Substring(0, System.Math.Min(recent.Length, 33 * 64)));
+            try { PlayerEngagementAnalytics.Purchase(productId, recovered); }
+            catch (System.Exception) { Debug.LogWarning("Purchase context unavailable."); }
 
             decimal price = getPriceRials();
             if (price <= 0)
             {
-                if (purchased) Track("purchase_price_missing", new { product = productId });
+                Track("purchase_price_missing", new { product = productId });
                 return;
             }
 
-            if (purchased)
+            AppMetrica.ReportRevenue(new Revenue(checked((long)(price * 1000000m)), "IRR")
             {
-                AppMetrica.ReportRevenue(new Revenue(checked((long)(price * 1000000m)), "IRR")
-                {
-                    ProductID = productId,
-                    Quantity = 1
-                });
-            }
-            var cost = new ECommercePrice(new ECommerceAmount(price, "IRR"));
-            var product = new ECommerceProduct(productId) { ActualPrice = cost };
-            var order = new ECommerceOrder(key, new[] { new ECommerceCartItem(product, cost, 1L) });
-            AppMetrica.ReportECommerce(purchased
-                ? ECommerceEvent.PurchaseEvent(order)
-                : ECommerceEvent.BeginCheckoutEvent(order));
+                ProductID = productId,
+                Quantity = 1
+            });
 
-            if (purchased)
-                AppMetrica.ReportUserProfile(new UserProfile()
-                    .Apply(ProfileAttribute.CustomBoolean("has_purchased").WithValue(true)));
+            AppMetrica.ReportUserProfile(new UserProfile()
+                .Apply(ProfileAttribute.CustomBoolean("has_purchased").WithValue(true)));
         }
         catch (System.Exception exception)
         {
