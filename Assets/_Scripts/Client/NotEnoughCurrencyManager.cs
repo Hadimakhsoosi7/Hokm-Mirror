@@ -97,19 +97,38 @@ public class NotEnoughCurrencyManager : MonoBehaviour
         }
     }
 
-    private void ShowPayWithCashPanel(int requiredCash, int coinShortage, Action<int> onConfirm)
+    public bool ConfirmCashPayment(int requiredCash, string description, Action onConfirm)
+    {
+        if (requiredCash <= 0 || payWithCashPanel == null || confirmPayWithCashButton == null) return false;
+        if (!CurrencyManager.HasEnoughCash(requiredCash))
+        {
+            HandleCashShortage(requiredCash, null);
+            return false;
+        }
+
+        // Keep the originating profile open, including in gameplay. Reuse the scene's payment popup.
+        ShowPayWithCashPanel(requiredCash, 0, _ => onConfirm?.Invoke(), description);
+        return true;
+    }
+
+    private void ShowPayWithCashPanel(int requiredCash, int coinShortage, Action<int> onConfirm, string description = null)
     {
         if (coinShortageText != null)
-            coinShortageText.text = $"{coinShortage} سکه کم داری!";
+            coinShortageText.text = description ?? $"{coinShortage} سکه کم داری!";
 
         if (cashCostText != null)
             cashCostText.text = requiredCash.ToString();
 
         if (confirmPayWithCashButton != null)
         {
+            bool submitted = false;
+            confirmPayWithCashButton.interactable = true;
             confirmPayWithCashButton.onClick.RemoveAllListeners();
             confirmPayWithCashButton.onClick.AddListener(() =>
             {
+                if (submitted) return;
+                submitted = true;
+                confirmPayWithCashButton.interactable = false;
                 onConfirm?.Invoke(requiredCash);
                 ClosePayWithCashPanel();
             });
