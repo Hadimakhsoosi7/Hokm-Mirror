@@ -199,9 +199,11 @@ namespace Hokm.UI
                 string inviter = (string)status?["InviterCode"];
                 bool bound = !string.IsNullOrEmpty(inviter);
                 bool claimed = (bool?)status?["InviteeRewardClaimed"] == true;
+                bool blocked = status != null && !bound && (bool?)status["CanRedeem"] == false;
+                if (blocked) notice = Error("NewPlayersOnly");
                 if (bound) input.text = inviter.Length == 5 ? inviter : "";
-                input.interactable = !busy && status != null && !bound;
-                submit.interactable = !busy && !claimed;
+                input.interactable = !busy && status != null && !bound && !blocked;
+                submit.interactable = !busy && !claimed && !blocked;
                 submit.GetComponentInChildren<RTLTextMeshPro>().text = busy ? "صبر کن…" :
                     status == null ? "تلاش مجدد" : claimed ? "دریافت شد" : bound ? "دریافت جایزه" : "ثبت کد";
                 message.gameObject.SetActive(!string.IsNullOrEmpty(notice));
@@ -402,6 +404,7 @@ namespace Hokm.UI
             "LevelRequired" when (int?)status?["MinLevel"] > 0 =>
                 $"تو و معرفت هر دو باید به سطح {PersianDigits(status["MinLevel"].ToString())} رسیده باشید",
             "LevelRequired" => "سطح تو یا معرفت برای ثبت کد کافی نیست",
+            "NewPlayersOnly" => "فقط برای بازیکنان جدیده",
             "AlreadyInvited" => "قبلاً کد معرف ثبت کرده‌ای",
             "AlreadyClaimed" => "جایزهٔ کد معرف را قبلاً دریافت کرده‌ای",
             "NoInviter" => "کد معرف ثبت نشده است",
