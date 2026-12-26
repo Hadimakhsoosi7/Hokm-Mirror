@@ -752,6 +752,15 @@ public class FriendlyMatchUIManager : MonoBehaviour
         CloseFriendlyMenu();
     }
 
+    internal bool IsStarting => starting;
+
+    /// <summary>Leaves without closing the room, so the player can return to it from the friendly menu.</summary>
+    internal void LeaveRoomOpen()
+    {
+        ResetRoom();
+        AutoPanelAnimator.ClosePopup(lobbyPanel);
+    }
+
     private void ClearActiveRoom()
     {
         InitEntity();

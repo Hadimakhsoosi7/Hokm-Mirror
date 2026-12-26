@@ -95,6 +95,7 @@ public class MatchmakingManager : MonoBehaviour
     {
         if (!TetraServer.IsConnected || isMatching) return;
 
+        ClearLeftSession();
         searchStartedAt = Time.realtimeSinceStartupAsDouble;
         isMatching = true;
         int generation = ++searchGeneration;
@@ -124,6 +125,8 @@ public class MatchmakingManager : MonoBehaviour
                 {
                     StartCoroutine(WaitForGameSession(generation));
                 }
+                // Leaving the room for a regular table also ends this request.
+                else if (leavingFriendlyRoom) friendlyRequestEnded = true;
                 else
                 {
                     Debug.LogError($"[Matchmaking] Friendly Match Failed! Status: {matchResult.Status}");
@@ -141,7 +144,9 @@ public class MatchmakingManager : MonoBehaviour
     // ==========================================
     public void StartMatchmaking(GameModeConfig selectedConfig)
     {
-        if (!TetraServer.IsConnected || isMatching) return;
+        if (!TetraServer.IsConnected || leavingFriendlyRoom) return;
+        // A friendly room stays open when its panel is closed. It is left only once the entry cost is covered.
+        if (isMatching && !CanLeaveFriendlyRoom()) return;
 
         selectedMode = selectedConfig;
         ReportEntry("table_entry_attempt");
@@ -203,8 +208,50 @@ public class MatchmakingManager : MonoBehaviour
         }
     }
 
+    // The SDK clears this flag only when a match finishes, so it stays set after a surrender
+    // and the next friendly lobby would never refresh.
+    private static void ClearLeftSession() => TetraServer.HasGameSession = false;
+
+    private bool leavingFriendlyRoom, friendlyRequestEnded;
+
+    private bool CanLeaveFriendlyRoom()
+    {
+        var friendly = FriendlyMatchUIManager.Instance;
+        if (!IsFriendlyMatch || friendly == null) return false;
+        if (!friendly.IsStarting && !TetraServer.HasGameSession) return true;
+        friendly.ShowChatActionNotice("ابتدا از اتاق فعلی خارج شوید");
+        return false;
+    }
+
+    // The server rejects a new search until the previous one is cancelled, so wait for its answer.
+    private void LeaveFriendlyRoomAndStart()
+    {
+        if (leavingFriendlyRoom || !CanLeaveFriendlyRoom()) return;
+        leavingFriendlyRoom = true;
+        friendlyRequestEnded = false;
+        int generation = searchGeneration;
+        TetraServer.Match.Cancel(result =>
+        {
+            if (this == null) return;
+            leavingFriendlyRoom = false;
+            if (generation != searchGeneration) return;
+            if (!result.Success && !friendlyRequestEnded)
+            {
+                // The friendly match was already being created.
+                FriendlyMatchUIManager.Instance?.ShowChatActionNotice("ابتدا از اتاق فعلی خارج شوید");
+                return;
+            }
+            AnalyticsManager.Track("matchmaking_cancelled", new { mode = SearchMode, wait = SearchWait });
+            FriendlyMatchUIManager.Instance?.LeaveRoomOpen();
+            ResetMatchmaking();
+            StartActualMatch();
+        });
+    }
+
     private void StartActualMatch()
     {
+        if (isMatching) { LeaveFriendlyRoomAndStart(); return; }
+        ClearLeftSession();
         searchStartedAt = Time.realtimeSinceStartupAsDouble;
         isMatching = true;
         int generation = ++searchGeneration;
