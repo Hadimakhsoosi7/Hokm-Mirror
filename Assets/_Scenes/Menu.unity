@@ -8339,21 +8339,41 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1168049635}
     m_Modifications:
+    - target: {fileID: 1230331234225850457, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
+      propertyPath: m_fontStyle
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1230331234225850457, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
+      propertyPath: m_fontSizeMax
+      value: 52
+      objectReference: {fileID: 0}
+    - target: {fileID: 1230331234225850457, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
+      propertyPath: m_wordSpacing
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1230331234225850457, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
+      propertyPath: m_sharedMaterial
+      value:
+      objectReference: {fileID: 2100000, guid: ea796039e866f13468fde3d561dd40d9, type: 2}
+    - target: {fileID: 1230331234225850457, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
+      propertyPath: m_characterSpacing
+      value: 2.5
+      objectReference: {fileID: 0}
     - target: {fileID: 4779890968492927918, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
       propertyPath: m_Name
       value: Gem Pack 5
       objectReference: {fileID: 0}
     - target: {fileID: 5059450427609102778, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
-      propertyPath: m_text
-      value: "\uFC00\uFEEB \uFEBD\uFEEB\uFEAD\uFEF0\uFED5 \uFE8F\uFEB5\uFB94\uFEEB\uFE91\uFEB2"
-      objectReference: {fileID: 0}
-    - target: {fileID: 5059450427609102778, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
       propertyPath: m_fontSize
-      value: 32.7
+      value: 35
       objectReference: {fileID: 0}
-    - target: {fileID: 5059450427609102778, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
-      propertyPath: originalText
-      value: "\uFBFE\uFEEA \uFEBB\uFEE8\uFEAA\uFEED\uFED5 \uFE8D\uFEB3\uFB91\uFEE8\uFE8E\uFEB1"
+    - target: {fileID: 8856613315086937832, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.88
+      objectReference: {fileID: 0}
+    - target: {fileID: 8856613315086937832, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.12
       objectReference: {fileID: 0}
     - target: {fileID: 9035065590077956848, guid: 64dfb123cca6ab141977eeeaabef95d0, type: 3}
       propertyPath: m_Pivot.x
@@ -12294,16 +12314,8 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1072043864327309598, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
-      propertyPath: m_text
-      value: "\uFE93\uFEB7\uFE9B\uFEEB \uFE83\uFED1\uFE91\uFEB2\uFC00\uFEE7"
-      objectReference: {fileID: 0}
-    - target: {fileID: 1072043864327309598, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
       propertyPath: m_fontSize
       value: 71.85
-      objectReference: {fileID: 0}
-    - target: {fileID: 1072043864327309598, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
-      propertyPath: originalText
-      value: "\uFE91\uFEB4\uFE98\uFEEA \uFE81\uFECF\uFE8E\uFEAF\uFBFE\uFEE6"
       objectReference: {fileID: 0}
     - target: {fileID: 1492691149352471528, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
       propertyPath: m_SizeDelta.y
@@ -13769,6 +13781,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1168049635}
     m_Modifications:
+    - target: {fileID: 378756504207406181, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.88
+      objectReference: {fileID: 0}
+    - target: {fileID: 378756504207406181, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.12
+      objectReference: {fileID: 0}
     - target: {fileID: 1249463478412370281, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -13853,13 +13873,29 @@ PrefabInstance:
       propertyPath: m_Name
       value: Gem Pack 1
       objectReference: {fileID: 0}
-    - target: {fileID: 7824700423950233085, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
-      propertyPath: m_text
-      value: "\uFB7E\uFEEB\uFEAD\uFEB0\uFED1\uFE91\uFEB0 \uFE8F\uFEB5\uFB94\uFEEB\uFE91\uFEB2"
+    - target: {fileID: 6764710896892155645, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
+      propertyPath: m_fontStyle
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6764710896892155645, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
+      propertyPath: m_fontSizeMax
+      value: 52
+      objectReference: {fileID: 0}
+    - target: {fileID: 6764710896892155645, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
+      propertyPath: m_wordSpacing
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 6764710896892155645, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
+      propertyPath: m_sharedMaterial
+      value:
+      objectReference: {fileID: 2100000, guid: ea796039e866f13468fde3d561dd40d9, type: 2}
+    - target: {fileID: 6764710896892155645, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
+      propertyPath: m_characterSpacing
+      value: 2.5
       objectReference: {fileID: 0}
     - target: {fileID: 7824700423950233085, guid: 19362f3941c184e65b806d7e07add9ff, type: 3}
-      propertyPath: originalText
-      value: "\uFB7C\uFEE8\uFEAA\uFEAD\uFECF\uFE8E\uFEAF \uFE8D\uFEB3\uFB91\uFEE8\uFE8E\uFEB1"
+      propertyPath: m_fontSize
+      value: 36.5
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -15336,16 +15372,8 @@ PrefabInstance:
       value: Coin Pack 3
       objectReference: {fileID: 0}
     - target: {fileID: 3724808600322489220, guid: 0a6266465b24e465e861f78dfdf62284, type: 3}
-      propertyPath: m_text
-      value: "\uFC00\uFEEB \uFEA1\uFECF\uFE95\uFEEB \uFEB5\uFB94\uFEEB"
-      objectReference: {fileID: 0}
-    - target: {fileID: 3724808600322489220, guid: 0a6266465b24e465e861f78dfdf62284, type: 3}
       propertyPath: m_fontSize
-      value: 34.75
-      objectReference: {fileID: 0}
-    - target: {fileID: 3724808600322489220, guid: 0a6266465b24e465e861f78dfdf62284, type: 3}
-      propertyPath: originalText
-      value: "\uFBFE\uFEEA \uFE9F\uFECC\uFE92\uFEEA \uFEB3\uFB91\uFEEA"
+      value: 44.55
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -34980,17 +35008,41 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1168049635}
     m_Modifications:
+    - target: {fileID: 1230331234225850457, guid: 62d782c880fe0f644b177efe7e7b576e, type: 3}
+      propertyPath: m_fontStyle
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1230331234225850457, guid: 62d782c880fe0f644b177efe7e7b576e, type: 3}
+      propertyPath: m_fontSizeMax
+      value: 52
+      objectReference: {fileID: 0}
+    - target: {fileID: 1230331234225850457, guid: 62d782c880fe0f644b177efe7e7b576e, type: 3}
+      propertyPath: m_wordSpacing
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1230331234225850457, guid: 62d782c880fe0f644b177efe7e7b576e, type: 3}
+      propertyPath: m_sharedMaterial
+      value:
+      objectReference: {fileID: 2100000, guid: ea796039e866f13468fde3d561dd40d9, type: 2}
+    - target: {fileID: 1230331234225850457, guid: 62d782c880fe0f644b177efe7e7b576e, type: 3}
+      propertyPath: m_characterSpacing
+      value: 2.5
+      objectReference: {fileID: 0}
     - target: {fileID: 4779890968492927918, guid: 62d782c880fe0f644b177efe7e7b576e, type: 3}
       propertyPath: m_Name
       value: Gem Pack 4
       objectReference: {fileID: 0}
     - target: {fileID: 5059450427609102778, guid: 62d782c880fe0f644b177efe7e7b576e, type: 3}
-      propertyPath: m_text
-      value: "\uFC00\uFEEB \uFB96\uFE91\uFEB0\uFBFC \uFE8F\uFEB5\uFB94\uFEEB\uFE91\uFEB2"
+      propertyPath: m_fontSize
+      value: 36.6
       objectReference: {fileID: 0}
-    - target: {fileID: 5059450427609102778, guid: 62d782c880fe0f644b177efe7e7b576e, type: 3}
-      propertyPath: originalText
-      value: "\uFBFE\uFEEA \uFB94\uFE8E\uFEAD\uFBFC \uFE8D\uFEB3\uFB91\uFEE8\uFE8E\uFEB1"
+    - target: {fileID: 8856613315086937832, guid: 62d782c880fe0f644b177efe7e7b576e, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.88
+      objectReference: {fileID: 0}
+    - target: {fileID: 8856613315086937832, guid: 62d782c880fe0f644b177efe7e7b576e, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.12
       objectReference: {fileID: 0}
     - target: {fileID: 9035065590077956848, guid: 62d782c880fe0f644b177efe7e7b576e, type: 3}
       propertyPath: m_Pivot.x
@@ -36937,10 +36989,6 @@ PrefabInstance:
       value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 5545241086831746861, guid: 77fe29fd1ec84df4fabdab7f485ed5f9, type: 3}
-      propertyPath: m_text
-      value: "\uFE8F\uFEE9\uFE9B\uFEAB\uFE91\uFE90 \uFEB9\uFEAD\uFEEA"
-      objectReference: {fileID: 0}
-    - target: {fileID: 5545241086831746861, guid: 77fe29fd1ec84df4fabdab7f485ed5f9, type: 3}
       propertyPath: m_fontSize
       value: 36
       objectReference: {fileID: 0}
@@ -36948,10 +36996,6 @@ PrefabInstance:
       propertyPath: m_fontAsset
       value: 
       objectReference: {fileID: 11400000, guid: 925534d8cec905444a0b2a739a4d4c88, type: 2}
-    - target: {fileID: 5545241086831746861, guid: 77fe29fd1ec84df4fabdab7f485ed5f9, type: 3}
-      propertyPath: originalText
-      value: "\uFE8D\uFEE7\uFE98\uFEA8\uFE8E\uFE8F \uFEB7\uFEAA\uFEE9"
-      objectReference: {fileID: 0}
     - target: {fileID: 5545241086831746861, guid: 77fe29fd1ec84df4fabdab7f485ed5f9, type: 3}
       propertyPath: m_fontColor.b
       value: 1
@@ -53894,12 +53938,16 @@ PrefabInstance:
     m_TransformParent: {fileID: 1168049635}
     m_Modifications:
     - target: {fileID: 2329803230728274851, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
-      propertyPath: m_text
-      value: "\uFB7E\uFEEB\uFEAB \uFE93\uFEB7\uFE9B\uFEEB \uFE8F\uFEB5\uFB94\uFEEB\uFE91\uFEB2"
+      propertyPath: m_fontSize
+      value: 32.55
       objectReference: {fileID: 0}
-    - target: {fileID: 2329803230728274851, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
-      propertyPath: originalText
-      value: "\uFB7C\uFEE8\uFEAA \uFE91\uFEB4\uFE98\uFEEA \uFE8D\uFEB3\uFB91\uFEE8\uFE8E\uFEB1"
+    - target: {fileID: 2934152895895398002, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.88
+      objectReference: {fileID: 0}
+    - target: {fileID: 2934152895895398002, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.12
       objectReference: {fileID: 0}
     - target: {fileID: 3878126390847271842, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
       propertyPath: m_Pivot.x
@@ -53984,6 +54032,26 @@ PrefabInstance:
     - target: {fileID: 6949747786040184594, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
       propertyPath: m_Name
       value: Gem Pack 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 9095878316679774304, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
+      propertyPath: m_fontStyle
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9095878316679774304, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
+      propertyPath: m_fontSizeMax
+      value: 52
+      objectReference: {fileID: 0}
+    - target: {fileID: 9095878316679774304, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
+      propertyPath: m_wordSpacing
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 9095878316679774304, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
+      propertyPath: m_sharedMaterial
+      value:
+      objectReference: {fileID: 2100000, guid: ea796039e866f13468fde3d561dd40d9, type: 2}
+    - target: {fileID: 9095878316679774304, guid: 01e1c630d097f4e829bef7be30aa73d5, type: 3}
+      propertyPath: m_characterSpacing
+      value: 2.5
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -56483,7 +56551,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uFEB5\uFB94\uFEEB"
+  m_text: "\uFEB3\uFB91\uFEEA"
   m_isRightToLeft: 1
   m_fontAsset: {fileID: 11400000, guid: 925534d8cec905444a0b2a739a4d4c88, type: 2}
   m_sharedMaterial: {fileID: 5075593287733591157, guid: 925534d8cec905444a0b2a739a4d4c88, type: 2}
@@ -56557,7 +56625,7 @@ MonoBehaviour:
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
   preserveNumbers: 0
   farsi: 1
-  originalText: "\uFEB3\uFB91\uFEEA"
+  originalText: "\u0633\u06A9\u0647"
   fixTags: 1
   forceFix: 0
 --- !u!222 &787681016
@@ -59090,21 +59158,41 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1168049635}
     m_Modifications:
+    - target: {fileID: 1230331234225850457, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
+      propertyPath: m_fontStyle
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1230331234225850457, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
+      propertyPath: m_fontSizeMax
+      value: 52
+      objectReference: {fileID: 0}
+    - target: {fileID: 1230331234225850457, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
+      propertyPath: m_wordSpacing
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1230331234225850457, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
+      propertyPath: m_sharedMaterial
+      value:
+      objectReference: {fileID: 2100000, guid: ea796039e866f13468fde3d561dd40d9, type: 2}
+    - target: {fileID: 1230331234225850457, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
+      propertyPath: m_characterSpacing
+      value: 2.5
+      objectReference: {fileID: 0}
     - target: {fileID: 4779890968492927918, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
       propertyPath: m_Name
       value: Gem Pack 3
       objectReference: {fileID: 0}
     - target: {fileID: 5059450427609102778, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
-      propertyPath: m_text
-      value: "\uFC00\uFEEB \uFB92\uFC02\uFEB7\uFEEB \uFE8F\uFEB5\uFB94\uFEEB\uFE91\uFEB2"
-      objectReference: {fileID: 0}
-    - target: {fileID: 5059450427609102778, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
       propertyPath: m_fontSize
-      value: 34.7
+      value: 38.3
       objectReference: {fileID: 0}
-    - target: {fileID: 5059450427609102778, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
-      propertyPath: originalText
-      value: "\uFBFE\uFEEA \uFB90\uFBFF\uFEB4\uFEEA \uFE8D\uFEB3\uFB91\uFEE8\uFE8E\uFEB1"
+    - target: {fileID: 8856613315086937832, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.88
+      objectReference: {fileID: 0}
+    - target: {fileID: 8856613315086937832, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.12
       objectReference: {fileID: 0}
     - target: {fileID: 9035065590077956848, guid: 7153abf428e2541abbb7d357fe8c366f, type: 3}
       propertyPath: m_Pivot.x
@@ -86678,7 +86766,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uFB92\uFE91\uFEB0\uFE95 \uFEED\uFE8F"
+  m_text: "\uFB90\uFE8E\uFEAD\uFE95 \uFEEB\uFE8E"
   m_isRightToLeft: 1
   m_fontAsset: {fileID: 11400000, guid: 925534d8cec905444a0b2a739a4d4c88, type: 2}
   m_sharedMaterial: {fileID: 5075593287733591157, guid: 925534d8cec905444a0b2a739a4d4c88, type: 2}
@@ -86705,7 +86793,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 77.7
+  m_fontSize: 82.05
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -86752,7 +86840,7 @@ MonoBehaviour:
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
   preserveNumbers: 0
   farsi: 1
-  originalText: "\uFB90\uFE8E\uFEAD\uFE95 \uFEEB\uFE8E"
+  originalText: "\u06A9\u0627\u0631\u062A \u0647\u0627"
   fixTags: 1
   forceFix: 0
 --- !u!222 &1180846315
@@ -89105,18 +89193,8 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1405252784410096127, guid: be1fd59ce1f9ccb4d88605e8fbde714a, type: 3}
-      propertyPath: m_text
-      value: "\uFB92\uFE91\uFEB0\uFE95 \uFEED\uFE91\uFBFD \uFE93\uFC02\uFEBB\uFE9B\uFEAF\n\uFE93\uFEEB
-        \uFEB1\uFEEF\uFEAB\uFBFC..."
-      objectReference: {fileID: 0}
-    - target: {fileID: 1405252784410096127, guid: be1fd59ce1f9ccb4d88605e8fbde714a, type: 3}
       propertyPath: m_fontSize
-      value: 36
-      objectReference: {fileID: 0}
-    - target: {fileID: 1405252784410096127, guid: be1fd59ce1f9ccb4d88605e8fbde714a, type: 3}
-      propertyPath: originalText
-      value: "\uFB90\uFE8E\uFEAD\uFE95 \uFEEB\uFE8E\uFBFC \uFE91\uFBFF\uFEB8\uFE98\uFEAE\n\uFE91\uFEEA
-        \uFEAF\uFEED\uFEA9\uFBFC..."
+      value: 38.65
       objectReference: {fileID: 0}
     - target: {fileID: 1405252784410096127, guid: be1fd59ce1f9ccb4d88605e8fbde714a, type: 3}
       propertyPath: m_TextStyleHashCode
@@ -89391,10 +89469,6 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7894004803855956118, guid: be1fd59ce1f9ccb4d88605e8fbde714a, type: 3}
-      propertyPath: m_text
-      value: "\uFE93\uFEEB \uFEB1\uFEEF\uFEAB\uFBFC"
-      objectReference: {fileID: 0}
-    - target: {fileID: 7894004803855956118, guid: be1fd59ce1f9ccb4d88605e8fbde714a, type: 3}
       propertyPath: m_fontSize
       value: 36
       objectReference: {fileID: 0}
@@ -89402,10 +89476,6 @@ PrefabInstance:
       propertyPath: m_fontAsset
       value: 
       objectReference: {fileID: 11400000, guid: 925534d8cec905444a0b2a739a4d4c88, type: 2}
-    - target: {fileID: 7894004803855956118, guid: be1fd59ce1f9ccb4d88605e8fbde714a, type: 3}
-      propertyPath: originalText
-      value: "\uFE91\uFEEA \uFEAF\uFEED\uFEA9\uFBFC"
-      objectReference: {fileID: 0}
     - target: {fileID: 7894004803855956118, guid: be1fd59ce1f9ccb4d88605e8fbde714a, type: 3}
       propertyPath: m_fontColor.b
       value: 1
@@ -95742,8 +95812,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uFB5A\uFC02\uFEBB\uFEEB\uFEEF\uFE91\uFEAA \uFEEF\uFC00\uFB8E\uFEEA \uFE93\uFE8F
-    \u06F8\u06F0% \uFE99\uFEAB\uFED7\uFC02\uFED3"
+  m_text: "\uFB58\uFBFF\uFEB8\uFEE8\uFEEC\uFE8E\uFEA9 \uFEED\uFBFE\uFB8B\uFEE9 \uFE91\uFE8E
+    \u06F0\u06F8% \uFE97\uFEA8\uFED4\uFBFF\uFED2"
   m_isRightToLeft: 1
   m_fontAsset: {fileID: 11400000, guid: 925534d8cec905444a0b2a739a4d4c88, type: 2}
   m_sharedMaterial: {fileID: 5075593287733591157, guid: 925534d8cec905444a0b2a739a4d4c88, type: 2}
@@ -95770,7 +95840,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 39.15
+  m_fontSize: 54.85
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -95817,8 +95887,8 @@ MonoBehaviour:
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
   preserveNumbers: 0
   farsi: 1
-  originalText: "\uFB58\uFBFF\uFEB8\uFEE8\uFEEC\uFE8E\uFEA9 \uFEED\uFBFE\uFB8B\uFEE9
-    \uFE91\uFE8E \u06F0\u06F8% \uFE97\uFEA8\uFED4\uFBFF\uFED2"
+  originalText: "\u067E\u06CC\u0634\u0646\u0647\u0627\u062F \u0648\u06CC\u0698\u0647
+    \u0628\u0627 80% \u062A\u062E\u0641\u06CC\u0641"
   fixTags: 1
   forceFix: 0
 --- !u!222 &1323399816
@@ -127177,7 +127247,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uFE8F\uFEB5\uFB94\uFEEB\uFE91\uFEB2"
+  m_text: "\uFE8D\uFEB3\uFB91\uFEE8\uFE8E\uFEB1"
   m_isRightToLeft: 1
   m_fontAsset: {fileID: 11400000, guid: 925534d8cec905444a0b2a739a4d4c88, type: 2}
   m_sharedMaterial: {fileID: 5075593287733591157, guid: 925534d8cec905444a0b2a739a4d4c88, type: 2}
@@ -127251,7 +127321,7 @@ MonoBehaviour:
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
   preserveNumbers: 0
   farsi: 1
-  originalText: "\uFE8D\uFEB3\uFB91\uFEE8\uFE8E\uFEB1"
+  originalText: "\u0627\u0633\u06A9\u0646\u0627\u0633"
   fixTags: 1
   forceFix: 0
 --- !u!222 &1732859265
@@ -130454,16 +130524,8 @@ PrefabInstance:
       value: Coin Pack 2
       objectReference: {fileID: 0}
     - target: {fileID: 8704754026682762016, guid: eef4f4b7cb91e487e9d8b79681a87cb3, type: 3}
-      propertyPath: m_text
-      value: "\uFC00\uFEEB \uFB92\uFC02\uFEB7\uFEEB \uFEB5\uFB94\uFEEB"
-      objectReference: {fileID: 0}
-    - target: {fileID: 8704754026682762016, guid: eef4f4b7cb91e487e9d8b79681a87cb3, type: 3}
       propertyPath: m_fontSize
-      value: 34.75
-      objectReference: {fileID: 0}
-    - target: {fileID: 8704754026682762016, guid: eef4f4b7cb91e487e9d8b79681a87cb3, type: 3}
-      propertyPath: originalText
-      value: "\uFBFE\uFEEA \uFB90\uFBFF\uFEB4\uFEEA \uFEB3\uFB91\uFEEA"
+      value: 44.55
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -141559,16 +141621,8 @@ PrefabInstance:
     m_TransformParent: {fileID: 92096474}
     m_Modifications:
     - target: {fileID: 492716101743891990, guid: 9cc611dc788844ac7975d5b8290c04c1, type: 3}
-      propertyPath: m_text
-      value: "\uFC00\uFEEB \uFEE5\uFEBB\uFE97 \uFEB5\uFB94\uFEEB"
-      objectReference: {fileID: 0}
-    - target: {fileID: 492716101743891990, guid: 9cc611dc788844ac7975d5b8290c04c1, type: 3}
       propertyPath: m_fontSize
-      value: 34.75
-      objectReference: {fileID: 0}
-    - target: {fileID: 492716101743891990, guid: 9cc611dc788844ac7975d5b8290c04c1, type: 3}
-      propertyPath: originalText
-      value: "\uFBFE\uFEEA \uFEE3\uFEB8\uFE96 \uFEB3\uFB91\uFEEA"
+      value: 44.55
       objectReference: {fileID: 0}
     - target: {fileID: 2560377935777515474, guid: 9cc611dc788844ac7975d5b8290c04c1, type: 3}
       propertyPath: m_Name
@@ -153930,17 +153984,41 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1168049635}
     m_Modifications:
+    - target: {fileID: 1230331234225850457, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
+      propertyPath: m_fontStyle
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1230331234225850457, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
+      propertyPath: m_fontSizeMax
+      value: 52
+      objectReference: {fileID: 0}
+    - target: {fileID: 1230331234225850457, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
+      propertyPath: m_wordSpacing
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1230331234225850457, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
+      propertyPath: m_sharedMaterial
+      value:
+      objectReference: {fileID: 2100000, guid: ea796039e866f13468fde3d561dd40d9, type: 2}
+    - target: {fileID: 1230331234225850457, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
+      propertyPath: m_characterSpacing
+      value: 2.5
+      objectReference: {fileID: 0}
     - target: {fileID: 4779890968492927918, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
       propertyPath: m_Name
       value: Gem Pack 6
       objectReference: {fileID: 0}
     - target: {fileID: 5059450427609102778, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
-      propertyPath: m_text
-      value: "\uFB92\uFEF1\uFEEA \uFE8F\uFEB5\uFB94\uFEEB\uFE91\uFEB2"
+      propertyPath: m_fontSize
+      value: 44.6
       objectReference: {fileID: 0}
-    - target: {fileID: 5059450427609102778, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
-      propertyPath: originalText
-      value: "\uFB90\uFEEE\uFEE9 \uFE8D\uFEB3\uFB91\uFEE8\uFE8E\uFEB1"
+    - target: {fileID: 8856613315086937832, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.88
+      objectReference: {fileID: 0}
+    - target: {fileID: 8856613315086937832, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.12
       objectReference: {fileID: 0}
     - target: {fileID: 9035065590077956848, guid: 7e86f48ef77979848a2bec0364578475, type: 3}
       propertyPath: m_Pivot.x
