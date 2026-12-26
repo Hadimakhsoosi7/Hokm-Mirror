@@ -7,13 +7,26 @@ public static class Checks
     private static void Check(bool value,string label){assertions++;if(!value)throw new System.Exception(label);}
     private static User NewUser(string id,int completion)
     {
-        var user=new User{Id=id};user.ProfileFlexData["Stats"]["PalaceCompletionPercent"].asInt=completion;UserManager.Users[id]=user;return user;
+        var user=new User{Id=id};user.ProfileFlexData["Stats"]["PalaceCompletionPercent"].asInt=completion;user.ClientFlexData["Resource"]["Cash"].asInt=100;UserManager.Users[id]=user;return user;
     }
     private static async System.Threading.Tasks.Task<Newtonsoft.Json.Linq.JObject> Call(User viewer,string id,bool like)
     {
-        var response=new RPCResponse();if(like)Service.Like(response,viewer,id);else Service.GetStatus(response,viewer,id);
+        var response=new RPCResponse();
+        if(like)
+        {
+            var status=await Call(viewer,id,false);
+            if((string)status["Status"]!="Success")return status;
+            var request=new FlexData();request["AccountId"].asString=id;request["Liked"].asBool=true;request["Revision"].asString=((long)status["Revision"]).ToString();
+            Service.SetLike(response,viewer,request);
+        }
+        else Service.GetStatus(response,viewer,id);
         var finished=await System.Threading.Tasks.Task.WhenAny(response.Completion.Task,System.Threading.Tasks.Task.Delay(5000));
         Check(finished==response.Completion.Task,"RPC completed");return await response.Completion.Task;
+    }
+    private static async System.Threading.Tasks.Task<Newtonsoft.Json.Linq.JObject> Set(User viewer,string id,bool liked,long revision)
+    {
+        var response=new RPCResponse();var request=new FlexData();request["AccountId"].asString=id;request["Liked"].asBool=liked;request["Revision"].asString=revision.ToString();Service.SetLike(response,viewer,request);
+        var finished=await System.Threading.Tasks.Task.WhenAny(response.Completion.Task,System.Threading.Tasks.Task.Delay(5000));Check(finished==response.Completion.Task,"Paid RPC completed");return await response.Completion.Task;
     }
     public static void Run(){RunAsync().GetAwaiter().GetResult();}
     private static async System.Threading.Tasks.Task RunAsync()
@@ -25,20 +38,25 @@ public static class Checks
         Check((string)(await Call(a,locked.Id,true))["Code"]=="PalaceUnavailable","Reject unavailable palace");
         var first=await Call(a,owner.Id,true);Check((long)first["Count"]==1 && (bool)first["LikedByMe"] && !(bool)first["CanLike"],"First like acknowledged");
         Check(Store.LedgerWrites==1,"First like persisted once");
-        for(int i=0;i<5;i++){state=await Call(a,owner.Id,true);Check((long)state["Count"]==1 && !(bool)state["Added"],"Duplicate remains one");}
+        for(int i=0;i<5;i++){state=await Call(a,owner.Id,true);Check((long)state["Count"]==1 && !(bool)state["Changed"],"Duplicate remains one");}
         Check(Store.LedgerWrites==1,"Duplicates never rewrite the private ledger");
+        Check(a.ClientFlexData["Resource"]["Cash"].asInt==99 && a.Debits==1,"One debit through the real Avatar helper, including duplicate retries");
+        Check(a.ClientFlexData["Resource"]["CashChange"].asString.Contains("Palace Like") && a.ClientFlexData["CashHistory"]["Recent"].asString.Contains("Palace Like"),"Existing CashChange and CashHistory receive the like spend");
         Service=new PalaceLikesProbe();state=await Call(a,owner.Id,false);Check((bool)state["LikedByMe"] && (long)state["Count"]==1,"Restart reads durable deduplication");
         var concurrent=new System.Collections.Generic.List<System.Threading.Tasks.Task<Newtonsoft.Json.Linq.JObject>>();
         for(int i=0;i<25;i++)concurrent.Add(Call(b,owner.Id,true));
         await System.Threading.Tasks.Task.WhenAll(concurrent);state=await Call(a,owner.Id,false);Check((long)state["Count"]==2,"Concurrent same-account taps add one");
+        Check(b.Debits==1 && b.ClientFlexData["Resource"]["Cash"].asInt==99,"Concurrent duplicate taps debit once");
         concurrent.Clear();for(int i=0;i<30;i++)concurrent.Add(Call(NewUser("v"+i,0),owner.Id,true));
         await System.Threading.Tasks.Task.WhenAll(concurrent);state=await Call(owner,owner.Id,false);Check((long)state["Count"]==32 && !(bool)state["CanLike"],"Concurrent different users retained");
         UserManager.Users["OWNER_ALIAS"]=owner;state=await Call(a,"OWNER_ALIAS",true);Check((long)state["Count"]==32,"Aliases deduplicate by canonical account");
         var second=NewUser("second",30);state=await Call(a,second.Id,true);Check((long)state["Count"]==1,"One like allowed on another palace");
         var c=NewUser("c",0);Store.FailBeforeLedger=true;state=await Call(c,second.Id,true);Check((string)state["Status"]=="Error","Failed durable write returns error");
         state=await Call(c,second.Id,true);Check((long)state["Count"]==2,"Retry after failed write adds once");
+        Check(c.Debits==1,"Storage outage recovery never charges twice");
         var d=NewUser("d",0);Store.FailAfterLedger=true;state=await Call(d,second.Id,true);Check((string)state["Status"]=="Error","Ambiguous storage acknowledgement returns error");
-        state=await Call(d,second.Id,true);Check((long)state["Count"]==3 && !(bool)state["Added"],"Retry after committed lost acknowledgement never double counts");
+        state=await Call(d,second.Id,true);Check((long)state["Count"]==3 && !(bool)state["Changed"],"Retry after committed lost acknowledgement never double counts");
+        Check(d.Debits==1,"Committed lost acknowledgement never debits twice");
         var repair=NewUser("repair",60);Store.FailPublic=true;state=await Call(a,repair.Id,true);Check((long)state["Count"]==1,"Ranking outage does not lose the like");
         Check(!Store.Rows.ContainsKey("palace_likes_all_time/repair"),"Projection failure simulated");Store.FailPublic=false;
         state=await Call(b,repair.Id,false);Check(Store.Rows.ContainsKey("palace_likes_all_time/repair"),"Viewing palace repairs its ranking");
@@ -46,6 +64,7 @@ public static class Checks
         state=await Call(a,corrupt.Id,true);Check((string)state["Status"]=="Error" && Store.Rows["palace_likes_ledger_v1/corrupt"].Metadata=="not json","Corrupt ledger fails closed without resetting voters");
         var row=Store.Rows["palace_likes_all_time/owner"];var metadata=Newtonsoft.Json.Linq.JObject.Parse(row.Metadata);
         Check((long)metadata["PalaceLikes"]==32 && metadata["Voters"]==null && metadata["PalaceCoinsSpent"]==null,"Ranking metadata is exact and excludes private voters");
+        await PaymentChecks();
         Store.Rows.Clear();
         for(int i=0;i<65;i++)await Board.SetPalaceLikesScore("rank"+i,1000-i,Board.CreatePalaceLikesMetadata(NewUser("rank"+i,50)));
         var response=new RPCResponse();Board.Read(response,UserManager.Users["rank60"],"palace_likes_all_time");var board=await response.Completion.Task;
@@ -59,5 +78,37 @@ public static class Checks
         await Store.SetValue("rich_all_time",a.Id,100,"{\"PalaceCoinsSpent\":123,\"Nickname\":\"A\"}");
         response=new RPCResponse();Board.Read(response,a,"rich_all_time");board=await response.Completion.Task;Check((long)board["rows"][0]["Score"]==123 && (string)board["Type"]=="rich","Rich leaderboard behavior preserved");
         System.Console.WriteLine(assertions+" palace likes server checks passed.");
+    }
+    private static async System.Threading.Tasks.Task PaymentChecks()
+    {
+        var owner=NewUser("paid-owner",50);var payer=NewUser("paid-payer",0);
+        payer.ClientFlexData["Resource"]["Cash"].asInt=2;
+        var state=await Set(payer,owner.Id,true,0);
+        Check((bool)state["LikedByMe"] && (bool)state["CanUnlike"] && (long)state["Revision"]==1,"Paid like returns toggle eligibility and revision");
+        state=await Set(payer,owner.Id,false,1);
+        Check(!(bool)state["LikedByMe"] && (long)state["Count"]==0 && (long)state["Revision"]==2,"Unlike removes the active vote");
+        Check(payer.ClientFlexData["Resource"]["Cash"].asInt==1 && payer.Debits==1,"Unlike does not refund or charge");
+        Check((long)Newtonsoft.Json.Linq.JObject.Parse(Store.Rows["palace_likes_all_time/"+owner.Id].Metadata)["PalaceLikes"]==0,"Last unlike publishes zero to the public leaderboard");
+        state=await Set(payer,owner.Id,true,0);Check(!(bool)state["LikedByMe"] && payer.Debits==1,"Delayed original like cannot resurrect a removed vote");
+        state=await Set(payer,owner.Id,true,2);Check((bool)state["LikedByMe"] && payer.Debits==2 && payer.ClientFlexData["Resource"]["Cash"].asInt==0,"Re-like costs another banknote");
+        state=await Set(payer,owner.Id,false,1);Check((bool)state["LikedByMe"],"Delayed old unlike cannot remove a new paid vote");
+        state=await Set(payer,owner.Id,false,3);Check(!(bool)state["LikedByMe"] && payer.Debits==2,"Unlike works with zero cash");
+        state=await Set(payer,owner.Id,true,4);Check((string)state["Code"]=="InsufficientCash" && payer.Debits==2,"Insufficient cash rejects paid like");
+        state=await Call(payer,owner.Id,false);Check((long)state["Count"]==0 && !(bool)state["LikedByMe"],"Insufficient cash never changes the tally");
+        var oldResponse=new RPCResponse();Service.Like(oldResponse,payer,owner.Id);state=await oldResponse.Completion.Task;Check((string)state["Code"]=="PaymentConfirmationRequired","Legacy free client cannot bypass payment or be silently charged");
+        var single=NewUser("one-banknote",0);single.ClientFlexData["Resource"]["Cash"].asInt=1;
+        var other=NewUser("paid-owner-2",50);
+        var raced=await System.Threading.Tasks.Task.WhenAll(Set(single,owner.Id,true,0),Set(single,other.Id,true,0));
+        Check(raced.Count(x=>(string)x["Status"]=="Success")==1 && single.Debits==1 && single.ClientFlexData["Resource"]["Cash"].asInt==0,"Two different palaces cannot spend the same banknote");
+        var before=NewUser("debit-before",0);Entity.FailDebitBefore=true;state=await Set(before,other.Id,true,0);Check((string)state["Status"]=="Error" && before.Debits==0,"Failed debit does not create a vote");
+        state=await Set(before,other.Id,true,0);Check((bool)state["LikedByMe"] && before.Debits==1,"Retry after pre-debit failure pays once");
+        var after=NewUser("debit-after",0);Entity.FailDebitAfter=true;state=await Set(after,other.Id,true,0);Check((string)state["Status"]=="Error" && after.Debits==1,"Ambiguous debit leaves a recoverable journal");
+        new AvatarProbe().DeductCashInternal(after,5,"Buy Avatar");
+        state=await Call(after,other.Id,false);Check((bool)state["LikedByMe"] && after.Debits==1 && after.ClientFlexData["Resource"]["Cash"].asInt==94,"Recovery after another purchase preserves balance and finishes only the paid like");
+        var legacyOwner=NewUser("legacy-owner",50);var legacy=NewUser("legacy-voter",0);
+        Store.Rows["palace_likes_ledger_v1/"+legacyOwner.Id]=new StoredRow {Id=legacyOwner.Id,Score=1,Metadata="{\"Version\":1,\"Voters\":[\"legacy-voter\"]}"};
+        state=await Call(legacy,legacyOwner.Id,false);Check((bool)state["LikedByMe"] && (long)state["Revision"]==1 && legacy.Debits==0,"Existing free V1 likes are preserved without retroactive charge");
+        state=await Set(legacy,legacyOwner.Id,false,1);Check((long)state["Count"]==0 && legacy.Debits==0,"Migrated like can be removed for free");
+        state=await Set(legacy,legacyOwner.Id,true,2);Check((long)state["Count"]==1 && legacy.Debits==1,"Re-liking a migrated vote uses the new paid flow");
     }
 }

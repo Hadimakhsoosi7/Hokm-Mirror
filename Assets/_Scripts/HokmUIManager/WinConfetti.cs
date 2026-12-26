@@ -15,6 +15,8 @@ public sealed class WinConfetti : MaskableGraphic
     private const string ContentName = "GameWonPanel";
 
     [SerializeField] private Texture2D sheet;
+    [SerializeField] private bool playOnEnable = true;
+    [SerializeField, Min(0.1f)] private float playbackSpeed = 1f;
     [Header("Amount")]
     [SerializeField, Range(0, 60)] private int firstBurstPerSide = 39;
     [SerializeField, Range(0, 60)] private int secondBurstPerSide = 18;
@@ -78,7 +80,20 @@ public sealed class WinConfetti : MaskableGraphic
     {
         base.OnEnable();
         raycastTarget = false;
-        if (Application.isPlaying) Play();
+        if (Application.isPlaying && playOnEnable) Play();
+    }
+
+    protected override void OnDisable()
+    {
+        Stop();
+        base.OnDisable();
+    }
+
+    public void Stop()
+    {
+        playing = false;
+        pieces = null;
+        SetVerticesDirty();
     }
 
     public void Play()
@@ -144,8 +159,13 @@ public sealed class WinConfetti : MaskableGraphic
 
     private void Update()
     {
+        Advance(Time.unscaledDeltaTime);
+    }
+
+    private void Advance(float deltaTime)
+    {
         if (!playing) return;
-        float step = Mathf.Min(Time.unscaledDeltaTime, MaxStep);
+        float step = Mathf.Min(deltaTime, MaxStep) * playbackSpeed;
         float keep = Mathf.Exp(-Drag * step);
         bool alive = false;
         for (int i = 0; i < pieces.Length; i++)

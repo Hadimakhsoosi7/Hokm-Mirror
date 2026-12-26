@@ -7,13 +7,18 @@ public sealed class ProfilePalaceLikesUI : MonoBehaviour
 {
     [SerializeField] private Button likeButton;
     [SerializeField] private TMP_Text countText;
+    [SerializeField] private Image heartImage;
+    [SerializeField] private Sprite emptyHeart;
+    [SerializeField] private Sprite filledHeart;
+    [SerializeField] private ProfilePalaceLikeAnimation celebration;
 
     private readonly object responseGate = new object();
     private PalaceLikeState state, pending;
     private int version, pendingVersion;
-    private bool pendingLike, initialized, busy, likeRequest;
+    private bool pendingMutation, initialized, busy, mutationRequest;
     private float requestStarted;
     private string accountId;
+    private bool celebratePendingLike;
 
     private void Awake() => Initialize();
 
@@ -24,6 +29,7 @@ public sealed class ProfilePalaceLikesUI : MonoBehaviour
         if (likeButton) likeButton.onClick.AddListener(OnLikeClicked);
         if (countText) { GachaText.DetachLocalization(countText); countText.text = "—"; }
         if (likeButton) likeButton.interactable = false;
+        SetHeart(false);
     }
 
     private void OnDestroy()
@@ -35,12 +41,14 @@ public sealed class ProfilePalaceLikesUI : MonoBehaviour
     {
         version++;
         busy = false;
+        StopCelebration();
         lock (responseGate) pending = null;
     }
 
     public void Clear()
     {
         Initialize();
+        StopCelebration();
         version++;
         state = null;
         accountId = null;
@@ -48,31 +56,52 @@ public sealed class ProfilePalaceLikesUI : MonoBehaviour
         lock (responseGate) pending = null;
         if (countText) countText.text = "—";
         if (likeButton) likeButton.interactable = false;
+        SetHeart(false);
         gameObject.SetActive(false);
     }
 
     public void Show(string targetAccountId)
     {
         Initialize();
+        StopCelebration();
         accountId = targetAccountId;
         state = null;
         gameObject.SetActive(true);
         if (countText) countText.text = "…";
-        Request(false);
+        SetHeart(false);
+        Request(null);
     }
 
     private void OnLikeClicked()
     {
         if (busy || string.IsNullOrEmpty(accountId)) return;
-        if (state == null) { Request(false); return; }
-        if (state.CanLike && !state.LikedByMe) Request(true);
+        if (state == null) { Request(null); return; }
+        if (state.LikedByMe && state.CanUnlike) { Request(false); return; }
+        if (!state.CanLike || state.LikedByMe) return;
+
+        var currency = NotEnoughCurrencyManager.Instance;
+        if (currency == null) return;
+        int ticket = version;
+        string target = accountId;
+        long revision = state.Revision;
+        currency.ConfirmCashPayment(state.LikeCost, "با پرداخت ۱ اسکناس این قصر را لایک می‌کنید؟", () =>
+        {
+            if (this == null || !isActiveAndEnabled || busy || ticket != version || target != accountId ||
+                state == null || state.Revision != revision || !state.CanLike || state.LikedByMe) return;
+            Request(true);
+        });
     }
 
-    private void Request(bool like)
+    private void Request(bool? liked)
     {
+        if (liked.HasValue)
+        {
+            StopCelebration();
+            celebratePendingLike = liked.Value;
+        }
         int ticket = ++version;
         busy = true;
-        likeRequest = like;
+        mutationRequest = liked.HasValue;
         requestStarted = Time.unscaledTime;
         if (likeButton) likeButton.interactable = false;
         Action<PalaceLikeState> receive = value =>
@@ -83,10 +112,10 @@ public sealed class ProfilePalaceLikesUI : MonoBehaviour
                 if (ticket != System.Threading.Volatile.Read(ref version)) return;
                 pending = value;
                 pendingVersion = ticket;
-                pendingLike = like;
+                pendingMutation = liked.HasValue;
             }
         };
-        if (like) PalaceLikesClient.Like(accountId, receive);
+        if (liked.HasValue) PalaceLikesClient.SetLike(accountId, liked.Value, state.Revision, receive);
         else PalaceLikesClient.GetStatus(accountId, receive);
     }
 
@@ -94,8 +123,8 @@ public sealed class ProfilePalaceLikesUI : MonoBehaviour
     {
         PalaceLikeState received;
         int ticket;
-        bool wasLike;
-        lock (responseGate) { received = pending; ticket = pendingVersion; wasLike = pendingLike; pending = null; }
+        bool wasMutation;
+        lock (responseGate) { received = pending; ticket = pendingVersion; wasMutation = pendingMutation; pending = null; }
         if (received != null && ticket == version)
         {
             busy = false;
@@ -104,13 +133,21 @@ public sealed class ProfilePalaceLikesUI : MonoBehaviour
                 state = received;
                 accountId = received.AccountId;
                 if (countText) countText.text = PalaceLikesClient.FormatCount(received.Count);
-                if (likeButton) likeButton.interactable = received.CanLike && !received.LikedByMe;
+                SetHeart(received.LikedByMe);
+                if (likeButton) likeButton.interactable = received.CanLike || received.CanUnlike;
+                if (wasMutation || received.WalletChanged) CurrencyManager.Refresh();
                 gameObject.SetActive(received.Available);
+                if (celebratePendingLike && received.LikedByMe && received.Available && celebration)
+                    celebration.Play();
+                celebratePendingLike = false;
             }
-            else if (wasLike)
+            else if (wasMutation)
             {
-                // A failed/lost reply may follow a committed like. Re-read before allowing another tap.
-                Request(false);
+                // A lost reply may follow a payment or removal. Re-read before allowing another tap.
+                CurrencyManager.Refresh();
+                Request(null);
+                if (received.ErrorCode == "InsufficientCash" && NotEnoughCurrencyManager.Instance != null)
+                    NotEnoughCurrencyManager.Instance.HandleCashShortage(1, null, true);
             }
             else RestoreAfterFailure();
         }
@@ -118,7 +155,7 @@ public sealed class ProfilePalaceLikesUI : MonoBehaviour
         {
             version++;
             busy = false;
-            if (likeRequest) Request(false);
+            if (mutationRequest) { CurrencyManager.Refresh(); Request(null); }
             else RestoreAfterFailure();
         }
     }
@@ -126,6 +163,18 @@ public sealed class ProfilePalaceLikesUI : MonoBehaviour
     private void RestoreAfterFailure()
     {
         if (countText) countText.text = state == null ? "—" : PalaceLikesClient.FormatCount(state.Count);
-        if (likeButton) likeButton.interactable = state == null || (state.CanLike && !state.LikedByMe);
+        SetHeart(state != null && state.LikedByMe);
+        if (likeButton) likeButton.interactable = state == null || state.CanLike || state.CanUnlike;
+    }
+
+    private void SetHeart(bool liked)
+    {
+        if (heartImage) heartImage.sprite = liked ? filledHeart : emptyHeart;
+    }
+
+    private void StopCelebration()
+    {
+        celebratePendingLike = false;
+        if (celebration) celebration.Stop();
     }
 }
