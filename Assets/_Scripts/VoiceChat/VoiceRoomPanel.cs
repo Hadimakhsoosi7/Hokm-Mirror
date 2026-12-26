@@ -37,6 +37,7 @@ namespace Tetra.Voice.UI
         [SerializeField] private AvatarDatabase avatars;
 
         [Header("Lobby and creation")]
+        [SerializeField] private Button exitLobby;
         [SerializeField] private Button create, publicRoom, privateRoom, freeSpeech, approvedSpeech;
         [SerializeField] private Button confirmCreate, cancelCreate, previewEntry;
         [SerializeField] private ScrollRect roomScroll;
@@ -96,7 +97,7 @@ namespace Tetra.Voice.UI
             VoiceChatManager.Instance.CurrentState == VoiceConnectionState.Connected);
         private bool Muted => preview != null ? !previewMic : VoiceChatManager.Instance?.IsMuted != false;
 
-        public void Open(bool usePreview, Action showPremiumRequired, RectTransform backToChat = null)
+        public void Open(bool usePreview, Action showPremiumRequired, Action exit, RectTransform backToChat = null)
         {
             if (opened) return;
             chatButton = backToChat;
@@ -133,6 +134,7 @@ namespace Tetra.Voice.UI
             }
             opened = true;
             this.showPremiumRequired = showPremiumRequired;
+            Bind(exitLobby, null, exit, allowWhileBusy: true);
 #if !UNITY_EDITOR
             usePreview = false;
 #endif
@@ -160,6 +162,28 @@ namespace Tetra.Voice.UI
             privateOption = false;
             permissionOption = false;
             Show(Page.Create);
+        }
+
+        // Steps back one page. Returns false when the lobby itself should be closed.
+        internal bool HandleBack()
+        {
+            if (!opened) return false;
+            if (ModalOpen) { CloseModal(); return true; }
+            switch (page)
+            {
+                case Page.Create:
+                    if (!busy) Show(Page.Lobby);
+                    return true;
+                case Page.Members:
+                case Page.Blocked:
+                    Show(Page.Room);
+                    return true;
+                case Page.Room:
+                    if (!busy) LeaveRoom();
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         public void Close()
@@ -481,10 +505,11 @@ namespace Tetra.Voice.UI
             roomLock.anchoredPosition = new Vector2(center.x + right + 42f, center.y + (top + bottom) * .5f);
         }
 
-        private void UpdateChatButton()
+        private void UpdateLobbyButtons()
         {
-            if (chatButton != null)
-                chatButton.gameObject.SetActive(!opened || (room == null && !ModalOpen && (page == Page.Lobby || page == Page.Create)));
+            bool visible = room == null && !ModalOpen && (page == Page.Lobby || page == Page.Create);
+            exitLobby.gameObject.SetActive(visible);
+            if (chatButton != null) chatButton.gameObject.SetActive(!opened || visible);
         }
 
         private static void SetPanelVisible(GameObject panel, bool visible, GameObject dialog = null)
@@ -508,7 +533,7 @@ namespace Tetra.Voice.UI
         private void Render()
         {
             if (!opened) return;
-            UpdateChatButton();
+            UpdateLobbyButtons();
             bool showingList = page == Page.Members || page == Page.Blocked;
             SetPanelVisible(lobby, page == Page.Lobby || page == Page.Create);
             SetPanelVisible(creation, page == Page.Create, creationDialog);
@@ -830,7 +855,7 @@ namespace Tetra.Voice.UI
 
         private void RenderModal()
         {
-            UpdateChatButton();
+            UpdateLobbyButtons();
             var person = ModalPerson();
             if (person == null) { CloseModal(); return; }
             bool eject = confirmationAction == "kick";
@@ -863,7 +888,7 @@ namespace Tetra.Voice.UI
             SetPanelVisible(modal, false, confirmationDialog);
             previewProfile = null;
             confirmationAction = confirmationTarget = null;
-            UpdateChatButton();
+            UpdateLobbyButtons();
         }
 
         private void SetMic(bool enabled)
