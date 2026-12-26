@@ -18,23 +18,30 @@ public class FlexData
     public FlexData this[string name] { get { if (!fields.ContainsKey(name)) fields[name] = new FlexData(); return fields[name]; } }
     public string asString;
     public int asInt;
+    public bool asBool;
     public string asStringDef(string fallback) { return asString ?? fallback; }
     public int asIntDef(int fallback) { return asInt; }
+    public bool asBoolDef(bool fallback) { return asBool; }
 }
 public class User
 {
     public string Id;
     public double Version = 1.80;
     public FlexData ProfileFlexData = new FlexData();
+    public FlexData ClientFlexData = new FlexData();
+    public FlexData ServerFlexData = new FlexData();
+    public int Debits;
+    public void Analytics(string name,int amount,string reason) { }
     public Entity GetEntity(string name,string group) { return new Entity(name); }
 }
 public static class UserManager
 {
-    public static readonly Dictionary<string,User> Users = new Dictionary<string,User>();
+    public static readonly ConcurrentDictionary<string,User> Users = new ConcurrentDictionary<string,User>();
     public static void Get(string id,Action<User> callback) { User user; Users.TryGetValue(id,out user); callback(user); }
 }
 public class Entity
 {
+    public static bool FailDebitBefore, FailDebitAfter;
     private readonly string name;
     public Entity(string value) { name=value; }
     public object Invoke(string method,object[] args)
@@ -42,6 +49,13 @@ public class Entity
         if(name=="Leaderboard" && method=="CreatePalaceLikesMetadata") return Checks.Board.CreatePalaceLikesMetadata((User)args[0]);
         if(name=="Leaderboard" && method=="SetPalaceLikesScore") return Checks.Board.SetPalaceLikesScore((string)args[0],(long)args[1],(string)args[2]);
         if(name=="PalaceLikes" && method=="SyncLeaderboard") return Checks.Service.SyncLeaderboard((User)args[0]);
+        if(name=="Avatar" && method=="DeductCashInternal")
+        {
+            if(FailDebitBefore){FailDebitBefore=false;throw new Exception("Payment transport failed");}
+            var user=(User)args[0];new AvatarProbe().DeductCashInternal(user,(int)args[1],(string)args[2]);user.Debits++;
+            if(FailDebitAfter){FailDebitAfter=false;throw new Exception("Lost debit acknowledgement");}
+            return null;
+        }
         throw new Exception("Unexpected server invocation "+name+"."+method);
     }
 }

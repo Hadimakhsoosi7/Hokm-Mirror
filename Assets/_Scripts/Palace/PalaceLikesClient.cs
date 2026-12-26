@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Threading;
 using Newtonsoft.Json.Linq;
 using Tetra;
+using Tetra.Data;
 
 public sealed class PalaceLikeState
 {
@@ -12,6 +13,11 @@ public sealed class PalaceLikeState
     public bool LikedByMe { get; private set; }
     public bool CanLike { get; private set; }
     public bool Available { get; private set; }
+    public bool CanUnlike { get; private set; }
+    public long Revision { get; private set; }
+    public int LikeCost { get; private set; }
+    public bool SupportsPaidLikes { get; private set; }
+    public bool WalletChanged { get; private set; }
     public string ErrorCode { get; private set; }
 
     public static PalaceLikeState Error(string code) => new PalaceLikeState { ErrorCode = code };
@@ -23,11 +29,17 @@ public sealed class PalaceLikeState
         long count = (long?)value["Count"] ?? -1;
         string id = (string)value["AccountId"];
         if (count < 0 || string.IsNullOrEmpty(id)) return Error("InvalidResponse");
+        long revision = (long?)value["Revision"] ?? -1;
+        int cost = (int?)value["LikeCost"] ?? 0;
+        bool paid = (int?)value["Protocol"] == 2 && revision >= 0 && cost == 1;
         return new PalaceLikeState {
             Success = true, AccountId = id, Count = count,
             LikedByMe = (bool?)value["LikedByMe"] ?? false,
-            CanLike = (bool?)value["CanLike"] ?? false,
-            Available = (bool?)value["Available"] ?? false
+            CanLike = paid && ((bool?)value["CanLike"] ?? false),
+            CanUnlike = paid && ((bool?)value["CanUnlike"] ?? false),
+            Available = (bool?)value["Available"] ?? false,
+            Revision = revision, LikeCost = cost, SupportsPaidLikes = paid,
+            WalletChanged = (bool?)value["WalletChanged"] ?? false
         };
     }
 }
@@ -37,28 +49,36 @@ public static class PalaceLikesClient
     public static event Action Changed;
 
     public static void GetStatus(string accountId, Action<PalaceLikeState> callback) => Send("GetStatus", accountId, callback);
-    public static void Like(string accountId, Action<PalaceLikeState> callback) => Send("Like", accountId, callback);
 
-    private static void Send(string method, string accountId, Action<PalaceLikeState> callback)
+    public static void SetLike(string accountId, bool liked, long revision, Action<PalaceLikeState> callback)
+    {
+        var request = new FlexData();
+        request["AccountId"].asString = accountId;
+        request["Liked"].asBool = liked;
+        request["Revision"].asString = revision.ToString(CultureInfo.InvariantCulture);
+        Send("SetLike", request, callback);
+    }
+
+    private static void Send(string method, object request, Action<PalaceLikeState> callback)
     {
         int completed = 0;
         Action<PalaceLikeState> finish = state =>
         {
             if (Interlocked.Exchange(ref completed, 1) != 0) return;
-            if (method == "Like" && state.Success) Changed?.Invoke();
+            if (method == "SetLike" && state.Success) Changed?.Invoke();
             callback?.Invoke(state);
         };
         try
         {
             var entity = TetraServer.EntityManager.GetEntity(ServerEntities.PalaceLikes, ServerEntities.Manager);
-            if (entity == null || string.IsNullOrEmpty(accountId)) { finish(PalaceLikeState.Error("Unavailable")); return; }
+            if (entity == null || request == null) { finish(PalaceLikeState.Error("Unavailable")); return; }
             entity.RPC(method, result =>
             {
                 PalaceLikeState state;
                 try { state = result.Success && !string.IsNullOrEmpty(result.Value) ? PalaceLikeState.Parse(result.Value) : PalaceLikeState.Error("Network"); }
                 catch (Exception) { state = PalaceLikeState.Error("InvalidResponse"); }
                 finish(state);
-            }, accountId);
+            }, request);
         }
         catch (Exception) { finish(PalaceLikeState.Error("Unavailable")); }
     }
