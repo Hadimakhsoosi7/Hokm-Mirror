@@ -3,29 +3,69 @@ public static class ClientChecks
     private static int assertions;
     private static void Check(bool value,string label){assertions++;if(!value)throw new System.Exception(label);}
     private static void Tick(ProfilePalaceLikesUI ui)=>typeof(ProfilePalaceLikesUI).GetMethod("Update",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(ui,null);
-    private static string State(string id,long count,bool liked=false,bool own=false,bool available=true)=>new Newtonsoft.Json.Linq.JObject{{"Status","Success"},{"AccountId",id},{"Count",count},{"LikedByMe",liked},{"CanLike",!liked&&!own&&available},{"Available",available}}.ToString();
+    private static string State(string id,long count,bool liked=false,bool own=false,bool available=true,long revision=0)=>new Newtonsoft.Json.Linq.JObject{{"Status","Success"},{"Protocol",2},{"LikeCost",1},{"Revision",revision},{"AccountId",id},{"Count",count},{"LikedByMe",liked},{"CanLike",!liked&&!own&&available},{"CanUnlike",liked&&!own},{"Available",available}}.ToString();
+    private static UnityEngine.UI.Button confirm;
+    private static UnityEngine.GameObject payPanel,storePanel;
+    private static TMPro.TextMeshProUGUI description,price;
+    private static UnityEngine.UI.Image heart;
+    private static UnityEngine.Sprite empty,filled;
+    private static ProfilePalaceLikeAnimation celebration;
+    private static void PaymentUI()
+    {
+        var ui=new NotEnoughCurrencyManager();NotEnoughCurrencyManager.Instance=ui;
+        confirm=new UnityEngine.UI.Button();payPanel=new UnityEngine.GameObject();storePanel=new UnityEngine.GameObject();description=new TMPro.TextMeshProUGUI();price=new TMPro.TextMeshProUGUI();
+        payPanel.SetActive(false);storePanel.SetActive(false);
+        var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        typeof(NotEnoughCurrencyManager).GetField("payWithCashPanel",flags).SetValue(ui,payPanel);
+        typeof(NotEnoughCurrencyManager).GetField("goToStorePanel",flags).SetValue(ui,storePanel);
+        typeof(NotEnoughCurrencyManager).GetField("confirmPayWithCashButton",flags).SetValue(ui,confirm);
+        typeof(NotEnoughCurrencyManager).GetField("coinShortageText",flags).SetValue(ui,description);
+        typeof(NotEnoughCurrencyManager).GetField("cashCostText",flags).SetValue(ui,price);
+    }
+    private static void Confirm(){confirm.Click();}
     private static Tetra.Request Last=>Tetra.TetraServer.Requests[Tetra.TetraServer.Requests.Count-1];
     private static ProfilePalaceLikesUI UI(out UnityEngine.UI.Button button,out TMPro.TMP_Text label)
     {
         var ui=new ProfilePalaceLikesUI();button=new UnityEngine.UI.Button();label=new TMPro.TMP_Text();
         var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
-        typeof(ProfilePalaceLikesUI).GetField("likeButton",flags).SetValue(ui,button);typeof(ProfilePalaceLikesUI).GetField("countText",flags).SetValue(ui,label);return ui;
+        typeof(ProfilePalaceLikesUI).GetField("likeButton",flags).SetValue(ui,button);typeof(ProfilePalaceLikesUI).GetField("countText",flags).SetValue(ui,label);
+        heart=new UnityEngine.UI.Image();empty=new UnityEngine.Sprite();filled=new UnityEngine.Sprite();
+        typeof(ProfilePalaceLikesUI).GetField("heartImage",flags).SetValue(ui,heart);typeof(ProfilePalaceLikesUI).GetField("emptyHeart",flags).SetValue(ui,empty);typeof(ProfilePalaceLikesUI).GetField("filledHeart",flags).SetValue(ui,filled);
+        celebration=new ProfilePalaceLikeAnimation();typeof(ProfilePalaceLikesUI).GetField("celebration",flags).SetValue(ui,celebration);return ui;
     }
     public static void Run()
     {
         Tetra.TetraServer.Requests.Clear();
+        PaymentUI();
         UnityEngine.UI.Button button;TMPro.TMP_Text label;var ui=UI(out button,out label);
         ui.Show("palace");Check(Last.Method=="GetStatus"&&Last.Entity=="PalaceLikes","Status RPC uses dedicated entity");Check(!button.interactable,"Disabled while loading");
         Last.Reply(State("palace",0));Check(label.text=="…","Callback never mutates Unity UI before Update");Tick(ui);Check(button.interactable&&label.text=="۰","Initial live count and eligibility");
-        int requests=Tetra.TetraServer.Requests.Count;button.Click();button.onClick.Invoke();Check(Tetra.TetraServer.Requests.Count==requests+1&&Last.Method=="Like","Rapid taps send one RPC");
-        int changed=0;PalaceLikesClient.Changed+=()=>changed++;var like=Last;like.Reply(State("palace",1,true));like.Reply(State("palace",1,true));Tick(ui);Check(changed==1,"Duplicate transport callback delivered once");Check(label.text=="۱"&&!button.interactable,"Confirmed like disables button");
+        Check(heart.sprite==empty,"Unliked state uses the hollow heart");
+        Check(celebration.Plays==0,"Opening a profile never celebrates");
+        int requests=Tetra.TetraServer.Requests.Count;button.Click();Check(Tetra.TetraServer.Requests.Count==requests&&payPanel.activeSelf&&price.text=="1"&&description.text.Contains("۱ اسکناس"),"Existing payment popup opens before any charge");Confirm();button.onClick.Invoke();Check(Tetra.TetraServer.Requests.Count==requests+1&&Last.Method=="SetLike","Rapid taps send one RPC");
+        int changed=0;PalaceLikesClient.Changed+=()=>changed++;var like=Last;like.Reply(State("palace",1,true));like.Reply(State("palace",1,true));Tick(ui);Check(changed==1,"Duplicate transport callback delivered once");Check(label.text=="۱"&&button.interactable,"Confirmed like permits unlike");
+        Check(heart.sprite==filled&&CurrencyManager.Refreshes>0,"Confirmed paid like fills heart and refreshes wallet");
+        Check(celebration.Plays==1,"Confirmed like celebrates once despite duplicate transport callbacks");
+        int confirms=0;NotEnoughCurrencyManager.Instance.ConfirmCashPayment(1,"test",()=>confirms++);confirm.onClick.Invoke();confirm.onClick.Invoke();Check(confirms==1,"Shared confirmation debounces double submit");
+        requests=Tetra.TetraServer.Requests.Count;payPanel.SetActive(false);button.Click();Check(Last.Method=="SetLike"&&!((Tetra.Data.FlexData)Last.Payload)["Liked"].asBool&&!payPanel.activeSelf&&Tetra.TetraServer.Requests.Count==requests+1,"Unlike sends explicit false without payment confirmation");
+        Check(heart.sprite==filled,"Unlike keeps confirmed visual while waiting for server");Last.Reply(State("palace",0,false,false,true,1));Tick(ui);Check(heart.sprite==empty&&label.text=="۰","Successful unlike empties heart and decrements authoritative count");
+        Check(celebration.Plays==1,"Removing a like never celebrates");
+        button.Click();Check(payPanel.activeSelf&&Last.Method=="SetLike","Re-like opens payment popup again");Confirm();Check(((Tetra.Data.FlexData)Last.Payload)["Liked"].asBool&&((Tetra.Data.FlexData)Last.Payload)["Revision"].asString=="1","Re-like uses current server revision");Last.Reply(State("palace",1,true,false,true,2));Tick(ui);
+        Check(celebration.Plays==2,"Successful re-like replays the local effect");
         ui.Show("owner");Last.Reply(State("owner",4,false,true));Tick(ui);Check(!button.interactable&&label.text=="۴","Owner sees total but cannot like");
+        int playsBeforeOpen=celebration.Plays;ui.Show("already-liked");Last.Reply(State("already-liked",8,true));Tick(ui);Check(celebration.Plays==playsBeforeOpen,"Opening an already-liked palace does not replay the effect");
         ui.Show("A");var old=Last;ui.Show("B");var current=Last;current.Reply(State("B",7));old.Reply(State("A",99));Tick(ui);Check(label.text=="۷","Stale response cannot overwrite newer queued response");
         ui.Clear();Check(!ui.gameObject.activeSelf&&!button.interactable,"Clear hides and disables likes UI");old.Reply(State("A",999));ui.Show("C");Last.Reply(State("C",2));Tick(ui);Check(label.text=="۲","Closed profile callbacks never leak to next profile");
-        button.Click();Last.Reply(null,false);Tick(ui);Check(Last.Method=="GetStatus"&&!button.interactable,"Lost like reply triggers reconciliation");Last.Reply(State("C",3,true));Tick(ui);Check(label.text=="۳"&&!button.interactable,"Reconciliation learns committed like without incrementing locally");
-        ui.Show("timeout");Last.Reply(State("timeout",0));Tick(ui);button.Click();UnityEngine.Time.unscaledTime+=16;Tick(ui);Check(Last.Method=="GetStatus","Like timeout also re-reads server state");Last.Reply(State("timeout",1,true));Tick(ui);Check(label.text=="۱","Timeout reconciliation count");
+        int playsBeforeRecovery=celebration.Plays;button.Click();Confirm();Last.Reply(null,false);Tick(ui);Check(Last.Method=="GetStatus"&&!button.interactable,"Lost like reply triggers reconciliation");Check(celebration.Plays==playsBeforeRecovery,"A failed reply never celebrates optimistically");Last.Reply(State("C",3,true));Tick(ui);Check(label.text=="۳"&&button.interactable,"Reconciliation learns committed like without incrementing locally");Check(celebration.Plays==playsBeforeRecovery+1,"Reconciled successful like celebrates once");
+        ui.Show("timeout");Last.Reply(State("timeout",0));Tick(ui);button.Click();Confirm();UnityEngine.Time.unscaledTime+=16;Tick(ui);Check(Last.Method=="GetStatus","Like timeout also re-reads server state");Last.Reply(State("timeout",1,true));Tick(ui);Check(label.text=="۱","Timeout reconciliation count");
         ui.Show("network");Last.Reply(null,false);Tick(ui);Check(label.text=="—"&&button.interactable,"Fetch failure offers a status retry");button.Click();Check(Last.Method=="GetStatus","Retry on unknown state does not send a like");Last.Reply(State("network",0,false,false,false));Tick(ui);Check(!ui.gameObject.activeSelf,"Unavailable palace hides likes UI");
         PalaceLikeState parsed=null;PalaceLikesClient.GetStatus("bad",v=>parsed=v);Last.Reply("not json");Check(!parsed.Success,"Malformed reply rejected");PalaceLikesClient.GetStatus("bad",v=>parsed=v);Last.Reply(State("bad",-1));Check(!parsed.Success,"Negative count rejected");
+        ui.Show("stale-confirm");Last.Reply(State("stale-confirm",0));Tick(ui);button.Click();ui.Show("new-profile");requests=Tetra.TetraServer.Requests.Count;Confirm();Check(Tetra.TetraServer.Requests.Count==requests,"Confirming after switching profile cannot pay for the old palace");
+        Last.Reply(State("new-profile",0));Tick(ui);CurrencyManager.Cash=0;requests=Tetra.TetraServer.Requests.Count;button.Click();Check(storePanel.activeSelf&&Tetra.TetraServer.Requests.Count==requests,"Insufficient local cash uses the existing store popup without a mutation");CurrencyManager.Cash=100;
+        ui.Show("server-shortage");Last.Reply(State("server-shortage",0));Tick(ui);int playsBeforeShortage=celebration.Plays;button.Click();Confirm();Last.Reply("{\"Status\":\"Error\",\"Code\":\"InsufficientCash\"}");Tick(ui);Check(storePanel.activeSelf&&Last.Method=="GetStatus","Server-confirmed shortage uses the same shortage flow and reconciles state");
+        Last.Reply(State("server-shortage",0));Tick(ui);Check(celebration.Plays==playsBeforeShortage,"Insufficient funds never celebrate");
+        PalaceLikesClient.GetStatus("old-server",v=>parsed=v);Last.Reply("{\"Status\":\"Success\",\"AccountId\":\"old-server\",\"Count\":3,\"CanLike\":true,\"Available\":true}");Check(parsed.Success&&!parsed.CanLike&&!parsed.SupportsPaidLikes,"Old server cannot bypass the paid protocol");
+        NotEnoughCurrencyManager.Instance.HandleCoinShortage(200,_=>{},null,0,100);Check(description.text.Contains("سکه کم داری")&&price.text=="1","Existing coin shortage text is restored after paid-like confirmation");
         Tetra.TetraServer.EntityManager.Disabled=true;PalaceLikesClient.GetStatus("bad",v=>parsed=v);Check(!parsed.Success,"Missing server entity fails gracefully");Tetra.TetraServer.EntityManager.Disabled=false;
         Check(PalaceLikesClient.FormatCount(12345)=="۱۲,۳۴۵","Persian count formatting");
         var manager=new Tetra.LeaderboardManager();typeof(Tetra.LeaderboardManager).GetMethod("Awake",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(manager,null);
