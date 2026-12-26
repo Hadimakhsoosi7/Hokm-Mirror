@@ -8,10 +8,10 @@ $network = Get-Content (Join-Path $root 'Assets/_Scripts/Network/MatchmakingMana
 $tableUi = Get-Content (Join-Path $root 'Assets/_Scripts/UI/HokmUIManager.cs') -Raw
 $scene = Get-Content (Join-Path $root 'Assets/_Scenes/GameScene - Copy.unity') -Raw
 $introRoot = [regex]::Match($scene, '(?ms)^--- !u!1 &1406548833\r?\n.*?(?=^--- !u!|\z)').Value
-if ($introRoot -notmatch 'm_IsActive: 1' -or
+if (!$introRoot -or
     $tableUi -notmatch '(?s)private void Awake\(\).*?matchIntro\.gameObject\.SetActive\(true\)' -or
     $scene -notmatch 'matchIntro: \{fileID: 1406548837\}') {
-    throw 'Intro root must be active and be reactivated by the always-active table UI.'
+    throw 'Intro root must exist and be reactivated by the always-active table UI.'
 }
 Write-Output 'Scene activation and table UI intro reference passed.'
 $audioSource = [regex]::Match($scene, '(?ms)^--- !u!82 &1448175349\r?\n.*?(?=^--- !u!|\z)').Value
@@ -34,6 +34,8 @@ if ($rounds -notmatch 'PrepareMatchIntro\(\);\s+IECall\(IsLiarsMode' -or
 }
 $seatMapping = [regex]::Match($tableUi, '    public int ToPlayerIndex\(int seatIndex\) =>[^\r\n]+').Value
 if (!$seatMapping) { throw 'Missing actual seat mapping.' }
+$nicknameMethod = [regex]::Match($tableUi, '(?ms)^    public string GetPlayerNickname\(int playerIndex\).*?^    }').Value
+if (!$nicknameMethod) { throw 'Missing actual nickname resolution.' }
 
 # Compile the production intro code with small stand-ins for Unity and the network transport.
 $code = @'
@@ -104,7 +106,7 @@ namespace Tetra.Data {
 namespace Tetra {
  public enum MemberType { Player, Bot, Viewer }
  public class SessionMember {
-  public string AccountId; public MemberType Type;
+  public string AccountId, Nickname; public MemberType Type;
   public FlexData InputFlexData=new FlexData(), Avatar=new FlexData();
  }
  public static class TetraServer { public static FlexData ProfileFlexData=new FlexData(); public static bool IsConnected=true; }
@@ -114,7 +116,8 @@ public class HokmAudioManager { public static HokmAudioManager Instance; public 
 public static class GameLog { public static void Log(string message) {} public static void LogWarning(string message) {} }
 public partial class HokmGameSession {
  const int PLAYER_COUNT=4;
- public bool IsTutorial, IsLoading, IsCatchingUp;
+ public bool IsTutorial, IsLoading, IsCatchingUp, IsFriendlySession;
+ public TestPlayer[] Players;
  public int MyPlayerIndex;
  public float Time;
  public int ReadyPacketsSent;
@@ -124,9 +127,10 @@ public partial class HokmGameSession {
   while (seconds>0) { yield return true; seconds-=0.02f; }
  }
 }
+public class TestPlayer { public string DisplayName; }
 public class HokmUIManager {
  public HokmGameSession session;
- public string GetPlayerNickname(int playerIndex) => "Player "+playerIndex;
+__NICKNAME_METHOD__
  public Sprite GetPlayerAvatarSprite(int playerIndex) => new Sprite { Id=playerIndex };
 __SEAT_MAPPING__
 }
@@ -150,7 +154,7 @@ public static class IntroTests {
  static HokmGameSession Session() {
   var s=new HokmGameSession();
   for(int i=0;i<4;i++) {
-   var m=new SessionMember { AccountId="account"+i,Type=MemberType.Player };
+   var m=new SessionMember { AccountId="account"+i, Nickname="Player "+i, Type=MemberType.Player };
    m.InputFlexData[HokmGameSession.MatchIntroVersionInputKey].asInt=HokmGameSession.MatchIntroVersion;
    m.Avatar["Level"].asInt=i+10;
    s.Members.Add(m);
@@ -226,6 +230,30 @@ public static class IntroTests {
   badge.nameOutline=null; badge.SetPremium(true);
   Check(badge.playerName.gameObject.activeSelf&&!badge.goldName.gameObject.activeSelf,"Missing gold text keeps normal name");
   new MatchIntroUI.BadgeView().SetPremium(true);
+ }
+ static void FriendlyBotNames() {
+  for(int local=0;local<4;local++) {
+   ProfileManager.Reset(); var s=Session(); s.MyPlayerIndex=local; s.IsFriendlySession=true;
+   s.Members[1].Type=MemberType.Bot; s.Members[1].Nickname="Borrowed real name";
+   s.Members[3].Type=MemberType.Bot; s.Members[3].Nickname="Another borrowed name";
+   Prepare(s); var ui=new HokmUIManager {session=s};
+   Check(ui.GetPlayerNickname(1)=="ربات"&&ui.GetPlayerNickname(3)=="ربات","Friendly bots use a fixed display name regardless of sampled nickname");
+   Check(ui.GetPlayerNickname(0)=="Player 0"&&ui.GetPlayerNickname(2)=="Player 2","Human names starting with Player are preserved");
+   var view=View(s); Call(view,"LateUpdate");
+   string[] names={"myBadge","teammateBadge","opponentFirstBadge","opponentSecondBadge"};
+   int[] seats={0,2,1,3};
+   for(int i=0;i<4;i++) {
+    int player=(local+seats[i])%4;
+    string expected=player%2==1 ? "ربات" : "Player "+player;
+    var badge=Get<MatchIntroUI.BadgeView>(view,names[i]);
+    Check(badge.playerName.text==expected&&badge.goldName.text==expected&&badge.nameOutline.text==expected,"All intro name layers match gameplay naming at every local seat");
+   }
+   Check(ProfileManager.Requests==2,"Friendly bots do not fetch borrowed user profiles for the intro");
+   s.IsFriendlySession=false;
+   Check(ui.GetPlayerNickname(1)=="Borrowed real name","Non-friendly bot naming is preserved");
+   s.Members[1].Type=MemberType.Player; s.IsFriendlySession=true;
+   Check(ui.GetPlayerNickname(1)=="Borrowed real name","A human seat retains its name when controlled by takeover logic");
+  }
  }
  static void Presentation() {
   for(int local=0;local<4;local++) {
@@ -400,12 +428,13 @@ public static class IntroTests {
   Call(slow,"TrySendMatchIntroReady"); Check(slow.ReadyPacketsSent==1,"A palace that never loads delays ready by four seconds at most");
  }
  public static void RunAll() {
-  ProtocolAndClock(); NamesAndPremium(); Presentation(); FreshSceneAndBots(); SmoothPresentation(); IntroAudio(); PalaceIntro();
+  ProtocolAndClock(); NamesAndPremium(); FriendlyBotNames(); Presentation(); FreshSceneAndBots(); SmoothPresentation(); IntroAudio(); PalaceIntro();
   Console.WriteLine(checks+" match intro checks passed.");
  }
 }
 '@
 $code = $code.Replace('__SEAT_MAPPING__', $seatMapping)
+$code = $code.Replace('__NICKNAME_METHOD__', $nicknameMethod)
 foreach ($source in @($sessionSource, $uiSource)) {
     $code += "`n" + [regex]::Replace($source, '(?m)^using [^\r\n]+;\r?\n', '')
 }

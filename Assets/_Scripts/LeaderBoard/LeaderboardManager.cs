@@ -47,6 +47,10 @@ namespace Tetra
         public event Action OnRichLeaderboardUpdated;
         private int richRequestVersion;
 
+        public IReadOnlyList<LeaderboardRow> PalaceLikesRows { get; private set; } = Array.Empty<LeaderboardRow>();
+        public event Action OnPalaceLikesLeaderboardUpdated;
+        private int palaceLikesRequestVersion;
+
         // لیست 3 نفر برتر دوره قبل و رویداد مربوط به آپدیت آن
         public List<LeaderboardRow> PreviousTop3Rows { get; private set; } = new List<LeaderboardRow>();
         public event Action OnPreviousTop3Updated;
@@ -88,6 +92,18 @@ namespace Tetra
                 if (version != Volatile.Read(ref richRequestVersion)) return;
                 RichRows = rows;
                 OnRichLeaderboardUpdated?.Invoke();
+            }, -1);
+        }
+
+        public void FetchPalaceLikesLeaderboard()
+        {
+            int version = Interlocked.Increment(ref palaceLikesRequestVersion);
+            var rows = new List<LeaderboardRow>();
+            SendLeaderboardRequest("palace_likes", rows, () =>
+            {
+                if (version != Volatile.Read(ref palaceLikesRequestVersion)) return;
+                PalaceLikesRows = rows;
+                OnPalaceLikesLeaderboardUpdated?.Invoke();
             }, -1);
         }
 
@@ -194,6 +210,8 @@ namespace Tetra
             if (entity == null)
             {
                 GameLog.LogWarning("[LeaderboardManager] Entity 'Leaderboard/Manager' not found!");
+                targetList.Clear();
+                onCompleteEvent?.Invoke();
                 return;
             }
 
@@ -217,6 +235,11 @@ namespace Tetra
                 try
                 {
                     JObject json = JObject.Parse(cb.Value);
+                    if (requestType == "palace_likes" && (string)json["Type"] != "palace_likes")
+                    {
+                        GameLog.LogWarning("[LeaderboardManager] Palace likes leaderboard is not available on this server.");
+                        return;
+                    }
                     JArray rowsArray = json["rows"] as JArray;
 
                     if (rowsArray != null)
