@@ -10,6 +10,7 @@ public static class ServerEntities
     public const string Economy = "Economy";
     public const string DailyWinStreak = "DailyWinStreak";
     public const string Leaderboard = "Leaderboard";
+    public const string PalaceLikes = "PalaceLikes";
     public const string ClanWeeklyLeaderboard = "ClanWeeklyLeaderboard";
     public const string ClanAccess = "ClanAccess";
     public const string SocialMedia = "SocialMedia";

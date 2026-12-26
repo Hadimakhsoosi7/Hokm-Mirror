@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AvrinGames.Palace;
 using Tetra;
 using Tetra.Data;
 using UnityEngine;
@@ -10,8 +11,23 @@ using UnityEngine.UI;
 /// the badges play over it, the camera moves to the table, then the gameplay UI slides in from the edges.
 /// Presentation only: any failure leaves the normal table on screen.
 /// </summary>
+[DisallowMultipleComponent]
 public sealed class FriendlyPalaceTable : MonoBehaviour
 {
+    [Header("Table Alignment")]
+    [Tooltip("Final table position offset in canvas units. Positive X moves right; positive Y moves up.")]
+    [SerializeField] private Vector2 tableOffset;
+    [Tooltip("Extra padding on each side in canvas units. X adjusts width; Y adjusts height. Negative values shrink the table.")]
+    [SerializeField] private Vector2 tablePadding;
+
+    [Header("Palace Dark Overlay")]
+    [Tooltip("Target color and alpha at the end of the zoom. Alpha starts at zero and fades in with the zoom.")]
+    [SerializeField] private Color darkOverlayColor = new Color(0f, 0f, 0f, 0.85f);
+
+    [Header("Intro Dark Overlay")]
+    [Tooltip("Multiplies the intro dark layer's animated alpha. Set to 1 to preserve the original animation opacity.")]
+    [SerializeField, Range(0f, 1f)] private float introDarknessMultiplier = 0.7f;
+
     private const float FadeSeconds = 0.35f;
     // Shared match intro clock. The camera leaves while the badges slide out.
     private const float ZoomStart = 1.95f;
@@ -23,8 +39,6 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
     private const float HudStart = ZoomEnd - 0.25f;
     private const float HudSlideSeconds = 1f;
     private const float HudStagger = 0.05f;
-    // The badges have their own dark layer. A lighter one keeps the palace visible behind them.
-    private const float BadgeDarkness = 0.7f;
     // Longest time the UI may stay hidden while waiting for the palace, or for the session once it is here.
     private const float PalaceLimitSeconds = 6f;
     private const float SessionLimitSeconds = 12f;
@@ -61,7 +75,10 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
         public string uid;
         public Image image;
         public RectTransform node;
+        public RectTransform visual;
         public Rect home;
+        public Vector3 homeScale;
+        public Vector2 offset;
     }
 
     private Image table;
@@ -72,6 +89,8 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
     private RectTransform view;
     private CanvasGroup viewGroup;
     private Image backdrop;
+    private Image darkOverlay;
+    private CanvasGroup introDarkGroup;
     private RectTransform room;
     private CanvasGroup roomGroup;
     private readonly List<Piece> pieces = new List<Piece>();
@@ -81,8 +100,10 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
     private float roomAspect;
     private float tableHeight;
     private Vector2 tableCenter;
+    private float endRotation;
 
     private Vector2 startPosition, endPosition, layoutSize, layoutTable;
+    private Vector2 layoutOffset, layoutPadding;
     private float startScale = 1f;
 
     private float attachedAt;
@@ -142,14 +163,16 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
 
     public static void Attach(Image table, HokmGameSession session)
     {
-        if (session == null) return;
-        var palace = table.gameObject.AddComponent<FriendlyPalaceTable>();
+        if (table == null || session == null) return;
+        var palace = table.GetComponent<FriendlyPalaceTable>();
+        if (palace == null) palace = table.gameObject.AddComponent<FriendlyPalaceTable>();
         palace.table = table;
         palace.tableRect = table.rectTransform;
         palace.session = session;
         palace.attachedAt = Time.unscaledTime;
         var carpetTransform = table.transform.parent.Find("Carpet");
         if (carpetTransform != null) palace.carpet = carpetTransform.GetComponent<Image>();
+        palace.enabled = true;
         if (MatchmakingManager.IsFriendlyMatch && MatchmakingManager.UsesTeamLobby) palace.Open();
     }
 
@@ -171,6 +194,8 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
 
     private void Update()
     {
+        if (session == null) return;
+        if (introDarkGroup != null) introDarkGroup.alpha = introDarknessMultiplier;
         if (entering) EnterHud();
 
         bool resolved = session.IsPalaceTableResolved;
@@ -200,12 +225,13 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
         }
         if (resolved) session.MarkPalaceViewReady();
 
-        if (view.rect.size != layoutSize || tableRect.rect.size != layoutTable)
+        if (view.rect.size != layoutSize || tableRect.rect.size != layoutTable ||
+            tableOffset != layoutOffset || tablePadding != layoutPadding)
         {
             Layout();
             if (settled) { Place(1f); Cull(); }
         }
-        if (settled) return;
+        if (settled) { ApplyOverlay(1f); return; }
 
         fade = Mathf.Min(1f, fade + Time.unscaledDeltaTime / FadeSeconds);
         (covered ? roomGroup : viewGroup).alpha = fade;
@@ -314,6 +340,8 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
     private void Apply(FlexData palace)
     {
         int stage = palace["RoomStage"].asIntDef(0);
+        var layout = PalaceLayoutData.Decode(palace["LayoutJsonV3"].asStringDef("")) ??
+            PalaceLayoutData.Decode(palace["LayoutJson"].asStringDef(""));
         FlexData items = palace["Items"];
         foreach (var piece in pieces)
         {
@@ -323,6 +351,31 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
                 continue;
             }
 
+            var pose = layout?.Find(piece.uid) ?? new PalacePlacedItem
+            {
+                uid = piece.uid, flip = piece.homeScale.x < 0f,
+                rot = PalaceLayoutData.HomeRotation(piece.uid)
+            };
+            piece.offset = layout == null ? Vector2.zero : PalaceLayoutData.Offset(pose);
+            piece.visual.localScale = new Vector3(
+                Mathf.Abs(piece.homeScale.x) * (PalaceLayoutData.IsMirrored(pose) ? -1f : 1f),
+                piece.homeScale.y, piece.homeScale.z);
+            float angle = PalaceLayoutData.Angle(pose);
+            piece.visual.localRotation = Quaternion.Euler(0f, 0f, angle);
+            if (piece.uid == "table")
+            {
+                tableCenter = piece.home.center + piece.offset;
+                room.pivot = tableCenter;
+                // Turn the camera around the saved table, leaving its layout intact.
+                endRotation = Mathf.DeltaAngle(0f, -angle);
+            }
+
+            PalaceUpgradeItem appearance = piece.source;
+            if (PalaceLayoutData.RotationOf(piece.uid) == PalaceRotation.Views)
+            {
+                string side = PalaceLayoutData.ViewUid(pose.rot);
+                appearance = pieces.Find(other => other.uid == side)?.source ?? appearance;
+            }
             FlexData item = items[piece.source.itemId];
             bool owned = stage > 0 && item["Owned"].asBoolDef(false);
             // The table set is always there, otherwise there is nothing to play on.
@@ -330,7 +383,7 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
             piece.node.gameObject.SetActive(owned || essential);
             if (!owned && !essential) continue;
             int startLevel = item["StartLevel"].asIntDef(1);
-            piece.image.sprite = piece.source.GetOwnAppearance(
+            piece.image.sprite = appearance.GetOwnAppearance(
                 owned ? item["Level"].asIntDef(startLevel) : startLevel, startLevel,
                 owned ? item["Color"].asStringDef("") : null);
         }
@@ -339,16 +392,22 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
         room.gameObject.SetActive(true);
         (covered ? roomGroup : viewGroup).alpha = 0f;
         Layout();
+        Place(settled ? 1f : 0f);
         loaded = true;
 
         var badgeDark = tableRect.parent.Find("IntroBadges/DarkLayer");
-        if (badgeDark != null && badgeDark.GetComponent<CanvasGroup>() == null)
-            badgeDark.gameObject.AddComponent<CanvasGroup>().alpha = BadgeDarkness;
+        if (badgeDark != null)
+        {
+            introDarkGroup = badgeDark.GetComponent<CanvasGroup>();
+            // Unity's null check also catches missing native components with a managed wrapper.
+            if (introDarkGroup == null) introDarkGroup = badgeDark.gameObject.AddComponent<CanvasGroup>();
+            introDarkGroup.alpha = introDarknessMultiplier;
+        }
     }
 
     // ── View ──
 
-    // Copies only the pictures of the profile palace, in its default arrangement.
+    // Capture the original template before a profile moves or rotates its shared views.
     private bool Build()
     {
         var drawer = tableRect.parent.GetComponentInChildren<ProfilePalaceDrawer>(true);
@@ -364,9 +423,9 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
         if (roomSource == null || tableSource == null) return false;
 
         roomAspect = roomSource.GetComponent<AspectRatioFitter>().aspectRatio;
-        var tableHome = (RectTransform)tableSource.transform;
-        tableHeight = tableHome.anchorMax.y - tableHome.anchorMin.y;
-        tableCenter = Center(tableHome);
+        var tableHome = drawer.GetDefaultPlacement(tableSource);
+        tableHeight = tableHome.max.y - tableHome.min.y;
+        tableCenter = (tableHome.min + tableHome.max) * 0.5f;
 
         view = NewRect("FriendlyPalace", tableRect.parent);
         view.gameObject.SetActive(false);
@@ -390,15 +449,17 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
         room.gameObject.SetActive(false);
         pieces.Add(new Piece { source = roomSource, image = Copy(roomSource.itemImage, room) });
 
+        RectTransform tableNode = null;
         foreach (var source in sources)
         {
             string uid = UidOf(source);
             if (uid == null || source.itemImage == null) continue;
             var node = NewRect(uid, room);
+            if (uid == "table") tableNode = node;
             var visual = NewRect("Visual", node);
             Stretch(visual);
-            visual.localScale = source.FlipRoot.localScale;
-            var home = (RectTransform)source.transform;
+            var home = drawer.GetDefaultPlacement(source);
+            visual.localScale = home.scale;
             foreach (Transform child in source.FlipRoot)
             {
                 var image = child.GetComponent<Image>();
@@ -407,11 +468,18 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
                 if (image == source.itemImage) 
                     pieces.Add(new Piece
                     {
-                        source = source, uid = uid, image = copy, node = node,
-                        home = Rect.MinMaxRect(home.anchorMin.x, home.anchorMin.y, home.anchorMax.x, home.anchorMax.y)
+                        source = source, uid = uid, image = copy, node = node, visual = visual,
+                        home = Rect.MinMaxRect(home.min.x, home.min.y, home.max.x, home.max.y),
+                        homeScale = home.scale
                     });
             }
         }
+
+        darkOverlay = NewRect("DarkOverlay", room).gameObject.AddComponent<Image>();
+        Stretch(darkOverlay.rectTransform);
+        darkOverlay.color = new Color(darkOverlayColor.r, darkOverlayColor.g, darkOverlayColor.b, 0f);
+        darkOverlay.raycastTarget = false;
+        if (tableNode != null) tableNode.SetAsLastSibling();
         return true;
     }
 
@@ -419,24 +487,27 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
     {
         layoutSize = view.rect.size;
         Vector2 tableSize = layoutTable = tableRect.rect.size;
+        layoutOffset = tableOffset;
+        layoutPadding = tablePadding;
         if (layoutSize.x <= 0f || layoutSize.y <= 0f || tableSize.y <= 0f)
         {
             // The canvas has no size yet. Update tries again.
             layoutSize = Vector2.zero;
             return;
         }
-        // At scale 1 the palace table is exactly as large as the normal table.
+        tableSize = Vector2.Max(Vector2.one, tableSize + tablePadding * 2f);
+        // At scale 1 the palace table fits the normal table with the configured padding.
         float height = tableSize.y / tableHeight;
         room.sizeDelta = new Vector2(height * roomAspect, height);
         foreach (var piece in pieces)
         {
             if (piece.uid == null) continue;
-            piece.node.anchorMin = piece.node.anchorMax = piece.home.center;
+            piece.node.anchorMin = piece.node.anchorMax = piece.home.center + piece.offset;
             piece.node.sizeDelta = piece.uid == "table" ? new Vector2(tableSize.x * TableWidthFit, tableSize.y) : new Vector2(piece.home.height, piece.home.height) * height;
         }
 
         Vector2 center = view.InverseTransformPoint(tableRect.TransformPoint(tableRect.rect.center));
-        endPosition = center - view.rect.center;
+        endPosition = center - view.rect.center + tableOffset;
         // Start with the whole room, cropped only as much as the screen shape needs.
         startScale = Mathf.Max(layoutSize.x / room.sizeDelta.x, layoutSize.y / room.sizeDelta.y);
         startPosition = Vector2.Scale(tableCenter - new Vector2(0.5f, 0.5f), room.sizeDelta) * startScale;
@@ -446,10 +517,22 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
     // which keeps one screen point fixed and the room edges outside the screen.
     private void Place(float progress)
     {
+        ApplyOverlay(progress);
         float scale = Mathf.Pow(startScale, 1f - progress);
         float travel = startScale < 0.999f ? (scale - startScale) / (1f - startScale) : 1f;
         room.localScale = new Vector3(scale, scale, 1f);
+        room.localRotation = Quaternion.Euler(0f, 0f, endRotation * Mathf.Clamp01(progress));
         room.anchoredPosition = Vector2.LerpUnclamped(startPosition, endPosition, travel);
+    }
+
+    private void ApplyOverlay(float progress)
+    {
+        var color = darkOverlayColor;
+        color.a *= Mathf.Clamp01(progress);
+        darkOverlay.color = color;
+        var backgroundColor = Color.Lerp(Backdrop, color, color.a);
+        backgroundColor.a = 1f;
+        backdrop.color = backgroundColor;
     }
 
     private void Settle()
@@ -458,7 +541,8 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
         Place(1f);
         viewGroup.alpha = roomGroup.alpha = 1f;
         SetTableAlpha(0f);
-        backdrop.enabled = false;
+        // A rotated room or a table near its edge can expose the area outside the room art.
+        backdrop.enabled = true;
         if (carpet != null) carpet.enabled = false;
         Cull();
 
@@ -586,7 +670,7 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
         ShowHud();
         Uncover();
         if (view != null) Destroy(view.gameObject);
-        Destroy(this);
+        enabled = false;
     }
 
     private void OnDisable() => ShowHud();
@@ -595,8 +679,6 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
 
     private static string UidOf(PalaceUpgradeItem item) =>
         PalaceLayoutData.Uids.TryGetValue(item.name, out var uid) ? uid : null;
-
-    private static Vector2 Center(RectTransform rect) => (rect.anchorMin + rect.anchorMax) * 0.5f;
 
     private static RectTransform NewRect(string name, Transform parent)
     {
