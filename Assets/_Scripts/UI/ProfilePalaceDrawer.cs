@@ -41,14 +41,33 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
         defaultPlacement = new();
 
     internal RectTransform PalaceItemsRoot => palaceItemsRoot;
+    internal (Vector2 min, Vector2 max, Vector3 scale) GetDefaultPlacement(PalaceUpgradeItem view)
+    {
+        if (!defaultPlacement.TryGetValue(view, out var home))
+        {
+            var rect = (RectTransform)view.transform;
+            home = (rect.anchorMin, rect.anchorMax, view.FlipRoot.localScale);
+            defaultPlacement.Add(view, home);
+        }
+        return home;
+    }
+
     public bool IsOpen => target > 0.5f;
     public float OpenFraction => progress;
 
-    public void ShowPalace(FlexData profile)
+    public void ShowPalace(FlexData profile, bool isSelfProfile = false)
     {
         bool isLocked = profile != null && profile["Stats"]["PalaceCompletionPercent"].asIntDef(0) < 10;
         if (palaceNotEnoughPercent != null)
+        {
+            if (isLocked)
+            {
+                var message = palaceNotEnoughPercent.GetComponentInChildren<TMPro.TMP_Text>(true);
+                if (message != null)
+                    message.text = isSelfProfile ? "قصرتان آماده نیست" : "قصر این کاربر آماده نیست";
+            }
             palaceNotEnoughPercent.SetActive(isLocked);
+        }
         if (palaceItemsRoot != null)
             palaceItemsRoot.gameObject.SetActive(!isLocked);
 
@@ -96,11 +115,7 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
             view.ShowInProfile(level, startLevel, locked: !owned, color: owned ? item["Color"].asStringDef("") : null);
             if (uid == null) continue;
             var rect = (RectTransform)view.transform;
-            if (!defaultPlacement.TryGetValue(view, out var home))
-            {
-                home = (rect.anchorMin, rect.anchorMax, view.FlipRoot.localScale);
-                defaultPlacement.Add(view, home);
-            }
+            var home = GetDefaultPlacement(view);
             var offset = pose == null ? Vector2.zero : PalaceLayoutData.Offset(pose);
             rect.anchorMin = home.min + offset;
             rect.anchorMax = home.max + offset;

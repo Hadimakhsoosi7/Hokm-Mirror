@@ -21,6 +21,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     [SerializeField] private TMP_Text footerBadgeCount;
     [SerializeField] private GameObject palaceLevelEntry;
     [SerializeField] private GameObject richLeaderboardEntry;
+    [SerializeField] private GameObject popularPalacesLeaderboardEntry;
     [SerializeField] private TMP_Text palaceLevelLabel;
     [SerializeField] private PalaceLevelPanelView palaceLevelPanel;
     [SerializeField] private PalaceNarrativeView narrative;
@@ -51,6 +52,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     private PalaceLayoutEditor layout;
     private bool layoutEntriesHidden;
     private bool restoreEditButton, restoreLevelEntry, restoreLeaderboardEntry;
+    private bool restorePopularLeaderboardEntry;
     internal bool EditingLayout => layout?.Editing == true;
     internal RectTransform LayoutHintAnchor => palaceLevelEntry ? palaceLevelEntry.transform as RectTransform : null;
     internal bool CanArrange => palaceAvailable && itemFocusState == ItemFocusState.None &&
@@ -516,6 +518,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
             restoreEditButton = layoutEditButton && layoutEditButton.gameObject.activeSelf;
             restoreLevelEntry = palaceLevelEntry && palaceLevelEntry.activeSelf;
             restoreLeaderboardEntry = richLeaderboardEntry && richLeaderboardEntry.activeSelf;
+            restorePopularLeaderboardEntry = popularPalacesLeaderboardEntry && popularPalacesLeaderboardEntry.activeSelf;
 
             if (layoutEditButton)
             {
@@ -524,6 +527,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
             }
             if (palaceLevelEntry) palaceLevelEntry.SetActive(false);
             if (richLeaderboardEntry) richLeaderboardEntry.SetActive(false);
+            if (popularPalacesLeaderboardEntry) popularPalacesLeaderboardEntry.SetActive(false);
             return;
         }
 
@@ -534,6 +538,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         }
         if (palaceLevelEntry) palaceLevelEntry.SetActive(restoreLevelEntry);
         if (richLeaderboardEntry) richLeaderboardEntry.SetActive(restoreLeaderboardEntry);
+        if (popularPalacesLeaderboardEntry) popularPalacesLeaderboardEntry.SetActive(restorePopularLeaderboardEntry);
     }
 
     private void Update()
