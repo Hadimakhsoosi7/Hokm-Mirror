@@ -4,6 +4,15 @@ public class EntityCode
     private const string StateKey = "Referral";
     private static readonly object ProcessGate = string.Intern("Hokm.Referral.ProcessGate");
 
+    // Only accounts installed from 2026-12-26 00:00 Tehran time can enter an inviter code.
+    private static readonly System.DateTime InviteeInstalledFromUtc =
+        new System.DateTime(2026, 12, 25, 20, 30, 0, System.DateTimeKind.Utc);
+
+    private bool InstalledInTime(User user)
+    {
+        return user.InstallDateTime >= InviteeInstalledFromUtc;
+    }
+
     private Entity Config(User user)
     {
         var config = user.GetEntity("Referral", "Manager");
@@ -190,6 +199,7 @@ public class EntityCode
                 result["AcceptedCount"] = Accepted(user).Count;
                 result["ClaimedSteps"] = user.ServerFlexData[StateKey]["ClaimedSteps"].asStringDef(",");
                 result["InviterCode"] = user.ServerFlexData[StateKey]["InviterCode"].asStringDef("");
+                result["CanRedeem"] = InstalledInTime(user);
                 result["InviteeRewardClaimed"] = user.ServerFlexData[StateKey]["InviteeClaimed"].asBoolDef(false);
                 response.Echo(result);
             }
@@ -223,6 +233,9 @@ public class EntityCode
                         string previous = invitee.ServerFlexData[StateKey]["InviterAccountId"].asStringDef("");
                         if (previous != "" && (previous != inviter.Id || Contains(Accepted(inviter), invitee.Id)))
                         { Error(response, "AlreadyInvited"); return; }
+                        // Bindings made before this rule stay valid.
+                        if (previous == "" && !InstalledInTime(invitee))
+                        { Error(response, "NewPlayersOnly"); return; }
                         string phone = VerifiedPhone(invitee);
                         if (phone != "" && phone == VerifiedPhone(inviter)) { Error(response, "SamePhone"); return; }
                         string device = DeviceKey(invitee);
