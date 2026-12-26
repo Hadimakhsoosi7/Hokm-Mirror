@@ -87,6 +87,7 @@ public class ProfilePanelUI : MonoBehaviour
     private string currentRubikaId = "";
 
     public static ProfilePanelUI Instance { get; private set; }
+    internal bool IsOpen => profilePanel != null && profilePanel.activeInHierarchy;
 
     private void Awake()
     {
