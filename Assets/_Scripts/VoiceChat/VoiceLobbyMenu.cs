@@ -151,6 +151,26 @@ namespace Tetra.Voice.UI
             }
         }
 
+        private void Update()
+        {
+            // Android reports its back button as Escape. The clan lobby has its own close button.
+            if (clanScoped || !UnityEngine.Input.GetKeyDown(KeyCode.Escape)) return;
+            if (voicePanel == null || !voicePanel.activeInHierarchy) return;
+
+            if (ProfilePanelUI.Instance != null && ProfilePanelUI.Instance.IsOpen)
+                ProfilePanelUI.Instance.Close();
+            else if (premiumPurchasePanel != null && premiumPurchasePanel.activeInHierarchy)
+                AutoPanelAnimator.ClosePopup(premiumPurchasePanel);
+            else if (!usingManagedRooms || managedRoomPanel == null || !managedRoomPanel.HandleBack())
+                ExitVoice();
+        }
+
+        private void ExitVoice()
+        {
+            if (socialFooter != null) socialFooter.CloseVoice();
+            else CloseMenu();
+        }
+
         private void OnDestroy()
         {
             CancelInvoke(nameof(RefreshVoiceRoomCount));
@@ -252,7 +272,7 @@ namespace Tetra.Voice.UI
                     managedRoomPanel.transform.SetAsLastSibling();
                     if (backToChat != null && backToChat.parent == voicePanel.transform)
                         backToChat.SetAsLastSibling();
-                    managedRoomPanel.Open(preview, ShowPremiumPanel, backToChat);
+                    managedRoomPanel.Open(preview, ShowPremiumPanel, ExitVoice, backToChat);
                     return;
                 }
 

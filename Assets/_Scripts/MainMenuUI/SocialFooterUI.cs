@@ -23,6 +23,7 @@ public sealed class SocialFooterUI : MonoBehaviour
     private float nextGlobalJoin;
     private bool wasForeground;
     private bool globalSelected = true;
+    private bool voiceOpenedFromHome;
     private readonly System.Collections.Generic.Dictionary<UMI.MobileInputField, bool> nativeVisibility =
         new System.Collections.Generic.Dictionary<UMI.MobileInputField, bool>();
     public GameObject GlobalPage => globalPage;
@@ -200,9 +201,24 @@ public sealed class SocialFooterUI : MonoBehaviour
 
     public void OpenVoice()
     {
+        if (!voicePage.activeSelf) voiceOpenedFromHome = footer != null && footer.IsHomeTabSelected;
         if (footer != null && footer.CurrentTab != 3) footer.OnSocialClicked();
         SelectPage(false, true);
         voiceLobby.OpenMenu();
+    }
+
+    // Returns to the page from which voice chat was opened.
+    internal void CloseVoice()
+    {
+        if (!voicePage.activeSelf) return;
+        if (!voiceOpenedFromHome)
+        {
+            OpenGlobalChat();
+            return;
+        }
+        // The footer ignores tab changes until the full-screen voice page is closed.
+        SelectPage(false, false);
+        footer.OnHomeClicked();
     }
 
     private void SelectPage(bool friends, bool voice)
