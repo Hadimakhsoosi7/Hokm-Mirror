@@ -157,9 +157,13 @@ public class EntityCode
             {
                 var resultRows = new Newtonsoft.Json.Linq.JArray();
                 int rank = 1;
+                int firstRank = 0;
+                bool listed = false;
                 if (rows != null) foreach (var row in rows)
                 {
                     if (rank > 50) break;
+                    if (rank == 1) firstRank = row.rank;
+                    if (row.entityId == user.Id) listed = true;
                     Newtonsoft.Json.Linq.JObject meta;
                     try { meta = Newtonsoft.Json.Linq.JObject.Parse(row.metaData ?? "{}"); }
                     catch { meta = new Newtonsoft.Json.Linq.JObject(); }
@@ -175,7 +179,22 @@ public class EntityCode
                         {"Score", System.Convert.ToInt32(row.score)}, {"PlayerInfo", player}
                     });
                 }
-                response.Echo(Response(board, type, now, resultRows));
+                var result = Response(board, type, now, resultRows);
+                if (type != "market_weekly" || listed || resultRows.Count == 0)
+                {
+                    response.Echo(result);
+                    return;
+                }
+                leaderboard.GetItem(user.Id, own =>
+                {
+                    if (own != null && own.entityId == user.Id && own.rank >= firstRank)
+                    {
+                        result["MyRank"] = own.rank - firstRank + 1;
+                        result["MyScore"] = System.Convert.ToInt32(own.score);
+                        result["MyDelta"] = own.deltaRank;
+                    }
+                    response.Echo(result);
+                });
             });
         });
     }

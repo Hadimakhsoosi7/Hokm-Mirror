@@ -38,10 +38,18 @@ public class LeaderboardRowUI : MonoBehaviour
         ClanPreviewOpener.Hook(profileButton != null ? (Component)profileButton : this, () => clanId);
     }
 
-    public void Setup(LeaderboardRow row, string formattedScore = null)
+    private static string FormatRank(int rank, int listedCount)
+    {
+        if (rank > 0) return rank.ToString();
+        // The RPC only returns the top 50. Keep the fallback display-only.
+        if (listedCount >= 50) return "+" + listedCount;
+        return listedCount > 0 ? (listedCount + 1).ToString() : "آخر";
+    }
+
+    public void Setup(LeaderboardRow row, string formattedScore = null, int listedCount = 0)
     {
         clanId = null;
-        rankText.text = row.Rank.ToString();
+        rankText.text = FormatRank(row.Rank, listedCount);
         nicknameText.text = string.IsNullOrEmpty(row.Nickname) ? "کاربر ناشناس" : row.Nickname;
         nicknameText_outline.text = string.IsNullOrEmpty(row.Nickname) ? "کاربر ناشناس" : row.Nickname;
         nicknameText_Gold.text = string.IsNullOrEmpty(row.Nickname) ? "کاربر ناشناس" : row.Nickname;
@@ -63,14 +71,21 @@ public class LeaderboardRowUI : MonoBehaviour
             deltaText.color = Color.gray;
         }
 
-        bool isSelf = row.AccountId == TetraServer.AccountId;
+        bool isSelf = !string.IsNullOrEmpty(row.AccountId) && row.AccountId == TetraServer.AccountId;
         if (backgroundImage != null)
         {
             backgroundImage.color = isSelf ? selfColor : normalColor;
         }
 
         // 🟢 استخراج وضعیت طلایی بودن بازیکن از دیتا
-        bool shouldBeGolden = SetAvatarAndLevelFromData(row);
+        bool shouldBeGolden;
+        if (isSelf && row.AvatarFlexData == null)
+        {
+            SetAvatar(ProfileManager.CurrentAvatarKey);
+            if (levelText != null) levelText.text = ProgressManager.CurrentLevel.ToString();
+            shouldBeGolden = TetraServer.ProfileFlexData["GoldenPath"]["IsPremium"].asIntDef(0) == 1;
+        }
+        else shouldBeGolden = SetAvatarAndLevelFromData(row);
 
         // 🟢 اعمال وضعیت روی کامپوننت افکت
         if (GoldenNameAssets != null && GoldenPattern != null)
@@ -88,10 +103,10 @@ public class LeaderboardRowUI : MonoBehaviour
     }
 
     // Clan rows reuse this component (ClanLeaderbordListItem); its unused player fields may be null.
-    public void SetupClan(ClanLeaderboardRow row, bool isMyClan)
+    public void SetupClan(ClanLeaderboardRow row, bool isMyClan, int listedCount = 0)
     {
         string clanName = string.IsNullOrEmpty(row.Name) ? "اتحاد ناشناس" : row.Name;
-        if (rankText != null) rankText.text = row.Rank.ToString();
+        if (rankText != null) rankText.text = FormatRank(row.Rank, listedCount);
         if (nicknameText != null) nicknameText.text = clanName;
         if (nicknameText_outline != null) nicknameText_outline.text = clanName;
         if (nicknameText_Gold != null) nicknameText_Gold.text = clanName;
