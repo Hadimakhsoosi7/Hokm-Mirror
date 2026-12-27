@@ -80,6 +80,8 @@ public class ThrowableAnimator : MonoBehaviour
         GameObject flyingItem = Instantiate(itemPrefab, throwableParent);
         flyingItem.SetActive(true);
         flyingItem.transform.SetAsLastSibling();
+        if (item.itemId == "Gramophone")
+            HokmAudioManager.Instance?.DuckMusicFor(flyingItem);
         var fortuneView = flyingItem.GetComponent<HafezFortuneView>();
         if (fortuneView != null) fortuneView.Initialize(item.fortunes, contentId);
         var carpetView = flyingItem.GetComponent<RedCarpetView>();
@@ -165,6 +167,8 @@ public class ThrowableAnimator : MonoBehaviour
         // 3. افکت لرزش روی پروفایل هدف
         if (item.shakeTarget) ShakeProfile(targetProfile);
         if (item.hitSound != null) waitTime = Mathf.Max(waitTime, item.hitSoundDelay);
+        if (item.itemId == "Gramophone" && item.hitSound != null)
+            waitTime = Mathf.Max(waitTime, Mathf.Max(0f, item.hitSoundDelay) + item.hitSound.length);
 
         // 4. صبر کردن روی فریم آخر انیمیشن و سپس محو شدن
         LeanTween.delayedCall(waitTime, () =>

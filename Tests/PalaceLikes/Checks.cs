@@ -84,17 +84,18 @@ public static class Checks
         var owner=NewUser("paid-owner",50);var payer=NewUser("paid-payer",0);
         payer.ClientFlexData["Resource"]["Cash"].asInt=2;
         var state=await Set(payer,owner.Id,true,0);
-        Check((bool)state["LikedByMe"] && (bool)state["CanUnlike"] && (long)state["Revision"]==1,"Paid like returns toggle eligibility and revision");
+        Check((bool)state["LikedByMe"] && !(bool)state["CanUnlike"] && (long)state["Revision"]==1,"Paid like is permanent and has a server revision");
         state=await Set(payer,owner.Id,false,1);
-        Check(!(bool)state["LikedByMe"] && (long)state["Count"]==0 && (long)state["Revision"]==2,"Unlike removes the active vote");
-        Check(payer.ClientFlexData["Resource"]["Cash"].asInt==1 && payer.Debits==1,"Unlike does not refund or charge");
-        Check((long)Newtonsoft.Json.Linq.JObject.Parse(Store.Rows["palace_likes_all_time/"+owner.Id].Metadata)["PalaceLikes"]==0,"Last unlike publishes zero to the public leaderboard");
-        state=await Set(payer,owner.Id,true,0);Check(!(bool)state["LikedByMe"] && payer.Debits==1,"Delayed original like cannot resurrect a removed vote");
-        state=await Set(payer,owner.Id,true,2);Check((bool)state["LikedByMe"] && payer.Debits==2 && payer.ClientFlexData["Resource"]["Cash"].asInt==0,"Re-like costs another banknote");
-        state=await Set(payer,owner.Id,false,1);Check((bool)state["LikedByMe"],"Delayed old unlike cannot remove a new paid vote");
-        state=await Set(payer,owner.Id,false,3);Check(!(bool)state["LikedByMe"] && payer.Debits==2,"Unlike works with zero cash");
-        state=await Set(payer,owner.Id,true,4);Check((string)state["Code"]=="InsufficientCash" && payer.Debits==2,"Insufficient cash rejects paid like");
-        state=await Call(payer,owner.Id,false);Check((long)state["Count"]==0 && !(bool)state["LikedByMe"],"Insufficient cash never changes the tally");
+        Check((string)state["Code"]=="LikeIsPermanent","Old or modified clients cannot withdraw a like");
+        state=await Call(payer,owner.Id,false);Check((bool)state["LikedByMe"] && (long)state["Count"]==1 && (long)state["Revision"]==1,"Rejected withdrawal preserves count and revision");
+        Check(payer.ClientFlexData["Resource"]["Cash"].asInt==1 && payer.Debits==1,"Rejected withdrawal never refunds or charges");
+        Check((long)Newtonsoft.Json.Linq.JObject.Parse(Store.Rows["palace_likes_all_time/"+owner.Id].Metadata)["PalaceLikes"]==1,"Permanent ranking never loses the vote");
+        state=await Set(payer,owner.Id,true,0);Check((bool)state["LikedByMe"] && (bool)state["AlreadyLiked"] && payer.Debits==1,"Delayed original like returns already-liked without charging again");
+        state=await Set(payer,owner.Id,true,1);Check((bool)state["AlreadyLiked"] && !(bool)state["Changed"] && payer.Debits==1,"Repeated like at the current revision cannot pay or increment again");
+        Service=new PalaceLikesProbe();state=await Set(payer,owner.Id,true,1);Check((long)state["Count"]==1 && payer.Debits==1,"Permanent deduplication survives service restart");
+        payer.ClientFlexData["Resource"]["Cash"].asInt=0;
+        state=await Set(payer,NewUser("insufficient-owner",50).Id,true,0);Check((string)state["Code"]=="InsufficientCash" && payer.Debits==1,"Insufficient cash rejects a new palace like");
+        state=await Call(payer,owner.Id,false);Check((long)state["Count"]==1 && (bool)state["LikedByMe"],"Insufficient cash elsewhere never changes the permanent vote");
         var oldResponse=new RPCResponse();Service.Like(oldResponse,payer,owner.Id);state=await oldResponse.Completion.Task;Check((string)state["Code"]=="PaymentConfirmationRequired","Legacy free client cannot bypass payment or be silently charged");
         var single=NewUser("one-banknote",0);single.ClientFlexData["Resource"]["Cash"].asInt=1;
         var other=NewUser("paid-owner-2",50);
@@ -108,7 +109,14 @@ public static class Checks
         var legacyOwner=NewUser("legacy-owner",50);var legacy=NewUser("legacy-voter",0);
         Store.Rows["palace_likes_ledger_v1/"+legacyOwner.Id]=new StoredRow {Id=legacyOwner.Id,Score=1,Metadata="{\"Version\":1,\"Voters\":[\"legacy-voter\"]}"};
         state=await Call(legacy,legacyOwner.Id,false);Check((bool)state["LikedByMe"] && (long)state["Revision"]==1 && legacy.Debits==0,"Existing free V1 likes are preserved without retroactive charge");
-        state=await Set(legacy,legacyOwner.Id,false,1);Check((long)state["Count"]==0 && legacy.Debits==0,"Migrated like can be removed for free");
-        state=await Set(legacy,legacyOwner.Id,true,2);Check((long)state["Count"]==1 && legacy.Debits==1,"Re-liking a migrated vote uses the new paid flow");
+        state=await Set(legacy,legacyOwner.Id,false,1);Check((string)state["Code"]=="LikeIsPermanent" && legacy.Debits==0,"Migrated V1 like cannot be removed");
+        state=await Set(legacy,legacyOwner.Id,true,1);Check((long)state["Count"]==1 && (bool)state["AlreadyLiked"] && legacy.Debits==0,"Existing free likes cannot be bought again");
+        var toggleOwner=NewUser("toggle-owner",50);var toggle=NewUser("toggle-voter",0);
+        Store.Rows["palace_likes_ledger_v1/"+toggleOwner.Id]=new StoredRow {Id=toggleOwner.Id,Score=0,Metadata="{\"Version\":2,\"Voters\":[],\"Revisions\":{\"toggle-voter\":2}}"};
+        toggle.ServerFlexData["PalaceLikesSafe"]["PendingJson"].asString="{\"toggle-owner\":{\"Revision\":2,\"Liked\":false,\"BeforeCash\":100,\"AfterCash\":100,\"Paid\":true}}";
+        state=await Call(toggle,toggleOwner.Id,false);Check((bool)state["LikedByMe"] && (long)state["Count"]==1 && toggle.Debits==0,"Withdrawn V2 vote is restored permanently from retained history without payment");
+        Check(toggle.ServerFlexData["PalaceLikesSafe"]["PendingJson"].asString=="{}","Pending old withdrawal is discarded without removing a permanent vote");
+        Check((int)Newtonsoft.Json.Linq.JObject.Parse(Store.Rows["palace_likes_ledger_v1/"+toggleOwner.Id].Metadata)["Version"]==3,"Permanent V3 migration is persisted in the existing ledger");
+        state=await Set(toggle,toggleOwner.Id,true,2);Check((bool)state["AlreadyLiked"] && toggle.Debits==0 && (long)state["Count"]==1,"Historical withdrawn vote cannot be bought a second time");
     }
 }

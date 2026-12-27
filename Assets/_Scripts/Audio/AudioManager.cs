@@ -10,6 +10,12 @@ public class HokmAudioManager : MonoBehaviour
 
     [Header("Music")]
     [SerializeField] private AudioClip gameplayBGM;
+    [SerializeField, Min(0.01f)] private float throwableMusicFadeOutDuration = 0.18f;
+    [SerializeField, Min(0.01f)] private float throwableMusicFadeInDuration = 0.3f;
+
+    private readonly System.Collections.Generic.HashSet<GameObject> musicDuckEffects = new();
+    private bool musicDucking;
+    private float musicVolumeBeforeDuck;
 
     [Header("Audio Clips (SFX)")]
     [SerializeField] private AudioClip cardDealSound;
@@ -59,6 +65,39 @@ public class HokmAudioManager : MonoBehaviour
             musicSource.clip = gameplayBGM;
             musicSource.Play();
         }
+    }
+
+    /// <summary>Suppress gameplay music until every registered effect has finished.</summary>
+    public void DuckMusicFor(GameObject effect)
+    {
+        if (!effect || !effect.activeInHierarchy || !musicSource || !isActiveAndEnabled) return;
+        if (!musicDucking)
+        {
+            musicVolumeBeforeDuck = musicSource.volume;
+            musicDucking = true;
+        }
+        musicDuckEffects.Add(effect);
+    }
+
+    private void Update()
+    {
+        if (!musicDucking || !musicSource) return;
+        // Destroyed or disabled effects release their hold, including interrupted throws.
+        musicDuckEffects.RemoveWhere(effect => !effect || !effect.activeInHierarchy);
+        bool ducked = musicDuckEffects.Count > 0;
+        float targetVolume = ducked ? 0f : musicVolumeBeforeDuck;
+        float duration = ducked ? throwableMusicFadeOutDuration : throwableMusicFadeInDuration;
+        musicSource.volume = Mathf.MoveTowards(musicSource.volume, targetVolume,
+            musicVolumeBeforeDuck * Time.unscaledDeltaTime / Mathf.Max(0.01f, duration));
+        if (!ducked && Mathf.Approximately(musicSource.volume, targetVolume))
+            musicDucking = false;
+    }
+
+    private void OnDisable()
+    {
+        if (musicDucking && musicSource) musicSource.volume = musicVolumeBeforeDuck;
+        musicDuckEffects.Clear();
+        musicDucking = false;
     }
 
     // --- توابع کنترل از طریق دکمه‌های UI ---

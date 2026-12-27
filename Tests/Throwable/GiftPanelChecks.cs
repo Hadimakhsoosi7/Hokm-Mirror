@@ -45,12 +45,13 @@ public static partial class ThrowableChecks
         SetField(panel, "offers", new System.Collections.Generic.Dictionary<string, ThrowableNetworkManager.Offer> { ["EsfandSmoke"] = offer });
         var select = typeof(ThrowablePanelUI).GetMethod("OnItemSelected", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
         select.Invoke(panel, new object[] { "EsfandSmoke", 1, null });
-        Check(view.notificationPopup.activeSelf && panel.notificationText.text.Contains("آتشدان") &&
-            panel.notificationText.text.Contains("3") && panel.Coroutines.Count == 0,
+        Check(view.notificationPopup.activeSelf &&
+            panel.notificationText.text == "برای استفاده از این پک، ابتدا کارت قصر خود را به لول 3 برسانید." && panel.Coroutines.Count == 0,
             "Locked-item click opens a persistent modal with the server requirement and no auto-hide timer");
         offer.requiredLevel = 5;
         select.Invoke(panel, new object[] { "EsfandSmoke", 1, null });
-        Check(view.notificationPopup.activeSelf && panel.notificationText.text.Contains("5") && panel.Coroutines.Count == 0,
+        Check(view.notificationPopup.activeSelf &&
+            panel.notificationText.text == "برای استفاده از این پک، ابتدا کارت قصر خود را به لول 5 برسانید." && panel.Coroutines.Count == 0,
             "Repeated locked selection replaces the modal text with the latest required level");
         panel.ClosePanel();
         Check(!view.notificationPopup.activeSelf && !host.activeSelf,

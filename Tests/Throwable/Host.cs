@@ -76,10 +76,11 @@ namespace UnityEngine
 {
     public class Object
     {
+        public static Object LastInstantiated;
         public static implicit operator bool(Object value) => value != null;
         public static T Instantiate<T>(T prefab, Transform parent) where T : Object
         {
-            if (prefab is GameObject go) return (T)(Object)go.Clone();
+            if (prefab is GameObject go) return (T)(LastInstantiated = go.Clone());
             return (T)Activator.CreateInstance(prefab.GetType());
         }
         public static void Destroy(Object value) { }
@@ -251,7 +252,16 @@ namespace UnityEngine
     }
     public class CanvasGroup : Component { public float alpha; public bool interactable, blocksRaycasts; }
     public class Sprite : Object { }
-    public class AudioClip : Object { }
+    public class AudioClip : Object { public float length; }
+    public class AudioSource : Component
+    {
+        public float volume = 1f;
+        public bool mute, loop, playOnAwake, isPlaying;
+        public AudioClip clip;
+        public int Played;
+        public void Play() { isPlaying = true; }
+        public void PlayOneShot(AudioClip sound, float volume) { Played++; }
+    }
     public class AnimationClip : Object { public float length; }
     public class ScriptableObject : Object { }
     public class Animator : Component
@@ -268,9 +278,12 @@ namespace UnityEngine
         public static float Atan2(float y, float x) => (float)Math.Atan2(y, x);
         public static float Max(float a, float b) => Math.Max(a, b);
         public static float Min(float a, float b) => Math.Min(a, b);
+        public static float MoveTowards(float current, float target, float maxDelta) =>
+            Math.Abs(target - current) <= maxDelta ? target : current + Math.Sign(target - current) * maxDelta;
+        public static bool Approximately(float a, float b) => Math.Abs(a - b) < 0.000001f;
     }
     public static class Random { private static readonly System.Random Source = new System.Random(123); public static int Range(int min, int max) => Source.Next(min, max); }
-    public static class Time { public static float realtimeSinceStartup; public static float deltaTime = 1f / 60f; }
+    public static class Time { public static float realtimeSinceStartup; public static float deltaTime = 1f / 60f, unscaledDeltaTime = 1f / 60f; }
     public static class Debug { public static void LogError(string message) { } public static void LogWarning(string message) { } }
     public class SerializeField : Attribute { }
     public class HeaderAttribute : Attribute { public HeaderAttribute(string name) { } }
@@ -369,7 +382,6 @@ public static class LeanTween
     public static Tween alphaCanvas(CanvasGroup group, float alpha, float duration) => new Tween();
     public static Tween moveLocalX(GameObject go, float x, float duration) { Shakes++; return new Tween(); }
 }
-public class HokmAudioManager { public static HokmAudioManager Instance = new HokmAudioManager(); public int Played; public void PlayCustomSound(AudioClip clip) { Played++; } }
 public static class CurrencyManager
 {
     public static bool IsInitialized = true;

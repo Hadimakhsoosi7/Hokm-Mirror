@@ -15,6 +15,9 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
     [SerializeField] private CanvasGroup profileInput;
     [SerializeField] private RectTransform palaceItemsRoot;
     [SerializeField] private GameObject palaceNotEnoughPercent;
+    [Header("Palace Summary")]
+    [SerializeField] private TMPro.TMP_Text palaceLevelText;
+    [SerializeField] private TMPro.TMP_Text palaceItemsProgressText;
     [Tooltip("Part of the full-size palace sheet visible below the profile when closed.")]
     [SerializeField, Range(0.1f, 0.6f)] private float peekFraction = 0.3f;
     [SerializeField, Min(0.05f)] private float animationDuration = 0.3f;
@@ -57,6 +60,7 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
 
     public void ShowPalace(FlexData profile, bool isSelfProfile = false)
     {
+        UpdatePalaceSummary(profile);
         bool isLocked = profile != null && profile["Stats"]["PalaceCompletionPercent"].asIntDef(0) < 10;
         if (palaceNotEnoughPercent != null)
         {
@@ -128,10 +132,19 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
         gameObject.SetActive(true);
     }
 
+    private void UpdatePalaceSummary(FlexData profile)
+    {
+        int roomStage = profile?["Palace"]["RoomStage"].asIntDef(-1) ?? -1;
+        if (palaceLevelText) palaceLevelText.text = roomStage >= 0 ? AvrinGames.Palace.PalaceText.Digits(roomStage) : "—";
+        if (palaceItemsProgressText)
+            palaceItemsProgressText.text = profile == null ? "—" : AvrinGames.Palace.PalaceText.Digits(profile["Stats"]["PalaceCompletionPercent"].asIntDef(0)) + "٪";
+    }
+
     private void Awake()
     {
         drawer = (RectTransform)transform;
         area = drawer.parent as RectTransform;
+        GachaText.DetachLocalization(palaceLevelText, palaceItemsProgressText);
     }
 
     private void OnEnable()
