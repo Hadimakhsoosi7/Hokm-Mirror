@@ -187,8 +187,14 @@ public class MatchmakingManager : MonoBehaviour
 
     private void ReportEntry(string eventName)
     {
+        bool cash = selectedMode.entryType == CurrencyType.Cash;
+        int available = cash ? CurrencyManager.Cash : CurrencyManager.Coin;
         AnalyticsManager.Track(eventName, new
         {
+            schema_v = 2,
+            funds = AnalyticsManager.MoneyBand(available, cash),
+            deficit = available >= 0 && available < selectedMode.entryCost
+                ? AnalyticsManager.MoneyBand(selectedMode.entryCost - available, cash) : null,
             mode = selectedMode.modeName,
             currency = selectedMode.entryType.ToString(),
             cost = selectedMode.entryCost
@@ -196,6 +202,7 @@ public class MatchmakingManager : MonoBehaviour
     }
 
     private double searchStartedAt;
+    private int SearchWaitMs => (int)Math.Max(0, (Time.realtimeSinceStartupAsDouble - searchStartedAt) * 1000);
     private string SearchWait
     {
         get
@@ -241,7 +248,7 @@ public class MatchmakingManager : MonoBehaviour
                 FriendlyMatchUIManager.Instance?.ShowChatActionNotice("ابتدا از اتاق فعلی خارج شوید");
                 return;
             }
-            AnalyticsManager.Track("matchmaking_cancelled", new { mode = SearchMode, wait = SearchWait });
+            AnalyticsManager.Track("matchmaking_cancelled", new { mode = SearchMode, schema_v = 2, wait = SearchWait, wait_ms = SearchWaitMs });
             FriendlyMatchUIManager.Instance?.LeaveRoomOpen();
             ResetMatchmaking();
             StartActualMatch();
@@ -334,7 +341,7 @@ public class MatchmakingManager : MonoBehaviour
                 }
                 else
                 {
-                    AnalyticsManager.Track("matchmaking_failed", new { mode = SearchMode, stage = "server", wait = SearchWait });
+                    AnalyticsManager.Track("matchmaking_failed", new { mode = SearchMode, stage = "server", schema_v = 2, wait = SearchWait, wait_ms = SearchWaitMs });
                     ResetMatchmaking();
                 }
                 CurrencyManager.Refresh();
@@ -476,7 +483,7 @@ public class MatchmakingManager : MonoBehaviour
             yield break;
         }
 
-        AnalyticsManager.Track("matchmaking_ready", new { mode = SearchMode, wait = SearchWait });
+        AnalyticsManager.Track("matchmaking_ready", new { mode = SearchMode, schema_v = 2, wait = SearchWait, wait_ms = SearchWaitMs });
         CleanupLobby();
         isMatching = false;
         StopMatchmakingLoopSound();
@@ -489,7 +496,7 @@ public class MatchmakingManager : MonoBehaviour
 
     private void FailMatchmaking(string stage)
     {
-        AnalyticsManager.Track("matchmaking_failed", new { mode = SearchMode, stage, wait = SearchWait });
+        AnalyticsManager.Track("matchmaking_failed", new { mode = SearchMode, stage, schema_v = 2, wait = SearchWait, wait_ms = SearchWaitMs });
         bool friendly = IsFriendlyMatch;
         CancelSearch();
         if (friendly) FriendlyMatchUIManager.Instance?.OnMatchFailed();
@@ -497,7 +504,7 @@ public class MatchmakingManager : MonoBehaviour
 
     public void CancelMatchmaking()
     {
-        if (isMatching) AnalyticsManager.Track("matchmaking_cancelled", new { mode = SearchMode, wait = SearchWait });
+        if (isMatching) AnalyticsManager.Track("matchmaking_cancelled", new { mode = SearchMode, schema_v = 2, wait = SearchWait, wait_ms = SearchWaitMs });
         CancelSearch();
     }
 

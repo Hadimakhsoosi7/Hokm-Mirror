@@ -128,6 +128,10 @@ public sealed class ProfilePalaceLikesUI : MonoBehaviour
         if (received != null && ticket == version)
         {
             busy = false;
+            if (wasMutation)
+                AnalyticsManager.Track("palace_action", new { schema_v = 2, action = "like",
+                    result = !received.Success ? "unknown" : received.AlreadyLiked ? "blocked" :
+                        received.LikedByMe && received.WalletChanged ? "success" : "unknown" });
             if (received.Success)
             {
                 state = received;

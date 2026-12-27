@@ -59,6 +59,8 @@ public static class ReportService
                 var result = response?.result;
                 bool ok = result != null && !(result["Success"]?.Type == JTokenType.Boolean && !(bool)result["Success"]);
                 if (!ok) Debug.LogWarning("[Report] " + method + " failed: " + result);
+                AnalyticsManager.Track("report_action", new { schema_v = 2, action = "submit",
+                    target = method == "Report.Clan" ? "clan" : "player", result = ok ? "success" : "failed" });
                 done?.Invoke(ok);
             });
         }

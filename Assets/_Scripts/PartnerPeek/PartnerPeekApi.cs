@@ -37,6 +37,24 @@ public static class PartnerPeekApi
     // done always runs; it gets null when the server could not be reached or has no such entity.
     private static void Call(string method, HokmGameSession session, Action<FlexData> fill, Action<State> done)
     {
+        if ((method == "Pay" || method == "Use") && session != null && !session.IsCatchingUp && session.SupportsPartnerPeek)
+        {
+            string mode = session.PeekModeName;
+            string step = method == "Pay" ? "pay" : "use";
+            AnalyticsManager.Track("match_consumable", new { schema_v = 2, kind = "peek", mode, step, result = "started" });
+            Action<State> callback = done;
+            bool reported = false;
+            done = state =>
+            {
+                if (!reported)
+                {
+                    reported = true;
+                    AnalyticsManager.Track("match_consumable", new { schema_v = 2, kind = "peek", mode, step,
+                        result = state == null ? "unknown" : state.status == "Success" ? "success" : "failed" });
+                }
+                callback(state);
+            };
+        }
         try
         {
             Entity entity = TetraServer.EntityManager.GetEntity("PartnerPeek", ServerEntities.Manager);

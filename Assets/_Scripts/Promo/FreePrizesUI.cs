@@ -61,6 +61,7 @@ public sealed class FreePrizesUI : MonoBehaviour
     {
         if (!panel) Build();
         AutoPanelAnimator.OpenPopup(panel, true);
+        AnalyticsManager.Track("free_prize", new { schema_v = 2, kind = "other", action = "view", result = "observed" });
         if (account != TetraServer.AccountId || !busy)
         {
             account = TetraServer.AccountId;
@@ -177,8 +178,13 @@ public sealed class FreePrizesUI : MonoBehaviour
             }
             if ((string)result?["Status"] != "Success") { Finish(null); return; }
             int amount = (int?)result["CoinsAdded"] ?? 0;
+            if (key != null)
+                AnalyticsManager.Track("free_prize", new { schema_v = 2, action = "claim",
+                    kind = key is "Account" or "Telegram" or "Instagram" or "Rubika" ? key : "other",
+                    result = amount > 0 ? "success" : "unknown" });
             if (key != null && amount > 0)
             {
+                PlayerEngagementAnalytics.ExpectWallet("free_prize", amount);
                 CurrencyManager.Refresh();
                 if (panel.activeInHierarchy)
                     PromoCodePanel.Fly(rows[key].Button, amount, 0, () => { });

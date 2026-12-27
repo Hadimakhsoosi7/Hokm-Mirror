@@ -58,8 +58,15 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
     public bool IsOpen => target > 0.5f;
     public float OpenFraction => progress;
 
+    private readonly PlayerEngagementAnalytics.PalaceVisit analyticsVisit = new();
+    private string visitOwner;
+    private bool visitReady;
+
     public void ShowPalace(FlexData profile, bool isSelfProfile = false)
     {
+        analyticsVisit.SetVisible(false, visitOwner, "profile");
+        visitReady = false;
+        visitOwner = isSelfProfile ? "self" : "other";
         UpdatePalaceSummary(profile);
         bool isLocked = profile != null && profile["Stats"]["PalaceCompletionPercent"].asIntDef(0) < 10;
         if (palaceNotEnoughPercent != null)
@@ -129,6 +136,7 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
             if (uid == "carpet") rect.SetAsFirstSibling();
         }
 
+        visitReady = true;
         gameObject.SetActive(true);
     }
 
@@ -163,6 +171,7 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
 
     private void OnDisable()
     {
+        analyticsVisit.SetVisible(false, visitOwner, "profile");
         if (arrowButton != null)
             arrowButton.onClick.RemoveListener(Toggle);
         dragging = animating = false;
@@ -189,6 +198,7 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
 
     private void Update()
     {
+        analyticsVisit.SetVisible(visitReady && progress >= 0.99f, visitOwner, "profile");
         if (!animating)
             return;
         animationTime += Time.unscaledDeltaTime;

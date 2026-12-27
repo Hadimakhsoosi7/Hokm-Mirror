@@ -36,12 +36,14 @@ public sealed class AccountRecoveryClient : MonoBehaviour
     {
         Cancel();
         IsPending = true;
+        AnalyticsManager.Track("account_flow", new { schema_v = 2, flow = "recover", origin = "unknown", step = "open", result = "started" });
         expiresAt = Time.realtimeSinceStartup + 600f;
         StartCoroutine(Recover());
     }
 
     public void Cancel()
     {
+        if (IsPending) AnalyticsManager.Track("account_flow", new { schema_v = 2, flow = "recover", origin = "unknown", step = "cancel", result = "cancelled" });
         activeRequest?.Abort();
         activeRequest = null;
         StopAllCoroutines();
@@ -116,6 +118,7 @@ public sealed class AccountRecoveryClient : MonoBehaviour
             { Fail("اطلاعات حساب‌ها کامل نیست. دوباره تلاش کن یا با پشتیبانی تماس بگیر."); yield break; }
             accounts.Sort((a, b) => b.Trophy.CompareTo(a.Trophy));
             IsPending = false;
+            AnalyticsManager.Track("account_flow", new { schema_v = 2, flow = "recover", origin = "unknown", step = "access", result = "success" });
             AccountsReceived?.Invoke(new List<Account>(accounts));
             yield break;
         }
@@ -181,6 +184,7 @@ public sealed class AccountRecoveryClient : MonoBehaviour
         IsPending = false;
         accessToken = null;
         accounts.Clear();
+        AnalyticsManager.Track("account_flow", new { schema_v = 2, flow = "recover", origin = "unknown", step = "access", result = "failed" });
         Failed?.Invoke(message);
     }
 

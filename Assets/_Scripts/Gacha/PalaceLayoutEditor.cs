@@ -110,6 +110,7 @@ internal sealed class PalaceLayoutEditor
     {
         if (Editing || !owner.CanArrange || controller.InputLocked) return;
         controller.SetEditMode(true);
+        AnalyticsManager.Track("palace_action", new { schema_v = 2, action = "edit", result = "observed" });
         feedback.UiTap();
         ShowMoveHint();
     }

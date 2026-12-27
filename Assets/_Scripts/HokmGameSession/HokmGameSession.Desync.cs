@@ -27,11 +27,14 @@ public partial class HokmGameSession
             request["Hash"].asString = ComputeRoundStateHash().ToString("x8");
             request["Version"].asString = Application.version;
 
+            string reportedMode = activeModeName ?? "unknown";
+            int reportedHand = currentHandInRound;
             economy.RPC("ReportRoundHash", callback =>
             {
                 if (!callback.Success)
                 {
-                    AnalyticsManager.Track("desync_report_failed");
+                    AnalyticsManager.Track("desync_report_failed", new { schema_v = 2, mode = reportedMode,
+                        hand = reportedHand, reason = "unknown" });
                     GameLog.LogWarning("[Desync] Round hash report failed.");
                 }
             }, request);

@@ -10,7 +10,7 @@ public static partial class ThrowableChecks
     {
         var code = new EntityCode();
         var owner = NewUser();
-        SetItem(owner, 11, true, 3);
+        SetItem(owner, 11, true, 6);
         foreach (var invalid in new[] { "", "bad key", "<tag>", new string('a', 65) })
         {
             var bad = Request("HafezFortune");
@@ -62,7 +62,7 @@ public static partial class ThrowableChecks
             "Retry recovers the original fortune without another payment");
 
         // Previously stored receipts have no ContentId; unrelated items must still verify and retry.
-        SetItem(owner, 14, true, 3);
+        SetItem(owner, 14, true, 5);
         var teaRequest = Request("Tea");
         string teaReceipt = (string)Buy(code, owner, teaRequest)["ReceiptId"];
         var ledger = JObject.Parse(owner.ServerFlexData["ThrowableSafe"]["ReceiptsJson"].asString);
