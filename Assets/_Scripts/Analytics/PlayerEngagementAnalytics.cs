@@ -204,6 +204,7 @@ internal sealed class PlayerEngagementAnalytics : MonoBehaviour
 
     void FlushTurns(bool complete)
     {
+        if (!complete) FlushNetwork(false);
         FinishAfk();
         FlushInteractions();
         if (decisions + invalidCards + afkCount > 0)
@@ -219,17 +220,34 @@ internal sealed class PlayerEngagementAnalytics : MonoBehaviour
     int views, clicks, started, confirmed;
     bool shopVisible;
 
+    readonly System.Collections.Generic.HashSet<string> viewedProducts = new();
+    internal static bool ShopActive => instance != null && instance.shopAt >= 0 && !instance.paused &&
+        (FooterMenu.Instance == null || FooterMenu.Instance.IsShopVisible);
+
+    internal static bool IsLiveMatch(int hash) =>
+        instance != null && instance.inMatch && instance.data.lastMatch == hash;
+
+    internal static void PurchaseStarted(string origin)
+    {
+        if (origin == "shop" && ShopActive) instance.started++;
+    }
+
+    internal static void OpenShop()
+    {
+        if (instance == null || instance.shopVisible) return;
+        if (instance.paused) { instance.shopVisible = true; return; }
+        AnalyticsManager.ReportShopOpen();
+    }
+
     internal static void ProductInteraction(string product, bool click)
     {
         var t = instance;
-        if (t == null || string.IsNullOrEmpty(product)) return;
-        if (t.shopAt >= 0)
-        {
-            if (click) t.clicks++;
-            else t.views++;
-        }
+        if (!ShopActive || string.IsNullOrEmpty(product)) return;
+        if (click) t.clicks++;
+        else if (t.viewedProducts.Add(product)) t.views++;
+        else return;
         Log("product_interaction", new { schema_v = 2, action = click ? "click" : "view",
-            product, origin = "shop", store = "unknown" });
+            product, origin = "shop", store = ShopManager.ActiveStore });
     }
 
     internal static void EndShop(string end)
@@ -240,6 +258,7 @@ internal sealed class PlayerEngagementAnalytics : MonoBehaviour
         if (t.shopAt < 0) return;
         Log("shop_visit", new { schema_v = 2, duration = AnalyticsManager.DurationBand(Now - t.shopAt),
             t.views, t.clicks, t.started, t.confirmed, origin = "unknown", end });
+        t.viewedProducts.Clear();
         t.shopAt = -1;
         t.views = t.clicks = t.started = t.confirmed = 0;
     }
@@ -380,7 +399,10 @@ internal sealed class PlayerEngagementAnalytics : MonoBehaviour
 
     void OnApplicationQuit()
     {
-        if (data != null) Save();
+        if (data == null) return;
+        EndShop("close");
+        if (inMatch) FlushTurns(false);
+        Save();
     }
 
     void OnApplicationPause(bool value)
@@ -415,7 +437,11 @@ internal sealed class PlayerEngagementAnalytics : MonoBehaviour
                 panelTimes[panel] += gap;
             activeAt = perfAt = Now;
             sessionFinishes = 0;
-            if (shopVisible) shopAt = Now;
+            if (shopVisible)
+            {
+                shopVisible = false;
+                if (FooterMenu.Instance == null || FooterMenu.Instance.IsShopVisible) OpenShop();
+            }
             if (menuAt >= 0) menuAt += gap;
             if (scene == "Menu") BeginMenuSegment();
             sessionMatches = 0;
@@ -455,11 +481,13 @@ internal sealed class PlayerEngagementAnalytics : MonoBehaviour
         if (name == "Menu")
         {
             if (t.inMatch) t.FlushTurns(false);
+            t.disconnectedAt = -1;
             if (t.inMatch) Log("match_return_unfinished", new { schema_v = 2, mode = t.lastMode,
                 hand = t.data.lastHand, first_start = t.firstStart, exit_kind = "menu" });
             if (t.catchUpAt >= 0) Log("catchup_interrupted");
             t.catchUpAt = -1;
             t.inMatch = false;
+            t.matchAt = -1;
             t.menuAt = Now;
             t.BeginMenuSegment();
             t.popups = 0;
@@ -493,9 +521,9 @@ internal sealed class PlayerEngagementAnalytics : MonoBehaviour
                 if (t.shopAt < 0) t.shopAt = Now;
                 break;
             case "menu_summary": case "shop_visit": return;
-            case "purchase_started": if (t.shopAt >= 0) t.started++; break;
             case "login_attempt":
                 if (t.inMatch) t.FlushTurns(false);
+                EndShop("close");
                 t.matchAt = t.catchUpAt = t.resultAt = -1;
                 t.loginAt = Now;
                 t.disconnectedAt = -1;
@@ -525,10 +553,16 @@ internal sealed class PlayerEngagementAnalytics : MonoBehaviour
                 break;
             case "match_afk_return": t.FinishAfk(); break;
             case "match_disconnected":
+                t.cardAt = 0;
                 t.turnAt = -1;
                 if (t.disconnectedAt < 0) { t.disconnects++; t.disconnectedAt = Now; }
                 break;
-            case "reconnect_failed": t.disconnectedAt = -1; break;
+            case "reconnect_failed":
+                t.disconnectedAt = -1;
+                if (t.inMatch) t.FlushTurns(false);
+                t.inMatch = false;
+                t.matchAt = -1;
+                break;
             case "match_reconnected":
                 if (t.disconnectedAt >= 0) Log("reconnect_duration", new { schema_v = 2, scope = "match",
                     duration = AnalyticsManager.DurationBand(Now - t.disconnectedAt), seconds = (int)(Now - t.disconnectedAt) });
@@ -551,6 +585,8 @@ internal sealed class PlayerEngagementAnalytics : MonoBehaviour
                 if (t.inMatch) Log("match_abandoned", new { schema_v = 2, reason = "surrender", age_day = t.Age,
                     mode = t.lastMode, hand = t.data.lastHand, first_start = t.firstStart, exit_kind = "surrender" });
                 t.inMatch = false;
+                t.matchAt = -1;
+                t.disconnectedAt = -1;
                 break;
             case "daily_reward_claimed": t.data.reward = true; t.Save(); break;
             case "tutorial_finished": t.data.tutorial = true; t.Save(); break;
@@ -636,10 +672,17 @@ internal sealed class PlayerEngagementAnalytics : MonoBehaviour
             t.inMatch = false;
             bool measured = t.matchAt >= 0 && hash == d.lastMatch;
             if (measured && t.roundCount > 0)
+            {
+                bool auction = mode is "Shelem" or "Tarneeb";
+                bool trump = mode != "Liars";
                 Log("mode_summary", new { schema_v = 2, mode, rounds = t.roundCount, wins = t.roundWins,
-                    hakem_rounds = t.hakemRounds, t.bids, t.passes, bid_total = t.bidTotal, t.contracts, t.made,
-                    trump_clubs = t.trumpCounts[0], trump_diamonds = t.trumpCounts[1],
-                    trump_hearts = t.trumpCounts[2], trump_spades = t.trumpCounts[3] });
+                    hakem_rounds = trump ? (int?)t.hakemRounds : null,
+                    bids = auction ? (int?)t.bids : null, passes = auction ? (int?)t.passes : null,
+                    bid_total = auction ? (int?)t.bidTotal : null, contracts = auction ? (int?)t.contracts : null,
+                    made = auction ? (int?)t.made : null,
+                    trump_clubs = trump ? (int?)t.trumpCounts[0] : null, trump_diamonds = trump ? (int?)t.trumpCounts[1] : null,
+                    trump_hearts = trump ? (int?)t.trumpCounts[2] : null, trump_spades = trump ? (int?)t.trumpCounts[3] : null });
+            }
             Log("match_score_summary", new {
                 bot_policy = measured ? t.startingPolicy : null, opponent_gap = measured ? t.startingGap : null,
                 rounds = measured ? (int?)t.roundCount : null,
@@ -654,8 +697,7 @@ internal sealed class PlayerEngagementAnalytics : MonoBehaviour
                 timeouts = measured ? t.timeouts : -1, disconnects = measured ? t.disconnects : -1,
                 t.balance
             });
-            if (measured && t.samples > 0)
-                Log("network_quality", new { schema_v = 2, complete = true, mode, t.samples, t.retryCount, mean_echo_ms = (int)(1000 * t.latency / t.samples) });
+            t.FlushNetwork(measured);
             t.matchAt = -1;
             if (d.finishes == 1) Log("first_match_finished", new { mode, won });
             if (d.finishes is 3 or 5 or 10 or 20 or 50)
@@ -713,6 +755,15 @@ internal sealed class PlayerEngagementAnalytics : MonoBehaviour
             player_level = ProgressManager.CurrentLevel, product, recovered, first_observed = first, age_day = t.Age,
             catalog_coins = coins, catalog_cash = cash, first_coin_bundle = firstCoin,
             matches = t.data.finishes });
+    }
+
+    void FlushNetwork(bool complete)
+    {
+        if (samples > 0)
+            Log("network_quality", new { schema_v = 2, complete, mode = lastMode, samples, retryCount,
+                mean_echo_ms = (int)(1000 * latency / samples) });
+        samples = retryCount = 0;
+        cardAt = latency = 0;
     }
 
     double cardAt;
@@ -834,11 +885,10 @@ internal sealed class PlayerEngagementAnalytics : MonoBehaviour
     void Cash(int value) => Changed("cash", ref cash, value);
     void Changed(string currency, ref int previous, int value)
     {
-        if (value < 0) return;
+        if (value < 0 || value == previous) return;
         var expected = currency == "coin" ? coinReceipt : cashReceipt;
         if (currency == "coin") coinReceipt = null;
         else cashReceipt = null;
-        if (value == previous) return;
         string flow = expected != null && expected.until >= Now && expected.delta == value - previous
             ? expected.flow : null;
         if (previous >= 0)
