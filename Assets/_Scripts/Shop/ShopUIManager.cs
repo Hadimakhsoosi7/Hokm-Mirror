@@ -63,6 +63,8 @@ public class ShopUIManager : MonoBehaviour
         RefreshShop();
     }
 
+    private void OnDisable() => PlayerEngagementAnalytics.EndShop("close");
+
     private void InitializeSlots()
     {
         if (shopConfig == null) return;

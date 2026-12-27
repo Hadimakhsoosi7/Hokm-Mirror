@@ -63,6 +63,7 @@ public class LanguagePanel : MonoBehaviour
 
         isRestarting = true;
         Localization.SetLanguage(code);
+        if (Localization.Language == code) AnalyticsManager.Track("setting_changed", new { schema_v = 2, kind = "language", language = code });
         // LoginManager drops the old connection and logs in again, so every screen is rebuilt.
         SceneManager.LoadScene(loadingSceneName);
     }

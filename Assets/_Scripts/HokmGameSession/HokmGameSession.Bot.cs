@@ -94,6 +94,8 @@ public partial class HokmGameSession
 
         if (isBot != null && playerIndex < isBot.Length)
         {
+            if (!isBot[playerIndex] && !IsTutorial && !IsSessionPlayback && !IsCatchingUp)
+                PlayerEngagementAnalytics.Takeover();
             isBot[playerIndex] = true;
         }
 

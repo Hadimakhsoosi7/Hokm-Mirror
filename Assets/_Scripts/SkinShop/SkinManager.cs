@@ -20,6 +20,9 @@ public static class SkinManager
     }
 
     public static void BuySkin(string skinName, Action onSuccess, Action<string> onError)
+        => BuySkin(skinName, onSuccess, onError, null, null);
+
+    internal static void BuySkin(string skinName, Action onSuccess, Action<string> onError, int? price, string currency)
     {
         Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
 
@@ -36,7 +39,7 @@ public static class SkinManager
         entity.RPC("BuySkin", (cb) =>
         {
             if (cb.Success)
-                ParseResponse(cb.Value, onSuccess, onError, isPurchase: true);
+                ParseResponse(cb.Value, skinName, onSuccess, onError, true, price, currency);
             else
                 onError?.Invoke("قطعی ارتباط با سرور.");
         }, request);
@@ -59,13 +62,14 @@ public static class SkinManager
         entity.RPC("SelectSkin", (cb) =>
         {
             if (cb.Success)
-                ParseResponse(cb.Value, onSuccess, onError, isPurchase: false);
+                ParseResponse(cb.Value, skinName, onSuccess, onError, isPurchase: false);
             else
                 onError?.Invoke("قطعی ارتباط با سرور.");
         }, request);
     }
 
-    private static void ParseResponse(string jsonResult, Action onSuccess, Action<string> onError, bool isPurchase)
+    private static void ParseResponse(string jsonResult, string skinName, Action onSuccess, Action<string> onError,
+        bool isPurchase, int? price = null, string currency = null)
     {
         try
         {
@@ -74,7 +78,8 @@ public static class SkinManager
 
             if (status == "Success")
             {
-                AnalyticsManager.Track(isPurchase ? "skin_bought" : "skin_equipped");
+                AnalyticsManager.Track(isPurchase ? "skin_bought" : "skin_equipped",
+                    new { schema_v = 2, category = "skin", item = skinName, price, currency });
                 // سینک کردن فلکس‌دیتا برای اطمینان از اعمال تغییرات در کلاینت
                 TetraServer.CheckSyncClientFlexData(() =>
                 {

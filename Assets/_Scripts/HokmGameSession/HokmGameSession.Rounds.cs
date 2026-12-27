@@ -86,7 +86,7 @@ public partial class HokmGameSession
         if (IsCatchingUp) return;
 
         IsCatchingUp = true;
-        if (!IsTutorial) AnalyticsManager.Track("catchup_started");
+        if (!IsTutorial) AnalyticsManager.Track("catchup_started", new { schema_v = 2, mode = activeModeName });
         // Invalidate decisions started before replay. OnCatchupFinished elects
         // the current proxy again after all historical turns have been applied.
         currentBotActionToken++;
@@ -172,7 +172,28 @@ public partial class HokmGameSession
         {
             int bots = 0;
             for (int i = 0; i < PLAYER_COUNT; i++) if (IsBot(i)) bots++;
-            AnalyticsManager.ReportMatch(IdHash, activeModeName, bots: bots, seats: PLAYER_COUNT);
+            string policy = "none", gap = null;
+            try
+            {
+                int maxGap = -1;
+                for (int i = 0; i < PLAYER_COUNT; i++)
+                {
+                    if (IsBot(i))
+                    {
+                        string difficulty = botDifficulties[i].ToString().ToLowerInvariant();
+                        policy = policy == "none" || policy == difficulty ? difficulty : "mixed";
+                    }
+                    else if (i != MyPlayerIndex && (i % 2 != MyPlayerIndex % 2 || IsLiarsMode) && i < Members.Count && Members[i] != null)
+                    {
+                        int? remote = ProfileManager.GetRemoteLevel(Members[i].Avatar);
+                        if (remote.HasValue && remote.Value > 0 && ProgressManager.CurrentLevel > 0)
+                            maxGap = Mathf.Max(maxGap, Mathf.Abs(remote.Value - ProgressManager.CurrentLevel));
+                    }
+                }
+                gap = maxGap switch { < 0 => null, 0 => "equal", <= 2 => "l1_2", <= 5 => "l3_5", <= 10 => "l6_10", _ => "l11_plus" };
+            }
+            catch (System.Exception) { policy = "unknown"; }
+            AnalyticsManager.ReportMatch(IdHash, activeModeName, bots: bots, seats: PLAYER_COUNT, botPolicy: policy, opponentGap: gap);
         }
         currentHandInRound = 1;
 
@@ -562,7 +583,16 @@ public partial class HokmGameSession
         team0MatchScore += roundScore.Team0Delta;
         team1MatchScore += roundScore.Team1Delta;
         if (!IsTutorial && !IsCatchingUp && !IsSessionPlayback)
+        {
+            if (MyPlayerIndex >= 0 && MyPlayerIndex < players.Length && players[MyPlayerIndex] != null)
+            {
+                int team = players[MyPlayerIndex].TeamIndex;
+                PlayerEngagementAnalytics.Round(team == winningTeam, hakemIndex == MyPlayerIndex,
+                    currentAuction != null && currentHakemTeam == team, (int)trumpSuit,
+                    team == 0 ? team1MatchScore - team0MatchScore : team0MatchScore - team1MatchScore);
+            }
             PlayerEngagementAnalytics.Hand(IdHash, currentHandInRound, activeModeName, true);
+        }
 
         ReportGuinnessHand();
         hakemIndex = gameRules.GetNextHakem(roundDealerIndex, currentHakemTeam, winningTeam, PLAYER_COUNT);
@@ -773,6 +803,8 @@ public partial class HokmGameSession
 
     private void NotifyAndRunCommittedTurn()
     {
+        if (!IsTutorial && !IsSessionPlayback && !IsCatchingUp)
+            PlayerEngagementAnalytics.TurnChanged(currentTurnIndex == MyPlayerIndex && CanUseLocalCardInteractions());
         InvokeGameEventSafely(OnTurnChanged, nameof(OnTurnChanged), currentTurnIndex);
         StartGameplayTimer(
             TimerType.PlayingCard,

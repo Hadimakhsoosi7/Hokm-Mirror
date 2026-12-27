@@ -80,7 +80,7 @@ public sealed class PopularPalacesLeaderboardUI : MonoBehaviour
 
     public void OpenPanel()
     {
-        AnalyticsManager.Track("leaderboard_open");
+        AnalyticsManager.Track("leaderboard_open", new { schema_v = 2, kind = "popular_palaces" });
         if (infoPopup != null) infoPopup.gameObject.SetActive(false);
         AutoPanelAnimator.OpenPopup(gameObject);
         ResetPanel();

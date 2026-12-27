@@ -6,7 +6,7 @@ $leaderboard = Get-Content (Join-Path $root 'ServerUpdates/Entities/Manager/Lead
 $start = $leaderboard.IndexOf('    private const string RichBoardId')
 $end = $leaderboard.IndexOf('    private static readonly System.Collections.Generic.Dictionary<string, System.Threading.Tasks.Task> RichWrites', $start)
 if ($start -lt 0 -or $end -lt 0) { throw 'Missing all-time leaderboard block' }
-$read = [regex]::Match($leaderboard, '(?ms)^    private void ReadPlayerLeaderboard\(.*?^    }').Value
+$read = [regex]::Match($leaderboard, '(?ms)^    private (?:async )?void ReadPlayerLeaderboard\(.*?^    }').Value
 if (!$read) { throw 'Missing production leaderboard reader' }
 $probe = "public partial class LeaderboardProbe {`n" + $leaderboard.Substring($start, $end - $start) + $read + "`n}"
 $avatar = (Get-Content (Join-Path $root 'ServerUpdates/Entities/Manager/Avatar/Avatar.cs') -Raw).Replace('public class EntityCode', 'public class AvatarProbe')

@@ -24,6 +24,41 @@ public class ProductSlotUI : MonoBehaviour
     [SerializeField] private GameObject[] extraObjectsToHide;
 
     private Action<string> onPurchaseRequested;
+    private ScrollRect analyticsScroll;
+    private RectTransform analyticsRect;
+    private double visibleSince = -1;
+    private bool impressionSent;
+    private double nextVisibilityCheck;
+
+    private void LateUpdate()
+    {
+        if (!analyticsRect || !analyticsScroll || !analyticsScroll.viewport) return;
+        double now = Time.realtimeSinceStartupAsDouble;
+        if (now < nextVisibilityCheck) return;
+        nextVisibilityCheck = now + 0.25;
+        var viewport = analyticsScroll.viewport;
+        Rect bounds = viewport.rect;
+        Vector3 min = viewport.InverseTransformPoint(analyticsRect.TransformPoint(analyticsRect.rect.min));
+        Vector3 max = viewport.InverseTransformPoint(analyticsRect.TransformPoint(analyticsRect.rect.max));
+        float area = (max.x - min.x) * (max.y - min.y);
+        float width = Mathf.Max(0, Mathf.Min(bounds.xMax, max.x) - Mathf.Max(bounds.xMin, min.x));
+        float height = Mathf.Max(0, Mathf.Min(bounds.yMax, max.y) - Mathf.Max(bounds.yMin, min.y));
+        if (area <= 0 || width * height < area * 0.5f)
+        {
+            visibleSince = -1;
+            impressionSent = false;
+            return;
+        }
+        if (visibleSince < 0) visibleSince = now;
+        if (now - visibleSince >= 1) RecordImpression();
+    }
+
+    private void RecordImpression()
+    {
+        if (impressionSent || string.IsNullOrEmpty(targetProductId)) return;
+        impressionSent = true;
+        PlayerEngagementAnalytics.ProductInteraction(targetProductId, false);
+    }
 
     public void Initialize(ShopConfigSO config, Action<string> purchaseCallback)
     {
@@ -46,6 +81,8 @@ public class ProductSlotUI : MonoBehaviour
             buyButton.onClick.RemoveAllListeners();
             buyButton.onClick.AddListener(() =>
             {
+                RecordImpression();
+                PlayerEngagementAnalytics.ProductInteraction(targetProductId, true);
                 onPurchaseRequested?.Invoke(targetProductId);
             });
         }
@@ -155,6 +192,10 @@ public class ProductSlotUI : MonoBehaviour
 
     private void OnEnable()
     {
+        analyticsScroll = GetComponentInParent<ScrollRect>();
+        analyticsRect = transform as RectTransform;
+        visibleSince = -1;
+        impressionSent = false;
         if (ShopManager.IsInitialized)
         {
             ShopManager.ShopProduct myProduct = ShopManager.Products.Find(p => p.productId == targetProductId);

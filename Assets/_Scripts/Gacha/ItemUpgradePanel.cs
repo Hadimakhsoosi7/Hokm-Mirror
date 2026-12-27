@@ -259,6 +259,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         outsideButton.gameObject.SetActive(true);
         if (badgeConnector) badgeConnector.transform.SetAsLastSibling();
         AutoPanelAnimator.OpenPopup(gameObject);
+        AnalyticsManager.Track("upgrade_interaction", new { schema_v = 2, action = "view", item = target.itemId.ToString(System.Globalization.CultureInfo.InvariantCulture) });
         RefreshQuote();
         Canvas.ForceUpdateCanvases();
         PositionBesideMarker();

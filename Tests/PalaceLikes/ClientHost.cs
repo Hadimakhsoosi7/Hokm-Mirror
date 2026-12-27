@@ -6,6 +6,8 @@ using Tetra;
 using UnityEngine;
 using UnityEngine.UI;
 
+public static class AnalyticsManager { public static void Track(string name, object data) { } }
+
 namespace UnityEngine
 {
     public class Object
@@ -91,6 +93,7 @@ namespace Tetra.Data
         private readonly Dictionary<string,FlexData> values=new Dictionary<string,FlexData>();
         public FlexData this[string key]{get{if(!values.ContainsKey(key))values[key]=new FlexData();return values[key];}}
         public string asString;
+        public int asInt;
         public bool asBool;
     }
 }

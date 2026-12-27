@@ -108,6 +108,7 @@ public class ProfileBadgeSlot : MonoBehaviour, IPointerClickHandler, IDeselectHa
             {
                 // اگر بسته بود، بازش کن و این آبجکت رو به عنوان فوکوس تنظیم کن
                 OpenInfoBox();
+                AnalyticsManager.Track("profile_action", new { schema_v = 2, action = "badge_view", result = "observed" });
                 EventSystem.current.SetSelectedGameObject(this.gameObject);
             }
         }

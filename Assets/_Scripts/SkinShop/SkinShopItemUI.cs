@@ -134,7 +134,7 @@ public class SkinShopItemUI : MonoBehaviour
             {
                 GameLog.LogWarning($"[SkinShop] Buy Error: {errorMsg}");
                 if (buyButton != null) buyButton.interactable = true;
-            });
+            }, price: price, currency: currencyType == CurrencyType.Cash ? "cash" : "coin");
     }
 
     private void OnChooseClicked()

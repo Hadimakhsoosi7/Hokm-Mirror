@@ -11,6 +11,10 @@ using UnityEngine.SceneManagement;
 public class AnalyticsManager : MonoBehaviour
 {
 #if UNITY_ANDROID
+    private static readonly JsonSerializerSettings EventSettings = new JsonSerializerSettings
+    {
+        NullValueHandling = NullValueHandling.Ignore
+    };
     private static bool loginReported;
     private static bool active;
     private const string ProfileKey = "AppMetrica.InstallProfile";
@@ -123,15 +127,55 @@ public class AnalyticsManager : MonoBehaviour
     }
 #endif
 
+    // Only catalog campaign keys are eligible. Never use a receipt or a user-supplied code here.
+    internal static string CatalogOffer(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return null;
+        if (id.Length > 40 || System.Guid.TryParse(id, out _)) return "other";
+        foreach (char c in id)
+            if (!(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-'))
+                return "other";
+        return id;
+    }
+
+    internal static string DurationBand(double seconds) => seconds switch
+    {
+        < 1 => "lt1", < 5 => "s1_4", < 15 => "s5_14", < 30 => "s15_29",
+        < 60 => "s30_59", < 300 => "m1_4", < 900 => "m5_14", _ => "m15_plus"
+    };
+
+    internal static string MoneyBand(int amount, bool cash)
+    {
+        if (amount < 0) return "unknown";
+        if (amount == 0) return "zero";
+        if (amount < (cash ? 10 : 100)) return "b1";
+        if (amount < (cash ? 50 : 1000)) return "b2";
+        if (amount < (cash ? 200 : 10000)) return "b3";
+        return amount < (cash ? 1000 : 100000) ? "b4" : "b5";
+    }
+
+    internal static void LevelChanged(int previous, int level)
+    {
+#if UNITY_ANDROID
+        if (!Track("level_up", new { schema_v = 2, previous_level = previous, player_level = level })) return;
+        try { AppMetrica.ReportUserProfile(new UserProfile().Apply(ProfileAttribute.CustomNumber("player_level").WithValue(level))); }
+        catch (System.Exception) { Debug.LogWarning("Level profile update failed."); }
+#endif
+    }
+
     internal static bool Track(string name, object parameters = null)
     {
+#if APPMETRICA_DIAGNOSTICS && (UNITY_EDITOR || DEVELOPMENT_BUILD)
+        Debug.Log("[AppMetrica] Event requested: " + name);
+#endif
 #if UNITY_ANDROID
         if (!active) return false;
 
         try
         {
+            if (PlayerEngagementAnalytics.IsDuplicateConnectionEvent(name)) return false;
             if (parameters == null) AppMetrica.ReportEvent(name);
-            else AppMetrica.ReportEvent(name, JsonConvert.SerializeObject(parameters));
+            else AppMetrica.ReportEvent(name, JsonConvert.SerializeObject(parameters, EventSettings));
             try { PlayerEngagementAnalytics.Observe(name); }
             catch (System.Exception) { Debug.LogWarning("Engagement observation failed."); }
             return true;
@@ -151,7 +195,8 @@ public class AnalyticsManager : MonoBehaviour
 #endif
     }
 
-    internal static void ReportMatch(int sessionHash, string mode, bool? won = null, int bots = 0, int seats = 0, int? margin = null)
+    internal static void ReportMatch(int sessionHash, string mode, bool? won = null, int bots = 0, int seats = 0, int? margin = null,
+        string botPolicy = "unknown", string opponentGap = null)
     {
 #if UNITY_ANDROID
         if (!active) return;
@@ -164,7 +209,7 @@ public class AnalyticsManager : MonoBehaviour
             if (string.IsNullOrEmpty(mode)) mode = "unknown";
             if (!Track(name, won.HasValue ? (object)new { mode, result = won.Value ? "win" : "loss" } : new { mode })) return;
             PlayerPrefs.SetInt(key, sessionHash);
-            PlayerEngagementAnalytics.Match(sessionHash, mode, won, bots, seats, margin);
+            PlayerEngagementAnalytics.Match(sessionHash, mode, won, bots, seats, margin, botPolicy, opponentGap);
             var profile = new UserProfile().Apply(ProfileAttribute.CustomString("last_mode").WithValue(mode));
             if (won.HasValue)
                 profile.Apply(ProfileAttribute.CustomCounter("matches_finished").WithDelta(1));
@@ -188,7 +233,7 @@ public class AnalyticsManager : MonoBehaviour
     }
 
     internal static void ReportOrder(string orderId, string productId, System.Func<decimal> getPriceRials,
-        bool purchased, bool recovered = false)
+        bool purchased, bool recovered = false, string origin = "unknown", string offerId = null, string store = "unknown")
     {
 #if UNITY_ANDROID
         if (!active || !purchased || string.IsNullOrEmpty(orderId)) return;
@@ -199,12 +244,20 @@ public class AnalyticsManager : MonoBehaviour
             const string history = "AppMetrica.RecentPurchases";
             string recent = PlayerPrefs.GetString(history, "");
             if (PlayerPrefs.GetString("AppMetrica.LastPurchase", "") == key || recent.Contains(key + ",")) return;
-            if (!Track("purchase_success", new { product = productId, recovered })) return;
+            if (!Track("purchase_success", new { schema_v = 2, origin, store, product = productId,
+                offer_id = CatalogOffer(offerId), recovered })) return;
             PlayerPrefs.SetString("AppMetrica.LastPurchase", key);
             recent = key + "," + recent;
             PlayerPrefs.SetString(history, recent.Substring(0, System.Math.Min(recent.Length, 33 * 64)));
-            try { PlayerEngagementAnalytics.Purchase(productId, recovered); }
+            try { PlayerEngagementAnalytics.Purchase(productId, recovered, origin, store); }
             catch (System.Exception) { Debug.LogWarning("Purchase context unavailable."); }
+
+            try
+            {
+                AppMetrica.ReportUserProfile(new UserProfile()
+                    .Apply(ProfileAttribute.CustomBoolean("has_purchased").WithValue(true)));
+            }
+            catch (System.Exception) { Debug.LogWarning("Purchase profile update failed."); }
 
             decimal price = getPriceRials();
             if (price <= 0)
@@ -218,9 +271,6 @@ public class AnalyticsManager : MonoBehaviour
                 ProductID = productId,
                 Quantity = 1
             });
-
-            AppMetrica.ReportUserProfile(new UserProfile()
-                .Apply(ProfileAttribute.CustomBoolean("has_purchased").WithValue(true)));
         }
         catch (System.Exception exception)
         {

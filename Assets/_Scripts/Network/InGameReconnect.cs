@@ -89,7 +89,9 @@ public class InGameReconnect : MonoBehaviour
 
     private IEnumerator Recover()
     {
-        AnalyticsManager.Track("match_disconnected");
+        int attempts = 0;
+        float startedAt = Time.realtimeSinceStartup;
+        AnalyticsManager.Track("match_disconnected", new { schema_v = 2, scope = "match" });
         float giveUpAt = Time.realtimeSinceStartup + GiveUpAfterSeconds;
 
         while (true)
@@ -109,12 +111,15 @@ public class InGameReconnect : MonoBehaviour
                 {
                     // Last resort: the login scene owns the "no internet, retry" UI.
                     running = false;
+                    AnalyticsManager.Track("reconnect_failed", new { schema_v = 2, reason = "timeout", attempts,
+                        duration = AnalyticsManager.DurationBand(Time.realtimeSinceStartup - startedAt) });
                     SceneManager.LoadScene(LoginSceneName);
                     yield break;
                 }
 
                 if (Application.internetReachability != NetworkReachability.NotReachable)
                 {
+                    attempts++;
                     attemptFailed = false;
                     TetraServer.Connect();
                     float attemptEndsAt = Time.realtimeSinceStartup + AttemptTimeoutSeconds;
@@ -153,7 +158,7 @@ public class InGameReconnect : MonoBehaviour
             if (loggedIn) break;
         }
 
-        AnalyticsManager.Track("match_reconnected");
+        AnalyticsManager.Track("match_reconnected", new { schema_v = 2, scope = "match" });
         running = false;
     }
 

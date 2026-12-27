@@ -56,7 +56,7 @@ public static class GachaService
     private static readonly List<Action> cancellations = new List<Action>();
     private sealed class Pending
     {
-        public string Id, Action, Payload, Account;
+        public string Id, Action, Payload, Account, AnalyticsItem;
         public long Revision;
         public JObject ItemsBefore;
     }
@@ -151,12 +151,18 @@ public static class GachaService
     {
         Send("SavePalaceLayout", result =>
         {
+            bool saved = (string)result["LayoutJson"] == json;
+            AnalyticsManager.Track("palace_action", new { schema_v = 2, action = "save", result = saved ? "success" : "failed" });
             if ((string)result["LayoutJson"] != json) { error("InvalidGachaResponse"); return; }
             layoutGeneration++;
             if (state != null) state["LayoutJson"] = json;
             success();
             NotifyListeners(StateChanged);
-        }, error, json, previous ?? "[]");
+        }, code =>
+        {
+            AnalyticsManager.Track("palace_action", new { schema_v = 2, action = "save", result = "failed" });
+            error?.Invoke(code);
+        }, json, previous ?? "[]");
     }
 
     public static void LoadCatalog(Action<JObject> success = null, Action<string> error = null)
@@ -217,11 +223,13 @@ public static class GachaService
     {
         if (!IsReady) { error?.Invoke("GachaNotReady"); return; }
         if (pending != null || inFlight) { error?.Invoke("GachaOperationPending"); return; }
-        if (action != "GrantTestChest") AnalyticsManager.Track("gacha_attempt", new { action });
+        string analyticsItem = payload?["ItemId"]?.Type == JTokenType.Integer ? payload["ItemId"].ToString() : null;
+        if (action != "GrantTestChest") AnalyticsManager.Track("gacha_attempt", new { schema_v = 2, action, item = analyticsItem });
         pending = new Pending
         {
             Id = Guid.NewGuid().ToString("N"),
             Action = action,
+            AnalyticsItem = analyticsItem,
             Payload = payload.ToString(Formatting.None),
             Revision = Revision,
             Account = TetraServer.AccountId,
@@ -257,8 +265,12 @@ public static class GachaService
                 reward["NewItemIds"] = newItemIds;
             }
             if (operation.Action != "GrantTestChest")
-                AnalyticsManager.Track("gacha_success", new { action = operation.Action });
-            if (operation.Action == "OpenChest") AnalyticsManager.Track("chest_opened");
+                AnalyticsManager.Track("gacha_success", new { schema_v = 2, action = operation.Action, item = operation.AnalyticsItem });
+            if (operation.Action == "OpenChest")
+                AnalyticsManager.Track("chest_opened", new { schema_v = 2, origin = "menu",
+                    kind = result["ChestType"]?.Type == JTokenType.String ? (string)result["ChestType"] : "other" });
+            if (operation.Action != "GrantTestChest" && result["Reward"] is JObject granted)
+                ReportReward(granted, operation.ItemsBefore, result["ChestType"]);
             pending = null;
             Refresh(_ =>
             {
@@ -273,10 +285,48 @@ public static class GachaService
         {
             inFlight = false;
             // Business errors are final; transport errors retain the original request for a safe retry.
-            if (code != "GachaTimeout" && code != "GachaTransportError" && code != "GachaOffline") pending = null;
+            if (code != "GachaTimeout" && code != "GachaTransportError" && code != "GachaOffline")
+            {
+                if (operation.Action != "GrantTestChest")
+                    AnalyticsManager.Track("gacha_failed", new { schema_v = 2, action = operation.Action, stage = "server", reason = "server" });
+                pending = null;
+            }
             error?.Invoke(code);
             if (code == "StaleRevision") Refresh(null, NotifyError);
         }, request);
+    }
+
+    private static void ReportReward(JObject reward, JObject before, JToken type)
+    {
+        try
+        {
+            if (!(reward["Cards"] is JObject cards)) return;
+            int common = 0, rare = 0, epic = 0, legendary = 0, other = 0, duplicates = 0;
+            bool known = before != null;
+            foreach (var card in cards.Properties())
+            {
+                if (!int.TryParse(card.Name, out int id) || !int.TryParse(card.Value.ToString(), out int count) || count <= 0) continue;
+                bool? owned = (bool?)before?[card.Name]?["Owned"];
+                if (!owned.HasValue) known = false;
+                else duplicates += owned.Value ? count : count - 1;
+                string rarity = null;
+                if (catalog?["Items"] is JArray items)
+                    foreach (var item in items)
+                        if ((int?)item["ItemId"] == id) { rarity = (string)item["Rarity"]; break; }
+                switch (rarity)
+                {
+                    case "Common": common += count; break;
+                    case "Rare": rare += count; break;
+                    case "Epic": epic += count; break;
+                    case "Legendary": legendary += count; break;
+                    default: other += count; break;
+                }
+            }
+            AnalyticsManager.Track("reward_summary", new { schema_v = 2, kind = (string)type ?? "other",
+                items = common + rare + epic + legendary + other, common, rare, epic, legendary, other,
+                duplicates = known ? (int?)duplicates : null });
+        }
+        catch (Exception) { Debug.LogWarning("Reward analytics unavailable."); }
     }
 
     // A broken view must not interrupt the mutation receipt or leave inFlight set.
@@ -298,6 +348,13 @@ public static class GachaService
         var entity = TetraServer.EntityManager.GetEntity(ServerEntities.GachaInventory, ServerEntities.Manager);
         if (entity == null) { error?.Invoke("GachaUnavailable"); return; }
         int generation = epoch;
+        double analyticsAt = Time.realtimeSinceStartupAsDouble;
+        var onFailure = error;
+        error = code =>
+        {
+            PlayerEngagementAnalytics.ServiceRequest(method, analyticsAt, true);
+            onFailure?.Invoke(code);
+        };
         bool completed = false;
         Action cancel = () => { if (completed) return; completed = true; error?.Invoke("GachaOffline"); };
         cancellations.Add(cancel);
@@ -327,6 +384,7 @@ public static class GachaService
                 error?.Invoke(code); return;
             }
             if (serverLocked && (method == "GetState" || method == "GetCatalog")) { serverLocked = false; NotifyListeners(StateChanged); }
+            PlayerEngagementAnalytics.ServiceRequest(method, analyticsAt, false);
             success?.Invoke(result);
         }, args);
     }
