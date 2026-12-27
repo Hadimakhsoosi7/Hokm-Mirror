@@ -25,6 +25,9 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     [SerializeField] private UnityEngine.UI.Button upgradeButton;
     [SerializeField] private TMP_Text upgradeLabel, costLabel;
 
+    [Header("Card Shortage")]
+    [SerializeField] private PalaceCardShortageView cardShortagePrefab;
+
     [Header("Color Selection")]
     [SerializeField] private GameObject colorSelectionPanel;
     [SerializeField] private UnityEngine.UI.Button[] colorButtons;
@@ -97,10 +100,19 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     private string actionLabel;
     private int? actionCost;
     private bool actionEnabled;
+    private bool upgradeButtonVisuallyEnabled;
+    private PalaceCardShortageView cardShortagePopup;
+
+    private bool MissingUpgradeCards => item && quote != null &&
+        (int?)quote["CardsCost"] is int needed &&
+        ((int?)GachaService.StateSnapshot?["Items"]?[item.itemId.ToString()]?["Cards"] ?? 0) < needed;
+
+    private bool CanExplainCardShortage => cardShortagePrefab && MissingUpgradeCards && ColorPreview == null &&
+        !busy && !exchanging && !closing && !GachaService.IsBusy && !GachaService.HasPendingOperation;
 
     internal RectTransform TutorialUpgradeTarget(int itemId) =>
         !closing && !busy && ColorPreview == null && item && item.itemId == itemId && upgradeButton && upgradeButton.IsActive() &&
-        upgradeButton.interactable &&
+        upgradeButton.interactable && upgradeButtonVisuallyEnabled &&
         (GachaService.HasPendingItemUpgrade(itemId) ||
             ((int?)quote?["CoinCost"] is int cost && CanAffordUpgrade(CurrencyManager.Coin, cost)))
             ? upgradeButton.transform as RectTransform
@@ -187,6 +199,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     private void OnDisable()
     {
+        if (cardShortagePopup) cardShortagePopup.gameObject.SetActive(false);
         GachaService.StateChanged -= Changed;
         GachaService.CatalogChanged -= Changed;
         CurrencyManager.OnCoinChanged -= UpdateCostColor;
@@ -204,6 +217,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (cardShortagePopup) Destroy(cardShortagePopup.gameObject);
         if (outsideButton) Destroy(outsideButton.gameObject);
         if (badgeConnector) Destroy(badgeConnector.gameObject);
     }
@@ -439,15 +453,29 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     private void GoToChestStore()
     {
-        if (busy || closing || !item || !FooterMenu.Instance ||
-            (bool?)GachaService.StateSnapshot?["Items"]?[item.itemId.ToString()]?["Owned"] == true) return;
-        int? requiredLevel = (int?)Catalog(item.itemId)?["UnlockRoomLevel"];
-        if (!requiredLevel.HasValue || ((int?)GachaService.StateSnapshot?["RoomStage"] ?? 0) < requiredLevel.Value) return;
+        if (busy || exchanging || closing || !item || !FooterMenu.Instance) return;
+        if ((bool?)GachaService.StateSnapshot?["Items"]?[item.itemId.ToString()]?["Owned"] != true)
+        {
+            int? requiredLevel = (int?)Catalog(item.itemId)?["UnlockRoomLevel"];
+            if (!requiredLevel.HasValue || ((int?)GachaService.StateSnapshot?["RoomStage"] ?? 0) < requiredLevel.Value) return;
+        }
         var footer = FooterMenu.Instance;
         var shop = footer.shopPanel ? footer.shopPanel.GetComponentInChildren<GachaShopPanel>(true) : null;
         Close();
         footer.OnShopClicked();
         if (shop) shop.ShowChestSection();
+    }
+
+    private void ShowCardShortage()
+    {
+        if (!CanExplainCardShortage) return;
+        if (!cardShortagePopup)
+        {
+            var canvas = GetComponentInParent<Canvas>();
+            cardShortagePopup = Instantiate(cardShortagePrefab, canvas ? canvas.rootCanvas.transform : transform.parent);
+            cardShortagePopup.name = "NotEnoughPalaceCardsPanel";
+        }
+        cardShortagePopup.Show(GoToChestStore);
     }
 
     private void ShowMaxLevel(int cards)
@@ -543,9 +571,12 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     private void SetUpgradeButtonState(bool interactable)
     {
+        upgradeButtonVisuallyEnabled = interactable;
         SetButtonState(upgradeButton, interactable, upgradeButtonEnabledSprite,
             upgradeButtonDisabledSprite, defaultUpgradeButtonSprite, upgradeButtonTexts);
         UpdateCostColor(CurrencyManager.Coin);
+        // The grey card-shortage state explains the requirement without submitting an upgrade.
+        if (!interactable && CanExplainCardShortage) upgradeButton.interactable = true;
     }
 
     private void SetButtonState(UnityEngine.UI.Button button, bool interactable, Sprite enabledSprite,
@@ -573,7 +604,7 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         CacheDefaultCostColor();
         if (!costLabel) return;
         bool usesButtonTextColor = upgradeButtonTexts != null && upgradeButtonTexts.Contains(costLabel);
-        if (usesButtonTextColor && upgradeButton && !upgradeButton.interactable)
+        if (usesButtonTextColor && upgradeButton && !upgradeButtonVisuallyEnabled)
         {
             costLabel.color = disabledButtonTextColor;
             return;
@@ -691,6 +722,11 @@ public sealed class ItemUpgradePanel : MonoBehaviour
             return;
         }
         if (quote == null || GachaService.HasPendingOperation) return;
+        if (MissingUpgradeCards)
+        {
+            ShowCardShortage();
+            return;
+        }
         int cost = (int)quote["CoinCost"];
         if (!CanAffordUpgrade(CurrencyManager.Coin, cost))
         {

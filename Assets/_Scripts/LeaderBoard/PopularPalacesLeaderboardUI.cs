@@ -50,7 +50,7 @@ public sealed class PopularPalacesLeaderboardUI : MonoBehaviour
         infoPopup.gameObject.SetActive(false);
         var text = infoPopup.GetComponentInChildren<RTLTMPro.RTLTextMeshPro>(true);
         if (text != null)
-            text.text = "این جدول همیشگی است و قصرها را بر اساس تعداد لایک‌های فعال رتبه‌بندی می‌کند. هر لایک ۱ اسکناس هزینه دارد. برداشتن لایک رایگان است و اسکناس برنمی‌گردد؛ لایک دوباره ۱ اسکناس دیگر هزینه دارد. هر حساب در هر لحظه فقط یک لایک برای هر قصر دارد و جدول ریست نمی‌شود.";
+            text.text = "این جدول همیشگی است و قصرها را بر اساس تعداد لایک‌ها رتبه‌بندی می‌کند. هر حساب می‌تواند هر قصر را فقط یک‌بار و با پرداخت ۱ اسکناس لایک کند. لایک دائمی است، امکان پس‌گرفتن یا لایک دوباره وجود ندارد و جدول ریست نمی‌شود.";
         foreach (var graphic in infoPopup.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
 
         // Match the normal leaderboard: tapping anywhere closes the info popup.

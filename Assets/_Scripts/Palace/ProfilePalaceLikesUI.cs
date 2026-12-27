@@ -76,7 +76,7 @@ public sealed class ProfilePalaceLikesUI : MonoBehaviour
     {
         if (busy || string.IsNullOrEmpty(accountId)) return;
         if (state == null) { Request(null); return; }
-        if (state.LikedByMe && state.CanUnlike) { Request(false); return; }
+        if (state.LikedByMe) { ShowAlreadyLiked(); return; }
         if (!state.CanLike || state.LikedByMe) return;
 
         var currency = NotEnoughCurrencyManager.Instance;
@@ -115,7 +115,7 @@ public sealed class ProfilePalaceLikesUI : MonoBehaviour
                 pendingMutation = liked.HasValue;
             }
         };
-        if (liked.HasValue) PalaceLikesClient.SetLike(accountId, liked.Value, state.Revision, receive);
+        if (liked.HasValue) PalaceLikesClient.Like(accountId, state.Revision, receive);
         else PalaceLikesClient.GetStatus(accountId, receive);
     }
 
@@ -134,16 +134,17 @@ public sealed class ProfilePalaceLikesUI : MonoBehaviour
                 accountId = received.AccountId;
                 if (countText) countText.text = PalaceLikesClient.FormatCount(received.Count);
                 SetHeart(received.LikedByMe);
-                if (likeButton) likeButton.interactable = received.CanLike || received.CanUnlike;
+                if (likeButton) likeButton.interactable = received.CanLike || received.LikedByMe;
                 if (wasMutation || received.WalletChanged) CurrencyManager.Refresh();
                 gameObject.SetActive(received.Available);
-                if (celebratePendingLike && received.LikedByMe && received.Available && celebration)
+                if (wasMutation && received.AlreadyLiked) ShowAlreadyLiked();
+                if (celebratePendingLike && received.LikedByMe && received.Available && !received.AlreadyLiked && celebration)
                     celebration.Play();
                 celebratePendingLike = false;
             }
             else if (wasMutation)
             {
-                // A lost reply may follow a payment or removal. Re-read before allowing another tap.
+                // A lost reply may follow a payment. Re-read before allowing another tap.
                 CurrencyManager.Refresh();
                 Request(null);
                 if (received.ErrorCode == "InsufficientCash" && NotEnoughCurrencyManager.Instance != null)
@@ -164,7 +165,14 @@ public sealed class ProfilePalaceLikesUI : MonoBehaviour
     {
         if (countText) countText.text = state == null ? "—" : PalaceLikesClient.FormatCount(state.Count);
         SetHeart(state != null && state.LikedByMe);
-        if (likeButton) likeButton.interactable = state == null || state.CanLike || state.CanUnlike;
+        if (likeButton) likeButton.interactable = state == null || state.CanLike || state.LikedByMe;
+    }
+
+    private void ShowAlreadyLiked()
+    {
+        var popup = FindFirstObjectByType<ComingSoonController>(FindObjectsInactive.Include);
+        if (popup != null)
+            popup.ShowMessage("قبلاً لایک کرده‌اید", "این قصر را قبلاً لایک کرده‌اید؛ هر قصر را فقط یک‌بار می‌توان لایک کرد.");
     }
 
     private void SetHeart(bool liked)
