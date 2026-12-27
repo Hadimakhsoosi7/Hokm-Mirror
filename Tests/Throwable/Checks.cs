@@ -210,8 +210,10 @@ public static partial class ThrowableChecks
         panel.notificationText = new GameObject().AddComponent<RTLTMPro.RTLTextMeshPro>();
         panel.notificationGroup = panel.notificationText.gameObject.AddComponent<CanvasGroup>();
         var localizedNotice = panel.notificationText.gameObject.AddComponent<RTLLocalizationStudio.LocalizedLabel>();
-        var lockedOffer = new ThrowableNetworkManager.Offer { available = true, unlocked = false, palaceItemId = 14, requiredLevel = 3 };
-        var panelOffers = new Dictionary<string, ThrowableNetworkManager.Offer> { ["Tea"] = lockedOffer };
+        var lockedCatalogServer = new EntityCode();
+        var lockedCatalogUser = NewUser();
+        var panelOffers = ThrowableNetworkManager.ParseCatalog(Catalog(lockedCatalogServer, lockedCatalogUser));
+        var lockedOffer = panelOffers["Tea"];
         SetField(panel, "offers", panelOffers);
         var select = typeof(ThrowablePanelUI).GetMethod("OnItemSelected", BindingFlags.NonPublic | BindingFlags.Instance);
         row.lockIndicator = new GameObject();
@@ -220,22 +222,28 @@ public static partial class ThrowableChecks
         Check(row.lockIndicator.activeSelf && row.itemButton.interactable && !row.priceText.gameObject.activeSelf && !row.currencyIcon.gameObject.activeSelf, "Locked overlay allows clicks and hides the price and currency");
         int beforeLockedClick = buyer.ClientFlexData["Resource"]["Coin"].asInt;
         row.itemButton.onClick.Invoke();
-        Check(panel.notificationText.gameObject.activeSelf && panel.notificationText.text.Contains("چرخ چایی") &&
-            panel.notificationText.text.Contains("3") && buyer.ClientFlexData["Resource"]["Coin"].asInt == beforeLockedClick,
-            "Clicking the locked overlay shows the palace name and level without buying");
+        Check(panel.notificationText.gameObject.activeSelf &&
+            panel.notificationText.text == "برای استفاده از این پک، ابتدا کارت قصر خود را به لول 3 برسانید." &&
+            buyer.ClientFlexData["Resource"]["Coin"].asInt == beforeLockedClick,
+            "Clicking the locked overlay shows the requested message with the server level without buying");
         Check(panel.notificationGroup.alpha == 1 && !panel.notificationGroup.blocksRaycasts && !panel.notificationText.raycastTarget &&
             localizedNotice.Refreshes == 1, "Notification remains visible, localized and does not intercept clicks");
-        lockedOffer.requiredLevel = 6;
+        Rules(lockedCatalogServer)["Tea"][3] = 6;
+        panelOffers = ThrowableNetworkManager.ParseCatalog(Catalog(lockedCatalogServer, lockedCatalogUser));
+        SetField(panel, "offers", panelOffers);
         row.itemButton.onClick.Invoke();
-        Check(panel.notificationText.text.Contains("6") && panel.Coroutines.Count == 1, "Latest server level replaces the notice and restarts its timer");
+        Check(panel.notificationText.text == "برای استفاده از این پک، ابتدا کارت قصر خود را به لول 6 برسانید." &&
+            panel.Coroutines.Count == 1, "Latest server level replaces the notice and restarts its timer");
         var hideNotice = panel.Coroutines[0];
         Check(hideNotice.Current is WaitForSecondsRealtime, "Notification timeout runs independently of game time");
         hideNotice.MoveNext();
         Check(!panel.notificationText.gameObject.activeSelf && panel.notificationGroup.alpha == 0, "Notification disappears after its duration");
-        GachaService.Catalog = new JObject { ["Items"] = new JArray(new JObject { ["ItemId"] = 14, ["Title"] = "{\"Fa\":\"نام جدید چرخ چایی\"}" }) };
-        row.itemButton.onClick.Invoke();
-        Check(panel.notificationText.text.Contains("نام جدید چرخ چایی"), "Palace catalog titles take priority over display fallbacks");
-        GachaService.Catalog = null;
+        Rules(lockedCatalogServer)["Gramophone"][3] = 7;
+        panelOffers = ThrowableNetworkManager.ParseCatalog(Catalog(lockedCatalogServer, lockedCatalogUser));
+        SetField(panel, "offers", panelOffers);
+        select.Invoke(panel, new object[] { "Gramophone", 1, new Sprite() });
+        Check(panel.notificationText.text == "برای استفاده از این پک، ابتدا کارت قصر خود را به لول 7 برسانید.",
+            "Selecting a different throwable uses that item's server requirement");
         row.SetAvailability(offers["Tea"], false);
         Check(!row.lockIndicator.activeSelf, "Unlocked gift hides the overlay");
         var animator = new ThrowableAnimator();
@@ -249,15 +257,20 @@ public static partial class ThrowableChecks
         Check(LeanTween.Moves == 2 && LeanTween.Rotations == 1, "Unchecked rotation still flies without spinning");
         itemData.presentation = ThrowableDatabase.PresentationMode.AtTarget;
         itemData.hitSoundDelay = 4;
-        HokmAudioManager.Instance.Played = 0;
+        var audioObject = new GameObject();
+        var audioManager = audioObject.AddComponent<HokmAudioManager>();
+        CallAudio(audioManager, "Awake");
+        var testSfx = (AudioSource)typeof(HokmAudioManager).GetField("sfxSource", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(audioManager);
+        testSfx.Played = 0;
         animator.PlayThrowAnimation(0, 1, itemData);
-        Check(LeanTween.Moves == 2 && LeanTween.Shakes == 0 && HokmAudioManager.Instance.Played == 0, "At-target effect has no flight, shake or immediate sound");
+        Check(LeanTween.Moves == 2 && LeanTween.Shakes == 0 && testSfx.Played == 0, "At-target effect has no flight, shake or immediate sound");
         Check(animator.Coroutines.Count == 1 && ((WaitForSeconds)animator.Coroutines[0].Current).Seconds == 4 && LeanTween.Delay >= 4, "Sound delay is measured from Hit and survives clip lifetime");
         animator.Coroutines[0].MoveNext();
-        Check(HokmAudioManager.Instance.Played == 1, "Delayed sound plays once");
+        Check(testSfx.Played == 1, "Delayed sound plays once");
         itemData.hitSoundDelay = 0;
         animator.PlayThrowAnimation(0, 1, itemData);
-        Check(HokmAudioManager.Instance.Played == 2, "Zero delay preserves immediate sound");
+        Check(testSfx.Played == 2, "Zero delay preserves immediate sound");
+        CheckMusicDucking(audioManager, animator, itemData);
         CheckHafez();
         CheckGiftPanel();
         CheckGiftPanelPositioning();

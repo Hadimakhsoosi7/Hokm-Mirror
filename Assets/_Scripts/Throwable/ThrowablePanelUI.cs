@@ -116,8 +116,7 @@ public class ThrowablePanelUI : MonoBehaviour
 
     private void ShowLockedNotification(ThrowableNetworkManager.Offer offer)
     {
-        string title = PalaceItemTitle(offer.palaceItemId);
-        string message = "برای استفاده از این پرتاب‌کردنی، «" + title + "» باید به سطح " + offer.requiredLevel + " برسد.";
+        string message = "برای استفاده از این پک، ابتدا کارت قصر خود را به لول " + offer.requiredLevel + " برسانید.";
         HideNotification();
         if (notificationText == null) { ShowError(message); return; }
         // Write the raw source before OnEnable so localization cannot restore the authored warning.
@@ -146,32 +145,6 @@ public class ThrowablePanelUI : MonoBehaviour
         yield return new WaitForSecondsRealtime(Mathf.Max(0.1f, notificationDuration));
         notificationRoutine = null;
         HideNotification();
-    }
-
-    private static string PalaceItemTitle(int itemId)
-    {
-        // Gameplay can open before the palace catalog is loaded. These are display labels only.
-        string fallback;
-        switch (itemId)
-        {
-            case 14: fallback = "چرخ چایی"; break;
-            case 7: fallback = "صندوقچه"; break;
-            case 9: fallback = "گرامافون"; break;
-            case 4: fallback = "گیاه"; break;
-            case 10: fallback = "ساعت"; break;
-            case 13: fallback = "صندلی‌های کوچک"; break;
-            case 12: fallback = "آتشدان"; break;
-            case 8: fallback = "مجسمه شیر"; break;
-            case 3: fallback = "فرش"; break;
-            case 11: fallback = "کتابخانه"; break;
-            default: fallback = "آیتم قصر"; break;
-        }
-        var items = GachaService.CatalogSnapshot?["Items"] as Newtonsoft.Json.Linq.JArray;
-        if (items != null)
-            foreach (var item in items)
-                if ((int?)item["ItemId"] == itemId)
-                    return GachaText.ItemTitle(item["Title"], fallback);
-        return fallback;
     }
 
     private void RefreshCatalog()

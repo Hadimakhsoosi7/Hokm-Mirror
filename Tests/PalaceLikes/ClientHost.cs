@@ -12,7 +12,9 @@ namespace UnityEngine
     {
         public static implicit operator bool(Object value) => value != null;
         public static void Destroy(object value) { }
+        public static T FindFirstObjectByType<T>(FindObjectsInactive inactive) where T:class {return ComingSoonController.Instance as T;}
     }
+    public enum FindObjectsInactive { Include }
     public class GameObject : Object
     {
         public bool activeSelf=true;
@@ -54,6 +56,7 @@ namespace UnityEngine.UI
 }
 namespace TMPro {public class TMP_Text:UnityEngine.Component{public string text;}public class TextMeshProUGUI:TMP_Text{}}
 public static class GachaText {public static void DetachLocalization(params TMPro.TMP_Text[] labels) { }}
+public static class ProfileManager {public static string Nickname;}
 public class ProfilePalaceLikeAnimation:UnityEngine.MonoBehaviour
 {
     public int Plays,Stops;
@@ -73,6 +76,13 @@ public class AutoPanelAnimator:UnityEngine.MonoBehaviour
     public static void OpenPopup(UnityEngine.GameObject obj){obj.SetActive(true);}
     public static void ClosePopup(UnityEngine.GameObject obj){obj.SetActive(false);}
     public void ClosePanel(){gameObject.SetActive(false);}
+}
+public class ComingSoonController:UnityEngine.MonoBehaviour
+{
+    public static ComingSoonController Instance=new ComingSoonController();
+    public int Messages;
+    public string Title,Body;
+    public void ShowMessage(string title,string body){Messages++;Title=title;Body=body;}
 }
 namespace Tetra.Data
 {
@@ -108,5 +118,13 @@ namespace Tetra
     {
         public static EntityManager EntityManager=new EntityManager();
         public static readonly List<Request> Requests=new List<Request>();
+        public static string AccountId;
+        public static class Clan
+        {
+            public static bool Exist;
+            public static string ClanId,Name;
+            public static List<ClanMember> Members;
+            public class ClanMember {public string AccountId;public int Access;}
+        }
     }
 }
