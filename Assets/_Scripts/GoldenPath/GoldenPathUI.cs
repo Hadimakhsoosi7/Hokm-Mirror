@@ -155,7 +155,7 @@ public class GoldenPathUI : MonoBehaviour
 
     public void OpenGoldenPathMenu()
     {
-        AnalyticsManager.Track("golden_path_open");
+        AnalyticsManager.Track("golden_path_open", new { schema_v = 2, origin = "menu" });
         if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
         if (goldenPathPanel != null) goldenPathPanel.SetActive(true);
 
@@ -342,6 +342,7 @@ public class GoldenPathUI : MonoBehaviour
         if (buyPassPopupPanel != null)
         {
             AutoPanelAnimator.OpenPopup(buyPassPopupPanel);
+            AnalyticsManager.Track("golden_interaction", new { schema_v = 2, action = "benefits", premium = false });
 
             buyPassPopupPanel.transform.localScale = Vector3.one * 0.8f;
             LeanTween.scale(buyPassPopupPanel, Vector3.one, 0.3f).setEaseOutBack();

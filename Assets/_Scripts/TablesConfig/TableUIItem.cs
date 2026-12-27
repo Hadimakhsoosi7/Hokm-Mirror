@@ -38,7 +38,11 @@ public class TableUIItem : MonoBehaviour
 
     private void OnInfoClicked()
     {
-        if (tutorialPanel != null) tutorialPanel.Open(tutorialData);
+        if (tutorialPanel != null)
+        {
+            AnalyticsManager.Track("table_interaction", new { schema_v = 2, scope = "table", action = "info" });
+            tutorialPanel.Open(tutorialData);
+        }
     }
 
     public void UpdateTableData()
@@ -78,6 +82,9 @@ public class TableUIItem : MonoBehaviour
     {
         if (matchManager != null)
         {
+            if (config != null)
+                AnalyticsManager.Track("table_interaction", new { schema_v = 2, scope = "table", action = "play",
+                    mode = config.modeName, cost = config.entryCost, currency = config.entryType == CurrencyType.Cash ? "cash" : "coin" });
             matchManager.StartMatchmaking(config);
         }
     }

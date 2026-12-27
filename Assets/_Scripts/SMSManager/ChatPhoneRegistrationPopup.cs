@@ -40,6 +40,7 @@ public sealed class ChatPhoneRegistrationPopup : MonoBehaviour
         if (!ChatPhoneAccess.RequiresPhoneRegistration || popupRoot == null || popupRoot == gameObject) return;
         if (popupRoot.activeSelf) return;
         AutoPanelAnimator.OpenPopup(popupRoot);
+        AnalyticsManager.Track("account_flow", new { schema_v = 2, flow = "bind", origin = "chat", step = "open", result = "observed" });
         popupRoot.transform.SetAsLastSibling();
     }
 

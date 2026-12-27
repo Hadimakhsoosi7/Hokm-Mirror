@@ -110,7 +110,9 @@ public sealed class SpecialOfferUI : MonoBehaviour
                     SetupButtons();
                     buyButton.interactable = true;
                     offerPanel.SetActive(true);
-                    AnalyticsManager.Track("offer_shown");
+                    offerActionRecorded = false;
+                    shownOfferId = AnalyticsManager.CatalogOffer(data.offerId);
+                    AnalyticsManager.Track("offer_shown", new { schema_v = 2, origin = "menu", offer_type = "special", offer_id = shownOfferId });
                     hasShownThisSession = true;
                     GameLog.Log("[SpecialOffersV2] Showing " + data.offerId + "; activeInHierarchy=" + offerPanel.activeInHierarchy);
                     countdownCoroutine = StartCoroutine(UpdateCountdown());
@@ -146,6 +148,8 @@ public sealed class SpecialOfferUI : MonoBehaviour
         if (animator != null)
         {
             animator.closeButton = closeButton;
+            closeButton.onClick.RemoveListener(ReportClose);
+            closeButton.onClick.AddListener(ReportClose);
         }
         else
         {
@@ -205,7 +209,9 @@ public sealed class SpecialOfferUI : MonoBehaviour
         string productId = SpecialOfferManager.ProductId;
         string offerId = SpecialOfferManager.OfferId;
         onBuyClicked?.Invoke();
-        AnalyticsManager.Track("popup_action", new { panel = "offer", action = "buy" });
+        offerActionRecorded = true;
+        AnalyticsManager.Track("popup_action", new { schema_v = 2, panel = "offer", action = "buy",
+            offer_type = "special", offer_id = AnalyticsManager.CatalogOffer(offerId) });
 
         isPurchaseInProgress = true;
         buyButton.interactable = false;
@@ -239,11 +245,24 @@ public sealed class SpecialOfferUI : MonoBehaviour
         Debug.LogError($"[SpecialOfferUI] Purchase failed: {errorMessage}", this);
     }
 
+    private string shownOfferId;
+    private bool offerActionRecorded;
+    private void ReportClose()
+    {
+        if (!offerActionRecorded)
+        {
+            offerActionRecorded = true;
+            var current = SpecialOfferManager.CachedData;
+            bool expired = current != null && current.endTimeUtc <= SpecialOfferManager.ServerUtcNow;
+            AnalyticsManager.Track("popup_action", new { schema_v = 2, panel = "offer", action = expired ? "expire" : "dismiss",
+                offer_type = "special", offer_id = shownOfferId });
+        }
+    }
+
     public void ClosePanel()
     {
-        if (offerPanel == null || !offerPanel.activeSelf)
-            return;
-
+        if (offerPanel == null || !offerPanel.activeSelf) return;
+        ReportClose();
         AutoPanelAnimator animator = offerPanel.GetComponent<AutoPanelAnimator>();
         if (animator != null)
             animator.ClosePanel();
@@ -253,6 +272,7 @@ public sealed class SpecialOfferUI : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (closeButton != null) closeButton.onClick.RemoveListener(ReportClose);
         SpecialOfferManager.CancelPendingCampaignPreload();
         if (countdownCoroutine != null)
             StopCoroutine(countdownCoroutine);

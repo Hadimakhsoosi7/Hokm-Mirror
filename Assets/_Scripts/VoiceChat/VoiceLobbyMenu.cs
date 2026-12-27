@@ -384,20 +384,31 @@ namespace Tetra.Voice.UI
                 PrintLogToUI("Requesting Mic Permission...");
 
                 var callbacks = new PermissionCallbacks();
+                AnalyticsManager.Track("permission_result", new { schema_v = 2, permission = "microphone", origin = "chat", stage = "request", state = "unknown" });
+                bool recorded = false;
+                void RecordPermission(string state)
+                {
+                    if (recorded) return;
+                    recorded = true;
+                    AnalyticsManager.Track("permission_result", new { schema_v = 2, permission = "microphone", origin = "chat", stage = "result", state });
+                }
 
                 callbacks.PermissionGranted += (permissionName) =>
                 {
+                    RecordPermission("granted");
                     PrintLogToUI("Mic Permission Granted!");
                     onSuccess?.Invoke();
                 };
 
                 callbacks.PermissionDenied += (permissionName) =>
                 {
+                    RecordPermission("denied");
                     PrintLogToUI("Mic Permission Denied!");
                 };
 
                 callbacks.PermissionDeniedAndDontAskAgain += (permissionName) =>
                 {
+                    RecordPermission("blocked");
                     PrintLogToUI("Mic Permission Permanently Denied! Please enable it from settings.");
                 };
 

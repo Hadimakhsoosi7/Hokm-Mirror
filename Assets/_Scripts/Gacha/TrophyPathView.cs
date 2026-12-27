@@ -60,6 +60,7 @@ public sealed class TrophyPathView : MonoBehaviour
         account = TetraServer.AccountId;
         nextRequest = 0;
         ProgressManager.OnTrophyChanged += Render;
+        AnalyticsManager.Track("trophy_path", new { schema_v = 2, action = "view", result = "observed" });
         FooterMenu.TabChanged += RefreshRewardMotion;
         FooterMenu.FooterVisibilityChanged += RefreshRewardMotion;
         Render(ProgressManager.Trophy);
@@ -217,6 +218,9 @@ public sealed class TrophyPathView : MonoBehaviour
             Render(ProgressManager.Trophy);
 
             int granted = (int?)state?["Granted"] ?? 0;
+            if (milestone > 0)
+                AnalyticsManager.Track("trophy_path", new { schema_v = 2, action = "claim",
+                    milestone, result = granted > 0 ? "success" : "unknown" });
             if (milestone > 0 && granted > 0 && CurrencyVFXManager.Instance)
                 CurrencyVFXManager.Instance.PlayCurrencyVFX(rewardPosition, granted,
                     CurrencyVFXManager.CurrencyType.Coin, CurrencyVFXManager.AnimStyle.Fountain);

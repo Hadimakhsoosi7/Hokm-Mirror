@@ -29,6 +29,7 @@ public class NewsPanelUI : MonoBehaviour
         if (newsPanel != null)
         {
             AutoPanelAnimator.OpenPopup(newsPanel);
+            AnalyticsManager.Track("content_action", new { schema_v = 2, kind = "news", action = "view" });
         }
     }
 

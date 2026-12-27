@@ -22,6 +22,7 @@ public class UpdateManager : MonoBehaviour
         optionalUpdatePanel.SetActive(false);
         forceUpdatePanel.SetActive(true);
         BazaarUpdateBridge.RefreshState();
+        AnalyticsManager.Track("prompt_action", new { schema_v = 2, kind = "update", action = "view", required = true });
     }
 
     private void CheckForOptionalUpdate()
@@ -31,6 +32,7 @@ public class UpdateManager : MonoBehaviour
         {
             optionalUpdatePanel.SetActive(true);
             BazaarUpdateBridge.RefreshState();
+            AnalyticsManager.Track("prompt_action", new { schema_v = 2, kind = "update", action = "view", required = false });
         }
     }
 

@@ -92,6 +92,8 @@ public partial class HokmGameSession
         if (!currentAuction.TryApply(playerIndex, bid)) return;
 
         RecordAcceptedTurnAction(playerIndex);
+        if (playerIndex == MyPlayerIndex && !IsTutorial && !IsSessionPlayback && !IsCatchingUp && !IsBot(playerIndex))
+            PlayerEngagementAnalytics.Bid(bid, bid == Auction.PassBid);
         InvokeGameEventSafely(OnBidPlaced, nameof(OnBidPlaced), playerIndex, bid);
 
         if (!currentAuction.IsComplete)

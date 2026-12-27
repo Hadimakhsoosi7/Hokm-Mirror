@@ -31,13 +31,13 @@ public class ConnectionMonitor : MonoBehaviour
 
         if (currentScene == gameSceneName)
         {
-            AnalyticsManager.Track("match_disconnected", new { reason = reason.ToString() });
+            AnalyticsManager.Track("match_disconnected", new { schema_v = 2, scope = "match", reason = reason.ToString() });
             GameLog.Log("<color=yellow>[ConnectionMonitor] Disconnected in-game. Attempting background reconnect...</color>");
             StartCoroutine(TryReconnectInGame());
         }
         else if (currentScene != loginSceneName)
         {
-            AnalyticsManager.Track("menu_disconnected", new { reason = reason.ToString() });
+            AnalyticsManager.Track("menu_disconnected", new { schema_v = 2, scope = "menu", reason = reason.ToString() });
             GameLog.Log("<color=red>[ConnectionMonitor] Connection lost in Menu! Returning to LoginScene...</color>");
             SceneManager.LoadScene(loginSceneName);
         }
@@ -57,7 +57,7 @@ public class ConnectionMonitor : MonoBehaviour
             yield return new WaitForSeconds(3f);
         }
 
-        if (inMatch) AnalyticsManager.Track("match_reconnected");
+        if (inMatch) AnalyticsManager.Track("match_reconnected", new { schema_v = 2, scope = "match" });
         GameLog.Log("<color=green>[ConnectionMonitor] Background reconnect successful!</color>");
     }
 

@@ -343,6 +343,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
                     string code = (string)json["roomCode"];
                     if (string.IsNullOrEmpty(code))
                     { ShowChatActionNotice("کد میز از سرور دریافت نشد."); return; }
+                    AnalyticsManager.Track("friendly_room", new { schema_v = 2, action = "create", host = true, result = "success" });
                     if (publishInvite != null)
                     {
                         // Dispatch to the captured chat before changing the visible screen.
@@ -420,6 +421,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
         }, code);
     }
 
+    private double roomEnteredAt = -1;
     private void EnterRoom(JObject state)
     {
         if (!TetraServer.IsConnected || networkManager.isMatching)
@@ -427,6 +429,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
         roomEpoch++;
         inRoom = true;
         VoiceChatManager.Instance?.SetFriendlyMode(true);
+        roomEnteredAt = Time.realtimeSinceStartupAsDouble;
         AnalyticsManager.Track("friendly_room_entered", new { host = (bool?)state["isHost"] == true });
         lastActiveRoomCode = (string)state["roomCode"];
         roomCodeDisplay.text = lastActiveRoomCode;
@@ -747,6 +750,9 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
     private void OnLeaveClicked()
     {
+        if (inRoom && roomEnteredAt >= 0)
+            AnalyticsManager.Track("friendly_room", new { schema_v = 2, action = "leave", host = isHostActiveRoom,
+                wait = AnalyticsManager.DurationBand(Time.realtimeSinceStartupAsDouble - roomEnteredAt), result = "observed" });
         if (networkManager != null && networkManager.isMatching) networkManager.CancelMatchmaking();
         ClearActiveRoom();
         CloseFriendlyMenu();
@@ -776,6 +782,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
 
     private void ResetRoom()
     {
+        roomEnteredAt = -1;
         voiceRoom = null;
         VoiceChatManager.Instance?.SetFriendlyMode(false);
         roomEpoch++;

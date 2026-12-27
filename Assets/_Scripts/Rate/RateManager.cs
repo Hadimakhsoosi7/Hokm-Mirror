@@ -44,6 +44,7 @@ public class RateManager : MonoBehaviour
         if (totalWins >= targetWins && hasNotRated)
         {
             AutoPanelAnimator.OpenPopup(ratePanel);
+            AnalyticsManager.Track("prompt_action", new { schema_v = 2, kind = "rate", action = "view" });
         }
     }
 
@@ -95,6 +96,7 @@ public class RateManager : MonoBehaviour
     public void CloseRatePanel()
     {
         AutoPanelAnimator.ClosePopup(ratePanel);
+        AnalyticsManager.Track("prompt_action", new { schema_v = 2, kind = "rate", action = "later" });
         int currentTarget = PlayerPrefs.GetInt(RATE_TARGET_WINS_KEY, 1);
         PlayerPrefs.SetInt(RATE_TARGET_WINS_KEY, currentTarget * 3);
         PlayerPrefs.Save();
@@ -102,6 +104,7 @@ public class RateManager : MonoBehaviour
 
     private void OpenStoreToRate()
     {
+        AnalyticsManager.Track("prompt_action", new { schema_v = 2, kind = "rate", action = "store" });
         StoreRateHelper.OpenRatePage();
     }
 }
