@@ -90,7 +90,7 @@ public class EntityCode
             bool migrated;
             var state = ReadState(await store.GetMetaData(LedgerBoard, targetId).ConfigureAwait(false), out migrated);
             if (migrated)
-                await store.SetValue(LedgerBoard, targetId, ((Newtonsoft.Json.Linq.JArray)state["Voters"]).Count,
+                await store.SetValue(LedgerBoard, targetId, Total(state),
                     state.ToString(Newtonsoft.Json.Formatting.None)).ConfigureAwait(false);
             bool walletChanged = false;
             var pending = await WithUser(viewerId, user => Pending(user, targetId)).ConfigureAwait(false);
@@ -101,23 +101,25 @@ public class EntityCode
             }
             long revision = Revision(state, viewerId);
             bool liked = Contains((Newtonsoft.Json.Linq.JArray)state["Voters"], viewerId), changed = false;
-            // A permanent vote can be purchased once, including across concurrent clients and retries.
-            if (desired == true && expectedRevision == revision && !liked)
+            // A fresh revision buys one more like; retries of that revision never charge twice.
+            if (desired == true && expectedRevision == revision)
             {
+                if (revision >= long.MaxValue - 1 || Total(state) == long.MaxValue)
+                    throw new System.InvalidOperationException("InvalidPalaceLikesLedger");
                 pending = await WithUser(viewerId, user => BeginPayment(user, targetId, revision, desired.Value)).ConfigureAwait(false);
                 await CompletePending(viewerId, targetId, state, pending).ConfigureAwait(false);
                 walletChanged |= desired.Value;
                 changed = true; revision = Revision(state, viewerId); liked = desired.Value;
             }
-            long total = ((Newtonsoft.Json.Linq.JArray)state["Voters"]).Count;
+            long total = Total(state);
             result = new Newtonsoft.Json.Linq.JObject {
-                { "Status", "Success" }, { "Protocol", 2 }, { "LikeCost", LikeCost },
+                { "Status", "Success" }, { "Protocol", 3 }, { "LikeCost", LikeCost },
                 { "AccountId", targetId }, { "Count", total }, { "Revision", revision },
-                { "LikedByMe", liked }, { "CanLike", available && viewerId != targetId && !liked },
+                { "LikedByMe", liked }, { "CanLike", available && viewerId != targetId },
                 { "CanUnlike", false }, { "AlreadyLiked", desired == true && liked && !changed }, { "Available", available },
                 { "Changed", changed }, { "WalletChanged", walletChanged }
             };
-            // Repair the public ranking from the permanent voter history.
+            // Repair the public ranking from all committed paid likes.
             if (((Newtonsoft.Json.Linq.JObject)state["Revisions"]).Count > 0 && publish != null)
             {
                 try { projection = publish(total); }
@@ -146,10 +148,12 @@ public class EntityCode
         {
             await WithUser(viewerId, user => EnsurePaid(user, targetId)).ConfigureAwait(false);
             if (!Contains(voters, viewerId)) voters.Add(viewerId);
+            var counts = (Newtonsoft.Json.Linq.JObject)state["Counts"];
+            counts[viewerId] = checked(((long?)counts[viewerId] ?? 0L) + 1);
             ((Newtonsoft.Json.Linq.JObject)state["Revisions"])[viewerId] = checked(before + 1);
-            state["Version"] = 3;
+            state["Version"] = 4;
             var store = TetraGameServerEngine.modules.custom_leaderboard.logic.CustomLeaderboardManager.Instance;
-            await store.SetValue(LedgerBoard, targetId, voters.Count, state.ToString(Newtonsoft.Json.Formatting.None)).ConfigureAwait(false);
+            await store.SetValue(LedgerBoard, targetId, Total(state), state.ToString(Newtonsoft.Json.Formatting.None)).ConfigureAwait(false);
         }
         else if (current != before + 1 || Contains(voters, viewerId) != desired)
             throw new System.InvalidOperationException("PaymentRecoveryConflict");
@@ -270,16 +274,24 @@ public class EntityCode
         return false;
     }
     private long Revision(Newtonsoft.Json.Linq.JObject state, string accountId) { return (long?)state["Revisions"][accountId] ?? 0L; }
+    private long Total(Newtonsoft.Json.Linq.JObject state)
+    {
+        long total = 0;
+        foreach (var count in ((Newtonsoft.Json.Linq.JObject)state["Counts"]).Properties())
+            total = checked(total + (long)count.Value);
+        return total;
+    }
     private Newtonsoft.Json.Linq.JObject ReadState(string raw, out bool migrated)
     {
         migrated = false;
         if (string.IsNullOrEmpty(raw)) return new Newtonsoft.Json.Linq.JObject {
-            { "Version", 3 }, { "Voters", new Newtonsoft.Json.Linq.JArray() }, { "Revisions", new Newtonsoft.Json.Linq.JObject() }
+            { "Version", 4 }, { "Voters", new Newtonsoft.Json.Linq.JArray() },
+            { "Revisions", new Newtonsoft.Json.Linq.JObject() }, { "Counts", new Newtonsoft.Json.Linq.JObject() }
         };
         var state = Newtonsoft.Json.Linq.JObject.Parse(raw);
         var voters = state["Voters"] as Newtonsoft.Json.Linq.JArray;
         int version = (int?)state["Version"] ?? 0;
-        if ((version != 1 && version != 2 && version != 3) || voters == null) throw new System.InvalidOperationException("InvalidPalaceLikesLedger");
+        if ((version != 1 && version != 2 && version != 3 && version != 4) || voters == null) throw new System.InvalidOperationException("InvalidPalaceLikesLedger");
         var unique = new System.Collections.Generic.HashSet<string>(System.StringComparer.Ordinal);
         foreach (var token in voters)
             if (token.Type != Newtonsoft.Json.Linq.JTokenType.String || string.IsNullOrEmpty((string)token) || !unique.Add((string)token))
@@ -301,19 +313,37 @@ public class EntityCode
         }
         foreach (var voter in voters)
             if (revisions[(string)voter] == null) throw new System.InvalidOperationException("InvalidPalaceLikesLedger");
-        if (version != 3)
+        if (version < 3)
         {
             // Restore previously withdrawn votes from their retained history; never charge them again.
             foreach (var item in revisions.Properties())
-                if (!Contains(voters, item.Name)) voters.Add(item.Name);
-            state["Version"] = 3;
-            migrated = true;
+                if (unique.Add(item.Name)) voters.Add(item.Name);
         }
         else
         {
             foreach (var item in revisions.Properties())
                 if (!Contains(voters, item.Name)) throw new System.InvalidOperationException("InvalidPalaceLikesLedger");
         }
+        if (version < 4)
+        {
+            // Existing permanent votes retain one like each, without another payment.
+            var counts = new Newtonsoft.Json.Linq.JObject();
+            foreach (var voter in voters) counts[(string)voter] = 1L;
+            state["Counts"] = counts;
+            state["Version"] = 4;
+            migrated = true;
+        }
+        var savedCounts = state["Counts"] as Newtonsoft.Json.Linq.JObject;
+        if (savedCounts == null || savedCounts.Count != voters.Count) throw new System.InvalidOperationException("InvalidPalaceLikesLedger");
+        foreach (var count in savedCounts.Properties())
+        {
+            long value;
+            if (!unique.Contains(count.Name) ||
+                count.Value.Type != Newtonsoft.Json.Linq.JTokenType.Integer ||
+                !long.TryParse(count.Value.ToString(), out value) || value <= 0)
+                throw new System.InvalidOperationException("InvalidPalaceLikesLedger");
+        }
+        Total(state);
         return state;
     }
     private void Failure(RPCResponse response, System.Exception error)
