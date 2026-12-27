@@ -36,26 +36,26 @@ public static class Checks
         Check((string)(await Call(owner,owner.Id,true))["Code"]=="OwnPalace","Reject self-like");
         Check((string)(await Call(a,"missing",true))["Code"]=="NotFound","Reject missing account");
         Check((string)(await Call(a,locked.Id,true))["Code"]=="PalaceUnavailable","Reject unavailable palace");
-        var first=await Call(a,owner.Id,true);Check((long)first["Count"]==1 && (bool)first["LikedByMe"] && !(bool)first["CanLike"],"First like acknowledged");
+        var first=await Call(a,owner.Id,true);Check((long)first["Count"]==1 && (bool)first["LikedByMe"] && (bool)first["CanLike"],"First like acknowledged");
         Check(Store.LedgerWrites==1,"First like persisted once");
-        for(int i=0;i<5;i++){state=await Call(a,owner.Id,true);Check((long)state["Count"]==1 && !(bool)state["Changed"],"Duplicate remains one");}
+        for(int i=0;i<5;i++){state=await Set(a,owner.Id,true,0);Check((long)state["Count"]==1 && !(bool)state["Changed"],"Duplicate remains one");}
         Check(Store.LedgerWrites==1,"Duplicates never rewrite the private ledger");
         Check(a.ClientFlexData["Resource"]["Cash"].asInt==99 && a.Debits==1,"One debit through the real Avatar helper, including duplicate retries");
         Check(a.ClientFlexData["Resource"]["CashChange"].asString.Contains("Palace Like") && a.ClientFlexData["CashHistory"]["Recent"].asString.Contains("Palace Like"),"Existing CashChange and CashHistory receive the like spend");
         Service=new PalaceLikesProbe();state=await Call(a,owner.Id,false);Check((bool)state["LikedByMe"] && (long)state["Count"]==1,"Restart reads durable deduplication");
         var concurrent=new System.Collections.Generic.List<System.Threading.Tasks.Task<Newtonsoft.Json.Linq.JObject>>();
-        for(int i=0;i<25;i++)concurrent.Add(Call(b,owner.Id,true));
+        for(int i=0;i<25;i++)concurrent.Add(Set(b,owner.Id,true,0));
         await System.Threading.Tasks.Task.WhenAll(concurrent);state=await Call(a,owner.Id,false);Check((long)state["Count"]==2,"Concurrent same-account taps add one");
         Check(b.Debits==1 && b.ClientFlexData["Resource"]["Cash"].asInt==99,"Concurrent duplicate taps debit once");
         concurrent.Clear();for(int i=0;i<30;i++)concurrent.Add(Call(NewUser("v"+i,0),owner.Id,true));
         await System.Threading.Tasks.Task.WhenAll(concurrent);state=await Call(owner,owner.Id,false);Check((long)state["Count"]==32 && !(bool)state["CanLike"],"Concurrent different users retained");
-        UserManager.Users["OWNER_ALIAS"]=owner;state=await Call(a,"OWNER_ALIAS",true);Check((long)state["Count"]==32,"Aliases deduplicate by canonical account");
+        UserManager.Users["OWNER_ALIAS"]=owner;state=await Set(a,"OWNER_ALIAS",true,0);Check((long)state["Count"]==32,"Aliases deduplicate by canonical account");
         var second=NewUser("second",30);state=await Call(a,second.Id,true);Check((long)state["Count"]==1,"One like allowed on another palace");
         var c=NewUser("c",0);Store.FailBeforeLedger=true;state=await Call(c,second.Id,true);Check((string)state["Status"]=="Error","Failed durable write returns error");
-        state=await Call(c,second.Id,true);Check((long)state["Count"]==2,"Retry after failed write adds once");
+        state=await Set(c,second.Id,true,0);Check((long)state["Count"]==2,"Retry after failed write adds once");
         Check(c.Debits==1,"Storage outage recovery never charges twice");
         var d=NewUser("d",0);Store.FailAfterLedger=true;state=await Call(d,second.Id,true);Check((string)state["Status"]=="Error","Ambiguous storage acknowledgement returns error");
-        state=await Call(d,second.Id,true);Check((long)state["Count"]==3 && !(bool)state["Changed"],"Retry after committed lost acknowledgement never double counts");
+        state=await Set(d,second.Id,true,0);Check((long)state["Count"]==3 && !(bool)state["Changed"],"Retry after committed lost acknowledgement never double counts");
         Check(d.Debits==1,"Committed lost acknowledgement never debits twice");
         var repair=NewUser("repair",60);Store.FailPublic=true;state=await Call(a,repair.Id,true);Check((long)state["Count"]==1,"Ranking outage does not lose the like");
         Check(!Store.Rows.ContainsKey("palace_likes_all_time/repair"),"Projection failure simulated");Store.FailPublic=false;
@@ -65,6 +65,7 @@ public static class Checks
         var row=Store.Rows["palace_likes_all_time/owner"];var metadata=Newtonsoft.Json.Linq.JObject.Parse(row.Metadata);
         Check((long)metadata["PalaceLikes"]==32 && metadata["Voters"]==null && metadata["PalaceCoinsSpent"]==null,"Ranking metadata is exact and excludes private voters");
         await PaymentChecks();
+        await RepeatedLikeChecks();
         Store.Rows.Clear();
         for(int i=0;i<65;i++)await Board.SetPalaceLikesScore("rank"+i,1000-i,Board.CreatePalaceLikesMetadata(NewUser("rank"+i,50)));
         var response=new RPCResponse();Board.Read(response,UserManager.Users["rank60"],"palace_likes_all_time");var board=await response.Completion.Task;
@@ -91,11 +92,11 @@ public static class Checks
         Check(payer.ClientFlexData["Resource"]["Cash"].asInt==1 && payer.Debits==1,"Rejected withdrawal never refunds or charges");
         Check((long)Newtonsoft.Json.Linq.JObject.Parse(Store.Rows["palace_likes_all_time/"+owner.Id].Metadata)["PalaceLikes"]==1,"Permanent ranking never loses the vote");
         state=await Set(payer,owner.Id,true,0);Check((bool)state["LikedByMe"] && (bool)state["AlreadyLiked"] && payer.Debits==1,"Delayed original like returns already-liked without charging again");
-        state=await Set(payer,owner.Id,true,1);Check((bool)state["AlreadyLiked"] && !(bool)state["Changed"] && payer.Debits==1,"Repeated like at the current revision cannot pay or increment again");
-        Service=new PalaceLikesProbe();state=await Set(payer,owner.Id,true,1);Check((long)state["Count"]==1 && payer.Debits==1,"Permanent deduplication survives service restart");
+        state=await Set(payer,owner.Id,true,1);Check(!(bool)state["AlreadyLiked"] && (bool)state["Changed"] && (long)state["Count"]==2 && (long)state["Revision"]==2 && payer.Debits==2 && payer.ClientFlexData["Resource"]["Cash"].asInt==0,"A fresh repeated like costs one more banknote and increments count");
+        Service=new PalaceLikesProbe();state=await Set(payer,owner.Id,true,1);Check((long)state["Count"]==2 && payer.Debits==2,"Retry deduplication survives service restart");
         payer.ClientFlexData["Resource"]["Cash"].asInt=0;
-        state=await Set(payer,NewUser("insufficient-owner",50).Id,true,0);Check((string)state["Code"]=="InsufficientCash" && payer.Debits==1,"Insufficient cash rejects a new palace like");
-        state=await Call(payer,owner.Id,false);Check((long)state["Count"]==1 && (bool)state["LikedByMe"],"Insufficient cash elsewhere never changes the permanent vote");
+        state=await Set(payer,NewUser("insufficient-owner",50).Id,true,0);Check((string)state["Code"]=="InsufficientCash" && payer.Debits==2,"Insufficient cash rejects a new palace like");
+        state=await Call(payer,owner.Id,false);Check((long)state["Count"]==2 && (bool)state["LikedByMe"],"Insufficient cash never removes previously paid likes");
         var oldResponse=new RPCResponse();Service.Like(oldResponse,payer,owner.Id);state=await oldResponse.Completion.Task;Check((string)state["Code"]=="PaymentConfirmationRequired","Legacy free client cannot bypass payment or be silently charged");
         var single=NewUser("one-banknote",0);single.ClientFlexData["Resource"]["Cash"].asInt=1;
         var other=NewUser("paid-owner-2",50);
@@ -110,13 +111,51 @@ public static class Checks
         Store.Rows["palace_likes_ledger_v1/"+legacyOwner.Id]=new StoredRow {Id=legacyOwner.Id,Score=1,Metadata="{\"Version\":1,\"Voters\":[\"legacy-voter\"]}"};
         state=await Call(legacy,legacyOwner.Id,false);Check((bool)state["LikedByMe"] && (long)state["Revision"]==1 && legacy.Debits==0,"Existing free V1 likes are preserved without retroactive charge");
         state=await Set(legacy,legacyOwner.Id,false,1);Check((string)state["Code"]=="LikeIsPermanent" && legacy.Debits==0,"Migrated V1 like cannot be removed");
-        state=await Set(legacy,legacyOwner.Id,true,1);Check((long)state["Count"]==1 && (bool)state["AlreadyLiked"] && legacy.Debits==0,"Existing free likes cannot be bought again");
+        state=await Set(legacy,legacyOwner.Id,true,1);Check((long)state["Count"]==2 && (bool)state["Changed"] && legacy.Debits==1,"A legacy liker can buy another like while keeping the old free one");
         var toggleOwner=NewUser("toggle-owner",50);var toggle=NewUser("toggle-voter",0);
         Store.Rows["palace_likes_ledger_v1/"+toggleOwner.Id]=new StoredRow {Id=toggleOwner.Id,Score=0,Metadata="{\"Version\":2,\"Voters\":[],\"Revisions\":{\"toggle-voter\":2}}"};
         toggle.ServerFlexData["PalaceLikesSafe"]["PendingJson"].asString="{\"toggle-owner\":{\"Revision\":2,\"Liked\":false,\"BeforeCash\":100,\"AfterCash\":100,\"Paid\":true}}";
         state=await Call(toggle,toggleOwner.Id,false);Check((bool)state["LikedByMe"] && (long)state["Count"]==1 && toggle.Debits==0,"Withdrawn V2 vote is restored permanently from retained history without payment");
         Check(toggle.ServerFlexData["PalaceLikesSafe"]["PendingJson"].asString=="{}","Pending old withdrawal is discarded without removing a permanent vote");
-        Check((int)Newtonsoft.Json.Linq.JObject.Parse(Store.Rows["palace_likes_ledger_v1/"+toggleOwner.Id].Metadata)["Version"]==3,"Permanent V3 migration is persisted in the existing ledger");
-        state=await Set(toggle,toggleOwner.Id,true,2);Check((bool)state["AlreadyLiked"] && toggle.Debits==0 && (long)state["Count"]==1,"Historical withdrawn vote cannot be bought a second time");
+        Check((int)Newtonsoft.Json.Linq.JObject.Parse(Store.Rows["palace_likes_ledger_v1/"+toggleOwner.Id].Metadata)["Version"]==4,"Counted V4 migration is persisted in the existing ledger");
+        state=await Set(toggle,toggleOwner.Id,true,2);Check((bool)state["Changed"] && toggle.Debits==1 && (long)state["Count"]==2,"Historical restored vote supports a new separately paid like");
+    }
+
+    private static async System.Threading.Tasks.Task RepeatedLikeChecks()
+    {
+        var owner=NewUser("repeat-owner",50);var payer=NewUser("repeat-payer",0);
+        for(int i=0;i<5;i++)
+        {
+            var result=await Set(payer,owner.Id,true,i);
+            Check((long)result["Count"]==i+1 && (long)result["Revision"]==i+1 && (bool)result["CanLike"],"Each fresh repeat adds one paid like and stays eligible");
+        }
+        Check(payer.Debits==5 && payer.ClientFlexData["Resource"]["Cash"].asInt==95,"Five likes cost exactly five banknotes");
+        var ledger=Newtonsoft.Json.Linq.JObject.Parse(Store.Rows["palace_likes_ledger_v1/"+owner.Id].Metadata);
+        Check(((Newtonsoft.Json.Linq.JArray)ledger["Voters"]).Count==1 && (long)ledger["Counts"][payer.Id]==5,"One liker can contribute multiple likes in the existing ledger");
+        Check((long)Newtonsoft.Json.Linq.JObject.Parse(Store.Rows["palace_likes_all_time/"+owner.Id].Metadata)["PalaceLikes"]==5,"Public ranking uses total likes rather than unique voters");
+        var retries=new System.Collections.Generic.List<System.Threading.Tasks.Task<Newtonsoft.Json.Linq.JObject>>();
+        for(int i=0;i<20;i++)retries.Add(Set(payer,owner.Id,true,5));
+        await System.Threading.Tasks.Task.WhenAll(retries);
+        Check(payer.Debits==6 && (long)(await Call(payer,owner.Id,false))["Count"]==6,"Concurrent retries of a repeated purchase still debit and increment once");
+        Store.FailBeforeLedger=true;
+        var failed=await Set(payer,owner.Id,true,6);
+        Check((string)failed["Status"]=="Error" && payer.Debits==7,"A repeated purchase can leave a paid pending journal");
+        var recovered=await Set(payer,owner.Id,true,6);
+        Check((long)recovered["Count"]==7 && payer.Debits==7,"Recovery of a repeated paid like does not double charge or lose its increment");
+        Store.FailAfterLedger=true;
+        failed=await Set(payer,owner.Id,true,7);
+        Check((string)failed["Status"]=="Error" && payer.Debits==8,"Lost acknowledgement after repeated like commit");
+        recovered=await Set(payer,owner.Id,true,7);
+        Check((long)recovered["Count"]==8 && payer.Debits==8,"Lost acknowledgement retry preserves the repeated like exactly once");
+        var legacyOwner=NewUser("v3-owner",50);var legacy=NewUser("v3-payer",0);
+        Store.Rows["palace_likes_ledger_v1/"+legacyOwner.Id]=new StoredRow {Id=legacyOwner.Id,Score=1,Metadata="{\"Version\":3,\"Voters\":[\"v3-payer\"],\"Revisions\":{\"v3-payer\":1}}"};
+        recovered=await Call(legacy,legacyOwner.Id,false);
+        Check((long)recovered["Count"]==1 && legacy.Debits==0,"Permanent V3 votes migrate without payment or count loss");
+        recovered=await Set(legacy,legacyOwner.Id,true,1);
+        Check((long)recovered["Count"]==2 && legacy.Debits==1,"A migrated V3 voter can buy a new like");
+        var corrupt=NewUser("bad-counts",50);
+        Store.Rows["palace_likes_ledger_v1/"+corrupt.Id]=new StoredRow {Id=corrupt.Id,Metadata="{\"Version\":4,\"Voters\":[\"repeat-payer\"],\"Revisions\":{\"repeat-payer\":1},\"Counts\":{\"repeat-payer\":-1}}"};
+        failed=await Set(payer,corrupt.Id,true,1);
+        Check((string)failed["Status"]=="Error" && payer.Debits==8,"Invalid repeated-count metadata fails before charging");
     }
 }

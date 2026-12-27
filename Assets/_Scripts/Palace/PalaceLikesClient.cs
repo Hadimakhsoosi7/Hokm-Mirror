@@ -18,6 +18,7 @@ public sealed class PalaceLikeState
     public int LikeCost { get; private set; }
     public bool SupportsPaidLikes { get; private set; }
     public bool WalletChanged { get; private set; }
+    public bool Changed { get; private set; }
     public string ErrorCode { get; private set; }
 
     public static PalaceLikeState Error(string code) => new PalaceLikeState { ErrorCode = code };
@@ -31,7 +32,7 @@ public sealed class PalaceLikeState
         if (count < 0 || string.IsNullOrEmpty(id)) return Error("InvalidResponse");
         long revision = (long?)value["Revision"] ?? -1;
         int cost = (int?)value["LikeCost"] ?? 0;
-        bool paid = (int?)value["Protocol"] == 2 && revision >= 0 && cost == 1;
+        bool paid = (int?)value["Protocol"] == 3 && revision >= 0 && cost == 1;
         return new PalaceLikeState {
             Success = true, AccountId = id, Count = count,
             LikedByMe = (bool?)value["LikedByMe"] ?? false,
@@ -39,7 +40,8 @@ public sealed class PalaceLikeState
             AlreadyLiked = (bool?)value["AlreadyLiked"] ?? false,
             Available = (bool?)value["Available"] ?? false,
             Revision = revision, LikeCost = cost, SupportsPaidLikes = paid,
-            WalletChanged = (bool?)value["WalletChanged"] ?? false
+            WalletChanged = (bool?)value["WalletChanged"] ?? false,
+            Changed = (bool?)value["Changed"] ?? false
         };
     }
 }
