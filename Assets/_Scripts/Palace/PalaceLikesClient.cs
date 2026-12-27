@@ -32,7 +32,8 @@ public sealed class PalaceLikeState
         if (count < 0 || string.IsNullOrEmpty(id)) return Error("InvalidResponse");
         long revision = (long?)value["Revision"] ?? -1;
         int cost = (int?)value["LikeCost"] ?? 0;
-        bool paid = (int?)value["Protocol"] == 3 && revision >= 0 && cost == 1;
+        bool paid = (int?)value["Protocol"] == 4 && revision >= 0 &&
+            value["LikeCost"]?.Type == JTokenType.Integer && cost > 0;
         return new PalaceLikeState {
             Success = true, AccountId = id, Count = count,
             LikedByMe = (bool?)value["LikedByMe"] ?? false,
@@ -53,11 +54,19 @@ public static class PalaceLikesClient
     public static void GetStatus(string accountId, Action<PalaceLikeState> callback) => Send("GetStatus", accountId, callback);
 
     public static void Like(string accountId, long revision, Action<PalaceLikeState> callback)
+        => Like(accountId, revision, 1, callback);
+
+    public static void Like(string accountId, long revision, int quantity, Action<PalaceLikeState> callback)
+        => Like(accountId, revision, quantity, 1, callback);
+
+    public static void Like(string accountId, long revision, int quantity, int unitCost, Action<PalaceLikeState> callback)
     {
         var request = new FlexData();
         request["AccountId"].asString = accountId;
         request["Liked"].asBool = true;
         request["Revision"].asString = revision.ToString(CultureInfo.InvariantCulture);
+        request["Quantity"].asString = quantity.ToString(CultureInfo.InvariantCulture);
+        request["UnitCost"].asString = unitCost.ToString(CultureInfo.InvariantCulture);
         Send("SetLike", request, callback);
     }
 
