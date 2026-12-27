@@ -15,7 +15,7 @@ public static class JsonUtility {public static T FromJson<T>(string s)=>default;
 public static class Debug {public static void LogWarning(string s){}}
 }
 namespace UnityEngine.SceneManagement {public static class SceneManager {public static Action<Scene,LoadSceneMode> sceneLoaded;public static Scene GetActiveScene()=>new Scene{name="Menu"};}}
-public class FooterMenu {public static FooterMenu Instance; public static Action TabChanged;public int CurrentTab;public bool IsShopVisible=>CurrentTab==0;}
+public class FooterMenu {public static FooterMenu Instance; public static Action TabChanged;public int CurrentTab;public bool CanvasReady;public bool IsShopVisible=>CanvasReady && CurrentTab==0;}
 public static class ShopManager { public static string ActiveStore=>"web"; }
 public static class ProgressManager {public static int CurrentLevel=>1;}
 public static class ShopUIManager {public static int GetCoinRewardAmount(string p)=>0;public static int GetCashRewardAmount(string p)=>0;}
@@ -97,19 +97,27 @@ CurrencyManager.OnCoinChanged(120);
 Check(before==names.Count,"double sync");
 
 Check(values["mode_summary"].Contains("bids = ,"),"omit bids for hokm");
-FooterMenu.Instance=new FooterMenu();
-PlayerEngagementAnalytics.OpenShop();
-PlayerEngagementAnalytics.OpenShop();
+PlayerEngagementAnalytics.SyncShop();
+FooterMenu.Instance=new FooterMenu{CurrentTab=2,CanvasReady=true};
+PlayerEngagementAnalytics.SyncShop();
+FooterMenu.Instance.CurrentTab=0;
+FooterMenu.Instance.CanvasReady=false;
+PlayerEngagementAnalytics.SyncShop();
+Check(!names.Contains("shop_open") && !names.Contains("shop_visit"),"missing footer, home and unready canvas");
+FooterMenu.Instance.CanvasReady=true;
+PlayerEngagementAnalytics.SyncShop();
+PlayerEngagementAnalytics.SyncShop();
 PlayerEngagementAnalytics.ProductInteraction("coins",false);
 PlayerEngagementAnalytics.ProductInteraction("coins",false);
 FooterMenu.Instance.CurrentTab=2;
+PlayerEngagementAnalytics.SyncShop();
 PlayerEngagementAnalytics.ProductInteraction("cash",false);
 PlayerEngagementAnalytics.EndShop("close");
 PlayerEngagementAnalytics.EndShop("close");
 Check(names.FindAll(x=>x=="shop_open").Count==1 && names.FindAll(x=>x=="shop_visit").Count==1,"shop lifetime");
 Check(names.FindAll(x=>x=="product_interaction").Count==1 && values["product_interaction"].Contains("store = web"),"visible unique products");
 FooterMenu.Instance.CurrentTab=0;
-PlayerEngagementAnalytics.OpenShop();
+PlayerEngagementAnalytics.SyncShop();
 PlayerEngagementAnalytics.ProductInteraction("coins",false);
 Check(names.FindAll(x=>x=="product_interaction").Count==2,"return visit");
 var pause=typeof(PlayerEngagementAnalytics).GetMethod("OnApplicationPause",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);

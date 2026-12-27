@@ -221,8 +221,8 @@ internal sealed class PlayerEngagementAnalytics : MonoBehaviour
     bool shopVisible;
 
     readonly System.Collections.Generic.HashSet<string> viewedProducts = new();
-    internal static bool ShopActive => instance != null && instance.shopAt >= 0 && !instance.paused &&
-        (FooterMenu.Instance == null || FooterMenu.Instance.IsShopVisible);
+    private static bool ShopSelected => FooterMenu.Instance != null && FooterMenu.Instance.IsShopVisible;
+    internal static bool ShopActive => instance != null && instance.shopAt >= 0 && !instance.paused && ShopSelected;
 
     internal static bool IsLiveMatch(int hash) =>
         instance != null && instance.inMatch && instance.data.lastMatch == hash;
@@ -232,9 +232,15 @@ internal sealed class PlayerEngagementAnalytics : MonoBehaviour
         if (origin == "shop" && ShopActive) instance.started++;
     }
 
-    internal static void OpenShop()
+    internal static void SyncShop()
     {
-        if (instance == null || instance.shopVisible) return;
+        if (instance == null) return;
+        if (!ShopSelected)
+        {
+            EndShop("close");
+            return;
+        }
+        if (instance.shopVisible) return;
         if (instance.paused) { instance.shopVisible = true; return; }
         AnalyticsManager.ReportShopOpen();
     }
@@ -440,7 +446,7 @@ internal sealed class PlayerEngagementAnalytics : MonoBehaviour
             if (shopVisible)
             {
                 shopVisible = false;
-                if (FooterMenu.Instance == null || FooterMenu.Instance.IsShopVisible) OpenShop();
+                SyncShop();
             }
             if (menuAt >= 0) menuAt += gap;
             if (scene == "Menu") BeginMenuSegment();

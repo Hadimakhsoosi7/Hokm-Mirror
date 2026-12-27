@@ -66,7 +66,9 @@ public static class ShopManager
         public string errorMessage;
     }
 
-    internal static string ActiveStore => StoreName(_cachedBridge);
+    // Analytics must not initialize a billing bridge just to label an impression.
+    private const string DefaultStore = "bazaar";
+    internal static string ActiveStore => _cachedBridge == null ? DefaultStore : StoreName(_cachedBridge);
 
     internal static string StoreName(IStoreBridge bridge) => bridge?.GetType().Name switch
     {
