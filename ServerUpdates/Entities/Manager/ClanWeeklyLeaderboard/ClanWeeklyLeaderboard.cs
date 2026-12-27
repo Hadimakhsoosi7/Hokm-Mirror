@@ -53,7 +53,7 @@ public class EntityCode
     }
 
     [RPC]
-    public void Global(RPCResponse response, User user, FlexData request)
+    public async void Global(RPCResponse response, User user, FlexData request)
     {
         try
         {
@@ -69,6 +69,16 @@ public class EntityCode
             var mine = ActiveClan(user);
             string myClanId = mine != null ? mine.Id : null;
 
+            int page = System.Math.Max(1, System.Math.Min(request["Page"].asIntDef(1), int.MaxValue / 50));
+            long total = 0;
+            if (page == 1 && type == CurrentType)
+            {
+                try
+                {
+                    total = await TetraGameServerEngine.modules.custom_leaderboard.logic.CustomLeaderboardManager.Instance.GetEntriesCount(board);
+                }
+                catch (System.Exception error) { Debug.Log("Leaderboard count: " + error.Message); }
+            }
             CustomLeaderboardManager.Get(board, leaderboard =>
             {
                 try
@@ -79,7 +89,7 @@ public class EntityCode
                         return;
                     }
 
-                    leaderboard.TopList(TopCount, rows => OnTopList(response, leaderboard, board, type, now, myClanId, rows));
+                    leaderboard.GetPagination(page, TopCount, rows => OnTopList(response, leaderboard, board, type, now, page == 1 ? myClanId : null, rows, page, total));
                 }
                 catch (System.Exception ex)
                 {
@@ -95,18 +105,18 @@ public class EntityCode
 
     private void OnTopList(
         RPCResponse response, CustomLeaderboard leaderboard, string board, string type, System.DateTime now,
-        string myClanId, System.Collections.Generic.List<CustomLeaderboardRow> rows)
+        string myClanId, System.Collections.Generic.List<CustomLeaderboardRow> rows, int page, long total)
     {
         try
         {
             var resultRows = new Newtonsoft.Json.Linq.JArray();
             Newtonsoft.Json.Linq.JObject myRow = null;
-            int rank = 1;
+            int rank = (page - 1) * TopCount + 1;
             int firstEngineRank = -1;
 
             if (rows != null) foreach (var row in rows)
             {
-                if (rank > TopCount) break;
+                if (rank > page * TopCount) break;
                 if (firstEngineRank < 0) firstEngineRank = row.rank;
 
                 var item = Row(row, rank++);
@@ -117,7 +127,7 @@ public class EntityCode
             // A clan outside the top list needs its own lookup. An empty board has no such clan.
             if (myClanId == null || myRow != null || firstEngineRank < 0)
             {
-                response.Echo(Response(board, type, now, resultRows, myRow));
+                response.Echo(Response(board, type, now, resultRows, myRow, total));
                 return;
             }
 
@@ -126,7 +136,7 @@ public class EntityCode
                 try
                 {
                     var ownRow = own != null ? Row(own, own.rank - firstEngineRank + 1) : null;
-                    response.Echo(Response(board, type, now, resultRows, ownRow));
+                    response.Echo(Response(board, type, now, resultRows, ownRow, total));
                 }
                 catch (System.Exception ex)
                 {
@@ -159,7 +169,7 @@ public class EntityCode
 
     private Newtonsoft.Json.Linq.JObject Response(
         string board, string type, System.DateTime now,
-        Newtonsoft.Json.Linq.JArray rows, Newtonsoft.Json.Linq.JObject myClan)
+        Newtonsoft.Json.Linq.JArray rows, Newtonsoft.Json.Linq.JObject myClan, long total = 0)
     {
         var startLocal = System.DateTime.ParseExact(board.Substring(BoardPrefix.Length),
             "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
@@ -172,6 +182,7 @@ public class EntityCode
             {"EndsAtUtc", startLocal.AddDays(7).AddMinutes(-UtcOffsetMinutes).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")}
         };
 
+        result["TotalRows"] = System.Math.Max(total, rows.Count);
         // Absent when the player has no active clan or their clan has no score this period.
         if (myClan != null) result["MyClan"] = myClan.DeepClone();
         return result;

@@ -141,10 +141,25 @@ public class EntityCode
             throw new System.InvalidOperationException("InvalidMarketLeaderboardType");
         var now = System.DateTime.UtcNow;
         string board = BoardId(now, type == "previous_market_weekly" ? -1 : 0);
-        lock (Gate(user))
+        int page = System.Math.Max(1, System.Math.Min(request["Page"].asIntDef(1), int.MaxValue / 50));
+        if (page == 1)
         {
             // Resume a failed publish on the next board read, even if new scoring is disabled.
-            RetryPending(user, Load(user), null);
+            lock (Gate(user)) RetryPending(user, Load(user), null);
+        }
+        ReadPage(response, user, type, now, board, page);
+    }
+
+    private async void ReadPage(RPCResponse response, User user, string type, System.DateTime now, string board, int page)
+    {
+        long total = 0;
+        if (page == 1 && type == "market_weekly")
+        {
+            try
+            {
+                total = await TetraGameServerEngine.modules.custom_leaderboard.logic.CustomLeaderboardManager.Instance.GetEntriesCount(board);
+            }
+            catch (System.Exception error) { Debug.Log("Leaderboard count: " + error.Message); }
         }
         CustomLeaderboardManager.Get(board, leaderboard =>
         {
@@ -153,15 +168,15 @@ public class EntityCode
                 response.Echo(Response(board, type, now, new Newtonsoft.Json.Linq.JArray()));
                 return;
             }
-            leaderboard.TopList(50, rows =>
+            leaderboard.GetPagination(page, 50, rows =>
             {
                 var resultRows = new Newtonsoft.Json.Linq.JArray();
-                int rank = 1;
+                int rank = (page - 1) * 50 + 1;
                 int firstRank = 0;
                 bool listed = false;
                 if (rows != null) foreach (var row in rows)
                 {
-                    if (rank > 50) break;
+                    if (rank > page * 50) break;
                     if (rank == 1) firstRank = row.rank;
                     if (row.entityId == user.Id) listed = true;
                     Newtonsoft.Json.Linq.JObject meta;
@@ -180,7 +195,8 @@ public class EntityCode
                     });
                 }
                 var result = Response(board, type, now, resultRows);
-                if (type != "market_weekly" || listed || resultRows.Count == 0)
+                if (page == 1) result["TotalRows"] = System.Math.Max(total, resultRows.Count);
+                if (page > 1 || type != "market_weekly" || listed || resultRows.Count == 0)
                 {
                     response.Echo(result);
                     return;
