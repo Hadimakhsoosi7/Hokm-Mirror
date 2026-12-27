@@ -27,7 +27,8 @@ public class EntityCode
         long revision;
         if (request == null || !long.TryParse(request["Revision"].asStringDef(""), out revision) || revision < 0 || revision == long.MaxValue)
         { Error(response, "InvalidRequest"); return; }
-        Resolve(response, user, request["AccountId"].asStringDef(""), request["Liked"].asBoolDef(false), revision);
+        if (!request["Liked"].asBoolDef(false)) { Error(response, "LikeIsPermanent"); return; }
+        Resolve(response, user, request["AccountId"].asStringDef(""), true, revision);
     }
 
     private void Resolve(RPCResponse response, User viewer, string accountId, bool? desired, long revision)
@@ -86,7 +87,11 @@ public class EntityCode
         try
         {
             var store = TetraGameServerEngine.modules.custom_leaderboard.logic.CustomLeaderboardManager.Instance;
-            var state = ReadState(await store.GetMetaData(LedgerBoard, targetId).ConfigureAwait(false));
+            bool migrated;
+            var state = ReadState(await store.GetMetaData(LedgerBoard, targetId).ConfigureAwait(false), out migrated);
+            if (migrated)
+                await store.SetValue(LedgerBoard, targetId, ((Newtonsoft.Json.Linq.JArray)state["Voters"]).Count,
+                    state.ToString(Newtonsoft.Json.Formatting.None)).ConfigureAwait(false);
             bool walletChanged = false;
             var pending = await WithUser(viewerId, user => Pending(user, targetId)).ConfigureAwait(false);
             if (pending != null)
@@ -96,8 +101,8 @@ public class EntityCode
             }
             long revision = Revision(state, viewerId);
             bool liked = Contains((Newtonsoft.Json.Linq.JArray)state["Voters"], viewerId), changed = false;
-            // Compare-and-set protects retries and delayed requests across unlike/re-like cycles.
-            if (desired.HasValue && expectedRevision == revision && desired.Value != liked)
+            // A permanent vote can be purchased once, including across concurrent clients and retries.
+            if (desired == true && expectedRevision == revision && !liked)
             {
                 pending = await WithUser(viewerId, user => BeginPayment(user, targetId, revision, desired.Value)).ConfigureAwait(false);
                 await CompletePending(viewerId, targetId, state, pending).ConfigureAwait(false);
@@ -109,10 +114,10 @@ public class EntityCode
                 { "Status", "Success" }, { "Protocol", 2 }, { "LikeCost", LikeCost },
                 { "AccountId", targetId }, { "Count", total }, { "Revision", revision },
                 { "LikedByMe", liked }, { "CanLike", available && viewerId != targetId && !liked },
-                { "CanUnlike", viewerId != targetId && liked }, { "Available", available },
+                { "CanUnlike", false }, { "AlreadyLiked", desired == true && liked && !changed }, { "Available", available },
                 { "Changed", changed }, { "WalletChanged", walletChanged }
             };
-            // Publish zero too, after the last like is removed.
+            // Repair the public ranking from the permanent voter history.
             if (((Newtonsoft.Json.Linq.JObject)state["Revisions"]).Count > 0 && publish != null)
             {
                 try { projection = publish(total); }
@@ -130,14 +135,19 @@ public class EntityCode
     {
         long before = (long)pending["Revision"], current = Revision(state, viewerId);
         bool desired = (bool)pending["Liked"];
+        // Discard an unfinished removal from the previous toggle client without altering the vote or wallet.
+        if (!desired)
+        {
+            await WithUser(viewerId, user => ClearPending(user, targetId, before)).ConfigureAwait(false);
+            return;
+        }
         var voters = (Newtonsoft.Json.Linq.JArray)state["Voters"];
         if (current == before)
         {
             await WithUser(viewerId, user => EnsurePaid(user, targetId)).ConfigureAwait(false);
-            for (int i = voters.Count - 1; i >= 0; i--) if ((string)voters[i] == viewerId) voters.RemoveAt(i);
-            if (desired) voters.Add(viewerId);
+            if (!Contains(voters, viewerId)) voters.Add(viewerId);
             ((Newtonsoft.Json.Linq.JObject)state["Revisions"])[viewerId] = checked(before + 1);
-            state["Version"] = 2;
+            state["Version"] = 3;
             var store = TetraGameServerEngine.modules.custom_leaderboard.logic.CustomLeaderboardManager.Instance;
             await store.SetValue(LedgerBoard, targetId, voters.Count, state.ToString(Newtonsoft.Json.Formatting.None)).ConfigureAwait(false);
         }
@@ -170,6 +180,7 @@ public class EntityCode
     }
     private Newtonsoft.Json.Linq.JObject BeginPayment(User user, string targetId, long revision, bool liked)
     {
+        if (!liked) throw new System.InvalidOperationException("LikeIsPermanent");
         lock (CashGate(user))
         {
             var payments = Payments(user);
@@ -259,24 +270,25 @@ public class EntityCode
         return false;
     }
     private long Revision(Newtonsoft.Json.Linq.JObject state, string accountId) { return (long?)state["Revisions"][accountId] ?? 0L; }
-    private Newtonsoft.Json.Linq.JObject ReadState(string raw)
+    private Newtonsoft.Json.Linq.JObject ReadState(string raw, out bool migrated)
     {
+        migrated = false;
         if (string.IsNullOrEmpty(raw)) return new Newtonsoft.Json.Linq.JObject {
-            { "Version", 2 }, { "Voters", new Newtonsoft.Json.Linq.JArray() }, { "Revisions", new Newtonsoft.Json.Linq.JObject() }
+            { "Version", 3 }, { "Voters", new Newtonsoft.Json.Linq.JArray() }, { "Revisions", new Newtonsoft.Json.Linq.JObject() }
         };
         var state = Newtonsoft.Json.Linq.JObject.Parse(raw);
         var voters = state["Voters"] as Newtonsoft.Json.Linq.JArray;
         int version = (int?)state["Version"] ?? 0;
-        if ((version != 1 && version != 2) || voters == null) throw new System.InvalidOperationException("InvalidPalaceLikesLedger");
+        if ((version != 1 && version != 2 && version != 3) || voters == null) throw new System.InvalidOperationException("InvalidPalaceLikesLedger");
         var unique = new System.Collections.Generic.HashSet<string>(System.StringComparer.Ordinal);
         foreach (var token in voters)
             if (token.Type != Newtonsoft.Json.Linq.JTokenType.String || string.IsNullOrEmpty((string)token) || !unique.Add((string)token))
                 throw new System.InvalidOperationException("InvalidPalaceLikesLedger");
         if (version == 1)
         {
-            var migrated = new Newtonsoft.Json.Linq.JObject();
-            foreach (var voter in voters) migrated[(string)voter] = 1L;
-            state["Revisions"] = migrated;
+            var initialRevisions = new Newtonsoft.Json.Linq.JObject();
+            foreach (var voter in voters) initialRevisions[(string)voter] = 1L;
+            state["Revisions"] = initialRevisions;
         }
         var revisions = state["Revisions"] as Newtonsoft.Json.Linq.JObject;
         if (revisions == null) throw new System.InvalidOperationException("InvalidPalaceLikesLedger");
@@ -289,13 +301,26 @@ public class EntityCode
         }
         foreach (var voter in voters)
             if (revisions[(string)voter] == null) throw new System.InvalidOperationException("InvalidPalaceLikesLedger");
+        if (version != 3)
+        {
+            // Restore previously withdrawn votes from their retained history; never charge them again.
+            foreach (var item in revisions.Properties())
+                if (!Contains(voters, item.Name)) voters.Add(item.Name);
+            state["Version"] = 3;
+            migrated = true;
+        }
+        else
+        {
+            foreach (var item in revisions.Properties())
+                if (!Contains(voters, item.Name)) throw new System.InvalidOperationException("InvalidPalaceLikesLedger");
+        }
         return state;
     }
     private void Failure(RPCResponse response, System.Exception error)
     {
         Debug.Log("Palace likes unavailable: " + error.Message);
         string code = error.Message;
-        if (code != "InsufficientCash" && code != "PaymentUnavailable" && code != "PaymentRecoveryConflict") code = "PalaceLikesUnavailable";
+        if (code != "InsufficientCash" && code != "PaymentUnavailable" && code != "PaymentRecoveryConflict" && code != "LikeIsPermanent") code = "PalaceLikesUnavailable";
         Error(response, code);
     }
     private void Error(RPCResponse response, string code)

@@ -13,7 +13,7 @@ public sealed class PalaceLikeState
     public bool LikedByMe { get; private set; }
     public bool CanLike { get; private set; }
     public bool Available { get; private set; }
-    public bool CanUnlike { get; private set; }
+    public bool AlreadyLiked { get; private set; }
     public long Revision { get; private set; }
     public int LikeCost { get; private set; }
     public bool SupportsPaidLikes { get; private set; }
@@ -36,7 +36,7 @@ public sealed class PalaceLikeState
             Success = true, AccountId = id, Count = count,
             LikedByMe = (bool?)value["LikedByMe"] ?? false,
             CanLike = paid && ((bool?)value["CanLike"] ?? false),
-            CanUnlike = paid && ((bool?)value["CanUnlike"] ?? false),
+            AlreadyLiked = (bool?)value["AlreadyLiked"] ?? false,
             Available = (bool?)value["Available"] ?? false,
             Revision = revision, LikeCost = cost, SupportsPaidLikes = paid,
             WalletChanged = (bool?)value["WalletChanged"] ?? false
@@ -50,11 +50,11 @@ public static class PalaceLikesClient
 
     public static void GetStatus(string accountId, Action<PalaceLikeState> callback) => Send("GetStatus", accountId, callback);
 
-    public static void SetLike(string accountId, bool liked, long revision, Action<PalaceLikeState> callback)
+    public static void Like(string accountId, long revision, Action<PalaceLikeState> callback)
     {
         var request = new FlexData();
         request["AccountId"].asString = accountId;
-        request["Liked"].asBool = liked;
+        request["Liked"].asBool = true;
         request["Revision"].asString = revision.ToString(CultureInfo.InvariantCulture);
         Send("SetLike", request, callback);
     }

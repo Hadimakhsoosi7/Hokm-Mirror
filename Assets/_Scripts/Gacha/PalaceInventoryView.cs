@@ -304,7 +304,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         var itemStates = snapshot?["Items"];
         var itemColors = snapshot?["PalaceColors"];
         int coins = palaceAvailable ? CurrencyManager.Coin : 0;
-        if (palaceLevelLabel) palaceLevelLabel.text = roomStage > 0 ? $"سطح {roomStage}" : "—";
+        if (palaceLevelLabel) palaceLevelLabel.text = roomStage > 0 ? $"قصر سطح {roomStage}" : "—";
         if (palaceAvailable && palaceLevelPanel && palaceLevelPanel.gameObject.activeSelf &&
             !palaceLevelPanel.RequiresUpgrade && !IsPalaceUpgradePlaying)
             palaceLevelPanel.Render(snapshot);
