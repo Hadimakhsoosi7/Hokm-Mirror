@@ -50,12 +50,23 @@ public class AnalyticsManager : MonoBehaviour
     {
 #if UNITY_ANDROID
         if (Application.isEditor) return;
-
+        const string productionKey = "bcac2243-a641-454f-aeff-15338d28acc7";
+#if DEVELOPMENT_BUILD
+        string apiKey = Resources.Load<TextAsset>("AppMetricaDevelopmentKey")?.text.Trim();
+        if (!System.Guid.TryParse(apiKey, out var devKey) || devKey == System.Guid.Empty ||
+            devKey == System.Guid.Parse(productionKey))
+        {
+            Debug.LogWarning("AppMetrica disabled. A separate development key is required.");
+            return;
+        }
+#else
+        const string apiKey = productionKey;
+#endif
         try
         {
             if (active || AppMetrica.IsActivated()) return;
 
-            AppMetrica.Activate(new AppMetricaConfig("bcac2243-a641-454f-aeff-15338d28acc7")
+            AppMetrica.Activate(new AppMetricaConfig(apiKey)
             {
                 FirstActivationAsUpdate = isUpdate,
                 LocationTracking = false,
@@ -97,7 +108,12 @@ public class AnalyticsManager : MonoBehaviour
                 installer == "ir.mservices.market" ? "myket" : installer == "com.android.vending" ? "play" : "other";
             using var version = new AndroidJavaClass("android.os.Build$VERSION");
             int api = version.GetStatic<int>("SDK_INT");
-            Track("android_environment", new { store, api });
+#if DEVELOPMENT_BUILD
+            const string build_type = "development";
+#else
+            const string build_type = "release";
+#endif
+            Track("android_environment", new { store, api, build_type });
             if (api < 30) return;
 
             // Only OS-confirmed process exits. Never read traces or process descriptions.
@@ -173,6 +189,7 @@ public class AnalyticsManager : MonoBehaviour
 
         try
         {
+            if (name == "login_attempt") loginReported = false;
             if (PlayerEngagementAnalytics.IsDuplicateConnectionEvent(name)) return false;
             if (parameters == null) AppMetrica.ReportEvent(name);
             else AppMetrica.ReportEvent(name, JsonConvert.SerializeObject(parameters, EventSettings));
@@ -203,6 +220,7 @@ public class AnalyticsManager : MonoBehaviour
         try
         {
             // Replaying the same session after reconnect must not count another match.
+            if (!won.HasValue && PlayerEngagementAnalytics.IsLiveMatch(sessionHash)) return;
             string name = won.HasValue ? "match_finished" : "match_started";
             string key = "AppMetrica.Last." + name;
             if (sessionHash != 0 && PlayerPrefs.HasKey(key) && PlayerPrefs.GetInt(key) == sessionHash) return;
@@ -243,25 +261,37 @@ public class AnalyticsManager : MonoBehaviour
             string key = Hash128.Compute(GetInstallProfile() + ":" + orderId).ToString();
             const string history = "AppMetrica.RecentPurchases";
             string recent = PlayerPrefs.GetString(history, "");
-            if (PlayerPrefs.GetString("AppMetrica.LastPurchase", "") == key || recent.Contains(key + ",")) return;
-            if (!Track("purchase_success", new { schema_v = 2, origin, store, product = productId,
-                offer_id = CatalogOffer(offerId), recovered })) return;
-            PlayerPrefs.SetString("AppMetrica.LastPurchase", key);
-            recent = key + "," + recent;
-            PlayerPrefs.SetString(history, recent.Substring(0, System.Math.Min(recent.Length, 33 * 64)));
-            try { PlayerEngagementAnalytics.Purchase(productId, recovered, origin, store); }
-            catch (System.Exception) { Debug.LogWarning("Purchase context unavailable."); }
-
-            try
+            const string missing = "AppMetrica.MissingPrices";
+            string pending = PlayerPrefs.GetString(missing, "");
+            bool seen = PlayerPrefs.GetString("AppMetrica.LastPurchase", "") == key || recent.Contains(key + ",");
+            if (seen && !pending.Contains(key + ",")) return;
+            if (!seen)
             {
-                AppMetrica.ReportUserProfile(new UserProfile()
-                    .Apply(ProfileAttribute.CustomBoolean("has_purchased").WithValue(true)));
+                if (!Track("purchase_success", new { schema_v = 2, origin, store, product = productId,
+                    offer_id = CatalogOffer(offerId), recovered })) return;
+                PlayerPrefs.SetString("AppMetrica.LastPurchase", key);
+                recent = key + "," + recent;
+                PlayerPrefs.SetString(history, recent.Substring(0, System.Math.Min(recent.Length, 33 * 64)));
+                try { PlayerEngagementAnalytics.Purchase(productId, recovered, origin, store); }
+                catch (System.Exception) { Debug.LogWarning("Purchase context unavailable."); }
+
+                try
+                {
+                    AppMetrica.ReportUserProfile(new UserProfile()
+                        .Apply(ProfileAttribute.CustomBoolean("has_purchased").WithValue(true)));
+                }
+                catch (System.Exception) { Debug.LogWarning("Purchase profile update failed."); }
+
+                PlayerPrefs.Save();
             }
-            catch (System.Exception) { Debug.LogWarning("Purchase profile update failed."); }
 
             decimal price = getPriceRials();
             if (price <= 0)
             {
+                if (seen) return;
+                pending = key + "," + pending;
+                PlayerPrefs.SetString(missing, pending.Substring(0, System.Math.Min(pending.Length, 33 * 64)));
+                PlayerPrefs.Save();
                 Track("purchase_price_missing", new { product = productId });
                 return;
             }
@@ -271,6 +301,11 @@ public class AnalyticsManager : MonoBehaviour
                 ProductID = productId,
                 Quantity = 1
             });
+            if (pending.Contains(key + ","))
+            {
+                PlayerPrefs.SetString(missing, pending.Replace(key + ",", ""));
+                PlayerPrefs.Save();
+            }
         }
         catch (System.Exception exception)
         {

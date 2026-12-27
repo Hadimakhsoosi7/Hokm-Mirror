@@ -59,11 +59,24 @@ public class ShopUIManager : MonoBehaviour
 
     void OnEnable()
     {
-        AnalyticsManager.ReportShopOpen();
+        FooterMenu.TabChanged += SyncShop;
+        SyncShop();
         RefreshShop();
     }
 
-    private void OnDisable() => PlayerEngagementAnalytics.EndShop("close");
+    private void SyncShop()
+    {
+        if (FooterMenu.Instance == null || FooterMenu.Instance.CurrentTab == 0)
+            PlayerEngagementAnalytics.OpenShop();
+        else
+            PlayerEngagementAnalytics.EndShop("close");
+    }
+
+    private void OnDisable()
+    {
+        FooterMenu.TabChanged -= SyncShop;
+        PlayerEngagementAnalytics.EndShop("close");
+    }
 
     private void InitializeSlots()
     {

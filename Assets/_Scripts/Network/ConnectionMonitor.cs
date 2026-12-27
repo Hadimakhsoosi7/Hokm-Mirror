@@ -45,8 +45,6 @@ public class ConnectionMonitor : MonoBehaviour
 
     private IEnumerator TryReconnectInGame()
     {
-        bool inMatch = SceneManager.GetActiveScene().name == gameSceneName
-            && !PhoneRecoveryBridge.IsRecoveryActive && !AccountLoginRecoveryUI.IsOpen;
         while (!TetraServer.IsConnected)
         {
             if (Application.internetReachability != NetworkReachability.NotReachable)
@@ -57,7 +55,6 @@ public class ConnectionMonitor : MonoBehaviour
             yield return new WaitForSeconds(3f);
         }
 
-        if (inMatch) AnalyticsManager.Track("match_reconnected", new { schema_v = 2, scope = "match" });
         GameLog.Log("<color=green>[ConnectionMonitor] Background reconnect successful!</color>");
     }
 

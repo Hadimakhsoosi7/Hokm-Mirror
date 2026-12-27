@@ -73,6 +73,7 @@ public class FooterMenu : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDr
 
     private int currentTab = 2;
     public int CurrentTab => currentTab;
+    internal bool IsShopVisible => currentTab == 0 && tabCanvases[0] != null && tabCanvases[0].isActiveAndEnabled;
     internal bool IsPalaceTabSelected => currentTab == 1;
     internal bool CanArrangePalace => IsPalaceTabSelected && !isDragging && !IsTutorialBlocked &&
         !(tutorialGuide && tutorialGuide.IsShowing) && !IsPalaceUpgradeRequired;

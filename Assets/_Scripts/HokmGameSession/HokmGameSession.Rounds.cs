@@ -175,15 +175,21 @@ public partial class HokmGameSession
             string policy = "none", gap = null;
             try
             {
+                for (int i = 0; i < PLAYER_COUNT; i++)
+                {
+                    if (!IsBot(i)) continue;
+                    if (botDifficulties == null || i >= botDifficulties.Length) { policy = "unknown"; break; }
+                    string difficulty = botDifficulties[i].ToString().ToLowerInvariant();
+                    policy = policy == "none" || policy == difficulty ? difficulty : "mixed";
+                }
+            }
+            catch (System.Exception) { policy = "unknown"; }
+            try
+            {
                 int maxGap = -1;
                 for (int i = 0; i < PLAYER_COUNT; i++)
                 {
-                    if (IsBot(i))
-                    {
-                        string difficulty = botDifficulties[i].ToString().ToLowerInvariant();
-                        policy = policy == "none" || policy == difficulty ? difficulty : "mixed";
-                    }
-                    else if (i != MyPlayerIndex && (i % 2 != MyPlayerIndex % 2 || IsLiarsMode) && i < Members.Count && Members[i] != null)
+                    if (!IsBot(i) && i != MyPlayerIndex && (i % 2 != MyPlayerIndex % 2 || IsLiarsMode) && i < Members.Count && Members[i] != null)
                     {
                         int? remote = ProfileManager.GetRemoteLevel(Members[i].Avatar);
                         if (remote.HasValue && remote.Value > 0 && ProgressManager.CurrentLevel > 0)
@@ -192,7 +198,7 @@ public partial class HokmGameSession
                 }
                 gap = maxGap switch { < 0 => null, 0 => "equal", <= 2 => "l1_2", <= 5 => "l3_5", <= 10 => "l6_10", _ => "l11_plus" };
             }
-            catch (System.Exception) { policy = "unknown"; }
+            catch (System.Exception) { gap = null; }
             AnalyticsManager.ReportMatch(IdHash, activeModeName, bots: bots, seats: PLAYER_COUNT, botPolicy: policy, opponentGap: gap);
         }
         currentHandInRound = 1;

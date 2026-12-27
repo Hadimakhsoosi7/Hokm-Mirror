@@ -169,6 +169,11 @@ public sealed class ProfilePalaceDrawer : MonoBehaviour,
         Apply(0f);
     }
 
+    private void OnApplicationPause(bool paused)
+    {
+        if (paused) analyticsVisit.SetVisible(false, visitOwner, "profile");
+    }
+
     private void OnDisable()
     {
         analyticsVisit.SetVisible(false, visitOwner, "profile");
