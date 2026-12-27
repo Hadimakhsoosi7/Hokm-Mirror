@@ -66,6 +66,10 @@ namespace TetraGameServerEngine.modules.custom_leaderboard.logic
     public class CustomLeaderboardManager
     {
         public static readonly CustomLeaderboardManager Instance = new CustomLeaderboardManager();
+        public System.Threading.Tasks.Task<long> GetEntriesCount(string board)
+        {
+            return System.Threading.Tasks.Task.FromResult((long)Sorted(board).Count);
+        }
         public readonly ConcurrentDictionary<string,StoredRow> Rows = new ConcurrentDictionary<string,StoredRow>();
         public bool FailBeforeLedger, FailAfterLedger, FailPublic;
         public int LedgerWrites;
@@ -99,6 +103,10 @@ public class CustomLeaderboard
         return TetraGameServerEngine.modules.custom_leaderboard.logic.CustomLeaderboardManager.Instance.Sorted(board).Select((r,i)=>new CustomLeaderboardRow {entityId=r.Id,metaData=r.Metadata,score=r.Score,rank=i}).ToList();
     }
     public void TopList(int count,Action<List<CustomLeaderboardRow>> callback){callback(Rows().Take(count).ToList());}
+    public void GetPagination(int page,int size,Action<List<CustomLeaderboardRow>> callback)
+    {
+        callback(Rows().Skip((page-1)*size).Take(size).ToList());
+    }
     public void GetItem(string id,Action<CustomLeaderboardRow> callback){callback(Rows().FirstOrDefault(r=>r.entityId==id));}
 }
 public static class CustomLeaderboardManager

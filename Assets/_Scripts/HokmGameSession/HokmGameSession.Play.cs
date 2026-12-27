@@ -91,7 +91,11 @@ public partial class HokmGameSession
         if (card == null || !players[MyPlayerIndex].HasCard(card)) return;
 
         var playable = gameRules.GetPlayableCards(players[MyPlayerIndex], currentTrick);
-        if (!playable.Contains(card)) return;
+        if (!playable.Contains(card))
+        {
+            if (!IsTutorial && !IsSessionPlayback) PlayerEngagementAnalytics.InvalidCard();
+            return;
+        }
         if (!TutorialAllowsCard(card)) return;
 
         BeginPendingLocalCardAction(cardId);

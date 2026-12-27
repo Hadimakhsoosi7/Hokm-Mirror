@@ -90,6 +90,7 @@ public class SettingsPopup : MonoBehaviour
     private void ToggleMusic()
     {
         isMusicOn = !isMusicOn;
+        AnalyticsManager.Track("setting_changed", new { schema_v = 2, kind = "music", enabled = isMusicOn });
         PlayerPrefs.SetInt(PrefsKeys.MusicSetting, isMusicOn ? 1 : 0);
         PlayerPrefs.Save();
 
@@ -100,6 +101,7 @@ public class SettingsPopup : MonoBehaviour
     private void ToggleSFX()
     {
         isSfxOn = !isSfxOn;
+        AnalyticsManager.Track("setting_changed", new { schema_v = 2, kind = "sfx", enabled = isSfxOn });
         PlayerPrefs.SetInt(PrefsKeys.SfxSetting, isSfxOn ? 1 : 0);
         PlayerPrefs.Save();
 

@@ -152,6 +152,7 @@ public sealed class MenuChestSlots : MonoBehaviour
         if (chestSlotsStatus) chestSlotsStatus.SetActive(false);
     }
 
+    private bool? previouslyFull;
     private void Refresh()
     {
         nextRefresh = Time.unscaledTime + (HasPendingMatchChest && Time.unscaledTime < fastRefreshUntil ? .75f : 20f);
@@ -168,6 +169,13 @@ public sealed class MenuChestSlots : MonoBehaviour
             var receivedSlots = state["Slots"] as JArray;
             if (receivedSlots != null)
                 foreach (var slot in receivedSlots) if (slot is JObject) occupied++;
+            if (receivedSlots != null && slots != null && slots.Length > 0)
+            {
+                bool full = occupied >= slots.Length;
+                if (previouslyFull == false && full)
+                    AnalyticsManager.Track("chest_interaction", new { schema_v = 2, action = "full", slots = slots.Length });
+                previouslyFull = full;
+            }
             var lastMatch = state["LastMatch"] as JObject;
             GameLog.Log($"[Gacha] Menu state: revision={revision}, chests={occupied}/4, cycle={state["CycleIndex"]}, lastMatchMode={lastMatch?["Mode"]}, winner={lastMatch?["IsWinner"]}, goldenPassHands={state["GoldenPath"]?["HandsWon"]}");
         }, error =>

@@ -180,8 +180,11 @@ public static class CurrencyManager
                     if (status == "Success")
                     {
                         int coinsAdded = responseJson["CoinsAdded"]?.ToObject<int>() ?? 0;
+                        if (coinsAdded > 0 && cashToSpend > 0)
+                            PlayerEngagementAnalytics.ExpectWallet("exchange", coinsAdded, -cashToSpend);
                         GameLog.Log($"[CurrencyManager] Exchange successful. Coins received: {coinsAdded}");
-                        AnalyticsManager.Track("currency_exchange", new { cash = cashToSpend, coins = coinsAdded });
+                        AnalyticsManager.Track("currency_exchange", new { schema_v = 2, cash = cashToSpend, coins = coinsAdded,
+                            origin = "unknown", trigger = "unknown" });
 
                         Refresh(() => onSuccess?.Invoke());
                     }
@@ -232,8 +235,10 @@ public static class CurrencyManager
                     if (status == "Success")
                     {
                         int coinsAdded = responseJson["CoinsAdded"]?.ToObject<int>() ?? 0;
+                        if (coinsAdded > 0) PlayerEngagementAnalytics.ExpectWallet("purchase", coinsAdded);
                         GameLog.Log($"[CurrencyManager] Package bought successfully. Coins received: {coinsAdded}");
-                        AnalyticsManager.Track("coin_package_bought", new { package = packageId, coins = coinsAdded });
+                        AnalyticsManager.Track("coin_package_bought", new { schema_v = 2, package = packageId, coins = coinsAdded,
+                            origin = "shop", trigger = "manual" });
 
                         Refresh(() => onSuccess?.Invoke());
                     }

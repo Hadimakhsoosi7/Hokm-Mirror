@@ -202,6 +202,12 @@ public sealed class PalaceInventoryView : MonoBehaviour
         button.onClick = new Button.ButtonClickedEvent(); button.onClick.AddListener(() => click());
     }
 
+    private readonly PlayerEngagementAnalytics.PalaceVisit analyticsVisit = new();
+    private void OnApplicationPause(bool paused)
+    {
+        analyticsVisit.SetVisible(!paused && isActiveAndEnabled && IsPalaceTabSelected && palaceAvailable, "self", "menu");
+    }
+
     private void OnEnable()
     {
         GachaService.StateChanged += Changed; GachaService.CatalogChanged += Changed;
@@ -217,6 +223,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     }
     private void OnDisable()
     {
+        analyticsVisit.SetVisible(false, "self", "menu");
         layout?.Cancel();
         SetLayoutEditing(false);
         GachaService.StateChanged -= Changed;
@@ -235,6 +242,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
     {
         if (!IsPalaceTabSelected)
         {
+            analyticsVisit.SetVisible(false, "self", "menu");
             layout?.Cancel();
             SetLayoutEditing(false);
             CancelItemReveals(true);
@@ -264,6 +272,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         layout?.Load(accountId, (string)snapshot?["LayoutJson"]);
         var roomProgress = snapshot?["RoomProgress"] as JObject;
         palaceAvailable = roomProgress != null && earnedRoomStage > 0 && !GachaService.IsLocked;
+        analyticsVisit.SetVisible(isActiveAndEnabled && IsPalaceTabSelected && palaceAvailable, "self", "menu");
         if (pendingItemReveals.Count > 0 && (!palaceAvailable ||
             pendingItemReveals.Values.Any(reveal => reveal.accountId != accountId)))
             CancelItemReveals(false);
@@ -293,6 +302,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
                     var reveal = pendingItemReveals[RoomViewId];
                     reveal.previousLevel = roomStage;
                     confirmed.asInt = stage;
+                    AnalyticsManager.Track("palace_action", new { schema_v = 2, action = "room_upgrade", result = "success", level = stage });
                     if (palaceUpgradeEffect)
                         palaceUpgradeEffect.PlayLevels(roomStage, stage, () => BeginItemReveal(RoomViewId, reveal));
                     else BeginItemReveal(RoomViewId, reveal);

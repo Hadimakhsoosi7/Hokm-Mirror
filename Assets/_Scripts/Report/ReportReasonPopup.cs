@@ -135,7 +135,11 @@ public sealed class ReportReasonPopup : MonoBehaviour
         SetStatus("");
         SetInteractable(true);
         transform.SetAsLastSibling();
-        if (Window != null) AutoPanelAnimator.OpenPopup(Window);
+        if (Window != null)
+        {
+            AutoPanelAnimator.OpenPopup(Window);
+            AnalyticsManager.Track("report_action", new { schema_v = 2, action = "open", target = "other", result = "observed" });
+        }
     }
 
     private void Submit()

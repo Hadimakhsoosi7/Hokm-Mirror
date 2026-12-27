@@ -290,6 +290,7 @@ public class MatchResultUILogic
             ui.friendlyLoseMessageObject.SetActive(isFriendly && !didIWin);
 
         if (ui.losePanel) ui.losePanel.SetActive(!didIWin);
+        if (!didIWin && ui.losePanel && !session.IsTutorial) PlayerEngagementAnalytics.ResultShown(false);
         if (ui.winPanel)
         {
             if (!didIWin)
@@ -330,6 +331,7 @@ public class MatchResultUILogic
         if (!string.IsNullOrEmpty(session.ConfirmedMatchChestType)) AnalyticsManager.Track("chest_result_shown", new { type = session.ConfirmedMatchChestType });
         WinConfetti.Attach(ui.winPanel);
         ui.winPanel.SetActive(true);
+        if (!session.IsTutorial) PlayerEngagementAnalytics.ResultShown(true);
     }
 
     private void SetAvatarsAndNames(UnityEngine.UI.Image[] winAvs, UnityEngine.UI.Image[] loseAvs, TMPro.TextMeshProUGUI[] winNames, TMPro.TextMeshProUGUI[] loseNames, int w1, int w2, int l1, int l2)
@@ -351,6 +353,7 @@ public class MatchResultUILogic
     {
         if (isReturningToMenu) return;
         isReturningToMenu = true;
+        PlayerEngagementAnalytics.EndResult("menu");
         GameLog.Log("[ExitTrace] Result exit pressed; target=" + ui.mainMenuSceneName);
 
         bool didIWin = ui.winPanel != null && ui.winPanel.activeSelf;

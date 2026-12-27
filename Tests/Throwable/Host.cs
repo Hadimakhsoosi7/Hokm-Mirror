@@ -405,8 +405,12 @@ public partial class HokmUIManager : MonoBehaviour
 }
 public static class GameLog { public static void Log(string message) { } public static void LogWarning(string message) { } }
 public class Member { public string AccountId; }
+public static class AnalyticsManager { public static void Track(string name, object data) { } }
+public static class PlayerEngagementAnalytics { public static void CountInteraction(string kind, string item, bool blocked) { } }
 public partial class HokmGameSession : MonoBehaviour
 {
+    public bool IsTutorial;
+    public string PeekModeName => "Hokm";
     // The real GameSessionBase exposes a float Time member that shadows UnityEngine.Time.
     public float Time { get; set; }
     public string Id = "session";

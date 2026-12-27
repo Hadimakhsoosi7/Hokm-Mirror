@@ -16,6 +16,16 @@ public static class ProgressManager
     private static int cachedXp;
     private static int cachedTrophy;
     private static int observedLevel = -1;
+    private static int observedXp = -1, observedTrophy = -1;
+
+    private static void ObserveDelta(string kind, ref int previous, int value)
+    {
+        if (value < 0 || string.IsNullOrEmpty(cachedAccountId)) return;
+        int old = previous;
+        previous = value;
+        if (old >= 0 && value != old)
+            AnalyticsManager.Track("progress_delta", new { schema_v = 2, kind, delta = value - old, source = "unknown" });
+    }
     private static int? pendingPreviousLevel;
 
     private static FlexData BindProgress()
@@ -25,6 +35,7 @@ public static class ProgressManager
         {
             cachedAccountId = account;
             cachedXp = cachedTrophy = 0;
+            observedXp = observedTrophy = -1;
             observedLevel = -1;
             pendingPreviousLevel = null;
         }
@@ -53,6 +64,8 @@ public static class ProgressManager
     public static void Init()
     {
         var progress = BindProgress();
+        if (observedXp < 0) observedXp = progress[XpField].asIntDef(-1);
+        if (observedTrophy < 0) observedTrophy = progress["Trophy"].asIntDef(-1);
         if (observedLevel < 0) TrackLevel(progress[XpField].asIntDef(-1));
         if (IsInitialized) return;
         TetraServer.OnLoginToServer += HandleLogin;
@@ -71,6 +84,7 @@ public static class ProgressManager
         }
         else if ((key == "Trophy" || key == "MaxArenaUnlocked") && TetraServer.ProfileFlexData["Progress"]["Trophy"].asIntDef(-1) >= 0)
         {
+            ObserveDelta("trophy", ref observedTrophy, observedProgress["Trophy"].asIntDef(-1));
             OnTrophyChanged?.Invoke(Trophy);
         }
     }
@@ -82,6 +96,7 @@ public static class ProgressManager
         TetraServer.CheckSyncProfileFlexData(() =>
         {
             PublishXp();
+            ObserveDelta("trophy", ref observedTrophy, observedProgress["Trophy"].asIntDef(-1));
             OnTrophyChanged?.Invoke(Trophy);
             onComplete?.Invoke();
         });
@@ -90,6 +105,7 @@ public static class ProgressManager
     private static void PublishXp()
     {
         int xp = XP;
+        ObserveDelta("xp", ref observedXp, observedProgress[XpField].asIntDef(-1));
         if (observedProgress[XpField].asIntDef(-1) >= 0) TrackLevel(xp);
         OnXpChanged?.Invoke(xp);
     }
@@ -102,6 +118,7 @@ public static class ProgressManager
         int previous = observedLevel;
         observedLevel = level;
         if (previous < 0) return;
+        AnalyticsManager.LevelChanged(previous, level);
         pendingPreviousLevel ??= previous;
         OnLevelUp?.Invoke();
     }

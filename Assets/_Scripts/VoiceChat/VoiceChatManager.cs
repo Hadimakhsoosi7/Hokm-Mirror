@@ -591,8 +591,32 @@ namespace Tetra.Voice
             isConnectionInProgress = false;
         }
 
+        private double voiceStartedAt = -1;
+        private string analyticsScope;
+
         private void SetState(VoiceConnectionState newState)
         {
+            if (newState != CurrentState)
+            {
+                if (newState == VoiceConnectionState.Connected && voiceStartedAt < 0)
+                {
+                    voiceStartedAt = UnityEngine.Time.realtimeSinceStartupAsDouble;
+                    analyticsScope = IsGameplayVoice ? "friendly" : IsClanRoomId(CurrentRoomName) ? "clan" :
+                        IsLobbyRoomId(CurrentRoomName) ? "lobby" : "match";
+                    AnalyticsManager.Track("voice_connected", new { schema_v = 2, scope = analyticsScope, origin = "unknown" });
+                }
+                else if (newState == VoiceConnectionState.Error || newState == VoiceConnectionState.Disconnected)
+                {
+                    if (voiceStartedAt >= 0)
+                    {
+                        AnalyticsManager.Track("voice_session", new { schema_v = 2, scope = analyticsScope, action = "leave",
+                            duration = AnalyticsManager.DurationBand(UnityEngine.Time.realtimeSinceStartupAsDouble - voiceStartedAt) });
+                        voiceStartedAt = -1;
+                    }
+                    else if (newState == VoiceConnectionState.Error)
+                        AnalyticsManager.Track("voice_session", new { schema_v = 2, scope = "other", action = "join_failed", reason = "unknown" });
+                }
+            }
             CurrentState = newState;
             Notify(OnStateChanged, CurrentState);
         }

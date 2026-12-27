@@ -31,6 +31,7 @@ public class GiftInboxPanelUI : MonoBehaviour
     public void OpenPanel()
     {
         AutoPanelAnimator.OpenPopup(panel); // انیمیشن باز شدن به صورت خودکار توسط OnEnable در AutoPanelAnimator اجرا می‌شود
+        AnalyticsManager.Track("gift_action", new { schema_v = 2, action = "view", kind = "coin", result = "observed" });
         RefreshList();
     }
 

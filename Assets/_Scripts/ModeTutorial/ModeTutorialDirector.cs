@@ -39,6 +39,16 @@ public class ModeTutorialDirector : MonoBehaviour
     private GameObject blocker;
 
     private int Me => session.MyPlayerIndex;
+    private int observedStep, mistakes;
+    private double stepAt;
+    private void EndStep(string action)
+    {
+        if (observedStep == 0 || script == null) return;
+        AnalyticsManager.Track("tutorial_step", new { schema_v = 2, kind = "mode", mode = script.modeName,
+            step = observedStep, action, mistakes, active_ms = (int)((Time.unscaledTimeAsDouble - stepAt) * 1000) });
+        observedStep = 0;
+    }
+
     private int TrickIndex => session.TrickNumber;
     private bool InScriptedTrick => TrickIndex < script.tricks.Count;
 
@@ -100,6 +110,7 @@ public class ModeTutorialDirector : MonoBehaviour
     {
         if (!InScriptedTrick) return true;
         bool allowed = script.tricks[TrickIndex].cards[Me].Equals(card);
+        if (!allowed && observedStep > 0) mistakes++;
         if (!allowed) Warn("کارت مشخص‌شده را بازی کن.");
         return allowed;
     }
@@ -145,6 +156,7 @@ public class ModeTutorialDirector : MonoBehaviour
 
     public void OnRoundEnded(bool won)
     {
+        EndStep("finish");
         if (!finished) AnalyticsManager.Track("tutorial_finished", new { mode = script.modeName, result = won ? "win" : "loss" });
         finished = true;
         hint = null;
@@ -189,7 +201,8 @@ public class ModeTutorialDirector : MonoBehaviour
     {
         if (session == null) return;
         session.OnHakemMustChooseTrump -= HandleTrumpChoice;
-        if (!finished && script != null) AnalyticsManager.Track("tutorial_interrupted", new { mode = script.modeName });
+        EndStep("interrupt");
+        if (!finished && script != null) AnalyticsManager.Track("tutorial_interrupted", new { schema_v = 2, mode = script.modeName, reason = "unknown" });
         session.OnTrumpChosen -= HandleTrumpChosen;
         session.OnBiddingChanged -= HandleBiddingChanged;
         session.OnBidPlaced -= HandleBidPlaced;
@@ -253,7 +266,14 @@ public class ModeTutorialDirector : MonoBehaviour
         if (index < script.tricks.Count)
         {
             bool trickStart = session.CurrentTrick != null && session.CurrentTrick.PlayedCards.Count == 0;
-            if (trickStart && beforeShown.Add(index)) Enqueue(script.tricks[index].before);
+            if (trickStart && beforeShown.Add(index))
+            {
+                observedStep = index + 1;
+                mistakes = 0;
+                stepAt = Time.unscaledTimeAsDouble;
+                AnalyticsManager.Track("tutorial_step", new { schema_v = 2, kind = "mode", mode = script.modeName, step = observedStep, action = "start" });
+                Enqueue(script.tricks[index].before);
+            }
             if (playerIndex == Me) SetHint(script.tricks[index].hint);
             return;
         }
@@ -274,6 +294,7 @@ public class ModeTutorialDirector : MonoBehaviour
     {
         // TrickNumber already counts the trick that was just won.
         int index = TrickIndex - 1;
+        if (observedStep == index + 1) EndStep("finish");
         if (index >= 0) AnalyticsManager.Track("tutorial_trick", new { mode = script.modeName, trick = index + 1 });
         if (index >= 0 && index < script.tricks.Count) Enqueue(script.tricks[index].after);
     }

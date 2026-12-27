@@ -58,6 +58,9 @@ public class SystemAndChatUILogic
 
         string msgText = ui.chatDatabase != null ? ui.chatDatabase.GetMessageText(messageId) : "...";
 
+        if (senderPlayerIndex == session.MyPlayerIndex && !session.IsTutorial && ui.chatDatabase != null)
+            PlayerEngagementAnalytics.Interaction(msgText == "...", messageId, false);
+
         if (msgText != "...")
         {
             if (ui.chatBubbles != null && seatIndex >= 0 && seatIndex < ui.chatBubbles.Length)
@@ -103,7 +106,9 @@ public class SystemAndChatUILogic
 
     private void OnGiveUpConfirmed()
     {
-        if (session != null && !session.IsTutorial) AnalyticsManager.Track("match_surrender");
+        if (session != null && !session.IsTutorial)
+            AnalyticsManager.Track("match_surrender", new { schema_v = 2, mode = session.PeekModeName,
+                phase = session.CurrentPhase.ToString(), exit_kind = "surrender" });
         GameLog.Log("[ExitTrace] Give-up confirmed");
         if (ui.giveUpConfirmPanel != null) ui.giveUpConfirmPanel.SetActive(false);
 

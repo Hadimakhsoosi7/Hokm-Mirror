@@ -102,13 +102,17 @@ public class AnnouncementUI : MonoBehaviour
         actionButton.onClick.AddListener(() =>
         {
             if (!string.IsNullOrWhiteSpace(targetUrl))
+            {
+                AnalyticsManager.Track("content_action", new { schema_v = 2, kind = "announcement", action = "click" });
                 Application.OpenURL(targetUrl);
+            }
         });
     }
 
     private void ShowPanel()
     {
         AutoPanelAnimator.OpenPopup(newsPanel);
+        AnalyticsManager.Track("content_action", new { schema_v = 2, kind = "announcement", action = "view" });
         GameLog.Log("[AnnouncementUI] Showing panel; activeInHierarchy=" + newsPanel.activeInHierarchy);
     }
 

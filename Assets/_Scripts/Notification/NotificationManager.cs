@@ -45,6 +45,31 @@ public class NotificationManager : MonoBehaviour
 
     // False when the native plugin failed to start; every later call would throw again.
     private bool notificationsReady;
+    private bool started;
+    private const string LastOpened = "AppMetrica.LastLocalNotification";
+
+    private void ObserveOpen(string launch)
+    {
+#if UNITY_ANDROID && !UNITY_EDITOR
+        try
+        {
+            var intent = AndroidNotificationCenter.GetLastNotificationIntent();
+            if (intent == null) return;
+            string data = intent.Notification.IntentData;
+            if (string.IsNullOrEmpty(data) || PlayerPrefs.GetString(LastOpened, "") == data) return;
+            var fields = data.Split(':');
+            if (fields.Length != 3 || fields[0] != "hokm" ||
+                !(fields[1] is "onboarding" or "retention" or "weekend") ||
+                !Guid.TryParseExact(fields[2], "N", out _)) return;
+            if (AnalyticsManager.Track("notification_open", new { schema_v = 2, kind = fields[1], launch, origin = "local" }))
+            {
+                PlayerPrefs.SetString(LastOpened, data);
+                PlayerPrefs.Save();
+            }
+        }
+        catch (Exception) { Debug.LogWarning("Notification attribution unavailable."); }
+#endif
+    }
 
     private void Awake()
     {
@@ -71,6 +96,8 @@ public class NotificationManager : MonoBehaviour
     {
         if (!notificationsReady) return;
 
+        ObserveOpen("cold");
+        started = true;
         RequestNotificationPermission();
         // Cancel any pending notifications while the player is actively inside the game
         AndroidNotificationCenter.CancelAllScheduledNotifications();
@@ -88,11 +115,21 @@ public class NotificationManager : MonoBehaviour
                 string permissionName = "android.permission.POST_NOTIFICATIONS";
                 if (!Permission.HasUserAuthorizedPermission(permissionName))
                 {
-                    Permission.RequestUserPermission(permissionName);
+                    AnalyticsManager.Track("permission_result", new { schema_v = 2, permission = "notifications", origin = "menu", stage = "request", state = "unknown" });
+                    var callbacks = new UnityEngine.Android.PermissionCallbacks();
+                    callbacks.PermissionGranted += _ => ReportPermission("granted");
+                    callbacks.PermissionDenied += _ => ReportPermission("denied");
+                    Permission.RequestUserPermission(permissionName, callbacks);
                 }
+                else ReportPermission("granted", "check");
             }
         }
 #endif
+    }
+
+    private static void ReportPermission(string state, string stage = "result")
+    {
+        AnalyticsManager.Track("permission_result", new { schema_v = 2, permission = "notifications", origin = "menu", stage, state });
     }
 
     private void InitializeNotifications()
@@ -120,6 +157,7 @@ public class NotificationManager : MonoBehaviour
     private void OnApplicationFocus(bool hasFocus)
     {
         if (!notificationsReady) return;
+        if (hasFocus && started) ObserveOpen("warm");
 
         if (!hasFocus)
         {
@@ -138,6 +176,7 @@ public class NotificationManager : MonoBehaviour
     private void OnApplicationPause(bool isPaused)
     {
         if (!notificationsReady) return;
+        if (!isPaused && started) ObserveOpen("warm");
 
         // پشتیبان برای گوشی‌هایی که Focus در آن‌ها درست عمل نمی‌کند
         if (isPaused)
@@ -197,7 +236,7 @@ public class NotificationManager : MonoBehaviour
                 continue;
 
             DateTime fireTime = ApplyQuietHours(DateTime.Now.AddHours(hoursDelay[i]));
-            SendNotification("حکم باز", onboardingTexts[i % onboardingTexts.Length], fireTime);
+            SendNotification("حکم باز", onboardingTexts[i % onboardingTexts.Length], fireTime, "onboarding");
         }
     }
 
@@ -212,7 +251,7 @@ public class NotificationManager : MonoBehaviour
             DateTime fireTime = ApplyQuietHours(DateTime.Now.AddHours(hoursDelay[i]));
             string text = competitiveTexts[i % competitiveTexts.Length];
 
-            SendNotification("حکم باز", text, fireTime);
+            SendNotification("حکم باز", text, fireTime, "retention");
         }
     }
 
@@ -235,7 +274,7 @@ public class NotificationManager : MonoBehaviour
         }
 
         string randomWeekendText = weekendTexts[Random.Range(0, weekendTexts.Length)];
-        SendNotification("بساط آخر هفته", randomWeekendText, nextThursday);
+        SendNotification("بساط آخر هفته", randomWeekendText, nextThursday, "weekend");
     }
 
     /// <summary>
@@ -259,7 +298,7 @@ public class NotificationManager : MonoBehaviour
         return targetTime;
     }
 
-    private void SendNotification(string title, string text, DateTime fireTime)
+    private void SendNotification(string title, string text, DateTime fireTime, string kind = "test")
     {
         if (!notificationsReady) return;
 
@@ -268,6 +307,7 @@ public class NotificationManager : MonoBehaviour
             Title = RTLLocalizationStudio.SourceTextIndex.Translate(title),
             Text = RTLLocalizationStudio.SourceTextIndex.Translate(text),
             FireTime = fireTime,
+            IntentData = "hokm:" + kind + ":" + Guid.NewGuid().ToString("N"),
             SmallIcon = "icon_small",
             LargeIcon = "icon_large"
         };

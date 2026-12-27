@@ -56,6 +56,22 @@ public static class MatchEconomyManager
 
     public static void BuyReDeal(string modeName, int currentRedealCount, Action onSuccess, Action<string> onError)
     {
+        bool reported = false;
+        void Report(string result)
+        {
+            if (reported) return;
+            reported = result != "started";
+            AnalyticsManager.Track("match_consumable", new { schema_v = 2, kind = "redeal", mode = modeName,
+                use_index = currentRedealCount + 1, step = "pay", result });
+        }
+        Report("started");
+        BuyReDealCore(modeName, currentRedealCount,
+            () => { Report("success"); onSuccess?.Invoke(); },
+            message => { Report("failed"); onError?.Invoke(message); });
+    }
+
+    private static void BuyReDealCore(string modeName, int currentRedealCount, Action onSuccess, Action<string> onError)
+    {
         Entity entity = TetraServer.EntityManager.GetEntity(ENTITY_NAME, ENTITY_GROUP);
 
         if (entity == null)

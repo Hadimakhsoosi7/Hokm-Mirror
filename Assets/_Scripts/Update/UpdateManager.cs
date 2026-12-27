@@ -21,6 +21,7 @@ public class UpdateManager : MonoBehaviour
 
         optionalUpdatePanel.SetActive(false);
         forceUpdatePanel.SetActive(true);
+        AnalyticsManager.Track("prompt_action", new { schema_v = 2, kind = "update", action = "view", required = true });
     }
 
     private void CheckForOptionalUpdate()
@@ -29,6 +30,7 @@ public class UpdateManager : MonoBehaviour
         if (TetraServer.IsUpdateAvailable && !forceUpdatePanel.activeSelf)
         {
             optionalUpdatePanel.SetActive(true);
+            AnalyticsManager.Track("prompt_action", new { schema_v = 2, kind = "update", action = "view", required = false });
         }
     }
 
