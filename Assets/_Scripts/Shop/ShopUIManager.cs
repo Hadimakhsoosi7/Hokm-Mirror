@@ -28,8 +28,12 @@ public class ShopUIManager : MonoBehaviour
     [Header("Booster Status Link")]
     [SerializeField] private BoosterStatusUI boosterStatusUI;
 
+    private bool shopStarted;
+
     void Start()
     {
+        shopStarted = true;
+        PlayerEngagementAnalytics.SyncShop();
         ShopManager.OnProductsLoaded += OnProductsLoaded;
         ShopManager.OnPurchaseCompleted += HandleGlobalPurchaseSuccess;
 
@@ -59,22 +63,14 @@ public class ShopUIManager : MonoBehaviour
 
     void OnEnable()
     {
-        FooterMenu.TabChanged += SyncShop;
-        SyncShop();
+        FooterMenu.TabChanged += PlayerEngagementAnalytics.SyncShop;
+        if (shopStarted) PlayerEngagementAnalytics.SyncShop();
         RefreshShop();
-    }
-
-    private void SyncShop()
-    {
-        if (FooterMenu.Instance == null || FooterMenu.Instance.CurrentTab == 0)
-            PlayerEngagementAnalytics.OpenShop();
-        else
-            PlayerEngagementAnalytics.EndShop("close");
     }
 
     private void OnDisable()
     {
-        FooterMenu.TabChanged -= SyncShop;
+        FooterMenu.TabChanged -= PlayerEngagementAnalytics.SyncShop;
         PlayerEngagementAnalytics.EndShop("close");
     }
 
