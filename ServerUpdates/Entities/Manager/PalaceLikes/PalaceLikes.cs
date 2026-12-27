@@ -25,13 +25,17 @@ public class EntityCode
     public void SetLike(RPCResponse response, User user, FlexData request)
     {
         long revision;
+        int quantity, unitCost;
         if (request == null || !long.TryParse(request["Revision"].asStringDef(""), out revision) || revision < 0 || revision == long.MaxValue)
         { Error(response, "InvalidRequest"); return; }
+        if (!int.TryParse(request["Quantity"].asStringDef("1"), out quantity) || quantity <= 0 ||
+            !int.TryParse(request["UnitCost"].asStringDef("1"), out unitCost) || unitCost <= 0)
+        { Error(response, "InvalidRequest"); return; }
         if (!request["Liked"].asBoolDef(false)) { Error(response, "LikeIsPermanent"); return; }
-        Resolve(response, user, request["AccountId"].asStringDef(""), true, revision);
+        Resolve(response, user, request["AccountId"].asStringDef(""), true, revision, quantity, unitCost);
     }
 
-    private void Resolve(RPCResponse response, User viewer, string accountId, bool? desired, long revision)
+    private void Resolve(RPCResponse response, User viewer, string accountId, bool? desired, long revision, int quantity = 1, int unitCost = 1)
     {
         if (viewer == null || string.IsNullOrEmpty(viewer.Id) || string.IsNullOrWhiteSpace(accountId) || accountId.Length > 128)
         { Error(response, "InvalidAccount"); return; }
@@ -47,7 +51,7 @@ public class EntityCode
                     bool available = target.ProfileFlexData["Stats"]["PalaceCompletionPercent"].asIntDef(0) >= 10;
                     if (desired.HasValue && viewerId == targetId) { Error(response, "OwnPalace"); return; }
                     if (desired == true && !available) { Error(response, "PalaceUnavailable"); return; }
-                    Process(response, viewerId, targetId, available, desired, revision, Publisher(target));
+                    Process(response, viewerId, targetId, available, desired, revision, Publisher(target), quantity, unitCost);
                 }
                 catch (System.Exception error) { Failure(response, error); }
             });
@@ -66,9 +70,9 @@ public class EntityCode
     }
 
     private async void Process(RPCResponse response, string viewerId, string targetId, bool available,
-        bool? desired, long revision, System.Func<long, System.Threading.Tasks.Task> publish)
+        bool? desired, long revision, System.Func<long, System.Threading.Tasks.Task> publish, int quantity = 1, int unitCost = 1)
     {
-        try { response.Echo(await ReadOrSet(viewerId, targetId, available, desired, revision, publish).ConfigureAwait(false)); }
+        try { response.Echo(await ReadOrSet(viewerId, targetId, available, desired, revision, publish, quantity, unitCost).ConfigureAwait(false)); }
         catch (System.Exception error) { Failure(response, error); }
     }
 
@@ -78,7 +82,7 @@ public class EntityCode
     }
 
     private async System.Threading.Tasks.Task<Newtonsoft.Json.Linq.JObject> ReadOrSet(string viewerId, string targetId,
-        bool available, bool? desired, long expectedRevision, System.Func<long, System.Threading.Tasks.Task> publish)
+        bool available, bool? desired, long expectedRevision, System.Func<long, System.Threading.Tasks.Task> publish, int quantity = 1, int unitCost = 1)
     {
         var gate = Gate(targetId);
         await gate.WaitAsync().ConfigureAwait(false);
@@ -104,16 +108,18 @@ public class EntityCode
             // A fresh revision buys one more like; retries of that revision never charge twice.
             if (desired == true && expectedRevision == revision)
             {
-                if (revision >= long.MaxValue - 1 || Total(state) == long.MaxValue)
+                if (unitCost != LikeCost) throw new System.InvalidOperationException("PriceChanged");
+                if (quantity > int.MaxValue / LikeCost) throw new System.InvalidOperationException("InvalidRequest");
+                if (revision >= long.MaxValue - 1 || Total(state) > long.MaxValue - quantity)
                     throw new System.InvalidOperationException("InvalidPalaceLikesLedger");
-                pending = await WithUser(viewerId, user => BeginPayment(user, targetId, revision, desired.Value)).ConfigureAwait(false);
+                pending = await WithUser(viewerId, user => BeginPayment(user, targetId, revision, desired.Value, quantity)).ConfigureAwait(false);
                 await CompletePending(viewerId, targetId, state, pending).ConfigureAwait(false);
                 walletChanged |= desired.Value;
                 changed = true; revision = Revision(state, viewerId); liked = desired.Value;
             }
             long total = Total(state);
             result = new Newtonsoft.Json.Linq.JObject {
-                { "Status", "Success" }, { "Protocol", 3 }, { "LikeCost", LikeCost },
+                { "Status", "Success" }, { "Protocol", 4 }, { "LikeCost", LikeCost },
                 { "AccountId", targetId }, { "Count", total }, { "Revision", revision },
                 { "LikedByMe", liked }, { "CanLike", available && viewerId != targetId },
                 { "CanUnlike", false }, { "AlreadyLiked", desired == true && liked && !changed }, { "Available", available },
@@ -149,7 +155,7 @@ public class EntityCode
             await WithUser(viewerId, user => EnsurePaid(user, targetId)).ConfigureAwait(false);
             if (!Contains(voters, viewerId)) voters.Add(viewerId);
             var counts = (Newtonsoft.Json.Linq.JObject)state["Counts"];
-            counts[viewerId] = checked(((long?)counts[viewerId] ?? 0L) + 1);
+            counts[viewerId] = checked(((long?)counts[viewerId] ?? 0L) + PaymentQuantity(pending));
             ((Newtonsoft.Json.Linq.JObject)state["Revisions"])[viewerId] = checked(before + 1);
             state["Version"] = 4;
             var store = TetraGameServerEngine.modules.custom_leaderboard.logic.CustomLeaderboardManager.Instance;
@@ -182,17 +188,17 @@ public class EntityCode
             return value == null ? null : (Newtonsoft.Json.Linq.JObject)value.DeepClone();
         }
     }
-    private Newtonsoft.Json.Linq.JObject BeginPayment(User user, string targetId, long revision, bool liked)
+    private Newtonsoft.Json.Linq.JObject BeginPayment(User user, string targetId, long revision, bool liked, int quantity)
     {
         if (!liked) throw new System.InvalidOperationException("LikeIsPermanent");
         lock (CashGate(user))
         {
             var payments = Payments(user);
             if (payments[targetId] != null) throw new System.InvalidOperationException("PaymentRecoveryConflict");
-            int before = user.ClientFlexData["Resource"]["Cash"].asIntDef(0), cost = liked ? LikeCost : 0;
+            int before = user.ClientFlexData["Resource"]["Cash"].asIntDef(0), cost = checked(quantity * LikeCost);
             if (before < cost) throw new System.InvalidOperationException("InsufficientCash");
             var pending = new Newtonsoft.Json.Linq.JObject {
-                { "Revision", revision }, { "Liked", liked }, { "BeforeCash", before },
+                { "Revision", revision }, { "Liked", liked }, { "Quantity", quantity }, { "UnitCost", LikeCost }, { "BeforeCash", before },
                 { "AfterCash", before - cost }, { "Paid", cost == 0 }
             };
             payments[targetId] = pending; SavePayments(user, payments);
@@ -216,6 +222,7 @@ public class EntityCode
             var payments = Payments(user);
             var pending = payments[targetId] as Newtonsoft.Json.Linq.JObject;
             if (pending == null) throw new System.InvalidOperationException("PaymentRecoveryConflict");
+            int cost = PaymentCost(pending);
             if ((bool)pending["Paid"]) return true;
             int before = (int)pending["BeforeCash"], after = (int)pending["AfterCash"];
             int current = user.ClientFlexData["Resource"]["Cash"].asIntDef(0);
@@ -224,7 +231,7 @@ public class EntityCode
                 var avatar = user.GetEntity("Avatar", "Manager");
                 if (avatar == null) throw new System.InvalidOperationException("PaymentUnavailable");
                 // Reuse the production debit helper: balance check, Analytics, CashHistory and Resource sync.
-                try { avatar.Invoke("DeductCashInternal", new object[] { user, LikeCost, "Palace Like" }); }
+                try { avatar.Invoke("DeductCashInternal", new object[] { user, cost, "Palace Like" }); }
                 catch
                 {
                     if (user.ClientFlexData["Resource"]["Cash"].asIntDef(0) == after)
@@ -238,6 +245,32 @@ public class EntityCode
             pending["Paid"] = true; SavePayments(user, payments);
             return true;
         }
+    }
+    private int PaymentQuantity(Newtonsoft.Json.Linq.JObject pending)
+    {
+        // Journals created before quantity selection represent one paid like.
+        var value = pending["Quantity"];
+        int quantity;
+        if (value == null) return 1;
+        if (value.Type != Newtonsoft.Json.Linq.JTokenType.Integer || !int.TryParse(value.ToString(), out quantity) ||
+            quantity <= 0)
+            throw new System.InvalidOperationException("PaymentRecoveryConflict");
+        return quantity;
+    }
+    private int PaymentCost(Newtonsoft.Json.Linq.JObject pending)
+    {
+        int quantity = PaymentQuantity(pending);
+        int before = (int)pending["BeforeCash"], after = (int)pending["AfterCash"];
+        if (after < 0 || before <= after) throw new System.InvalidOperationException("PaymentRecoveryConflict");
+        int total = before - after;
+        if (total % quantity != 0) throw new System.InvalidOperationException("PaymentRecoveryConflict");
+        var savedPrice = pending["UnitCost"];
+        int unitCost;
+        if (savedPrice != null && (savedPrice.Type != Newtonsoft.Json.Linq.JTokenType.Integer ||
+            !int.TryParse(savedPrice.ToString(), out unitCost) || unitCost <= 0 || unitCost != total / quantity))
+            throw new System.InvalidOperationException("PaymentRecoveryConflict");
+        // Legacy journals retain their originally confirmed amount in BeforeCash/AfterCash.
+        return total;
     }
     private bool ClearPending(User user, string targetId, long revision)
     {
@@ -350,7 +383,7 @@ public class EntityCode
     {
         Debug.Log("Palace likes unavailable: " + error.Message);
         string code = error.Message;
-        if (code != "InsufficientCash" && code != "PaymentUnavailable" && code != "PaymentRecoveryConflict" && code != "LikeIsPermanent") code = "PalaceLikesUnavailable";
+        if (code != "InsufficientCash" && code != "PaymentUnavailable" && code != "PaymentRecoveryConflict" && code != "LikeIsPermanent" && code != "PriceChanged" && code != "InvalidRequest") code = "PalaceLikesUnavailable";
         Error(response, code);
     }
     private void Error(RPCResponse response, string code)
