@@ -23,9 +23,9 @@ public static class Checks
         var finished=await System.Threading.Tasks.Task.WhenAny(response.Completion.Task,System.Threading.Tasks.Task.Delay(5000));
         Check(finished==response.Completion.Task,"RPC completed");return await response.Completion.Task;
     }
-    private static async System.Threading.Tasks.Task<Newtonsoft.Json.Linq.JObject> Set(User viewer,string id,bool liked,long revision)
+    private static async System.Threading.Tasks.Task<Newtonsoft.Json.Linq.JObject> Set(User viewer,string id,bool liked,long revision,int? quantity=null)
     {
-        var response=new RPCResponse();var request=new FlexData();request["AccountId"].asString=id;request["Liked"].asBool=liked;request["Revision"].asString=revision.ToString();Service.SetLike(response,viewer,request);
+        var response=new RPCResponse();var request=new FlexData();request["AccountId"].asString=id;request["Liked"].asBool=liked;request["Revision"].asString=revision.ToString();if(quantity.HasValue)request["Quantity"].asString=quantity.Value.ToString();Service.SetLike(response,viewer,request);
         var finished=await System.Threading.Tasks.Task.WhenAny(response.Completion.Task,System.Threading.Tasks.Task.Delay(5000));Check(finished==response.Completion.Task,"Paid RPC completed");return await response.Completion.Task;
     }
     public static void Run(){RunAsync().GetAwaiter().GetResult();}
@@ -66,6 +66,8 @@ public static class Checks
         Check((long)metadata["PalaceLikes"]==32 && metadata["Voters"]==null && metadata["PalaceCoinsSpent"]==null,"Ranking metadata is exact and excludes private voters");
         await PaymentChecks();
         await RepeatedLikeChecks();
+        await QuantityChecks();
+        await VariablePriceChecks();
         Store.Rows.Clear();
         for(int i=0;i<65;i++)await Board.SetPalaceLikesScore("rank"+i,1000-i,Board.CreatePalaceLikesMetadata(NewUser("rank"+i,50)));
         var response=new RPCResponse();Board.Read(response,UserManager.Users["rank60"],"palace_likes_all_time");var board=await response.Completion.Task;
@@ -157,5 +159,88 @@ public static class Checks
         Store.Rows["palace_likes_ledger_v1/"+corrupt.Id]=new StoredRow {Id=corrupt.Id,Metadata="{\"Version\":4,\"Voters\":[\"repeat-payer\"],\"Revisions\":{\"repeat-payer\":1},\"Counts\":{\"repeat-payer\":-1}}"};
         failed=await Set(payer,corrupt.Id,true,1);
         Check((string)failed["Status"]=="Error" && payer.Debits==8,"Invalid repeated-count metadata fails before charging");
+    }
+
+    private static async System.Threading.Tasks.Task QuantityChecks()
+    {
+        var owner=NewUser("quantity-owner",50);var payer=NewUser("quantity-payer",0);
+        var result=await Set(payer,owner.Id,true,0,5);
+        Check((int)result["Protocol"]==4 && (long)result["Count"]==5 && (long)result["Revision"]==1,"Selected quantity adds five likes in one operation");
+        Check(payer.Debits==1 && payer.ClientFlexData["Resource"]["Cash"].asInt==95,"Five likes make one five-cash debit through Avatar");
+        result=await Set(payer,owner.Id,true,0,99);
+        Check((long)result["Count"]==5 && payer.Debits==1 && payer.ClientFlexData["Resource"]["Cash"].asInt==95,"Replaying a quantity request with another quantity cannot pay or add again");
+        result=await Set(payer,owner.Id,true,1,3);
+        Check((long)result["Count"]==8 && payer.Debits==2 && payer.ClientFlexData["Resource"]["Cash"].asInt==92,"Next confirmed quantity uses its own exact cost");
+        Store.FailBeforeLedger=true;result=await Set(payer,owner.Id,true,2,4);
+        Check((string)result["Status"]=="Error" && payer.Debits==3 && payer.ClientFlexData["Resource"]["Cash"].asInt==88,"A failed batch write keeps a recoverable four-cash payment");
+        result=await Call(payer,owner.Id,false);
+        Check((long)result["Count"]==12 && (long)result["Revision"]==3 && payer.Debits==3,"Status recovery commits the whole paid quantity without another debit");
+        Store.FailAfterLedger=true;result=await Set(payer,owner.Id,true,3,6);
+        Check((string)result["Status"]=="Error" && payer.Debits==4,"Lost acknowledgement after quantity commit");
+        result=await Set(payer,owner.Id,true,3,6);
+        Check((long)result["Count"]==18 && payer.Debits==4 && payer.ClientFlexData["Resource"]["Cash"].asInt==82,"Retry of committed quantity neither increments nor charges twice");
+        var concurrent=new System.Collections.Generic.List<System.Threading.Tasks.Task<Newtonsoft.Json.Linq.JObject>>();
+        for(int i=0;i<12;i++)concurrent.Add(Set(payer,owner.Id,true,4,2));
+        await System.Threading.Tasks.Task.WhenAll(concurrent);
+        result=await Call(payer,owner.Id,false);
+        Check((long)result["Count"]==20 && payer.Debits==5 && payer.ClientFlexData["Resource"]["Cash"].asInt==80,"Concurrent quantity retries commit and charge once");
+        var row=Newtonsoft.Json.Linq.JObject.Parse(Store.Rows["palace_likes_all_time/"+owner.Id].Metadata);
+        Check((long)row["PalaceLikes"]==20,"Leaderboard publishes the sum of all selected quantities");
+        result=await Set(payer,owner.Id,true,5,81);
+        Check((string)result["Code"]=="InsufficientCash" && payer.Debits==5,"Insufficient cash rejects the entire quantity without a partial debit");
+        foreach(int invalid in new[]{0,-1,int.MinValue})
+        {
+            result=await Set(payer,owner.Id,true,5,invalid);
+            Check((string)result["Code"]=="InvalidRequest" && payer.Debits==5,"Non-positive quantity is rejected before payment");
+        }
+        result=await Set(payer,owner.Id,true,5,int.MaxValue);
+        Check((string)result["Code"]=="InsufficientCash" && payer.Debits==5,"Maximum integer quantity never overflows into a cheap payment");
+        var response=new RPCResponse();var request=new FlexData();request["AccountId"].asString=owner.Id;request["Liked"].asBool=true;request["Revision"].asString="5";request["Quantity"].asString="1.5";Service.SetLike(response,payer,request);
+        result=await response.Completion.Task;Check((string)result["Code"]=="InvalidRequest" && payer.Debits==5,"Fractional quantity is rejected");
+    }
+
+    private static async System.Threading.Tasks.Task<Newtonsoft.Json.Linq.JObject> Priced(User viewer,string id,long? revision=null,int quantity=1,string unitCost=null)
+    {
+        var service=new PricedPalaceLikesProbe();var response=new RPCResponse();
+        if(!revision.HasValue)service.GetStatus(response,viewer,id);
+        else
+        {
+            var request=new FlexData();request["AccountId"].asString=id;request["Liked"].asBool=true;request["Revision"].asString=revision.Value.ToString();request["Quantity"].asString=quantity.ToString();
+            if(unitCost!=null)request["UnitCost"].asString=unitCost;
+            service.SetLike(response,viewer,request);
+        }
+        var completed=await System.Threading.Tasks.Task.WhenAny(response.Completion.Task,System.Threading.Tasks.Task.Delay(5000));Check(completed==response.Completion.Task,"Variable-price RPC completed");return await response.Completion.Task;
+    }
+    private static async System.Threading.Tasks.Task VariablePriceChecks()
+    {
+        var owner=NewUser("priced-owner",50);var payer=NewUser("priced-payer",0);
+        var result=await Priced(payer,owner.Id);
+        Check((int)result["LikeCost"]==3 && (bool)result["CanLike"],"Configured server price is returned to the client");
+        result=await Priced(payer,owner.Id,0,5);
+        Check((string)result["Code"]=="PriceChanged" && payer.Debits==0,"A legacy one-cash quote cannot silently pay a changed price");
+        result=await Priced(payer,owner.Id,0,5,"3");
+        Check((long)result["Count"]==5 && payer.ClientFlexData["Resource"]["Cash"].asInt==85 && payer.Debits==1,"Five hearts at server price three charge exactly fifteen");
+        result=await Priced(payer,owner.Id,0,5,"1");
+        Check((long)result["Count"]==5 && payer.Debits==1,"Old committed quote still deduplicates after price changes");
+        result=await Priced(payer,owner.Id,1,2,"1");
+        Check((string)result["Code"]=="PriceChanged" && payer.Debits==1,"An open popup with stale price is rejected before payment");
+        result=await Priced(payer,owner.Id,1,2,"3");
+        Check((long)result["Count"]==7 && payer.ClientFlexData["Resource"]["Cash"].asInt==79,"Reconfirmation at the new price charges the displayed total");
+        result=await Priced(payer,owner.Id,2,int.MaxValue,"3");Check((string)result["Code"]=="InvalidRequest" && payer.Debits==2,"Configured price cannot overflow total cash");
+        foreach(bool legacy in new[]{false,true})
+        {
+            var target=NewUser(legacy?"legacy-price-owner":"pending-price-owner",50);var voter=NewUser(legacy?"legacy-price-voter":"pending-price-voter",0);
+            Store.FailBeforeLedger=true;var failed=await Set(voter,target.Id,true,0,4);
+            Check((string)failed["Status"]=="Error" && voter.ClientFlexData["Resource"]["Cash"].asInt==96,"Pending payment retains the old confirmed four-cash total");
+            if(legacy)
+            {
+                var payments=Newtonsoft.Json.Linq.JObject.Parse(voter.ServerFlexData["PalaceLikesSafe"]["PendingJson"].asString);
+                ((Newtonsoft.Json.Linq.JObject)payments[target.Id]).Remove("UnitCost");voter.ServerFlexData["PalaceLikesSafe"]["PendingJson"].asString=payments.ToString();
+            }
+            result=await Priced(voter,target.Id);
+            Check((long)result["Count"]==4 && voter.Debits==1 && voter.ClientFlexData["Resource"]["Cash"].asInt==96,"Price changes preserve both old and new pending journals without charging again");
+            result=await Priced(voter,target.Id,1,2,"3");
+            Check((long)result["Count"]==6 && voter.ClientFlexData["Resource"]["Cash"].asInt==90,"Next purchase uses the new price after pending recovery");
+        }
     }
 }

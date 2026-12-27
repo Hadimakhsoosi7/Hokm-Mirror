@@ -42,6 +42,13 @@ namespace UnityEngine
     }
     public class MonoBehaviour : Component {public MonoBehaviour(){gameObject.Owner=this;}public bool enabled=true;public bool isActiveAndEnabled=>gameObject.activeSelf&&enabled;}
     public class Sprite : Object { }
+    public struct Vector2
+    {
+        public float x,y;
+        public Vector2(float x,float y){this.x=x;this.y=y;}
+        public static Vector2 zero=>new Vector2(0,0);
+    }
+    public class RectTransform:Component {public Vector2 anchorMin,anchorMax,offsetMin,offsetMax;}
     public class SerializeField : Attribute { }
     public class HeaderAttribute:Attribute{public HeaderAttribute(string text){}}
     public class TooltipAttribute:Attribute{public TooltipAttribute(string text){}}
