@@ -10,9 +10,9 @@
 - **حساب و نصب** شمارنده‌های قبلی محلی و مبتنی بر نصب‌اند. تفکیک ایمن تغییر حساب، پاک کردن وضعیت قبلی و تازگی ویژگی‌ها پیش از تحلیل حساب‌محور لازم است. برای شماره، کد، نام، متن، صدا، رسید، نشانی و شناسه شخصی هیچ مقدار خامی ثبت نشود.
 - مسیرهای جدید پارامتر schema_v=2 دارند. رویدادهای قبلی که توسعه نیافته‌اند ممکن است این پارامتر را نداشته باشند. فیلتر نسخه را روی تمام قیف اعمال نکنید.
 
-## پس از دریافت تغییرات همکار
+## پس از ادغام و اصلاح شمارش
 
-1. ابتدا اختلاف نسخه‌های جدید و اتصالات را مقایسه کنید. قبل از افزودن هر رخداد وجود مسیر مشابه در نسخه جدید بررسی شود.
+1. [سناریوهای تست نسخه اصلاحی](AppMetrica-Setup-fa.md) را برای هر فروشگاه در محیط آزمایشی اجرا کنید.
 2. **کاخ** ورود، خروج، نوع مالک، افزایش مرحله و نتیجه لایک وصل شدند. قانون جدید لایک دائمی است و حذف ندارد.
 3. **محبوب‌ترین کاخ‌ها** مسیر popular_palaces اضافه شد. رتبه شخصی و منطق دو صفحه حفظ شده‌اند.
 4. **پرتابی‌ها** گزارش از پنل و تأیید خرید می‌آید. ۲۷۵ آزمون کد گذشت. آزمون مستقل فونت فارسی در بررسی تعداد جفت‌های کرنینگ خطا دارد.
@@ -32,17 +32,17 @@
 | E02 | `table_entry_attempt`، `table_entry_shortage` | 14، 15، 39، 40، 44، 45، 46 | PlayerEngagementAnalytics، MatchmakingManager، TableUIItem | بررسی | موجودی و بازه کسری اضافه شد. شناسه پایدار کاتالوگ و صحت baseline اولیه کنترل شود. |
 | E03 | `balance_snapshot` | 14، 15، 18 | PlayerEngagementAnalytics، MatchmakingManager | توسعه | میز رایگان جدا شده است. دسترسی واقعی میزهای دارای محدودیت خارج LoadedModes و حالت partial بررسی شود. |
 | E04 | `low_balance`، `no_affordable_table`، `balance_recovered` | 14، 15، 18 | PlayerEngagementAnalytics، MatchmakingManager | توسعه | آزمون گذار روی دستگاه، تغییر حساب و جدول خالی. گروه قدیمی با paid_group متفاوت است. |
-| E05 | `currency_earned`، `currency_spent` | 11، 12، 13، 14، 16، 17، 19، 20، 21، 22، 23، 24، 25، 35، 36، 83، 86، 90، 107، 117، 118 | PlayerEngagementAnalytics، CurrencyManager، MatchEconomyManager | بررسی | تطبیق فقط وقتی رسید معتبر پیش از تغییر بعدی، با مبلغ و جهت یکسان در سه ثانیه و بدون هم‌پوشانی دیده شود. تغییر قبل از رسید، sync یا ابهام منبع نیاز به تطبیق قطعی سمت سرور دارد. |
+| E05 | `currency_earned`، `currency_spent` | 11، 12، 13، 14، 16، 17، 19، 20، 21، 22، 23، 24، 25، 35، 36، 83، 86، 90، 107، 117، 118 | PlayerEngagementAnalytics، CurrencyManager، MatchEconomyManager | بررسی | تطبیق فقط وقتی رسید معتبر پیش از تغییر بعدی، با مبلغ و جهت یکسان در سه ثانیه و بدون هم‌پوشانی دیده شود. همگام‌سازی بی‌تغییر رسید را پاک نمی‌کند. تغییر قبل از رسید یا ابهام منبع نیاز به تطبیق قطعی سمت سرور دارد. |
 | E06 | `currency_exchange`، `coin_package_bought` | 11، 13، 17، 37 | PlayerEngagementAnalytics، CurrencyManager | توسعه | مبدأ واقعی تبدیل و تفکیک پیشنهاد از دستی به‌جای unknown، تعیین پیوند دو سمت ارز. |
 | E07 | `match_consumable` | 19، 20، 21، 22، 67 | MatchEconomyManager، PartnerPeekApi، ThrowablePanelUI | بررسی | بر زدن، دید یار و پنل پرتابی ثبت شده‌اند. مبلغ قطعی سرور برای هزینه پرتابی با قیمت کاتالوگ جایگزین نشود. |
 | E08 | `promo_result` | 23 | PromoManager | اتصال | آزمون Redeem برای ظرفیت، انقضا، تکرار و حالت نامعلوم. کد نباید در داده باشد. |
 | E09 | `free_prize` | 24 | FreePrizesUI | اتصال | برداشت موفق و نمایش کلی ثبت شده‌اند. تفکیک نمایش هر کارت، شکست و timeout. |
 | E10 | `daily_reward_status`، `daily_reward_claimed` | 25، 11، 15 | DailyRewardManager، PlayerEngagementAnalytics، CurrencyManager | گزارش | گزارش روزهای دریافت با روز UTC و حذف تکرار. |
-| E11 | `product_interaction` | 26، 27، 33، 37 | ProductSlotUI، ShopUIManager، ShopManager | اتصال | نیمه‌دید یک ثانیه‌ای ScrollRect و کلیک ثبت می‌شود. اسلات خارج ScrollRect، پوشش پنجره و نمایش پشت پنل تست شود. |
-| E12 | `shop_visit` | 33، 26 | AnalyticsManager، ProductSlotUI، ShopUIManager | اتصال | وقفه و بستن اضافه شد. منشأ دقیق، تمایز خرید پیشنهاد و تکمیل دیرهنگام بعد از خروج. |
-| E13 | `purchase_started`، `purchase_failed`، `purchase_success` | 27، 28، 29، 30، 31، 32، 34، 37، 38 | ShopManager، AnalyticsManager، IStoreBridge | بررسی | پل فروشگاه به web، bazaar، myket یا unknown نگاشت شد. آزمون پرداخت لغو، خطای نامعلوم، تأیید و بازیابی هر فروشگاه باقی است. |
+| E11 | `product_interaction` | 26، 27، 33، 37 | ProductSlotUI، ShopUIManager، ShopManager | اتصال | نمایش فقط در تب فعال، یک بار برای هر محصول در بازدید، با ثبت پل فروشگاه فعال. اسلات خارج ScrollRect، پوشش پنجره و نمایش پشت پنل تست شود. |
+| E12 | `shop_visit` | 33، 26 | AnalyticsManager، ProductSlotUI، ShopUIManager | اتصال | کلیک و سوایپ، وقفه، بستن و تفکیک خرید پیشنهاد اصلاح شد. منشأ دقیق و تکمیل دیرهنگام بررسی شود. |
+| E13 | `purchase_started`، `purchase_failed`، `purchase_success` | 27، 28، 29، 30، 31، 32، 34، 37، 38 | ShopManager، AnalyticsManager، IStoreBridge | بررسی | پل فروشگاه به web، bazaar، myket یا unknown نگاشت شد. در بازیابی، پل و شناسه پیشنهاد پیش از گزارش خوانده می‌شوند. آزمون پرداخت لغو، خطای نامعلوم، تأیید و بازیابی هر فروشگاه باقی است. |
 | E14 | `purchase_context` | 30، 31، 32، 38 | PlayerEngagementAnalytics، AnalyticsManager، ShopManager | بررسی | فاصله خریدهای تازه و شمار مشاهده‌شده ثبت شد. بازیابی از اولین خرید تازه جداست. تاریخچه پیش از این نسخه کامل نیست. |
-| E15 | `purchase_price_missing` | 29، 38 | ShopManager، AnalyticsManager | گزارش | تفکیک پایدار وضعیت درآمد از موفقیت رفتاری و قیمت دیررس با تطبیق مالی. |
+| E15 | `purchase_price_missing` | 29، 38 | ShopManager، AnalyticsManager | گزارش | قیمت معتبر در تکرار همان سفارش بدون تکرار موفقیت قابل ثبت است. تطبیق با دفتر مالی سرور باقی است. |
 | E16 | `offer_shown` | 34 | SpecialOfferUI | توسعه | شناسه کمپین کاتالوگ اضافه شد. other برای کلید نامعتبر، کنترل فهرست مجاز واقعی. |
 | E17 | `popup_action` | 34، 145 | SpecialOfferUI، PlayerEngagementAnalytics | توسعه | خرید، بستن و انقضا پیاده شده‌اند. بستن سیستمی و تغییر کمپین در حین نمایش بررسی شود. |
 | E18 | `skin_preview` | 35 | SkinManager | معوق | مسیر مستقل پیش‌نمایش اسکین پیدا نشد. نمایش کارت را پیش‌نمایش فرض نکنید. |
@@ -69,8 +69,8 @@
 | E34 | `result_visit` | 5، 50، 62 | PlayerEngagementAnalytics، MatchResultUILogic | اتصال | نمایش تا خروج نتیجه ثبت شد. تفکیک چت و بازگشت از تلاش ناموفق بازی مجدد. |
 | E35 | `tutorial_started`، `tutorial_finished`، `tutorial_interrupted`، `tutorial_trick` | 75، 78، 79، 80، 81، 82 | ModeTutorialDirector، PlayerEngagementAnalytics | توسعه | شماره آخرین گام، علت skip صریح و تشخیص اجرای مجدد لازم است. |
 | E36 | `tutorial_step` | 75، 76، 77، 78، 79، 96 | ModeTutorialDirector، PalaceTutorialGuide | اتصال | گام‌های دست اسکریپت‌شده و خطای کارت ثبت شدند. آموزش کاخ، مزایده، حکم، مکث و مرحله‌های دیگر باقی‌اند. |
-| E37 | `network_quality` | 166، 167، 168 | PlayerEngagementAnalytics، ConnectionMonitor، HokmGameSession.Play | توسعه | نمونه‌های معتبر echo موجودند. نوع اتصال و خلاصه ناقص در خروج افزودنی است. |
-| E38 | `match_disconnected`، `match_reconnected`، `reconnect_duration`، `menu_disconnected` | 58، 168، 169 | PlayerEngagementAnalytics، ConnectionMonitor، InGameReconnect | توسعه | حذف تکرار اتصال و مدت اضافه شده. بازگشت سوکت را از تکمیل بازیابی نشست جدا تست کنید. |
+| E37 | `network_quality` | 166، 167، 168 | PlayerEngagementAnalytics، ConnectionMonitor، HokmGameSession.Play | توسعه | نمونه‌های معتبر echo موجودند. خلاصه خروج ناتمام با complete=false اضافه شد. نوع اتصال باقی است. |
+| E38 | `match_disconnected`، `match_reconnected`، `reconnect_duration`، `menu_disconnected` | 58، 168، 169 | PlayerEngagementAnalytics، ConnectionMonitor، InGameReconnect | توسعه | موفقیت فقط در InGameReconnect ثبت می‌شود. بازگشت سوکت را از تکمیل بازیابی نشست جدا تست کنید. |
 | E39 | `reconnect_failed` | 168، 169 | ConnectionMonitor، InGameReconnect، PlayerEngagementAnalytics | اتصال | مهلت نهایی InGameReconnect ثبت می‌شود. سایر شکست‌های قطعی و لغو صریح بررسی شود. |
 | E40 | `catchup_started`، `catchup_completed`، `catchup_interrupted`، `catchup_duration` | 170 | HokmGameSession.Rounds، PlayerEngagementAnalytics | توسعه | شروع دارای مود شد. علت قطع همگام‌سازی و خروج قبل از پایان با زمینه مود لازم است. |
 | E41 | `desync_report_failed` | 173 | HokmGameSession.Desync | توسعه | شکست گزارش با دست و مود ذخیره‌شده اضافه شده. دسته علت مشخص نشده و معادل تشخیص اختلاف نیست. |
@@ -104,9 +104,9 @@
 | E64 | `report_action` | 119، 120 | ReportReasonPopup، ReportService | اتصال | باز شدن و نتیجه ثبت می‌شود. دسته‌های مجاز دلیل و تفکیک هدف چت بدون متن آزاد. |
 | E65 | `sticker_sent`، `chat_sent` | 122، 124 | ChatRoomManager، StickerItemUI | بررسی | لابی قبلی حفظ شد. شناسه ثابت استیکر مجاز و تفکیک محیط لازم است. |
 | E66 | `interaction_summary` | 21، 22، 123، 124، 125 | ThrowablePanelUI، HafezFortuneView، RedCarpetView | بررسی | پنج مورد پرتکرار و other برای پیام، استیکر، پرتابی، فال و فرش. تأیید پرداخت سمت فرستنده معیار پرتابی است. علت دقیق منع و ورود مجدد آزمایش شود. |
-| E67 | `permission_result` | 126، 158 | VoiceChatManager، NotificationManager | اتصال | نتیجه مجوز اعلان و میکروفون لابی ثبت شد. مسدود دائمی، حالت اولیه و مسیرهای دیگر بررسی شوند. |
+| E67 | `permission_result` | 126، 158 | VoiceChatManager، NotificationManager | اتصال | نتیجه مجوز اعلان و میکروفون لابی ثبت شد. callback مسدود دائمی اعلان اضافه شد. رفتار دستگاه و مسیرهای دیگر بررسی شوند. |
 | E68 | `voice_connected` | 127، 128، 131 | MatchVoiceController، VoiceRoomPanel | توسعه | مالک اتصال به VoiceChatManager منتقل شد. تشخیص دامنه اتاق و حفظ قیف قبلی بعد از تغییر پوشش تست شود. |
-| E69 | `voice_session` | 127، 128، 129، 130، 131 | MatchVoiceController، VoiceRoomPanel، VoiceChatManager | اتصال | مدت اتصال و خطای ورود ثبت شد. زمان میکروفون، تغییرات کاربر و تفکیک reconnect از خروج واقعی لازم است. |
+| E69 | `voice_session` | 127، 128، 129، 130، 131 | MatchVoiceController، VoiceRoomPanel، VoiceChatManager | اتصال | مدت اتصال و خطای ورود ثبت شد. دروغگو match و اتاق دوستانه friendly است. زمان میکروفون، تغییرات کاربر و تفکیک reconnect از خروج واقعی لازم است. |
 | E70 | `account_flow` | 132، 133، 134، 135، 136، 137 | ChatPhoneRegistrationPopup، AccountRecoveryUI، AccountRecoveryClient | اتصال | نمایش درخواست چت و مراحل بازیابی ثبت شد. ارسال مجدد، تأیید، باز شدن دسترسی و ورود نهایی کامل شود. |
 | E71 | `profile_action` | 138، 139، 140، 141، 142 | EditProfilePanelUI، AvatarItem، ProfileBadgeSlot | اتصال | مشاهده نشان و کلیک شبکه‌ها ثبت شده. تغییر نام، آواتار، دریافت معتبر نشان و ویژگی‌های مستقل پروفایل لازم‌اند. |
 | E72 | `menu_tab` | 143 | PlayerEngagementAnalytics | توسعه | مدت تب قبلی و حذف تکرار اضافه شد. تعیین تب اولیه و پوشش بازگشت به منو. |
@@ -121,7 +121,7 @@
 
 | شناسه | رویدادها | ردیف ممیزی | مسیر بررسی | مرحله | اقدام بعدی |
 |---|---|---|---|---|---|
-| E79 | `mode_summary` | 67، 68، 69، 70، 71، 72، 73، 74 | HokmGameSession.Play، HokmGameSession.Rounds، HokmGameSession.Bidding | اتصال | خلاصه پایه تیمی، خال، حاکم و پیشنهاد محلی ثبت شده. کوت، کیتی، دروغگو، کودتا، گنج، تندر، وارونه و حذف فیلدهای نامربوط تکمیل شوند. |
+| E79 | `mode_summary` | 67، 68، 69، 70، 71، 72، 73، 74 | HokmGameSession.Play، HokmGameSession.Rounds، HokmGameSession.Bidding | اتصال | خلاصه پایه تیمی، خال، حاکم و پیشنهاد محلی ثبت شده. کوت، کیتی، دروغگو، کودتا، گنج، تندر، وارونه تکمیل شوند. پارامترهای مزایده فقط در شلم و طرنیب ارسال می‌شوند و فیلد خال در دروغگو حذف می‌شود. |
 | E80 | `season_summary` | 108، 109 | GoldenPathManager | معوق | سرور باید استحقاق و دریافت نهایی هر فصل را حتی برای کاربر غایب اعلام کند. |
 | E81 | `desync_confirmed` | 171، 172 | HokmGameSession.Desync، MatchEconomy | معوق | فقط سرور مقایسه‌کننده پس از احراز اختلاف. از ارسال هش یا شناسه خام خودداری شود. |
 | E82 | `notification_open` | 159، 160، 161 | NotificationManager، PlayerEngagementAnalytics، AnalyticsManager | بررسی | لمس اعلان محلی دارای برچسب جدید در شروع یا بازگشت خوانده می‌شود. شناسه فقط برای حذف تکرار روی دستگاه است. ارسال push خارجی پیاده نشده است. |

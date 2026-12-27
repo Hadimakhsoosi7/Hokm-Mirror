@@ -142,6 +142,8 @@ public class InGameReconnect : MonoBehaviour
             if (!TetraServer.HasGameSession)
             {
                 // The match ended while this player was offline.
+                AnalyticsManager.Track("reconnect_failed", new { schema_v = 2, reason = "session_ended", attempts,
+                    duration = AnalyticsManager.DurationBand(Time.realtimeSinceStartup - startedAt) });
                 running = false;
                 SceneManager.LoadScene(MenuSceneName);
                 yield break;
@@ -155,6 +157,7 @@ public class InGameReconnect : MonoBehaviour
             yield return null;
 
             // GameSessionBase only binds in Start(), so a drop during the load needs another pass.
+            if (!InGameScene) { running = false; yield break; }
             if (loggedIn) break;
         }
 
