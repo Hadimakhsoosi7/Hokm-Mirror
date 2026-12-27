@@ -190,7 +190,7 @@ public class LeaderboardUI : MonoBehaviour
 
     public void OpenPanel()
     {
-        AnalyticsManager.Track("leaderboard_open");
+        AnalyticsManager.Track("leaderboard_open", new { schema_v = 2, kind = "main" });
         if (infoPopup != null) infoPopup.SetActive(false);
         if (panel != null) AutoPanelAnimator.OpenPopup(panel);
         SwitchTab("monthly", 0);

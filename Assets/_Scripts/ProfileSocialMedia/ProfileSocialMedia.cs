@@ -47,17 +47,23 @@ public class ProfileSocialMedia : MonoBehaviour
     public void OpenTelegram()
     {
         if (!string.IsNullOrEmpty(currentTelegram))
+            AnalyticsManager.Track("profile_action", new { schema_v = 2, action = "social_click", category = "telegram", result = "observed" });
+        if (!string.IsNullOrEmpty(currentTelegram))
             Application.OpenURL("tg://resolve?domain=" + currentTelegram.Replace("@", ""));
     }
 
     public void OpenInstagram()
     {
         if (!string.IsNullOrEmpty(currentInstagram))
+            AnalyticsManager.Track("profile_action", new { schema_v = 2, action = "social_click", category = "instagram", result = "observed" });
+        if (!string.IsNullOrEmpty(currentInstagram))
             Application.OpenURL("instagram://user?username=" + currentInstagram.Replace("@", ""));
     }
 
     public void OpenRubika()
     {
+        if (!string.IsNullOrEmpty(currentRubika))
+            AnalyticsManager.Track("profile_action", new { schema_v = 2, action = "social_click", category = "rubika", result = "observed" });
         if (!string.IsNullOrEmpty(currentRubika))
             Application.OpenURL("https://rubika.ir/" + currentRubika.Replace("@", ""));
     }

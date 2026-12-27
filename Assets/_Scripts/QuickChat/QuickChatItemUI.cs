@@ -25,7 +25,12 @@ public class QuickChatItemUI : MonoBehaviour
 
     private void OnMessageClicked()
     {
-        if (_parentPanel != null && !_parentPanel.CanSendItem(_messageId, isSticker: false)) return;
+        if (_parentPanel != null && !_parentPanel.CanSendItem(_messageId, isSticker: false))
+        {
+            if (_session != null && !_session.IsTutorial && !_session.IsCatchingUp)
+                PlayerEngagementAnalytics.Interaction(false, _messageId, true);
+            return;
+        }
 
         if (_session != null)
         {

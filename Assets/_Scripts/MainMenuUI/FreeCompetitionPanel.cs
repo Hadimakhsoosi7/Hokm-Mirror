@@ -55,16 +55,19 @@ public class FreeCompetitionPanel : MonoBehaviour
 
         if (config != null && !config.isActive && !config.IsAllowedUser(TetraServer.UniqueId))
         {
+            AnalyticsManager.Track("table_interaction", new { schema_v = 2, scope = "free_competition", action = "blocked", reason = "disabled", required_level = level });
             ShowNotice(config.disabledTitle, config.disabledMessage, level, () => lockedNotice.ShowComingSoon());
             return;
         }
 
         if (ProgressManager.CurrentLevel < level)
         {
+            AnalyticsManager.Track("table_interaction", new { schema_v = 2, scope = "free_competition", action = "blocked", reason = "level", required_level = level });
             ShowNotice(config?.lockedTitle, config?.lockedMessage, level, () => lockedNotice.CheckFeatureAccess(level));
             return;
         }
 
+        AnalyticsManager.Track("table_interaction", new { schema_v = 2, scope = "free_competition", action = "select" });
         Open();
     }
 

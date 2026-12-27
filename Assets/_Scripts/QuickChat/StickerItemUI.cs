@@ -64,7 +64,12 @@ public class StickerItemUI : MonoBehaviour
 
     private void OnStickerClicked()
     {
-        if (_parentPanel != null && !_parentPanel.CanSendItem(_stickerId, isSticker: true)) return;
+        if (_parentPanel != null && !_parentPanel.CanSendItem(_stickerId, isSticker: true))
+        {
+            if (_session != null && !_session.IsTutorial && !_session.IsCatchingUp)
+                PlayerEngagementAnalytics.Interaction(true, _stickerId, true);
+            return;
+        }
 
         if (_session != null)
         {

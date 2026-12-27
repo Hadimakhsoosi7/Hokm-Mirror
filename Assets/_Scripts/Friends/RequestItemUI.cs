@@ -113,6 +113,7 @@ namespace Hokm.UI
             {
                 if (result.status == TetraServer.Friends.Result.Status.Successful)
                 {
+                    AnalyticsManager.Track("friend_action", new { schema_v = 2, action = "reject", channel = "direct", result = "success" });
                     FriendsButtonUI.OnForceUpdateBadges?.Invoke();
                     onHandled?.Invoke();
                 }

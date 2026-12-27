@@ -69,22 +69,29 @@ public static partial class ThrowableChecks
     public static void Run()
     {
         var code = new EntityCode();
+        var thresholds = new Dictionary<string, int>
+        {
+            ["Tea"] = 5, ["GoldRain"] = 8, ["Gramophone"] = 7, ["Cactus"] = 3,
+            ["AlarmClock"] = 6, ["VelvetCushion"] = 4, ["EsfandSmoke"] = 9,
+            ["GoldenLion"] = 10, ["RedCarpet"] = 5, ["HafezFortune"] = 6
+        };
         foreach (var entry in Rules(code).Where(pair => pair.Value[2] > 0))
         {
             var user = NewUser();
             int palaceId = entry.Value[2];
-            Check(entry.Value[0] == 150 && entry.Value[3] == 3, "Requested initial palace price and level");
+            int minimum = thresholds[entry.Key];
+            Check(entry.Value[0] == 150 && entry.Value[3] == minimum, "Requested palace price and level: " + entry.Key);
             Check(!Success(Buy(code, user, Request(entry.Key))), entry.Key + " must require ownership");
-            SetItem(user, palaceId, false, 3);
+            SetItem(user, palaceId, false, minimum);
             Check(!Success(Buy(code, user, Request(entry.Key))), "Unowned level must not unlock");
-            SetItem(user, palaceId, true, 2);
+            SetItem(user, palaceId, true, minimum - 1);
             Check(!(bool)Catalog(code, user)["Availability"][entry.Key]["Unlocked"], "Catalog below level");
             Check(!Success(Buy(code, user, Request(entry.Key))), "Server must reject below level independently of catalog");
             Check(user.ClientFlexData["Resource"]["Coin"].asInt == 1000, "Rejected throws must not charge");
-            SetItem(user, palaceId, true, 3);
+            SetItem(user, palaceId, true, minimum);
             Check((bool)Catalog(code, user)["Availability"][entry.Key]["Unlocked"], "Catalog at threshold");
             var request = Request(entry.Key);
-            Check(Success(Buy(code, user, request)), "Owned level three must unlock " + entry.Key);
+            Check(Success(Buy(code, user, request)), "Owned threshold must unlock " + entry.Key);
             Check(user.ClientFlexData["Resource"]["Coin"].asInt == 850, "Exactly one payment");
             Check(Success(Buy(code, user, request)) && user.ClientFlexData["Resource"]["Coin"].asInt == 850, "Retry must not charge twice");
             var mismatch = Request(entry.Key, request["RequestId"].asString, 2);
@@ -92,14 +99,14 @@ public static partial class ThrowableChecks
         }
 
         var poor = NewUser(149);
-        SetItem(poor, 14, true, 3);
+        SetItem(poor, 14, true, thresholds["Tea"]);
         Check(!Success(Buy(code, poor, Request("Tea"))) && poor.ClientFlexData["Resource"]["Coin"].asInt == 149, "Insufficient coins");
         var outage = NewUser();
         outage.PalaceAvailable = false;
         var unavailable = Catalog(code, outage);
         Check(!(bool)unavailable["Availability"]["Tea"]["Available"] && (bool)unavailable["Availability"]["Tomato"]["Unlocked"], "Palace dependency outage must fail closed locally");
         Check(!Success(Buy(code, outage, Request("Tea"))) && Success(Buy(code, outage, Request("Tomato"))), "Outage must not block public gifts");
-        var gated = NewUser(); SetItem(gated, 14, true, 3); gated.HasPalaceAccess = false;
+        var gated = NewUser(); SetItem(gated, 14, true, thresholds["Tea"]); gated.HasPalaceAccess = false;
         Check(!Success(Buy(code, gated, Request("Tea"))), "Palace release gate must be respected");
         gated.HasPalaceAccess = true; gated.Arena = 0;
         Check(!Success(Buy(code, gated, Request("Tea"))), "Palace stage gate must be respected");
@@ -141,7 +148,7 @@ public static partial class ThrowableChecks
         Check(!Success(Buy(code, configured, Request("Tea"))), "Invalid config must never credit money");
         code = new EntityCode();
 
-        var parallel = NewUser(); SetItem(parallel, 14, true, 3);
+        var parallel = NewUser(); SetItem(parallel, 14, true, thresholds["Tea"]);
         var repeated = Request("Tea");
         var outcomes = new bool[32];
         Parallel.For(0, outcomes.Length, i => outcomes[i] = Success(Buy(code, parallel, repeated)));
@@ -159,12 +166,12 @@ public static partial class ThrowableChecks
         Check(!Verify(code, parallel, receipt), "Expired visual approval");
         Check(!Success(Buy(code, parallel, repeated)) && parallel.ClientFlexData["Resource"]["Coin"].asInt == 850, "Expired retry must not charge again");
 
-        var buyer = NewUser(); SetItem(buyer, 14, true, 3);
+        var buyer = NewUser(); SetItem(buyer, 14, true, thresholds["Tea"]);
         var entity = new Entity { User = buyer };
         Tetra.TetraServer.EntityManager.Entity = entity;
         Dictionary<string, ThrowableNetworkManager.Offer> offers = null;
         ThrowableNetworkManager.FetchThrowableCatalog(result => offers = result, error => { throw new Exception(error); });
-        Check(offers.Count == 17 && offers["Tea"].unlocked && offers["Tea"].requiredLevel == 3, "Client parses personalized server catalog");
+        Check(offers.Count == 17 && offers["Tea"].unlocked && offers["Tea"].requiredLevel == thresholds["Tea"], "Client parses personalized server catalog");
         var oldCatalog = ThrowableNetworkManager.ParseCatalog(new JObject { ["Prices"] = "{\"Tomato\":[150,0],\"Tea\":[150,0]}" });
         Check(oldCatalog["Tomato"].unlocked && !oldCatalog["Tea"].unlocked, "Missing unlock metadata must not unlock palace gifts");
         string attempt = Guid.NewGuid().ToString("N"), approvedId = null;
@@ -223,7 +230,7 @@ public static partial class ThrowableChecks
         int beforeLockedClick = buyer.ClientFlexData["Resource"]["Coin"].asInt;
         row.itemButton.onClick.Invoke();
         Check(panel.notificationText.gameObject.activeSelf &&
-            panel.notificationText.text == "برای استفاده از این پک، ابتدا کارت قصر خود را به لول 3 برسانید." &&
+            panel.notificationText.text == "برای استفاده از این پک، ابتدا کارت قصر خود را به لول 5 برسانید." &&
             buyer.ClientFlexData["Resource"]["Coin"].asInt == beforeLockedClick,
             "Clicking the locked overlay shows the requested message with the server level without buying");
         Check(panel.notificationGroup.alpha == 1 && !panel.notificationGroup.blocksRaycasts && !panel.notificationText.raycastTarget &&

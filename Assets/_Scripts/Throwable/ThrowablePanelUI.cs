@@ -70,6 +70,9 @@ public class ThrowablePanelUI : MonoBehaviour
         HideNotification();
         activeTargetSeatIndex = targetSeatIndex;
         panelContainer.SetActive(true);
+        if (session != null && !session.IsCatchingUp && !session.IsTutorial)
+            AnalyticsManager.Track("match_consumable", new { schema_v = 2, mode = session.PeekModeName,
+                kind = "throwable", step = "panel", result = "observed" });
 
         Image targetButton = profileAddButtonImages != null && targetSeatIndex >= 0 &&
             targetSeatIndex < profileAddButtonImages.Length ? profileAddButtonImages[targetSeatIndex] : null;
@@ -296,6 +299,7 @@ public class ThrowablePanelUI : MonoBehaviour
         if (purchasePending || session == null || !session.CanThrowItemAt(targetPlayerIndex)) return;
         if (!offers.TryGetValue(itemId, out var offer) || !offer.available || !offer.unlocked) return;
         var throwingSession = session;
+        string kind = itemId == "HafezFortune" ? "hafez" : itemId == "RedCarpet" ? "carpet" : "throwable";
         string sessionId = throwingSession.Id;
         if (retryRequestId == null || retryItemId != itemId || retryTarget != targetPlayerIndex || retrySessionId != sessionId)
         {
@@ -320,13 +324,22 @@ public class ThrowablePanelUI : MonoBehaviour
                 purchasePending = false;
                 retryRequestId = null;
                 if (throwingSession != null && throwingSession.Id == sessionId)
+                {
+                    if (!throwingSession.IsCatchingUp && !throwingSession.IsTutorial)
+                        PlayerEngagementAnalytics.CountInteraction(kind, itemId, false);
                     throwingSession.RequestThrowItem(targetPlayerIndex, itemId, receipt);
+                }
                 if (this) ClosePanel();
             },
             onError: (errorMsg, retryable) =>
             {
                 purchasePending = false;
-                if (!retryable) retryRequestId = null;
+                if (!retryable)
+                {
+                    retryRequestId = null;
+                    if (throwingSession != null && throwingSession.Id == sessionId && !throwingSession.IsTutorial)
+                        PlayerEngagementAnalytics.CountInteraction(kind, itemId, true);
+                }
                 if (!this) return;
                 ShowError(errorMsg);
                 if (activeTargetSeatIndex >= 0) RefreshCatalog();

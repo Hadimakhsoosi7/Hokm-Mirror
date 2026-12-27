@@ -145,7 +145,17 @@ public static class ShopManager
         }
 
         LogToFile("1. Calling TetraServer PreOrder...");
-        AnalyticsManager.Track("purchase_started", new { product = productId, offer = !string.IsNullOrWhiteSpace(specialOfferId) });
+        string origin = string.IsNullOrWhiteSpace(specialOfferId) ? "shop" : "offer";
+        string campaign = AnalyticsManager.CatalogOffer(specialOfferId);
+        string store = bridge.GetType().Name switch
+        {
+            "MyketStoreBridge" => "myket",
+            "BazaarStoreBridge" => "bazaar",
+            "WebStoreBridge" => "web",
+            _ => "unknown"
+        };
+        AnalyticsManager.Track("purchase_started", new { schema_v = 2, product = productId, offer = origin == "offer",
+            offer_id = campaign, origin, store });
 
         FlexData orderFlexData = new FlexData();
         if (!string.IsNullOrWhiteSpace(specialOfferId))
@@ -166,12 +176,14 @@ public static class ShopManager
                     {
                         LogToFile("Store purchase successful. Validating with server...");
 
-                        ValidateOnServer(preOrderPurchase.OrderId, transaction.receipt, productId, onComplete, orderPrice);
+                        ValidateOnServer(preOrderPurchase.OrderId, transaction.receipt, productId, onComplete, orderPrice, origin, campaign, store);
                     }
                     else
                     {
                         LogToFile($"Purchase failed or cancelled: {transaction.errorMessage}");
-                        AnalyticsManager.Track("purchase_failed", new { product = productId, stage = "store_or_cancel" });
+                        if (transaction.status == PurchaseStatus.Cancelled || transaction.status == PurchaseStatus.Failed)
+                            AnalyticsManager.Track("purchase_failed", new { schema_v = 2, product = productId, stage = "store_or_cancel",
+                                origin, offer_id = campaign, store, failure = transaction.status == PurchaseStatus.Cancelled ? "cancelled" : "unknown" });
                         onComplete?.Invoke(new PurchaseResult
                         {
                             success = false,
@@ -184,13 +196,13 @@ public static class ShopManager
             (string preOrderError) =>
             {
                 LogToFile($"PreOrder Failed: {preOrderError}");
-                AnalyticsManager.Track("purchase_failed", new { product = productId, stage = "preorder" });
+                AnalyticsManager.Track("purchase_failed", new { schema_v = 2, origin, offer_id = campaign, store, failure = "unknown", product = productId, stage = "preorder" });
                 onComplete?.Invoke(new PurchaseResult { success = false, productId = productId, errorMessage = preOrderError });
             });
     }
 
     private static void ValidateOnServer(string orderId, string receiptToken, string productId, Action<PurchaseResult> onComplete,
-        Func<decimal> orderPrice = null)
+        Func<decimal> orderPrice = null, string origin = "unknown", string campaign = null, string store = "unknown")
     {
         LogToFile($"=== ValidateOnServer: OrderId {orderId} ===");
 
@@ -204,7 +216,7 @@ public static class ShopManager
                     LogToFile("SUCCESS: Transaction Consumed on Server.");
                     AnalyticsManager.ReportOrder(orderId, productId, orderPrice ??
                         (() => Convert.ToDecimal(TetraServer.Market.ShopProducts?.Find(p => p.ProductId == productId)?.IRR_Price)),
-                        purchased: true, recovered: orderPrice == null);
+                        purchased: true, recovered: orderPrice == null, origin: origin, offerId: campaign, store: store);
 
                     IStoreBridge bridge = GetStoreBridge();
                     if (bridge != null)
@@ -242,7 +254,7 @@ public static class ShopManager
             (string validationError) =>
             {
                 LogToFile($"Validation Failed: {validationError}");
-                AnalyticsManager.Track("purchase_failed", new { product = productId, stage = "validation" });
+                AnalyticsManager.Track("purchase_failed", new { schema_v = 2, origin, offer_id = campaign, store, failure = "unknown", product = productId, stage = "validation" });
                 onComplete?.Invoke(new PurchaseResult
                 {
                     success = false,

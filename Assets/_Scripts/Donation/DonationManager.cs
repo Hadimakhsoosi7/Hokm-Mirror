@@ -83,6 +83,7 @@ public static class DonationManager
 
                         CurrencyManager.Refresh(() =>
                         {
+                            AnalyticsManager.Track("gift_action", new { schema_v = 2, action = "send", kind = "coin", result = "success" });
                             onSuccess?.Invoke(newBalance, remainingQuota);
                         });
                     }
@@ -127,6 +128,8 @@ public static class DonationManager
                     if (res["Status"]?.ToString() == "Success")
                     {
                         int claimedAmount = res["Amount"].ToObject<int>();
+                        if (claimedAmount > 0) PlayerEngagementAnalytics.ExpectWallet("gift", claimedAmount);
+                        AnalyticsManager.Track("gift_action", new { schema_v = 2, action = "claim", kind = "coin", result = "success", quantity = claimedAmount });
                         CurrencyManager.Refresh(() => onSuccess?.Invoke(claimedAmount));
                     }
                     else
