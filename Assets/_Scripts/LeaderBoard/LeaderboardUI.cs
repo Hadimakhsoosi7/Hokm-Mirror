@@ -279,60 +279,19 @@ public class LeaderboardUI : MonoBehaviour
     {
         LeaderboardPinnedRow.Clear(leaderboardScrollRect, content);
 
+        var manager = LeaderboardManager.Instance;
         if (_currentTab == ClanTab)
         {
-            RefreshClanList();
-            return;
+            if (emptyMessage != null) emptyMessage.SetActive(manager.ClanRows.Count == 0 && manager.MyClanRow == null);
+            var prefab = clanRowPrefab != null ? clanRowPrefab : rowPrefab;
+            LeaderboardPinnedRow.ShowClans(leaderboardScrollRect, prefab, manager.ClanRows, manager.MyClanRow);
         }
-
-        var rows = LeaderboardManager.Instance.Rows;
-        var mine = LeaderboardManager.Instance.MyRow;
-        LeaderboardRowUI myView = null;
-        if (emptyMessage != null) emptyMessage.SetActive(rows.Count == 0);
-
-        foreach (var row in rows)
+        else
         {
-            var view = Instantiate(rowPrefab, content).GetComponent<LeaderboardRowUI>();
-            view.Setup(row);
-            if (row == mine) myView = view;
-        }
-        LeaderboardPinnedRow.ShowPlayer(leaderboardScrollRect, rowPrefab, mine, myView, rows.Count);
-        ResetScrollToTop();
-    }
-
-    private void RefreshClanList()
-    {
-        var manager = LeaderboardManager.Instance;
-        var rows = manager.ClanRows;
-        var mine = manager.MyClanRow;
-        string myClanId = mine != null ? mine.ClanId : null;
-        LeaderboardRowUI myView = null;
-
-        if (emptyMessage != null) emptyMessage.SetActive(rows.Count == 0);
-
-        GameObject prefab = clanRowPrefab != null ? clanRowPrefab : rowPrefab;
-        foreach (var row in rows)
-        {
-            bool isMine = !string.IsNullOrEmpty(myClanId) && row.ClanId == myClanId;
-            var view = AddClanRow(prefab, row, isMine);
-            if (isMine) myView = view;
-        }
-
-        if (mine != null)
-        {
-            bool listed = myView != null;
-            if (!listed) myView = AddClanRow(prefab, mine, true);
-            LeaderboardPinnedRow.Pin(leaderboardScrollRect, myView, listed);
+            if (emptyMessage != null) emptyMessage.SetActive(manager.Rows.Count == 0 && manager.MyRow == null);
+            LeaderboardPinnedRow.ShowPlayers(leaderboardScrollRect, rowPrefab, manager.Rows, manager.MyRow);
         }
         ResetScrollToTop();
-    }
-
-    private LeaderboardRowUI AddClanRow(GameObject prefab, ClanLeaderboardRow row, bool isMine)
-    {
-        var obj = Instantiate(prefab, content);
-        var ui = obj.GetComponent<LeaderboardRowUI>();
-        if (ui != null) ui.SetupClan(row, isMine, LeaderboardManager.Instance.ClanRows.Count);
-        return ui;
     }
 
     // آپدیت سکوی افتخار: نمایش 3 نفر برتر دوره گذشته
