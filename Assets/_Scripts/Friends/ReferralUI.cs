@@ -80,7 +80,6 @@ namespace Hokm.UI
             else
             {
                 instructions = body.Find("InviteBanner/InstructionsTXT").GetComponent<RTLTextMeshPro>();
-                instructions.text = "دوستت رو دعوت کن\nوقتی یه دست بازی کنه و کدت رو\nثبت کنه، هر دوتون جایزه می‌گیرید";
                 message = Instantiate(instructions, instructions.transform.parent);
                 message.name = "ReferralStatusTXT";
                 message.textWrappingMode = TextWrappingModes.Normal;
@@ -223,6 +222,9 @@ namespace Hokm.UI
             if (!showInstructions)
                 message.text = notice ?? (steps > 0 && accepted >= steps ? "ظرفیت دعوت‌هایت\nتکمیل شده است." : Error("ReferralDisabled"));
             if (status == null) return;
+            instructions.text = (int?)status["MinLevel"] > 0
+                ? $"دوستت رو دعوت کن\nوقتی به سطح {PersianDigits(status["MinLevel"].ToString())} برسه و کدت رو\nثبت کنه، هر دوتون جایزه می‌گیرید"
+                : "دوستت رو دعوت کن\nوقتی یه دست بازی کنه و کدت رو\nثبت کنه، هر دوتون جایزه می‌گیرید";
             code.text = (string)status["MyCode"];
             count.text = PersianDigits($"{accepted} از {steps}");
             string claimedSteps = (string)status["ClaimedSteps"] ?? ",";
@@ -290,7 +292,10 @@ namespace Hokm.UI
             if (status == null) { Load(); return; }
             string invitation = $"حکم باز\nاز طریق این لینک بازی رو نصب کن 📲\n{InstallUrl}\n\n" +
                 $"این کد معرف من توی بازیه:\n{status["MyCode"]}\n\n" +
-                "یه دست بازی رو تا آخر انجام بده، بعد کد رو توی بخش دوستان ثبت کن تا جایزه‌تو بگیری 💯";
+                ((int?)status?["MinLevel"] > 0
+                    ? $"به سطح {PersianDigits(status["MinLevel"].ToString())} برس"
+                    : "یه دست بازی رو تا آخر انجام بده") +
+                "، بعد کد رو توی بخش دوستان ثبت کن تا جایزه‌تو بگیری 💯";
             invitation = RTLLocalizationStudio.SourceTextIndex.Translate(invitation);
 #if UNITY_ANDROID && !UNITY_EDITOR
             new NativeShare().SetSubject(RTLLocalizationStudio.SourceTextIndex.Translate("حکم باز")).SetText(invitation).Share();
@@ -402,8 +407,8 @@ namespace Hokm.UI
             "InvalidCode" or "SamePhone" or "SameDevice" => "کد معرف نامعتبر است",
             "MatchRequired" => "برای ثبت کد معرف، اول یه دست تا آخر بازی کن",
             "LevelRequired" when (int?)status?["MinLevel"] > 0 =>
-                $"تو و معرفت هر دو باید به سطح {PersianDigits(status["MinLevel"].ToString())} رسیده باشید",
-            "LevelRequired" => "سطح تو یا معرفت برای ثبت کد کافی نیست",
+                $"برای ثبت کد معرف، اول باید به سطح {PersianDigits(status["MinLevel"].ToString())} برسی",
+            "LevelRequired" => "سطح تو برای ثبت کد معرف کافی نیست",
             "NewPlayersOnly" => "فقط برای بازیکنان جدیده",
             "AlreadyInvited" => "قبلاً کد معرف ثبت کرده‌ای",
             "AlreadyClaimed" => "جایزهٔ کد معرف را قبلاً دریافت کرده‌ای",
