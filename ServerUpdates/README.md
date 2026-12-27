@@ -2,11 +2,11 @@
 
 ## انتشار لایک قصر و جدول محبوب‌ترین قصرها
 
-برای ارتقا به **لایک پولی و قابل برداشتن**، فقط [Manager / PalaceLikes](Entities/Manager/PalaceLikes/PalaceLikes.cs) را روی Entity موجود جایگزین و Apply/Compile کنید، سپس کلاینت جدید را منتشر کنید. هر ثبت لایک ۱ اسکناس از مسیر موجود `Avatar.DeductCashInternal` کم می‌کند؛ برداشتن رایگان و بدون بازگشت وجه است و لایک دوباره هزینهٔ مجدد دارد. تغییر schema یا ایجاد جدول جدید لازم نیست؛ لایک‌های قدیمی حفظ می‌شوند.
+برای ارتقا به **لایک پولی یک‌بار و دائمی**، فقط [Manager / PalaceLikes](Entities/Manager/PalaceLikes/PalaceLikes.cs) را روی Entity موجود جایگزین و Apply/Compile کنید، سپس کلاینت جدید را منتشر کنید. هر حساب برای هر قصر فقط یک بار ۱ اسکناس از مسیر موجود `Avatar.DeductCashInternal` می‌پردازد؛ پس‌گرفتن و خرید دوبارهٔ لایک بسته‌اند. تغییر schema یا ایجاد جدول جدید لازم نیست. لایک‌های قدیمی حفظ می‌شوند و لایک‌های حذف‌شده در نسخهٔ قبلی از سابقهٔ موجود بدون هزینهٔ تازه دائمی می‌شوند.
 
 ابتدا فایل کامل [Manager / Leaderboard](Entities/Manager/Leaderboard/Leaderboard.cs) را جایگزین و کامپایل کنید. سپس Entity عمومی `PalaceLikes` با گروه `Manager` و schema خالی بسازید و [کد آن](Entities/Manager/PalaceLikes/PalaceLikes.cs) را Apply/Compile کنید. پس از آماده‌شدن هر دو، کلاینت جدید را منتشر کنید. تغییر `Profile`، `GachaInventory`، `UserActivity` یا تنظیم ریست لازم نیست.
 
-وضعیت لایک‌ها و شمارهٔ تغییر هر حساب در `palace_likes_ledger_v1` و جدول عمومی در `palace_likes_all_time` نگه‌داری می‌شوند. هر حساب در هر لحظه یک لایک فعال برای هر قصر دارد. خواندن جدول از `Leaderboard.Global` با `{"Type":"palace_likes"}` است. [راهنمای انتشار، قراردادها و بررسی](../docs/PalaceLikes-fa.md).
+سابقهٔ دائمی لایک‌ها و شمارهٔ تغییر هر حساب در `palace_likes_ledger_v1` و جدول عمومی در `palace_likes_all_time` نگه‌داری می‌شوند. هر حساب فقط یک لایک دائمی برای هر قصر دارد. خواندن جدول از `Leaderboard.Global` با `{"Type":"palace_likes"}` است. [راهنمای انتشار، قراردادها و بررسی](../docs/PalaceLikes-fa.md).
 
 فایل اصلی را همین‌جا ویرایش کن. برای هر تغییر پوشه یا نسخه دوم نساز. پنل تترا مقصد انتشار دستی صاحب پروژه است. هیچ ابزار این پوشه دیتابیس را تغییر نمی‌دهد.
 
