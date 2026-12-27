@@ -11,16 +11,16 @@ public class EntityCode
         { "Heart",        new int[] { 200, 0, 0, 0 } },
         { "Kiss",         new int[] { 200, 0, 0, 0 } },
         { "Hammer",       new int[] { 150, 0, 0, 0 } },
-        { "Tea",          new int[] { 150, 0, 14, 3 } }, // Tea cart
-        { "GoldRain",     new int[] { 150, 0, 7, 3 } },  // Decorative chest
-        { "Gramophone",   new int[] { 150, 0, 9, 3 } },
+        { "Tea",          new int[] { 150, 0, 14, 5 } }, // Tea cart
+        { "GoldRain",     new int[] { 150, 0, 7, 8 } },  // Decorative chest
+        { "Gramophone",   new int[] { 150, 0, 9, 7 } },
         { "Cactus",       new int[] { 150, 0, 4, 3 } },  // Plant
-        { "AlarmClock",   new int[] { 150, 0, 10, 3 } },
-        { "VelvetCushion", new int[] { 150, 0, 13, 3 } }, // Shared chairs
-        { "EsfandSmoke",   new int[] { 150, 0, 12, 3 } }, // Brazier
-        { "GoldenLion",   new int[] { 150, 0, 8, 3 } },
-        { "RedCarpet",    new int[] { 150, 0, 3, 3 } },
-        { "HafezFortune", new int[] { 150, 0, 11, 3 } } // Bookshelf
+        { "AlarmClock",   new int[] { 150, 0, 10, 6 } },
+        { "VelvetCushion", new int[] { 150, 0, 13, 4 } }, // Shared chairs
+        { "EsfandSmoke",   new int[] { 150, 0, 12, 9 } }, // Brazier
+        { "GoldenLion",   new int[] { 150, 0, 8, 10 } },
+        { "RedCarpet",    new int[] { 150, 0, 3, 5 } },
+        { "HafezFortune", new int[] { 150, 0, 11, 6 } } // Bookshelf
     };
 
     private const int ApprovalLifetimeSeconds = 120;
