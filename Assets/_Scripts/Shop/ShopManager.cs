@@ -66,6 +66,16 @@ public static class ShopManager
         public string errorMessage;
     }
 
+    internal static string ActiveStore => StoreName(_cachedBridge);
+
+    internal static string StoreName(IStoreBridge bridge) => bridge?.GetType().Name switch
+    {
+        "MyketStoreBridge" => "myket",
+        "BazaarStoreBridge" => "bazaar",
+        "WebStoreBridge" => "web",
+        _ => "unknown"
+    };
+
     public static IStoreBridge GetStoreBridge()
     {
         if (_cachedBridge != null) return _cachedBridge;
@@ -159,13 +169,8 @@ public static class ShopManager
         LogToFile("1. Calling TetraServer PreOrder...");
         string origin = string.IsNullOrWhiteSpace(specialOfferId) ? "shop" : "offer";
         string campaign = AnalyticsManager.CatalogOffer(specialOfferId);
-        string store = bridge.GetType().Name switch
-        {
-            "MyketStoreBridge" => "myket",
-            "BazaarStoreBridge" => "bazaar",
-            "WebStoreBridge" => "web",
-            _ => "unknown"
-        };
+        string store = StoreName(bridge);
+        PlayerEngagementAnalytics.PurchaseStarted(origin);
         AnalyticsManager.Track("purchase_started", new { schema_v = 2, product = productId, offer = origin == "offer",
             offer_id = campaign, origin, store });
 
@@ -226,6 +231,11 @@ public static class ShopManager
                 TetraServer.Market.TransActConsume(orderId, () =>
                 {
                     LogToFile("SUCCESS: Transaction Consumed on Server.");
+                    string offerId = null;
+                    try { offerId = validPurchase.ProductFlexData?["SpecialOfferId"].asStringDef(""); }
+                    catch (Exception) { Debug.LogWarning("Purchase offer metadata unavailable."); }
+                    if (!string.IsNullOrWhiteSpace(offerId)) campaign = AnalyticsManager.CatalogOffer(offerId);
+                    if (orderPrice == null && campaign != null) origin = "offer";
                     AnalyticsManager.ReportOrder(orderId, productId, orderPrice ??
                         (() => Convert.ToDecimal(TetraServer.Market.ShopProducts?.Find(p => p.ProductId == productId)?.IRR_Price)),
                         purchased: true, recovered: orderPrice == null, origin: origin, offerId: campaign, store: store);
@@ -255,7 +265,6 @@ public static class ShopManager
                     ShopProduct product = Products.Find(p => p.productId == productId);
                     if (product != null) product.isPurchased = true;
 
-                    string offerId = validPurchase.ProductFlexData?["SpecialOfferId"].asStringDef("");
                     if (!string.IsNullOrWhiteSpace(offerId))
                         SpecialOfferManager.MarkPurchasedLocally(offerId);
 
@@ -350,7 +359,7 @@ public static class ShopManager
                             {
                                 LogToFile($"Failed to recover stuck item {tx.productId} on server: {result.errorMessage}");
                             }
-                        });
+                        }, store: StoreName(bridge));
                     }
                 }
                 else

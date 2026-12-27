@@ -119,6 +119,7 @@ public class NotificationManager : MonoBehaviour
                     var callbacks = new UnityEngine.Android.PermissionCallbacks();
                     callbacks.PermissionGranted += _ => ReportPermission("granted");
                     callbacks.PermissionDenied += _ => ReportPermission("denied");
+                    callbacks.PermissionDeniedAndDontAskAgain += _ => ReportPermission("blocked");
                     Permission.RequestUserPermission(permissionName, callbacks);
                 }
                 else ReportPermission("granted", "check");
