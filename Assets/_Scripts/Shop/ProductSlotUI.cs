@@ -45,11 +45,12 @@ public class ProductSlotUI : MonoBehaviour
             impressionSent = false;
             return;
         }
-        if (!analyticsRect || !analyticsScroll || !analyticsScroll.viewport) return;
+        if (!analyticsRect || !analyticsScroll) return;
         double now = Time.realtimeSinceStartupAsDouble;
         if (now < nextVisibilityCheck) return;
         nextVisibilityCheck = now + 0.25;
-        var viewport = analyticsScroll.viewport;
+        var viewport = analyticsScroll.viewport ? analyticsScroll.viewport : analyticsScroll.transform as RectTransform;
+        if (!viewport) return;
         Rect bounds = viewport.rect;
         Vector3 min = viewport.InverseTransformPoint(analyticsRect.TransformPoint(analyticsRect.rect.min));
         Vector3 max = viewport.InverseTransformPoint(analyticsRect.TransformPoint(analyticsRect.rect.max));
