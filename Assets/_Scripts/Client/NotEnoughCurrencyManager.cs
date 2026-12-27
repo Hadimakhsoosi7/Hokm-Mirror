@@ -12,9 +12,52 @@ public class NotEnoughCurrencyManager : MonoBehaviour
 
     [Header("Panel 1: Pay With Cash (Coin Shortage)")]
     [SerializeField] private GameObject payWithCashPanel;
+    [SerializeField] private TMP_Text payWithCashTitleText;
     [SerializeField] private TextMeshProUGUI coinShortageText;
     [SerializeField] private TextMeshProUGUI cashCostText;
     [SerializeField] private Button confirmPayWithCashButton;
+    private bool paymentTitleOverridden;
+    private string originalPaymentTitle;
+    private readonly List<MonoBehaviour> suspendedTitleComponents = new List<MonoBehaviour>();
+
+    private void Update()
+    {
+        if (paymentTitleOverridden && (!payWithCashPanel || !payWithCashPanel.activeInHierarchy))
+            RestorePaymentTitle();
+    }
+
+    private void OnDisable() => RestorePaymentTitle();
+
+    private void SetPaymentTitle(string title)
+    {
+        RestorePaymentTitle();
+        if (title == null || !payWithCashTitleText) return;
+        originalPaymentTitle = payWithCashTitleText is RTLTMPro.RTLTextMeshPro rtl ? rtl.OriginalText : payWithCashTitleText.text;
+        foreach (var component in payWithCashTitleText.GetComponents<MonoBehaviour>())
+        {
+            if (component == payWithCashTitleText || !component.enabled) continue;
+            suspendedTitleComponents.Add(component);
+            component.enabled = false;
+        }
+        paymentTitleOverridden = true;
+        WritePaymentTitle(title);
+    }
+
+    private void WritePaymentTitle(string title)
+    {
+        if (!payWithCashTitleText) return;
+        if (payWithCashTitleText is RTLTMPro.RTLTextMeshPro rtl) { rtl.text = title; rtl.UpdateText(); }
+        else payWithCashTitleText.text = title;
+    }
+
+    private void RestorePaymentTitle()
+    {
+        if (!paymentTitleOverridden) return;
+        paymentTitleOverridden = false;
+        WritePaymentTitle(originalPaymentTitle);
+        foreach (var component in suspendedTitleComponents) if (component) component.enabled = true;
+        suspendedTitleComponents.Clear();
+    }
 
     [Header("Panel 2: Go To Store (Not Enough Cash)")]
     [SerializeField] private GameObject goToStorePanel;
@@ -97,7 +140,7 @@ public class NotEnoughCurrencyManager : MonoBehaviour
         }
     }
 
-    public bool ConfirmCashPayment(int requiredCash, string description, Action onConfirm)
+    public bool ConfirmCashPayment(int requiredCash, string description, Action onConfirm, string title = null)
     {
         if (requiredCash <= 0 || payWithCashPanel == null || confirmPayWithCashButton == null) return false;
         if (!CurrencyManager.HasEnoughCash(requiredCash))
@@ -107,12 +150,13 @@ public class NotEnoughCurrencyManager : MonoBehaviour
         }
 
         // Keep the originating profile open, including in gameplay. Reuse the scene's payment popup.
-        ShowPayWithCashPanel(requiredCash, 0, _ => onConfirm?.Invoke(), description);
+        ShowPayWithCashPanel(requiredCash, 0, _ => onConfirm?.Invoke(), description, title);
         return true;
     }
 
-    private void ShowPayWithCashPanel(int requiredCash, int coinShortage, Action<int> onConfirm, string description = null)
+    private void ShowPayWithCashPanel(int requiredCash, int coinShortage, Action<int> onConfirm, string description = null, string title = null)
     {
+        SetPaymentTitle(title);
         if (coinShortageText != null)
             coinShortageText.text = description ?? $"{coinShortage} سکه کم داری!";
 
@@ -192,6 +236,7 @@ public class NotEnoughCurrencyManager : MonoBehaviour
             {
                 AutoPanelAnimator.ClosePopup(payWithCashPanel);
             }
+            if (!payWithCashPanel.activeInHierarchy) RestorePaymentTitle();
         }
     }
 
