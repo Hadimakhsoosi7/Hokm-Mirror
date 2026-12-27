@@ -30,8 +30,21 @@ public class ProductSlotUI : MonoBehaviour
     private bool impressionSent;
     private double nextVisibilityCheck;
 
+    private void OnApplicationPause(bool paused)
+    {
+        if (!paused) return;
+        visibleSince = -1;
+        impressionSent = false;
+    }
+
     private void LateUpdate()
     {
+        if (!PlayerEngagementAnalytics.ShopActive)
+        {
+            visibleSince = -1;
+            impressionSent = false;
+            return;
+        }
         if (!analyticsRect || !analyticsScroll || !analyticsScroll.viewport) return;
         double now = Time.realtimeSinceStartupAsDouble;
         if (now < nextVisibilityCheck) return;
@@ -55,7 +68,7 @@ public class ProductSlotUI : MonoBehaviour
 
     private void RecordImpression()
     {
-        if (impressionSent || string.IsNullOrEmpty(targetProductId)) return;
+        if (impressionSent || !PlayerEngagementAnalytics.ShopActive || string.IsNullOrEmpty(targetProductId)) return;
         impressionSent = true;
         PlayerEngagementAnalytics.ProductInteraction(targetProductId, false);
     }

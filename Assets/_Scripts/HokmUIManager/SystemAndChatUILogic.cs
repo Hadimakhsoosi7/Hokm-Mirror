@@ -108,7 +108,17 @@ public class SystemAndChatUILogic
     {
         if (session != null && !session.IsTutorial)
             AnalyticsManager.Track("match_surrender", new { schema_v = 2, mode = session.PeekModeName,
-                phase = session.CurrentPhase.ToString(), exit_kind = "surrender" });
+                phase = session.CurrentPhase switch
+                {
+                    Hokm.GamePhase.Playing or Hokm.GamePhase.LiarsPlaying => "play",
+                    Hokm.GamePhase.ChoosingTrump => "trump",
+                    Hokm.GamePhase.Bidding => "bid",
+                    Hokm.GamePhase.ExchangingKitty => "kitty",
+                    Hokm.GamePhase.DealingFirstFive or Hokm.GamePhase.DealingRemaining => "deal",
+                    Hokm.GamePhase.WaitingForPlayers => "waiting",
+                    Hokm.GamePhase.LiarsShowdown or Hokm.GamePhase.RoundOver or Hokm.GamePhase.MatchOver => "result",
+                    _ => "unknown"
+                }, exit_kind = "surrender" });
         GameLog.Log("[ExitTrace] Give-up confirmed");
         if (ui.giveUpConfirmPanel != null) ui.giveUpConfirmPanel.SetActive(false);
 

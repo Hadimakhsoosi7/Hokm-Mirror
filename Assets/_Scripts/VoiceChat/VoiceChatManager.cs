@@ -601,7 +601,8 @@ namespace Tetra.Voice
                 if (newState == VoiceConnectionState.Connected && voiceStartedAt < 0)
                 {
                     voiceStartedAt = UnityEngine.Time.realtimeSinceStartupAsDouble;
-                    analyticsScope = IsGameplayVoice ? "friendly" : IsClanRoomId(CurrentRoomName) ? "clan" :
+                    // CurrentState still describes the previous state during this transition.
+                    analyticsScope = friendlyRoom != null && CurrentRoomName == friendlyRoom && !cancellingManagedConnection ? "friendly" : IsClanRoomId(CurrentRoomName) ? "clan" :
                         IsLobbyRoomId(CurrentRoomName) ? "lobby" : "match";
                     AnalyticsManager.Track("voice_connected", new { schema_v = 2, scope = analyticsScope, origin = "unknown" });
                 }
