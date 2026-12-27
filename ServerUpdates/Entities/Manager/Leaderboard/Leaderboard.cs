@@ -489,10 +489,10 @@ public class EntityCode
             targetId = GetPreviousMonthlyLeaderboardId();
         }
 
-        ReadPlayerLeaderboard(response, user, targetId);
+        ReadPlayerLeaderboard(response, user, targetId, !requestedType.StartsWith("previous_"));
     }
 
-    private void ReadPlayerLeaderboard(RPCResponse response, User user, string targetId)
+    private void ReadPlayerLeaderboard(RPCResponse response, User user, string targetId, bool includeSelf = true)
     {
         bool rich = targetId == RichBoardId;
         bool palaceLikes = targetId == PalaceLikesBoardId;
@@ -513,6 +513,7 @@ public class EntityCode
                 var result = palaceLikes ? PalaceLikesResult() : rich ? RichResult() : new Newtonsoft.Json.Linq.JObject();
                 var rowJArray = new Newtonsoft.Json.Linq.JArray();
                 int firstRank = 0;
+                bool listed = false;
 
                 if (rowsResult != null)
                 {
@@ -602,17 +603,19 @@ public class EntityCode
 
                         rowObject["Rank"] = rank;
                         rowObject["Delta"] = lRow.deltaRank;
+                        if (rank == 1) firstRank = lRow.rank;
                         if (allTime)
                         {
-                            if (rank == 1) firstRank = lRow.rank;
                             rowObject["Score"] = (long?)metaData[scoreKey] ?? System.Convert.ToInt64(lRow.score);
-                            if (lRow.entityId == user.Id)
-                            {
-                                result["MyRank"] = rank;
-                                result["MyScore"] = rowObject["Score"];
-                            }
                         }
                         else rowObject["Score"] = System.Convert.ToInt32(lRow.score);
+                        if (includeSelf && lRow.entityId == user.Id)
+                        {
+                            listed = true;
+                            result["MyRank"] = rank;
+                            result["MyScore"] = rowObject["Score"];
+                            result["MyDelta"] = lRow.deltaRank;
+                        }
                         rowObject["PlayerInfo"] = playerInfo;
 
                         rowJArray.Add(rowObject);
@@ -628,20 +631,24 @@ public class EntityCode
                     else
                         response.Echo(result);
                 };
-                if (allTime && rowJArray.Count > 0 && result["MyRank"].Type == Newtonsoft.Json.Linq.JTokenType.Null)
+                if (includeSelf && !listed && rowJArray.Count > 0)
                 {
                     leaderboard.GetItem(user.Id, own =>
                     {
-                        if (own != null)
+                        if (own != null && own.entityId == user.Id && own.rank >= firstRank)
                         {
                             result["MyRank"] = own.rank - firstRank + 1;
+                            result["MyDelta"] = own.deltaRank;
                             long score = System.Convert.ToInt64(own.score);
-                            try
+                            if (allTime)
                             {
-                                var metadata = Newtonsoft.Json.Linq.JObject.Parse(own.metaData ?? "{}");
-                                score = (long?)metadata[scoreKey] ?? score;
+                                try
+                                {
+                                    var metadata = Newtonsoft.Json.Linq.JObject.Parse(own.metaData ?? "{}");
+                                    score = (long?)metadata[scoreKey] ?? score;
+                                }
+                                catch { }
                             }
-                            catch { }
                             result["MyScore"] = score;
                         }
                         echo();

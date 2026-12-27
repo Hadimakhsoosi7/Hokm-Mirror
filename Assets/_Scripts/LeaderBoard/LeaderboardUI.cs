@@ -46,8 +46,8 @@ public class LeaderboardUI : MonoBehaviour
     [SerializeField] private LeaderboardTopRankUI rank2Holder;
     [SerializeField] private LeaderboardTopRankUI rank3Holder;
 
-    private bool _needsRefresh = false;
-    private bool _needsPodiumRefresh = false;
+    private volatile bool _needsRefresh;
+    private volatile bool _needsPodiumRefresh;
     private string _currentTab = "monthly";
     private float nextTimerUpdate;
     private const string ClanTab = "clan_weekly";
@@ -208,6 +208,7 @@ public class LeaderboardUI : MonoBehaviour
 
     private void SwitchTab(string boardType, int index)
     {
+        _needsRefresh = _needsPodiumRefresh = false;
         _currentTab = boardType;
         nextTimerUpdate = 0f;
         if (tabBannerImage != null)
@@ -264,7 +265,7 @@ public class LeaderboardUI : MonoBehaviour
 
     private void ResetPodiumAndList()
     {
-        foreach (Transform child in content) Destroy(child.gameObject);
+        LeaderboardPinnedRow.Clear(leaderboardScrollRect, content);
 
         if (emptyMessage != null) emptyMessage.SetActive(false);
 
@@ -276,7 +277,7 @@ public class LeaderboardUI : MonoBehaviour
     // آپدیت لیست اصلی: نمایش همه بازیکنان دوره فعلی از نفر اول
     private void RefreshList()
     {
-        foreach (Transform child in content) Destroy(child.gameObject);
+        LeaderboardPinnedRow.Clear(leaderboardScrollRect, content);
 
         if (_currentTab == ClanTab)
         {
@@ -285,13 +286,17 @@ public class LeaderboardUI : MonoBehaviour
         }
 
         var rows = LeaderboardManager.Instance.Rows;
+        var mine = LeaderboardManager.Instance.MyRow;
+        LeaderboardRowUI myView = null;
         if (emptyMessage != null) emptyMessage.SetActive(rows.Count == 0);
 
         foreach (var row in rows)
         {
-            var obj = Instantiate(rowPrefab, content);
-            obj.GetComponent<LeaderboardRowUI>().Setup(row);
+            var view = Instantiate(rowPrefab, content).GetComponent<LeaderboardRowUI>();
+            view.Setup(row);
+            if (row == mine) myView = view;
         }
+        LeaderboardPinnedRow.ShowPlayer(leaderboardScrollRect, rowPrefab, mine, myView, rows.Count);
         ResetScrollToTop();
     }
 
@@ -301,28 +306,33 @@ public class LeaderboardUI : MonoBehaviour
         var rows = manager.ClanRows;
         var mine = manager.MyClanRow;
         string myClanId = mine != null ? mine.ClanId : null;
-        bool mineListed = false;
+        LeaderboardRowUI myView = null;
 
-        if (emptyMessage != null) emptyMessage.SetActive(rows.Count == 0 && mine == null);
+        if (emptyMessage != null) emptyMessage.SetActive(rows.Count == 0);
 
         GameObject prefab = clanRowPrefab != null ? clanRowPrefab : rowPrefab;
         foreach (var row in rows)
         {
             bool isMine = !string.IsNullOrEmpty(myClanId) && row.ClanId == myClanId;
-            mineListed |= isMine;
-            AddClanRow(prefab, row, isMine);
+            var view = AddClanRow(prefab, row, isMine);
+            if (isMine) myView = view;
         }
 
-        // The player's clan outside the top list is shown last.
-        if (mine != null && !mineListed) AddClanRow(prefab, mine, true);
+        if (mine != null)
+        {
+            bool listed = myView != null;
+            if (!listed) myView = AddClanRow(prefab, mine, true);
+            LeaderboardPinnedRow.Pin(leaderboardScrollRect, myView, listed);
+        }
         ResetScrollToTop();
     }
 
-    private void AddClanRow(GameObject prefab, ClanLeaderboardRow row, bool isMine)
+    private LeaderboardRowUI AddClanRow(GameObject prefab, ClanLeaderboardRow row, bool isMine)
     {
         var obj = Instantiate(prefab, content);
         var ui = obj.GetComponent<LeaderboardRowUI>();
-        if (ui != null) ui.SetupClan(row, isMine);
+        if (ui != null) ui.SetupClan(row, isMine, LeaderboardManager.Instance.ClanRows.Count);
+        return ui;
     }
 
     // آپدیت سکوی افتخار: نمایش 3 نفر برتر دوره گذشته
