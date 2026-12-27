@@ -23,10 +23,15 @@ public class NotEnoughCurrencyManager : MonoBehaviour
     private void Update()
     {
         if (paymentTitleOverridden && (!payWithCashPanel || !payWithCashPanel.activeInHierarchy))
+        {
             RestorePaymentTitle();
+        }
     }
 
-    private void OnDisable() => RestorePaymentTitle();
+    private void OnDisable()
+    {
+        RestorePaymentTitle();
+    }
 
     private void SetPaymentTitle(string title)
     {
@@ -149,7 +154,7 @@ public class NotEnoughCurrencyManager : MonoBehaviour
             return false;
         }
 
-        // Keep the originating profile open, including in gameplay. Reuse the scene's payment popup.
+        // Reuse the scene's payment popup without closing the caller.
         ShowPayWithCashPanel(requiredCash, 0, _ => onConfirm?.Invoke(), description, title);
         return true;
     }
@@ -160,8 +165,7 @@ public class NotEnoughCurrencyManager : MonoBehaviour
         if (coinShortageText != null)
             coinShortageText.text = description ?? $"{coinShortage} سکه کم داری!";
 
-        if (cashCostText != null)
-            cashCostText.text = requiredCash.ToString();
+        if (cashCostText != null) cashCostText.text = requiredCash.ToString();
 
         if (confirmPayWithCashButton != null)
         {
@@ -236,7 +240,10 @@ public class NotEnoughCurrencyManager : MonoBehaviour
             {
                 AutoPanelAnimator.ClosePopup(payWithCashPanel);
             }
-            if (!payWithCashPanel.activeInHierarchy) RestorePaymentTitle();
+            if (!payWithCashPanel.activeInHierarchy)
+            {
+                RestorePaymentTitle();
+            }
         }
     }
 
