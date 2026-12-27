@@ -126,19 +126,18 @@ public sealed class RichLeaderboardUI : MonoBehaviour
         foreach (var slot in podium)
             slot.SetVisible(false);
 
-        foreach (Transform child in scrollRect.content)
-        {
-            child.gameObject.SetActive(false);
-            Destroy(child.gameObject);
-        }
+        LeaderboardPinnedRow.Clear(scrollRect, scrollRect.content);
 
         ResetScrollToTop();
     }
 
     private void Render(IReadOnlyList<LeaderboardRow> rows)
     {
+        ResetPanel();
         if (scrollRect == null || scrollRect.content == null || rowPrefab == null) return;
 
+        var mine = manager.MyRichRow;
+        LeaderboardRowUI myView = null;
         foreach (var row in rows)
         {
             if (row.Rank < 1) continue;
@@ -152,10 +151,13 @@ public sealed class RichLeaderboardUI : MonoBehaviour
             }
             else
             {
-                Instantiate(rowPrefab, scrollRect.content).Setup(row, formattedScore);
+                var view = Instantiate(rowPrefab, scrollRect.content);
+                view.Setup(row, formattedScore);
+                if (row == mine) myView = view;
             }
         }
 
+        LeaderboardPinnedRow.ShowPlayer(scrollRect, rowPrefab.gameObject, mine, myView, rows.Count, FormatConsumedCoins);
         ResetScrollToTop();
     }
 
