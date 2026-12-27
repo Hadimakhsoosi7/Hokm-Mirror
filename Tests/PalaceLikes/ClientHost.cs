@@ -20,6 +20,7 @@ namespace UnityEngine
     public class GameObject : Object
     {
         public bool activeSelf=true;
+        public bool activeInHierarchy=>activeSelf;
         public MonoBehaviour Owner;
         public T GetComponent<T>() where T:class {return null;}
         public void SetActive(bool value)
@@ -28,8 +29,18 @@ namespace UnityEngine
             if(disable&&Owner!=null)Owner.GetType().GetMethod("OnDisable",BindingFlags.Instance|BindingFlags.NonPublic)?.Invoke(Owner,null);
         }
     }
-    public class Component : Object {public GameObject gameObject=new GameObject();}
-    public class MonoBehaviour : Component {public MonoBehaviour(){gameObject.Owner=this;}public bool isActiveAndEnabled=>gameObject.activeSelf;}
+    public class Component : Object
+    {
+        public GameObject gameObject=new GameObject();
+        public readonly List<Component> Components=new List<Component>();
+        public T[] GetComponents<T>() where T:class
+        {
+            var result=new List<T>();if(this is T own)result.Add(own);
+            foreach(var component in Components)if(component is T typed)result.Add(typed);
+            return result.ToArray();
+        }
+    }
+    public class MonoBehaviour : Component {public MonoBehaviour(){gameObject.Owner=this;}public bool enabled=true;public bool isActiveAndEnabled=>gameObject.activeSelf&&enabled;}
     public class Sprite : Object { }
     public class SerializeField : Attribute { }
     public class HeaderAttribute:Attribute{public HeaderAttribute(string text){}}
@@ -56,7 +67,8 @@ namespace UnityEngine.UI
         public void Invoke(){clicked?.Invoke();}
     }
 }
-namespace TMPro {public class TMP_Text:UnityEngine.Component{public string text;}public class TextMeshProUGUI:TMP_Text{}}
+namespace TMPro {public class TMP_Text:UnityEngine.MonoBehaviour{public string text;}public class TextMeshProUGUI:TMP_Text{}}
+namespace RTLTMPro {public class RTLTextMeshPro:TMPro.TextMeshProUGUI{public string OriginalText=>text;public void UpdateText(){}}}
 public static class GachaText {public static void DetachLocalization(params TMPro.TMP_Text[] labels) { }}
 public static class ProfileManager {public static string Nickname;}
 public class ProfilePalaceLikeAnimation:UnityEngine.MonoBehaviour
