@@ -146,27 +146,15 @@ public sealed class PopularPalacesLeaderboardUI : MonoBehaviour
         if (scrollRect == null || scrollRect.content == null || rowPrefab == null) return;
 
         var mine = manager.MyPalaceLikesRow;
-        LeaderboardRowUI myView = null;
         foreach (var row in rows)
         {
-            if (row.Rank < 1) continue;
-            string formattedScore = FormatLikes(row.Score);
-
-            if (row.Rank <= podium.Length)
-            {
-                var slot = podium[row.Rank - 1];
-                slot.SetVisible(true);
-                slot.view.Setup(row, formattedScore);
-            }
-            else
-            {
-                var view = Instantiate(rowPrefab, scrollRect.content);
-                view.Setup(row, formattedScore);
-                if (row == mine) myView = view;
-            }
+            if (row.Rank < 1 || row.Rank > podium.Length) continue;
+            var slot = podium[row.Rank - 1];
+            slot.SetVisible(true);
+            slot.view.Setup(row, FormatLikes(row.Score));
         }
 
-        LeaderboardPinnedRow.ShowPlayer(scrollRect, rowPrefab.gameObject, mine, myView, rows.Count, FormatLikes);
+        LeaderboardPinnedRow.ShowPlayers(scrollRect, rowPrefab.gameObject, rows, mine, podium.Length, FormatLikes);
         ResetScrollToTop();
     }
 

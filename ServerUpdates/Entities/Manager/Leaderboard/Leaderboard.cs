@@ -450,6 +450,13 @@ public class EntityCode
             requestedType = "monthly";
         }
 
+        int page = System.Math.Max(1, System.Math.Min(request["Page"].asIntDef(1), int.MaxValue / 50));
+        if (page > 1 && (requestedType == "rich" || requestedType == "palace_likes"))
+        {
+            ReadPlayerLeaderboard(response, user, requestedType == "rich" ? RichBoardId : PalaceLikesBoardId, false, page);
+            return;
+        }
+
         if (requestedType == "rich")
         {
             OpenRichLeaderboard(response, user);
@@ -489,15 +496,24 @@ public class EntityCode
             targetId = GetPreviousMonthlyLeaderboardId();
         }
 
-        ReadPlayerLeaderboard(response, user, targetId, !requestedType.StartsWith("previous_"));
+        ReadPlayerLeaderboard(response, user, targetId, !requestedType.StartsWith("previous_") && page == 1, page);
     }
 
-    private void ReadPlayerLeaderboard(RPCResponse response, User user, string targetId, bool includeSelf = true)
+    private async void ReadPlayerLeaderboard(RPCResponse response, User user, string targetId, bool includeSelf = true, int page = 1)
     {
         bool rich = targetId == RichBoardId;
         bool palaceLikes = targetId == PalaceLikesBoardId;
         bool allTime = rich || palaceLikes;
         string scoreKey = palaceLikes ? "PalaceLikes" : "PalaceCoinsSpent";
+        long total = 0;
+        if (page == 1 && includeSelf)
+        {
+            try
+            {
+                total = await TetraGameServerEngine.modules.custom_leaderboard.logic.CustomLeaderboardManager.Instance.GetEntriesCount(targetId);
+            }
+            catch (System.Exception error) { Debug.Log("Leaderboard count: " + error.Message); }
+        }
         CustomLeaderboardManager.Get(targetId, (CustomLeaderboard leaderboard) =>
         {
             if (leaderboard == null)
@@ -508,7 +524,7 @@ public class EntityCode
                 return;
             }
 
-            leaderboard.TopList(50, (rowsResult) =>
+            leaderboard.GetPagination(page, 50, (rowsResult) =>
             {
                 var result = palaceLikes ? PalaceLikesResult() : rich ? RichResult() : new Newtonsoft.Json.Linq.JObject();
                 var rowJArray = new Newtonsoft.Json.Linq.JArray();
@@ -517,11 +533,11 @@ public class EntityCode
 
                 if (rowsResult != null)
                 {
-                    int rank = 1;
+                    int rank = (page - 1) * 50 + 1;
 
                     foreach (var lRow in rowsResult)
                     {
-                        if (rank > 50)
+                        if (rank > page * 50)
                         {
                             break;
                         }
@@ -624,6 +640,8 @@ public class EntityCode
                 }
 
                 result["rows"] = rowJArray;
+                result["LeaderboardId"] = targetId;
+                if (includeSelf) result["TotalRows"] = System.Math.Max(total, rowJArray.Count);
                 System.Action echo = () =>
                 {
                     if (user.Version >= 1.81 && rowJArray.Count > 0)

@@ -41,9 +41,8 @@ public class LeaderboardRowUI : MonoBehaviour
     private static string FormatRank(int rank, int listedCount)
     {
         if (rank > 0) return rank.ToString();
-        // The RPC only returns the top 50. Keep the fallback display-only.
-        if (listedCount >= 50) return "+" + listedCount;
-        return listedCount > 0 ? (listedCount + 1).ToString() : "آخر";
+        // A missing entry is shown after the final ranked entry, without enrolling it.
+        return ((long)listedCount + 1).ToString();
     }
 
     public void Setup(LeaderboardRow row, string formattedScore = null, int listedCount = 0)

@@ -35,6 +35,21 @@ namespace Tetra
         public int EmblemIndex;
     }
 
+    internal sealed class LeaderboardPage<T> : List<T>
+    {
+        public const int Size = 50;
+        public int Number = 1;
+        public string BoardId;
+        public int Total;
+        public Action<int, Action<LeaderboardPage<T>>> Load;
+
+        public void ReadHeader(JObject json)
+        {
+            BoardId = (string)json["LeaderboardId"];
+            Total = Math.Max(Count, (int?)json["TotalRows"] ?? 0);
+        }
+    }
+
     public class LeaderboardManager : MonoBehaviour
     {
         public static LeaderboardManager Instance { get; private set; }
@@ -85,7 +100,7 @@ namespace Tetra
         public void FetchLeaderboard(string boardType = "monthly")
         {
             int version = Interlocked.Increment(ref currentVersion);
-            var rows = new List<LeaderboardRow>();
+            var rows = new LeaderboardPage<LeaderboardRow>();
             SendLeaderboardRequest(boardType, rows, mine =>
             {
                 if (version != Volatile.Read(ref currentVersion)) return;
@@ -98,7 +113,7 @@ namespace Tetra
         public void FetchRichLeaderboard()
         {
             int version = Interlocked.Increment(ref richRequestVersion);
-            var rows = new List<LeaderboardRow>();
+            var rows = new LeaderboardPage<LeaderboardRow>();
             SendLeaderboardRequest("rich", rows, mine =>
             {
                 if (version != Volatile.Read(ref richRequestVersion)) return;
@@ -111,7 +126,7 @@ namespace Tetra
         public void FetchPalaceLikesLeaderboard()
         {
             int version = Interlocked.Increment(ref palaceLikesRequestVersion);
-            var rows = new List<LeaderboardRow>();
+            var rows = new LeaderboardPage<LeaderboardRow>();
             SendLeaderboardRequest("palace_likes", rows, mine =>
             {
                 if (version != Volatile.Read(ref palaceLikesRequestVersion)) return;
@@ -130,7 +145,7 @@ namespace Tetra
             string requestType = "previous_" + period;
             // ارسال درخواست با محدودیت خواندن نهایتاً 3 ردیف
             int version = Interlocked.Increment(ref previousVersion);
-            var rows = new List<LeaderboardRow>();
+            var rows = new LeaderboardPage<LeaderboardRow>();
             SendLeaderboardRequest(requestType, rows, _ =>
             {
                 if (version != Volatile.Read(ref previousVersion)) return;
@@ -142,7 +157,7 @@ namespace Tetra
         public void FetchClanLeaderboard()
         {
             int version = Interlocked.Increment(ref currentVersion);
-            var rows = new List<ClanLeaderboardRow>();
+            var rows = new LeaderboardPage<ClanLeaderboardRow>();
             SendClanRequest("clan_weekly", rows, mine =>
             {
                 if (version != Volatile.Read(ref currentVersion)) return;
@@ -155,7 +170,7 @@ namespace Tetra
         public void FetchPreviousClanTop3()
         {
             int version = Interlocked.Increment(ref previousVersion);
-            var rows = new List<ClanLeaderboardRow>();
+            var rows = new LeaderboardPage<ClanLeaderboardRow>();
             SendClanRequest("previous_clan_weekly", rows, _ =>
             {
                 if (version != Volatile.Read(ref previousVersion)) return;
@@ -164,7 +179,7 @@ namespace Tetra
             }, 3);
         }
 
-        private void SendClanRequest(string requestType, List<ClanLeaderboardRow> targetList, Action<ClanLeaderboardRow> onComplete, int maxRows)
+        private void SendClanRequest(string requestType, LeaderboardPage<ClanLeaderboardRow> targetList, Action<ClanLeaderboardRow> onComplete, int maxRows)
         {
             Entity entity = TetraServer.EntityManager.GetEntity(ServerEntities.ClanWeeklyLeaderboard, ServerEntities.Manager);
             if (entity == null)
@@ -176,6 +191,16 @@ namespace Tetra
 
             FlexData requestData = new FlexData();
             requestData["Type"].asString = requestType;
+
+            requestData["Page"].asInt = targetList.Number;
+            if (maxRows == -1 && targetList.Number == 1)
+            {
+                targetList.Load = (number, receive) =>
+                {
+                    var next = new LeaderboardPage<ClanLeaderboardRow> { Number = number };
+                    SendClanRequest(requestType, next, _ => receive(next), -1);
+                };
+            }
 
             entity.RPC("Global", (RPCCallBack cb) =>
             {
@@ -199,7 +224,8 @@ namespace Tetra
                             if (parsed != null) targetList.Add(parsed);
                         }
                     }
-                    if (maxRows == -1 && json["rows"] is JArray && (string)json["Status"] != "Error")
+                    targetList.ReadHeader(json);
+                    if (targetList.Number == 1 && maxRows == -1 && json["rows"] is JArray && (string)json["Status"] != "Error")
                         mine = ParseClanRow(json["MyClan"] as JObject) ?? UnrankedClan();
                 }
                 catch (Exception e)
@@ -247,7 +273,7 @@ namespace Tetra
         /// <param name="targetList">لیستی که باید اطلاعات در آن پر شود</param>
         /// <param name="onCompleteEvent">رویدادی که بعد از پایان کار باید فراخوانی شود</param>
         /// <param name="maxRows">حداکثر تعداد ردیف برای خواندن (اگر -1 باشد، همه را می‌خواند)</param>
-        private void SendLeaderboardRequest(string requestType, List<LeaderboardRow> targetList, Action<LeaderboardRow> onCompleteEvent, int maxRows)
+        private void SendLeaderboardRequest(string requestType, LeaderboardPage<LeaderboardRow> targetList, Action<LeaderboardRow> onCompleteEvent, int maxRows)
         {
             // دریافت انتیتی لیدربرد از سمت کلاینت SDK
             Entity entity = TetraServer.EntityManager.GetEntity(ServerEntities.Leaderboard, ServerEntities.Manager);
@@ -264,6 +290,16 @@ namespace Tetra
 
             string accountId = TetraServer.AccountId;
             // فراخوانی متد سمت سرور
+            requestData["Page"].asInt = targetList.Number;
+            if (maxRows == -1 && targetList.Number == 1)
+            {
+                targetList.Load = (number, receive) =>
+                {
+                    var next = new LeaderboardPage<LeaderboardRow> { Number = number };
+                    SendLeaderboardRequest(requestType, next, _ => receive(next), -1);
+                };
+            }
+
             entity.RPC("Global", (RPCCallBack cb) =>
             {
                 LeaderboardRow mine = null;
@@ -314,7 +350,8 @@ namespace Tetra
                                 AvatarFlexData = avatarData?.ToString() ?? "{}"
                             });
                         }
-                        if (maxRows == -1 && !string.IsNullOrEmpty(accountId) && accountId == TetraServer.AccountId)
+                        targetList.ReadHeader(json);
+                        if (targetList.Number == 1 && maxRows == -1 && !string.IsNullOrEmpty(accountId) && accountId == TetraServer.AccountId)
                             mine = ResolveMyRow(targetList, json, accountId);
                     }
                 }
