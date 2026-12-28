@@ -3991,7 +3991,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: d82b71f201dda7640affee95e0987692, type: 3}
+  m_Sprite: {fileID: 21300000, guid: b6202afda4c9e400fb081e577be3315f, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -12320,6 +12320,10 @@ PrefabInstance:
     - target: {fileID: 1072043864327309598, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
       propertyPath: m_fontSize
       value: 71.85
+      objectReference: {fileID: 0}
+    - target: {fileID: 1221778435860473945, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
+      propertyPath: m_IsActive
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1492691149352471528, guid: ab171a0f26482f04e8ff8c3241f8d566, type: 3}
       propertyPath: m_SizeDelta.y
@@ -73025,7 +73029,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Tetra.Voice.UI.VoiceLobbyMenu
   voicePanel: {fileID: 1095731898}
-  btnOpen: {fileID: 1823501723}
+  btnOpen: {fileID: 0}
   socialFooter: {fileID: 4200600000}
   activeVoiceChatCountBadge: {fileID: 61409599}
   activeVoiceChatCountText: {fileID: 1408994991}
@@ -84716,7 +84720,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uFE91\uFBFF\uFE8E \uFB7C\uFE96 \uFEBB\uFEEE\uFE97\uFBFD"
+  m_text: "\uFE91\uFBFF\uFE8E \uFB7C\uFE96 \uFB90\uFEE8\uFBFF\uFEE2"
   m_isRightToLeft: 1
   m_fontAsset: {fileID: 11400000, guid: 925534d8cec905444a0b2a739a4d4c88, type: 2}
   m_sharedMaterial: {fileID: 5075593287733591157, guid: 925534d8cec905444a0b2a739a4d4c88, type: 2}
@@ -84790,7 +84794,7 @@ MonoBehaviour:
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
   preserveNumbers: 0
   farsi: 1
-  originalText: "\u0628\u06CC\u0627 \u0686\u062A \u0635\u0648\u062A\u06CC"
+  originalText: "\u0628\u06CC\u0627 \u0686\u062A \u06A9\u0646\u06CC\u0645"
   fixTags: 1
   forceFix: 0
 --- !u!222 &1155024386
@@ -133687,7 +133691,7 @@ GameObject:
   - component: {fileID: 1823501723}
   - component: {fileID: 1823501726}
   m_Layer: 5
-  m_Name: GlobalVoiceChat_BTN
+  m_Name: GlobalMainChat_BTN
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -138424,6 +138428,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9988d4d47cbf2ab4981eb97266f7d530, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Avrin.Localization.RTL::Avrin.Localization.RTL.LocalizedRTLRenderer
+  preserveShapingSettings: 1
 --- !u!114 &1900001109
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -151341,7 +151346,7 @@ MonoBehaviour:
   mainChatRedDot: {fileID: 1865753145}
   globalChatPanel: {fileID: 1107983698}
   globalAdapter: {fileID: 682199519}
-  openGlobalBtn: {fileID: 0}
+  openGlobalBtn: {fileID: 1823501723}
   closeGlobalBtn: {fileID: 969191306}
   globalMessageInput: {fileID: 0}
   globalSendButton: {fileID: 0}
