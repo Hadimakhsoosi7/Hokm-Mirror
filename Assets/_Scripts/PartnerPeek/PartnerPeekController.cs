@@ -14,6 +14,9 @@ public sealed class PartnerPeekController : MonoBehaviour
     private static readonly Vector2 ButtonCenter = new Vector2(0.853f, 0.212f);
     // Relative to the settings button.
     private const float ButtonSize = 0.75f;
+    // Relative to the eye button.
+    private static readonly Vector2 BadgeMin = new Vector2(0.727f, 0.542f);
+    private static readonly Vector2 BadgeMax = new Vector2(1.228f, 1.111f);
     private const float RetrySeconds = 10f;
     private const int MaxTriesPerHand = 3;
     private const float RequestTimeoutSeconds = 10f;
@@ -23,6 +26,9 @@ public sealed class PartnerPeekController : MonoBehaviour
     private GameObject settingsButton;
     private GameObject eyeButton;
     private PartnerPeekEye eye;
+    private GameObject badge;
+    private TMP_Text badgeCount;
+    private int shownEyes = -1;
     private GameObject popup;
     private TMP_Text popupMessage, popupCost;
     private Button confirmButton;
@@ -30,16 +36,14 @@ public sealed class PartnerPeekController : MonoBehaviour
     private PartnerPeekHand hand;
 
     private PartnerPeekApi.State state;
-    // Hand and match progress of the last load.
-    private int loadedKey = -1;
+    private int loadedHand = -1;
     private int loadTries;
     private float nextLoadAt;
     private float busyUntil;
-    private int refundTries;
-    private float nextRefundAt;
     private int usedTrickId = -1;
-    // A peek the server has not confirmed yet; sent again with the next call.
-    private int unreportedTrickId = -1;
+    // Peeks the server has not confirmed yet, oldest first. Sent again until it does.
+    private readonly List<int> unreported = new List<int>();
+    private float nextReportAt;
     private bool uiFailed;
 
     private bool IsBusy => Time.realtimeSinceStartup < busyUntil;
@@ -63,7 +67,7 @@ public sealed class PartnerPeekController : MonoBehaviour
         if (session == null || uiFailed) return;
 
         LoadStateWhenNeeded();
-        RefundUnusedPeek();
+        ReportUses();
         if (!IsOpen && hand == null) return;
 
         bool canPeek = session.CanPeekPartnerNow && TetraServer.IsOnline;
@@ -76,20 +80,19 @@ public sealed class PartnerPeekController : MonoBehaviour
         bool available = canPeek && IsOpen && usedTrickId != session.PeekTrickId;
         if (!available && popup != null && popup.activeSelf) AutoPanelAnimator.ClosePopup(popup);
         ShowEyeButton(available && (hand == null || !hand.IsBusy));
+        UpdateBadge();
     }
 
     // Reads the server switch at the start of every hand, so turning it off reaches running matches.
-    // The price can also change with the match progress, so new progress reads it again.
     private void LoadStateWhenNeeded()
     {
         if (session.CurrentPhase != GamePhase.Playing || session.IsCatchingUp || !session.SupportsPartnerPeek) return;
 
-        session.GetPeekProgress(out int lead, out _);
-        int key = session.PeekTrickId / 100 * 10000 + lead;
-        if (key != loadedKey)
+        int handNumber = session.PeekTrickId / 100;
+        if (handNumber != loadedHand)
         {
-            loadedKey = key;
-            loadTries = refundTries = 0;
+            loadedHand = handNumber;
+            loadTries = 0;
             nextLoadAt = 0f;
         }
         if (loadTries >= MaxTriesPerHand || IsBusy || Time.realtimeSinceStartup < nextLoadAt) return;
@@ -97,61 +100,31 @@ public sealed class PartnerPeekController : MonoBehaviour
 
         loadTries++;
         nextLoadAt = Time.realtimeSinceStartup + RetrySeconds;
-        int requestedKey = key;
-        if (unreportedTrickId >= 0) ReportUse();
-        else PartnerPeekApi.GetState(session, reply =>
+        int requestedHand = handNumber;
+        PartnerPeekApi.GetState(session, reply =>
         {
             if (this == null || reply == null) return;
             // A payment sent meanwhile has the newer state.
             if (!IsBusy) Apply(reply);
-            if (requestedKey == loadedKey) loadTries = MaxTriesPerHand;
+            if (requestedHand == loadedHand) loadTries = MaxTriesPerHand;
         });
     }
-
-    // Runs whenever a paid peek is left without an open offer: the player's turn came, the hand
-    // ended or the app was restarted. The server also settles leftovers in the next match.
-    private void RefundUnusedPeek()
-    {
-        if (state == null || !state.pending || unreportedTrickId >= 0 || IsBusy) return;
-        if (hand != null && hand.IsBusy) return;
-        if (refundTries >= MaxTriesPerHand || Time.realtimeSinceStartup < nextRefundAt || !TetraServer.IsOnline) return;
-
-        refundTries++;
-        nextRefundAt = Time.realtimeSinceStartup + RetrySeconds;
-        float requestBusyUntil = busyUntil = Time.realtimeSinceStartup + RequestTimeoutSeconds;
-        PartnerPeekApi.Refund(session, reply =>
-        {
-            // A newer request owns the state after a timeout.
-            if (this == null || busyUntil != requestBusyUntil) return;
-            busyUntil = 0f;
-            if (reply != null) Apply(reply);
-        });
-    }
-
-    private static void SyncCash() => TetraServer.CheckSyncClientFlexData(() =>
-    {
-        if (CurrencyManager.IsInitialized) CurrencyManager.Refresh();
-    });
 
     private void Apply(PartnerPeekApi.State reply)
     {
         if (!reply.HasState) return;
         state = reply;
-        if (unreportedTrickId >= 0) state.pending = false;
+        state.eyes = Mathf.Max(0, state.eyes - unreported.Count);
         usedTrickId = Mathf.Max(usedTrickId, reply.lastTrickId);
         // The popup must never show a price other than the one that will be sent.
         if (popup != null && popup.activeSelf) UpdatePopup();
-        if (reply.refunded <= 0) return;
-        SyncCash();
-        if (!string.IsNullOrEmpty(reply.refundMessage)) ui.ShowToastMessage(reply.refundMessage);
     }
 
     private void HandleEyeClicked()
     {
         if (IsBusy || !IsOpen || !session.CanPeekPartnerNow) return;
         eye.Wink();
-        // Paid earlier and the refund has not gone through.
-        if (state.pending) { StartOffer(); return; }
+        if (state.eyes > 0) { StartOffer(); return; }
 
         UpdatePopup();
         confirmButton.interactable = true;
@@ -167,10 +140,17 @@ public sealed class PartnerPeekController : MonoBehaviour
             return;
         }
 
+        // The server would still count the last eyes as unused.
+        if (unreported.Count > 0)
+        {
+            nextReportAt = 0f;
+            ui.ShowToastMessage("ارتباط با سرور برقرار نشد. دوباره امتحان کن.");
+            return;
+        }
+
         confirmButton.interactable = false;
         busyUntil = Time.realtimeSinceStartup + RequestTimeoutSeconds;
-        int reported = unreportedTrickId;
-        PartnerPeekApi.Pay(session, session.PeekTrickId, state.cost, reported, reply =>
+        PartnerPeekApi.Pay(session, session.PeekTrickId, state.cost, state.packSize, reply =>
         {
             if (this == null) return;
             busyUntil = 0f;
@@ -178,11 +158,10 @@ public sealed class PartnerPeekController : MonoBehaviour
             if (reply == null)
             {
                 // The payment may have reached the server; read the state again.
-                loadedKey = -1;
+                loadedHand = -1;
                 ui.ShowToastMessage("ارتباط با سرور برقرار نشد. دوباره امتحان کن.");
                 return;
             }
-            if (reported >= 0 && reported == unreportedTrickId && reply.HasState) unreportedTrickId = -1;
             Apply(reply);
 
             if (reply.status == "PriceChanged")
@@ -199,11 +178,11 @@ public sealed class PartnerPeekController : MonoBehaviour
                 return;
             }
 
-            SyncCash();
-            refundTries = 0;
-            nextRefundAt = 0f;
-            // Too late to peek: RefundUnusedPeek returns the cash.
-            if (session.CanPeekPartnerNow) StartOffer();
+            // The eyes are only added to the stock; the player taps the button to use one.
+            TetraServer.CheckSyncClientFlexData(() =>
+            {
+                if (CurrencyManager.IsInitialized) CurrencyManager.Refresh();
+            });
         });
     }
 
@@ -214,20 +193,24 @@ public sealed class PartnerPeekController : MonoBehaviour
         if (settingsButton != null) settingsButton.SetActive(false);
     }
 
+    // An eye is spent when a card is chosen, not when the cards are offered.
     private void HandlePicked()
     {
-        usedTrickId = unreportedTrickId = session.PeekTrickId;
-        state.pending = false;
-        ReportUse();
+        usedTrickId = session.PeekTrickId;
+        unreported.Add(usedTrickId);
+        state.eyes = Mathf.Max(0, state.eyes - 1);
+        nextReportAt = 0f;
     }
 
-    private void ReportUse()
+    private void ReportUses()
     {
-        int trickId = unreportedTrickId;
+        if (unreported.Count == 0 || Time.realtimeSinceStartup < nextReportAt || !TetraServer.IsOnline) return;
+        nextReportAt = Time.realtimeSinceStartup + RetrySeconds;
+        int trickId = unreported[0];
         PartnerPeekApi.Use(session, trickId, reply =>
         {
-            if (this == null || reply == null || !reply.HasState || unreportedTrickId != trickId) return;
-            unreportedTrickId = -1;
+            if (this == null || reply == null || !reply.HasState || !unreported.Remove(trickId)) return;
+            nextReportAt = 0f;
             if (!IsBusy) Apply(reply);
         });
     }
@@ -266,6 +249,7 @@ public sealed class PartnerPeekController : MonoBehaviour
             art = Resources.Load<PartnerPeekArt>("PartnerPeek/PartnerPeekArt");
             BuildEyeButton();
             BuildPopup();
+            BuildBadge();
             hand = PartnerPeekHand.Create(ui);
             hand.Picked += HandlePicked;
             hand.Closed += HandleHandClosed;
@@ -302,6 +286,39 @@ public sealed class PartnerPeekController : MonoBehaviour
         button.transition = Selectable.Transition.None;
         SetClick(button, HandleEyeClicked);
         eye = PartnerPeekEye.Create(eyeButton.transform, art);
+    }
+
+    // Red circle with the number of eyes left, in the popup's own number style.
+    private void BuildBadge()
+    {
+        badge = CreateImage("EyeCount", eyeButton.transform, art.badge, BadgeMin, BadgeMax).gameObject;
+        badgeCount = Instantiate(popupCost, badge.transform);
+        badgeCount.name = "CountText";
+        // Taller than the circle, because auto size fits the whole line and not just the digits.
+        // The circle sits slightly up and left of the middle of its sprite.
+        SetAnchors(badgeCount.rectTransform, new Vector2(0.2f, -0.2f), new Vector2(0.76f, 1.02f));
+        badgeCount.rectTransform.localScale = Vector3.one;
+        badgeCount.alignment = TextAlignmentOptions.Center;
+        badgeCount.margin = Vector4.zero;
+        badgeCount.color = Color.white;
+        badgeCount.enableAutoSizing = true;
+        badgeCount.fontSizeMin = 6f;
+        badgeCount.fontSizeMax = 72f;
+        badgeCount.textWrappingMode = TextWrappingModes.NoWrap;
+        badgeCount.raycastTarget = false;
+    }
+
+    private void UpdateBadge()
+    {
+        if (badge == null || shownEyes == state.eyes) return;
+        bool grew = shownEyes >= 0 && state.eyes > shownEyes;
+        shownEyes = state.eyes;
+        badge.SetActive(shownEyes > 0);
+        badgeCount.text = shownEyes.ToString();
+        if (!grew) return;
+        LeanTween.cancel(badge);
+        badge.transform.localScale = Vector3.one * 1.5f;
+        LeanTween.scale(badge, Vector3.one, 0.35f).setEaseOutBack();
     }
 
     private void BuildPopup()
@@ -356,9 +373,9 @@ public sealed class PartnerPeekController : MonoBehaviour
 
     private void UpdatePopup()
     {
-        SetText(popupMessage, state.message, "می‌خوای یکی از کارت‌های یارت رو ببینی؟");
+        SetText(popupMessage, state.message, $"با هر چشم یکی از کارت‌های یارت رو ببین.\n{state.packSize} تا چشم می‌خری؟");
         SetText(popupCost, state.cost.ToString(), "0");
-        SetText(confirmButton.GetComponentInChildren<TMP_Text>(true), state.confirmText, "ببینم");
+        SetText(confirmButton.GetComponentInChildren<TMP_Text>(true), state.confirmText, "بخر");
     }
 
     private static void SetText(TMP_Text target, string value, string fallback)
