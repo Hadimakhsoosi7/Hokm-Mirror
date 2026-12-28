@@ -22,7 +22,6 @@ public sealed class PartnerPeekController : MonoBehaviour
     private HokmGameSession session;
     private GameObject settingsButton;
     private GameObject eyeButton;
-    private GameObject paidBadge;
     private PartnerPeekEye eye;
     private GameObject popup;
     private TMP_Text popupMessage, popupCost;
@@ -31,10 +30,13 @@ public sealed class PartnerPeekController : MonoBehaviour
     private PartnerPeekHand hand;
 
     private PartnerPeekApi.State state;
-    private int loadedHand = -1;
+    // Hand and match progress of the last load.
+    private int loadedKey = -1;
     private int loadTries;
     private float nextLoadAt;
     private float busyUntil;
+    private int refundTries;
+    private float nextRefundAt;
     private int usedTrickId = -1;
     // A peek the server has not confirmed yet; sent again with the next call.
     private int unreportedTrickId = -1;
@@ -61,6 +63,7 @@ public sealed class PartnerPeekController : MonoBehaviour
         if (session == null || uiFailed) return;
 
         LoadStateWhenNeeded();
+        RefundUnusedPeek();
         if (!IsOpen && hand == null) return;
 
         bool canPeek = session.CanPeekPartnerNow && TetraServer.IsOnline;
@@ -73,20 +76,20 @@ public sealed class PartnerPeekController : MonoBehaviour
         bool available = canPeek && IsOpen && usedTrickId != session.PeekTrickId;
         if (!available && popup != null && popup.activeSelf) AutoPanelAnimator.ClosePopup(popup);
         ShowEyeButton(available && (hand == null || !hand.IsBusy));
-        // A paid peek is still waiting.
-        if (paidBadge != null && paidBadge.activeSelf != state.pending) paidBadge.SetActive(state.pending);
     }
 
     // Reads the server switch at the start of every hand, so turning it off reaches running matches.
+    // The price can also change with the match progress, so new progress reads it again.
     private void LoadStateWhenNeeded()
     {
         if (session.CurrentPhase != GamePhase.Playing || session.IsCatchingUp || !session.SupportsPartnerPeek) return;
 
-        int handNumber = session.PeekTrickId / 100;
-        if (handNumber != loadedHand)
+        session.GetPeekProgress(out int lead, out _);
+        int key = session.PeekTrickId / 100 * 10000 + lead;
+        if (key != loadedKey)
         {
-            loadedHand = handNumber;
-            loadTries = 0;
+            loadedKey = key;
+            loadTries = refundTries = 0;
             nextLoadAt = 0f;
         }
         if (loadTries >= MaxTriesPerHand || IsBusy || Time.realtimeSinceStartup < nextLoadAt) return;
@@ -94,16 +97,41 @@ public sealed class PartnerPeekController : MonoBehaviour
 
         loadTries++;
         nextLoadAt = Time.realtimeSinceStartup + RetrySeconds;
-        int requestedHand = handNumber;
+        int requestedKey = key;
         if (unreportedTrickId >= 0) ReportUse();
         else PartnerPeekApi.GetState(session, reply =>
         {
             if (this == null || reply == null) return;
             // A payment sent meanwhile has the newer state.
             if (!IsBusy) Apply(reply);
-            if (requestedHand == loadedHand) loadTries = MaxTriesPerHand;
+            if (requestedKey == loadedKey) loadTries = MaxTriesPerHand;
         });
     }
+
+    // Runs whenever a paid peek is left without an open offer: the player's turn came, the hand
+    // ended or the app was restarted. The server also settles leftovers in the next match.
+    private void RefundUnusedPeek()
+    {
+        if (state == null || !state.pending || unreportedTrickId >= 0 || IsBusy) return;
+        if (hand != null && hand.IsBusy) return;
+        if (refundTries >= MaxTriesPerHand || Time.realtimeSinceStartup < nextRefundAt || !TetraServer.IsOnline) return;
+
+        refundTries++;
+        nextRefundAt = Time.realtimeSinceStartup + RetrySeconds;
+        float requestBusyUntil = busyUntil = Time.realtimeSinceStartup + RequestTimeoutSeconds;
+        PartnerPeekApi.Refund(session, reply =>
+        {
+            // A newer request owns the state after a timeout.
+            if (this == null || busyUntil != requestBusyUntil) return;
+            busyUntil = 0f;
+            if (reply != null) Apply(reply);
+        });
+    }
+
+    private static void SyncCash() => TetraServer.CheckSyncClientFlexData(() =>
+    {
+        if (CurrencyManager.IsInitialized) CurrencyManager.Refresh();
+    });
 
     private void Apply(PartnerPeekApi.State reply)
     {
@@ -111,13 +139,18 @@ public sealed class PartnerPeekController : MonoBehaviour
         state = reply;
         if (unreportedTrickId >= 0) state.pending = false;
         usedTrickId = Mathf.Max(usedTrickId, reply.lastTrickId);
+        // The popup must never show a price other than the one that will be sent.
+        if (popup != null && popup.activeSelf) UpdatePopup();
+        if (reply.refunded <= 0) return;
+        SyncCash();
+        if (!string.IsNullOrEmpty(reply.refundMessage)) ui.ShowToastMessage(reply.refundMessage);
     }
 
     private void HandleEyeClicked()
     {
         if (IsBusy || !IsOpen || !session.CanPeekPartnerNow) return;
         eye.Wink();
-        // Paid earlier, but the player's turn came before a card was chosen.
+        // Paid earlier and the refund has not gone through.
         if (state.pending) { StartOffer(); return; }
 
         UpdatePopup();
@@ -144,6 +177,8 @@ public sealed class PartnerPeekController : MonoBehaviour
             confirmButton.interactable = true;
             if (reply == null)
             {
+                // The payment may have reached the server; read the state again.
+                loadedKey = -1;
                 ui.ShowToastMessage("ارتباط با سرور برقرار نشد. دوباره امتحان کن.");
                 return;
             }
@@ -164,12 +199,11 @@ public sealed class PartnerPeekController : MonoBehaviour
                 return;
             }
 
-            TetraServer.CheckSyncClientFlexData(() =>
-            {
-                if (CurrencyManager.IsInitialized) CurrencyManager.Refresh();
-            });
+            SyncCash();
+            refundTries = 0;
+            nextRefundAt = 0f;
+            // Too late to peek: RefundUnusedPeek returns the cash.
             if (session.CanPeekPartnerNow) StartOffer();
-            else ui.ShowToastMessage("نوبتت شد! دفعهٔ بعد بدون پرداخت کارت رو ببین.");
         });
     }
 
@@ -268,10 +302,6 @@ public sealed class PartnerPeekController : MonoBehaviour
         button.transition = Selectable.Transition.None;
         SetClick(button, HandleEyeClicked);
         eye = PartnerPeekEye.Create(eyeButton.transform, art);
-
-        paidBadge = CreateImage("PaidBadge", eyeButton.transform, art.badge,
-            new Vector2(0.74f, 0.66f), new Vector2(1.12f, 1.04f)).gameObject;
-        paidBadge.SetActive(false);
     }
 
     private void BuildPopup()

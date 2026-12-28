@@ -10,8 +10,15 @@ public class EntityCode
     private sealed class Rules
     {
         public bool Enabled;
-        public int BaseCost;
-        public int CostStep;
+        // One value per match stage. The last one covers any later stage.
+        public int[] BaseCost = { 1, 2, 3 };
+        public int[] CostStep = { 1 };
+        // Percent of the match at which stages 2, 3, ... begin.
+        public int[] StageAt = { 33, 66 };
+        public bool RefundUnused = true;
+        public string RefundMessage = "";
+        // Set from the request, not from the config.
+        public int Stage;
         public int MaxCost;
         public int MaxPerMatch;
         public int RevealMs;
@@ -24,6 +31,10 @@ public class EntityCode
         public int Count;
         public bool Pending;
         public string LastKey = "";
+        // Price of the pending peek; -1 when it is not refundable and stays usable instead.
+        public int PaidCost = -1;
+        // Not saved: cash returned while handling this request.
+        public int Refunded;
     }
 
     [RPC]
@@ -34,7 +45,7 @@ public class EntityCode
             string session = ReadSession(request);
             lock (CashHistoryGate(user))
             {
-                var rules = ReadRules(user, ReadMode(user, session, request));
+                var rules = ReadRules(user, ReadMode(user, session, request), request);
                 response.Echo(BuildState(user, rules, ReadState(user, session)));
             }
         }
@@ -44,7 +55,7 @@ public class EntityCode
         }
     }
 
-    /// Charges once. The purchase stays pending until Use, so a lost reply or a missed turn never costs twice.
+    /// Charges once. The purchase stays pending until Use or Refund, so a lost reply or a missed turn never costs twice.
     [RPC]
     public void Pay(RPCResponse response, User user, FlexData request)
     {
@@ -54,7 +65,7 @@ public class EntityCode
             string key = ReadKey(request, "Key");
             lock (CashHistoryGate(user))
             {
-                var rules = ReadRules(user, ReadMode(user, session, request));
+                var rules = ReadRules(user, ReadMode(user, session, request), request);
                 var state = ReadState(user, session);
 
                 // Set when the client's last Use call did not reach the server.
@@ -100,6 +111,7 @@ public class EntityCode
                     if (cost > 0) DeductCashInternal(user, cost, FeatureName);
                     state.Count++;
                     state.Pending = true;
+                    state.PaidCost = rules.RefundUnused ? cost : -1;
                     SaveState(user, state);
                 }
                 response.Echo(BuildState(user, rules, state));
@@ -120,7 +132,7 @@ public class EntityCode
             string key = ReadKey(request, "Key");
             lock (CashHistoryGate(user))
             {
-                var rules = ReadRules(user, ReadMode(user, session, request));
+                var rules = ReadRules(user, ReadMode(user, session, request), request);
                 var state = ReadState(user, session);
                 if (state.Pending && state.LastKey != key)
                 {
@@ -137,15 +149,54 @@ public class EntityCode
         }
     }
 
+    /// Returns the cash of a peek that was paid for but never used. Repeating it is harmless.
+    [RPC]
+    public void Refund(RPCResponse response, User user, FlexData request)
+    {
+        try
+        {
+            string session = ReadSession(request);
+            lock (CashHistoryGate(user))
+            {
+                var rules = ReadRules(user, ReadMode(user, session, request), request);
+                var state = ReadState(user, session);
+                RefundPending(user, state);
+                response.Echo(BuildState(user, rules, state));
+            }
+        }
+        catch (System.Exception ex)
+        {
+            SendError(response, "Error", ex.Message);
+        }
+    }
+
+    // Call while holding CashHistoryGate. An unused peek does not raise the next price.
+    private void RefundPending(User user, PeekState state)
+    {
+        if (!state.Pending || state.PaidCost < 0) return;
+        int amount = state.PaidCost;
+        state.Pending = false;
+        state.PaidCost = -1;
+        state.Count = System.Math.Max(0, state.Count - 1);
+        SaveState(user, state);
+        if (amount == 0) return;
+
+        int before = user.ClientFlexData["Resource"]["Cash"].asIntDef(0);
+        int after = (int)System.Math.Min(int.MaxValue, (long)before + amount);
+        user.Analytics("source_resource", amount, "cash_" + FeatureName + " refund");
+        RecordCashChange(user, before, after, FeatureName + " refund", refundCategory: CashCategory(FeatureName));
+        state.Refunded = amount;
+    }
+
     // Order: version, blocked account, allowed account, global switch, table, event.
     // The version limit applies to everybody, allowed accounts included.
-    private Rules ReadRules(User user, string mode)
+    private Rules ReadRules(User user, string mode, FlexData request)
     {
         var cfg = user.GetEntity(FeatureName, "Manager");
         var config = Newtonsoft.Json.Linq.JObject.Parse(cfg["Config"].AsStringDef("{}"));
 
         // Default, then the table, then every running event. Later values win.
-        var rules = new Rules { BaseCost = 1, CostStep = 1, RevealMs = 1800 };
+        var rules = new Rules { RevealMs = 1800 };
         ApplyRules(rules, config["Default"]);
         rules.Enabled = false; // A table that is not listed stays closed.
         var tables = config["Tables"] as Newtonsoft.Json.Linq.JObject;
@@ -162,6 +213,13 @@ public class EntityCode
             foreach (var item in events)
                 if (IsEventRunning(item, mode, now)) ApplyRules(rules, item);
         }
+
+        // Older clients do not send their progress and stay in the first stage.
+        long lead = request["Lead"].asIntDef(0);
+        long target = request["Target"].asIntDef(0);
+        if (target > 0)
+            foreach (int percent in rules.StageAt)
+                if (lead * 100 >= percent * target) rules.Stage++;
 
         double minVersion;
         if (!double.TryParse(cfg["MinVersion"].AsStringDef("1.84"), System.Globalization.NumberStyles.Float,
@@ -184,11 +242,31 @@ public class EntityCode
             return;
         }
         rules.Enabled = (bool?)source["Enabled"] ?? rules.Enabled;
-        rules.BaseCost = (int?)source["BaseCost"] ?? rules.BaseCost;
-        rules.CostStep = (int?)source["CostStep"] ?? rules.CostStep;
+        rules.BaseCost = ReadNumbers(source["BaseCost"], rules.BaseCost);
+        rules.CostStep = ReadNumbers(source["CostStep"], rules.CostStep);
+        rules.StageAt = ReadNumbers(source["StageAt"], rules.StageAt);
+        rules.RefundUnused = (bool?)source["RefundUnused"] ?? rules.RefundUnused;
+        rules.RefundMessage = (string)source["RefundMessage"] ?? rules.RefundMessage;
         rules.MaxCost = (int?)source["MaxCost"] ?? rules.MaxCost;
         rules.MaxPerMatch = (int?)source["MaxPerMatch"] ?? rules.MaxPerMatch;
         rules.RevealMs = (int?)source["RevealMs"] ?? rules.RevealMs;
+    }
+
+    // A single number or a list. A missing or empty value keeps the current one.
+    private int[] ReadNumbers(Newtonsoft.Json.Linq.JToken value, int[] current)
+    {
+        if (value == null || value.Type == Newtonsoft.Json.Linq.JTokenType.Null) return current;
+        var list = value as Newtonsoft.Json.Linq.JArray;
+        if (list == null) return new int[] { (int)value };
+        if (list.Count == 0) return current;
+        var numbers = new int[list.Count];
+        for (int i = 0; i < numbers.Length; i++) numbers[i] = (int)list[i];
+        return numbers;
+    }
+
+    private int ForStage(int[] values, int stage)
+    {
+        return values[System.Math.Min(stage, values.Length - 1)];
     }
 
     // "Tables" is a list of mode names, or "*" for every table. From and To are Iran dates.
@@ -247,7 +325,7 @@ public class EntityCode
 
     private int NextCost(Rules rules, PeekState state)
     {
-        long cost = rules.BaseCost + (long)rules.CostStep * state.Count;
+        long cost = ForStage(rules.BaseCost, rules.Stage) + (long)ForStage(rules.CostStep, rules.Stage) * state.Count;
         if (rules.MaxCost > 0) cost = System.Math.Min(cost, rules.MaxCost);
         return (int)System.Math.Max(0L, System.Math.Min(cost, HardMaxCost));
     }
@@ -261,10 +339,12 @@ public class EntityCode
             { "Enabled", state.Pending || (rules.Enabled && !LimitReached(rules, state)) },
             { "Cost", NextCost(rules, state) },
             { "Pending", state.Pending },
+            { "Refunded", state.Refunded },
             { "LastKey", state.LastKey },
             { "Message", cfg["PopupMessage"].AsStringDef("") },
             { "ConfirmText", cfg["ConfirmText"].AsStringDef("") },
             { "CancelText", cfg["CancelText"].AsStringDef("") },
+            { "RefundMessage", rules.RefundMessage },
             { "RevealMs", System.Math.Max(500, System.Math.Min(10000, rules.RevealMs)) }
         };
     }
@@ -306,10 +386,17 @@ public class EntityCode
         {
             var saved = Newtonsoft.Json.Linq.JObject.Parse(
                 user.ServerFlexData[FeatureName]["State"].asStringDef("{}"));
-            if ((string)saved["s"] != session) return state;
-            state.Count = (int?)saved["c"] ?? 0;
-            state.Pending = (bool?)saved["p"] ?? false;
-            state.LastKey = (string)saved["k"] ?? "";
+            var stored = new PeekState {
+                Session = (string)saved["s"] ?? "",
+                Count = (int?)saved["c"] ?? 0,
+                Pending = (bool?)saved["p"] ?? false,
+                LastKey = (string)saved["k"] ?? "",
+                PaidCost = (int?)saved["m"] ?? -1
+            };
+            if (stored.Session == session) return stored;
+            // The last match ended before its unused peek was returned.
+            RefundPending(user, stored);
+            state.Refunded = stored.Refunded;
         }
         catch (Newtonsoft.Json.JsonException) { }
         return state;
@@ -318,7 +405,8 @@ public class EntityCode
     private void SaveState(User user, PeekState state)
     {
         user.ServerFlexData[FeatureName]["State"].asString = new Newtonsoft.Json.Linq.JObject {
-            { "s", state.Session }, { "c", state.Count }, { "p", state.Pending }, { "k", state.LastKey }
+            { "s", state.Session }, { "c", state.Count }, { "p", state.Pending }, { "k", state.LastKey },
+            { "m", state.Pending ? state.PaidCost : -1 }
         }.ToString(Newtonsoft.Json.Formatting.None);
     }
 

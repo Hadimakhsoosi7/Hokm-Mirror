@@ -21,6 +21,19 @@ public partial class HokmGameSession
     /// <summary>Unique per trick within a match.</summary>
     public int PeekTrickId => currentHandInRound * 100 + trickNumber;
 
+    /// <summary>
+    /// How far the match is: the leading team's score and the score to win, or tricks in a
+    /// one-hand match. The server turns it into a price stage.
+    /// </summary>
+    public void GetPeekProgress(out int lead, out int target)
+    {
+        target = HokmMatchConfig.I.WinsNeeded;
+        lead = System.Math.Max(0, System.Math.Max(team0MatchScore, team1MatchScore));
+        if (target > 1) return;
+        target = HokmMatchConfig.I.TargetScore;
+        lead = System.Math.Max(team0Tricks, team1Tricks);
+    }
+
     public bool SupportsPartnerPeek => !IsTutorial && !IsSessionPlayback && !IsLiarsMode && MyPlayerIndex >= 0;
 
     /// <summary>True while another player is thinking and the partner still holds a card.</summary>
