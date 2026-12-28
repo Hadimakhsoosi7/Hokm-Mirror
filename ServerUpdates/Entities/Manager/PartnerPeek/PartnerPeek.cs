@@ -1,40 +1,32 @@
 public class EntityCode
 {
-    // Test feature: pay cash to look at one of the partner's cards.
+    // Eyes: each one shows one of the partner's cards. They are bought in packs with cash and
+    // belong to the player, so they stay when the match ends or the table changes.
     // Every setting is a field of the PartnerPeek / Manager entity, so nothing here needs editing.
-    // Prices, tables and events are in the Config field as one JSON.
+    // Prices, tables, texts and events are in the Config field as one JSON.
     private const string FeatureName = "PartnerPeek";
     private const int HardMaxCost = 100000;
+    private const int HardMaxPack = 1000;
     private const int IranOffsetMinutes = 210;
 
     private sealed class Rules
     {
         public bool Enabled;
-        // One value per match stage. The last one covers any later stage.
-        public int[] BaseCost = { 1, 2, 3 };
-        public int[] CostStep = { 1 };
-        // Percent of the match at which stages 2, 3, ... begin.
-        public int[] StageAt = { 33, 66 };
-        public bool RefundUnused = true;
-        public string RefundMessage = "";
-        // Set from the request, not from the config.
-        public int Stage;
-        public int MaxCost;
+        public int PackSize = 5;
+        public int PackCost = 1;
         public int MaxPerMatch;
-        public int RevealMs;
+        public int RevealMs = 1800;
+        public string PopupMessage = "با هر چشم یکی از کارت‌های یارت رو ببین.\n{count} تا چشم می‌خری؟";
+        public string ConfirmText = "بخر";
     }
 
-    // One record per user. A new session id starts a new match and resets the price.
+    // One record per user. Eyes stay; the other fields belong to one match.
     private sealed class PeekState
     {
+        public int Eyes;
         public string Session = "";
         public int Count;
-        public bool Pending;
-        public string LastKey = "";
-        // Price of the pending peek; -1 when it is not refundable and stays usable instead.
-        public int PaidCost = -1;
-        // Not saved: cash returned while handling this request.
-        public int Refunded;
+        public int LastKey = -1;
     }
 
     [RPC]
@@ -45,8 +37,8 @@ public class EntityCode
             string session = ReadSession(request);
             lock (CashHistoryGate(user))
             {
-                var rules = ReadRules(user, ReadMode(user, session, request), request);
-                response.Echo(BuildState(user, rules, ReadState(user, session)));
+                var rules = ReadRules(user, ReadMode(user, session, request));
+                response.Echo(BuildState(rules, ReadState(user, session)));
             }
         }
         catch (System.Exception ex)
@@ -55,50 +47,45 @@ public class EntityCode
         }
     }
 
-    /// Charges once. The purchase stays pending until Use or Refund, so a lost reply or a missed turn never costs twice.
+    /// Buys one pack. It never charges while eyes are left, so a lost reply cannot cost twice.
     [RPC]
     public void Pay(RPCResponse response, User user, FlexData request)
     {
         try
         {
             string session = ReadSession(request);
-            string key = ReadKey(request, "Key");
+            int key = ReadKey(request["Key"].asStringDef(""));
             lock (CashHistoryGate(user))
             {
-                var rules = ReadRules(user, ReadMode(user, session, request), request);
+                var rules = ReadRules(user, ReadMode(user, session, request));
                 var state = ReadState(user, session);
 
-                // Set when the client's last Use call did not reach the server.
+                // Older clients send a use that did not reach the server together with the payment.
                 string usedKey = request["UsedKey"].asStringDef("");
-                // A key already recorded is a repeat and must not clear a newer purchase.
-                if (usedKey.Length > 0 && usedKey.Length <= 32 && state.Pending && state.LastKey != usedKey)
-                {
-                    state.Pending = false;
-                    state.LastKey = usedKey;
-                    SaveState(user, state);
-                }
+                if (usedKey.Length > 0) SpendEye(user, state, ReadKey(usedKey));
 
-                if (!rules.Enabled && !state.Pending)
+                if (!rules.Enabled)
                 {
                     SendError(response, "Disabled", "این قابلیت در حال حاضر فعال نیست.");
                     return;
                 }
-                if (state.LastKey == key)
+                if (LimitReached(rules, state))
+                {
+                    SendError(response, "LimitReached", "سقف استفاده در این مسابقه تمام شده است.");
+                    return;
+                }
+                if (key <= state.LastKey)
                 {
                     SendError(response, "AlreadyUsed", "در این تریک یک کارت دیده‌ای.");
                     return;
                 }
-                if (!state.Pending)
+                if (state.Eyes == 0)
                 {
-                    if (LimitReached(rules, state))
+                    int cost = rules.PackCost;
+                    if (request["ExpectedCost"].asIntDef(-1) != cost ||
+                        request["ExpectedSize"].asIntDef(rules.PackSize) != rules.PackSize)
                     {
-                        SendError(response, "LimitReached", "سقف استفاده در این مسابقه تمام شده است.");
-                        return;
-                    }
-                    int cost = NextCost(rules, state);
-                    if (request["ExpectedCost"].asIntDef(-1) != cost)
-                    {
-                        var changed = BuildState(user, rules, state);
+                        var changed = BuildState(rules, state);
                         changed["Status"] = "PriceChanged";
                         response.Echo(changed);
                         return;
@@ -109,12 +96,10 @@ public class EntityCode
                         return;
                     }
                     if (cost > 0) DeductCashInternal(user, cost, FeatureName);
-                    state.Count++;
-                    state.Pending = true;
-                    state.PaidCost = rules.RefundUnused ? cost : -1;
+                    state.Eyes = rules.PackSize;
                     SaveState(user, state);
                 }
-                response.Echo(BuildState(user, rules, state));
+                response.Echo(BuildState(rules, state));
             }
         }
         catch (System.Exception ex)
@@ -123,24 +108,20 @@ public class EntityCode
         }
     }
 
+    /// Spends one eye for a trick. Repeating the same trick is harmless.
     [RPC]
     public void Use(RPCResponse response, User user, FlexData request)
     {
         try
         {
             string session = ReadSession(request);
-            string key = ReadKey(request, "Key");
+            int key = ReadKey(request["Key"].asStringDef(""));
             lock (CashHistoryGate(user))
             {
-                var rules = ReadRules(user, ReadMode(user, session, request), request);
+                var rules = ReadRules(user, ReadMode(user, session, request));
                 var state = ReadState(user, session);
-                if (state.Pending && state.LastKey != key)
-                {
-                    state.Pending = false;
-                    state.LastKey = key;
-                    SaveState(user, state);
-                }
-                response.Echo(BuildState(user, rules, state));
+                SpendEye(user, state, key);
+                response.Echo(BuildState(rules, state));
             }
         }
         catch (System.Exception ex)
@@ -149,54 +130,25 @@ public class EntityCode
         }
     }
 
-    /// Returns the cash of a peek that was paid for but never used. Repeating it is harmless.
-    [RPC]
-    public void Refund(RPCResponse response, User user, FlexData request)
+    // Keys grow during a match, so an old or repeated key is already counted.
+    private void SpendEye(User user, PeekState state, int key)
     {
-        try
-        {
-            string session = ReadSession(request);
-            lock (CashHistoryGate(user))
-            {
-                var rules = ReadRules(user, ReadMode(user, session, request), request);
-                var state = ReadState(user, session);
-                RefundPending(user, state);
-                response.Echo(BuildState(user, rules, state));
-            }
-        }
-        catch (System.Exception ex)
-        {
-            SendError(response, "Error", ex.Message);
-        }
-    }
-
-    // Call while holding CashHistoryGate. An unused peek does not raise the next price.
-    private void RefundPending(User user, PeekState state)
-    {
-        if (!state.Pending || state.PaidCost < 0) return;
-        int amount = state.PaidCost;
-        state.Pending = false;
-        state.PaidCost = -1;
-        state.Count = System.Math.Max(0, state.Count - 1);
+        if (state.Eyes <= 0 || key <= state.LastKey) return;
+        state.Eyes--;
+        state.Count++;
+        state.LastKey = key;
         SaveState(user, state);
-        if (amount == 0) return;
-
-        int before = user.ClientFlexData["Resource"]["Cash"].asIntDef(0);
-        int after = (int)System.Math.Min(int.MaxValue, (long)before + amount);
-        user.Analytics("source_resource", amount, "cash_" + FeatureName + " refund");
-        RecordCashChange(user, before, after, FeatureName + " refund", refundCategory: CashCategory(FeatureName));
-        state.Refunded = amount;
     }
 
     // Order: version, blocked account, allowed account, global switch, table, event.
     // The version limit applies to everybody, allowed accounts included.
-    private Rules ReadRules(User user, string mode, FlexData request)
+    private Rules ReadRules(User user, string mode)
     {
         var cfg = user.GetEntity(FeatureName, "Manager");
         var config = Newtonsoft.Json.Linq.JObject.Parse(cfg["Config"].AsStringDef("{}"));
 
         // Default, then the table, then every running event. Later values win.
-        var rules = new Rules { RevealMs = 1800 };
+        var rules = new Rules();
         ApplyRules(rules, config["Default"]);
         rules.Enabled = false; // A table that is not listed stays closed.
         var tables = config["Tables"] as Newtonsoft.Json.Linq.JObject;
@@ -214,12 +166,8 @@ public class EntityCode
                 if (IsEventRunning(item, mode, now)) ApplyRules(rules, item);
         }
 
-        // Older clients do not send their progress and stay in the first stage.
-        long lead = request["Lead"].asIntDef(0);
-        long target = request["Target"].asIntDef(0);
-        if (target > 0)
-            foreach (int percent in rules.StageAt)
-                if (lead * 100 >= percent * target) rules.Stage++;
+        rules.PackSize = System.Math.Max(1, System.Math.Min(HardMaxPack, rules.PackSize));
+        rules.PackCost = System.Math.Max(0, System.Math.Min(HardMaxCost, rules.PackCost));
 
         double minVersion;
         if (!double.TryParse(cfg["MinVersion"].AsStringDef("1.84"), System.Globalization.NumberStyles.Float,
@@ -242,31 +190,12 @@ public class EntityCode
             return;
         }
         rules.Enabled = (bool?)source["Enabled"] ?? rules.Enabled;
-        rules.BaseCost = ReadNumbers(source["BaseCost"], rules.BaseCost);
-        rules.CostStep = ReadNumbers(source["CostStep"], rules.CostStep);
-        rules.StageAt = ReadNumbers(source["StageAt"], rules.StageAt);
-        rules.RefundUnused = (bool?)source["RefundUnused"] ?? rules.RefundUnused;
-        rules.RefundMessage = (string)source["RefundMessage"] ?? rules.RefundMessage;
-        rules.MaxCost = (int?)source["MaxCost"] ?? rules.MaxCost;
+        rules.PackSize = (int?)source["PackSize"] ?? rules.PackSize;
+        rules.PackCost = (int?)source["PackCost"] ?? rules.PackCost;
         rules.MaxPerMatch = (int?)source["MaxPerMatch"] ?? rules.MaxPerMatch;
         rules.RevealMs = (int?)source["RevealMs"] ?? rules.RevealMs;
-    }
-
-    // A single number or a list. A missing or empty value keeps the current one.
-    private int[] ReadNumbers(Newtonsoft.Json.Linq.JToken value, int[] current)
-    {
-        if (value == null || value.Type == Newtonsoft.Json.Linq.JTokenType.Null) return current;
-        var list = value as Newtonsoft.Json.Linq.JArray;
-        if (list == null) return new int[] { (int)value };
-        if (list.Count == 0) return current;
-        var numbers = new int[list.Count];
-        for (int i = 0; i < numbers.Length; i++) numbers[i] = (int)list[i];
-        return numbers;
-    }
-
-    private int ForStage(int[] values, int stage)
-    {
-        return values[System.Math.Min(stage, values.Length - 1)];
+        rules.PopupMessage = (string)source["PopupMessage"] ?? rules.PopupMessage;
+        rules.ConfirmText = (string)source["ConfirmText"] ?? rules.ConfirmText;
     }
 
     // "Tables" is a list of mode names, or "*" for every table. From and To are Iran dates.
@@ -323,30 +252,26 @@ public class EntityCode
         return rules.MaxPerMatch > 0 && state.Count >= rules.MaxPerMatch;
     }
 
-    private int NextCost(Rules rules, PeekState state)
+    private Newtonsoft.Json.Linq.JObject BuildState(Rules rules, PeekState state)
     {
-        long cost = ForStage(rules.BaseCost, rules.Stage) + (long)ForStage(rules.CostStep, rules.Stage) * state.Count;
-        if (rules.MaxCost > 0) cost = System.Math.Min(cost, rules.MaxCost);
-        return (int)System.Math.Max(0L, System.Math.Min(cost, HardMaxCost));
-    }
-
-    private Newtonsoft.Json.Linq.JObject BuildState(User user, Rules rules, PeekState state)
-    {
-        var cfg = user.GetEntity(FeatureName, "Manager");
         return new Newtonsoft.Json.Linq.JObject {
             { "Status", "Success" },
-            // A paid peek stays usable when an event ends or the table closes during the match.
-            { "Enabled", state.Pending || (rules.Enabled && !LimitReached(rules, state)) },
-            { "Cost", NextCost(rules, state) },
-            { "Pending", state.Pending },
-            { "Refunded", state.Refunded },
-            { "LastKey", state.LastKey },
-            { "Message", cfg["PopupMessage"].AsStringDef("") },
-            { "ConfirmText", cfg["ConfirmText"].AsStringDef("") },
-            { "CancelText", cfg["CancelText"].AsStringDef("") },
-            { "RefundMessage", rules.RefundMessage },
+            { "Enabled", rules.Enabled && !LimitReached(rules, state) },
+            { "Eyes", state.Eyes },
+            { "PackSize", rules.PackSize },
+            { "Cost", rules.PackCost },
+            // Older clients peek without paying while this is true.
+            { "Pending", state.Eyes > 0 },
+            { "LastKey", state.LastKey < 0 ? "" : state.LastKey.ToString() },
+            { "Message", FillText(rules.PopupMessage, rules) },
+            { "ConfirmText", FillText(rules.ConfirmText, rules) },
             { "RevealMs", System.Math.Max(500, System.Math.Min(10000, rules.RevealMs)) }
         };
+    }
+
+    private string FillText(string text, Rules rules)
+    {
+        return (text ?? "").Replace("{count}", rules.PackSize.ToString()).Replace("{cost}", rules.PackCost.ToString());
     }
 
     // The match start snapshot knows the real table. Friendly rooms have no snapshot.
@@ -372,10 +297,10 @@ public class EntityCode
         return session;
     }
 
-    private string ReadKey(FlexData request, string field)
+    private int ReadKey(string text)
     {
-        string key = request[field].asStringDef("");
-        if (key.Length == 0 || key.Length > 32) throw new System.InvalidOperationException("Invalid trick");
+        int key;
+        if (!int.TryParse(text, out key) || key < 0) throw new System.InvalidOperationException("Invalid trick");
         return key;
     }
 
@@ -386,17 +311,12 @@ public class EntityCode
         {
             var saved = Newtonsoft.Json.Linq.JObject.Parse(
                 user.ServerFlexData[FeatureName]["State"].asStringDef("{}"));
-            var stored = new PeekState {
-                Session = (string)saved["s"] ?? "",
-                Count = (int?)saved["c"] ?? 0,
-                Pending = (bool?)saved["p"] ?? false,
-                LastKey = (string)saved["k"] ?? "",
-                PaidCost = (int?)saved["m"] ?? -1
-            };
-            if (stored.Session == session) return stored;
-            // The last match ended before its unused peek was returned.
-            RefundPending(user, stored);
-            state.Refunded = stored.Refunded;
+            // Records from before the packs have no "e"; one paid peek becomes one eye.
+            state.Eyes = (int?)saved["e"] ?? ((bool?)saved["p"] == true ? 1 : 0);
+            if ((string)saved["s"] != session) return state;
+            state.Count = (int?)saved["c"] ?? 0;
+            int key;
+            if (int.TryParse((string)saved["k"], out key)) state.LastKey = key;
         }
         catch (Newtonsoft.Json.JsonException) { }
         return state;
@@ -405,8 +325,7 @@ public class EntityCode
     private void SaveState(User user, PeekState state)
     {
         user.ServerFlexData[FeatureName]["State"].asString = new Newtonsoft.Json.Linq.JObject {
-            { "s", state.Session }, { "c", state.Count }, { "p", state.Pending }, { "k", state.LastKey },
-            { "m", state.Pending ? state.PaidCost : -1 }
+            { "e", state.Eyes }, { "s", state.Session }, { "c", state.Count }, { "k", state.LastKey.ToString() }
         }.ToString(Newtonsoft.Json.Formatting.None);
     }
 
