@@ -8,6 +8,9 @@ namespace RTLLocalizationStudio.RTL
     [DisallowMultipleComponent]
     public sealed class LocalizedRTLRenderer : MonoBehaviour, ILocalizedTextRenderer, ILocalizedTextSource
     {
+        [SerializeField, Tooltip("Keep the RTL text component's shaping settings instead of overriding them for localization.")]
+        private bool preserveShapingSettings;
+
         // Texts connected at runtime get their own shaping settings back in the source language.
         private bool keepAuthored, authoredFarsi, authoredForceFix, authoredPreserveNumbers;
 
@@ -36,15 +39,18 @@ namespace RTLLocalizationStudio.RTL
                 foreach (char c in text) if (c >= '\u0600' && c <= '\u06ff') { rtl = true; language = "fa"; break; }
             if (target is RTLTextMeshPro native)
             {
-                // Only Arabic disables Persian shaping; English labels may still receive Persian script text.
-                native.Farsi = language != "ar";
-                native.ForceFix = rtl;
-                native.PreserveNumbers = true;
-                if (keepAuthored && Localization.Language == Localization.Profile.defaultLanguage)
+                if (!preserveShapingSettings)
                 {
-                    native.Farsi = authoredFarsi;
-                    native.ForceFix = authoredForceFix;
-                    native.PreserveNumbers = authoredPreserveNumbers;
+                    // Only Arabic disables Persian shaping; English labels may still receive Persian script text.
+                    native.Farsi = language != "ar";
+                    native.ForceFix = rtl;
+                    native.PreserveNumbers = true;
+                    if (keepAuthored && Localization.Language == Localization.Profile.defaultLanguage)
+                    {
+                        native.Farsi = authoredFarsi;
+                        native.ForceFix = authoredForceFix;
+                        native.PreserveNumbers = authoredPreserveNumbers;
+                    }
                 }
                 native.text = text;
                 native.UpdateText();
