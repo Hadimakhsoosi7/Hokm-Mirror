@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c1512">
-<title>قیمت دیدن کارت یار</title>
+<title>تنظیم چشم</title>
 <style>
   :root { color-scheme:dark; --bg:#0c1512; --card:#14211c; --deep:#0f1a16; --line:#263a32; --text:#eef4f0; --dim:#9fb3a9; --gold:#f2c35b; --ink:#241a04; --bad:#ff9a8c; }
   * { box-sizing:border-box; }
@@ -66,21 +66,22 @@
 <main>
   <div class="hero">
     <svg viewBox="0 0 84 72" aria-hidden="true"><g stroke="#0c1512" stroke-width="2"><rect x="8" y="14" width="34" height="50" rx="6" fill="#2f7d61" transform="rotate(-12 25 39)"/><rect x="42" y="14" width="34" height="50" rx="6" fill="#2f7d61" transform="rotate(12 59 39)"/><rect x="25" y="8" width="34" height="52" rx="6" fill="#eef4f0"/></g><path d="M28 34q14-15 28 0q-14 15-28 0z" fill="#fff" stroke="#0c1512" stroke-width="2.5"/><circle cx="42" cy="34" r="6" fill="#f2c35b" stroke="#0c1512" stroke-width="2"/><circle cx="42" cy="34" r="2.2" fill="#0c1512"/></svg>
-    <div><h1>قیمت دیدن کارت یار</h1><p class="dim">در بازی حکم، بازیکن با زدن دکمهٔ چشم و دادن اسکناس، یکی از کارت‌های یارش را می‌بیند.</p></div>
+    <div><h1>تنظیم چشم</h1><p class="dim">بازیکن با اسکناس یک بستهٔ چشم می‌خرد. هر چشم، یک بار یکی از کارت‌های یارش را نشان می‌دهد. چشم‌های مانده در همهٔ میزها و بازی‌های بعدی هم می‌مانند.</p></div>
   </div>
   <p id="nojs">اگر دکمه‌ها را نمی‌بینید، این فایل را با مرورگر گوشی (مثل Chrome) باز کنید.</p>
   <div class="app">
     <ol class="steps">
-      <li><span>قیمت هر میز را ببینید. هرچه بازی جلوتر برود، قیمت بیشتر می‌شود.</span></li>
-      <li><span>اگر قیمتی مناسب نیست، با + و − عوضش کنید.</span></li>
+      <li><span>ببینید در هر میز، هر بسته چند چشم دارد و چند اسکناس است.</span></li>
+      <li><span>اگر عددی مناسب نیست، با + و − عوضش کنید.</span></li>
       <li><span>آخر کار «ارسال نتیجه» را بزنید. تا آن موقع چیزی در بازی عوض نمی‌شود.</span></li>
     </ol>
+    <h2>همهٔ میزها با هم</h2><div class="card" id="all"></div>
     <h2>میزهای روشن</h2><div class="grid" id="on"></div>
     <div id="offWrap"><h2>میزهای خاموش</h2><p class="dim" style="margin-bottom:12px">در این میزها دکمهٔ چشم دیده نمی‌شود.</p><div class="card" id="off"></div></div>
     <details id="adv"><summary>تنظیمات پیشرفته (لازم نیست دست بزنید)</summary>
       <div class="grid">
         <div class="card" id="general"></div>
-        <div class="card"><h3>مناسبت‌ها</h3><p class="dim">در یک بازهٔ تاریخ، قیمت یا روشن بودن میزها را موقت عوض می‌کند.</p><div id="events"></div><button id="addEvent" style="margin-top:12px">+ مناسبت جدید</button></div>
+        <div class="card"><h3>مناسبت‌ها</h3><p class="dim">در یک بازهٔ تاریخ، قیمت بسته یا روشن بودن میزها را موقت عوض می‌کند.</p><div id="events"></div><button id="addEvent" style="margin-top:12px">+ مناسبت جدید</button></div>
         <div class="card"><h3>JSON</h3><p class="dim">این متن در فیلد Config پنل گذاشته می‌شود.</p><textarea id="out" readonly aria-label="JSON"></textarea><button id="copyJson">کپی JSON</button>
           <label class="field">باز کردن JSON یا نتیجهٔ دریافتی<textarea id="in" style="height:80px"></textarea></label><button id="load" style="margin-top:8px">باز کن</button><div class="warn" id="inWarn" role="alert"></div></div>
       </div>
@@ -91,16 +92,17 @@
 <div class="bar app"><div><span id="count" role="status"></span><button id="reset">برگشت</button><button class="primary" id="send">ارسال نتیجه</button></div></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
-const START = {"Default":{"BaseCost":[1,2,3],"CostStep":1,"StageAt":[33,66],"MaxCost":0,"MaxPerMatch":0,"RevealMs":1800,"RefundUnused":true,"RefundMessage":""},"Tables":{"Table_1_v2":{"Enabled":true},"Table_2_v2":{"Enabled":true,"BaseCost":[2,3,4]},"Table_2":{"Enabled":true,"BaseCost":[2,3,4]},"Table_3":{"Enabled":true,"BaseCost":[3,4,5]},"Table_4":{"Enabled":true,"BaseCost":[4,6,8],"CostStep":2},"Friendly":{"Enabled":true},"Tarneeb":false,"Shelem":false,"Coup":false,"Upside":false,"Treasure":false,"Thunder":false},"Events":[]};
+const START = {"Default":{"PackSize":5,"PackCost":1,"MaxPerMatch":0,"RevealMs":1800,"PopupMessage":"با هر چشم یکی از کارت‌های یارت رو ببین.\n{count} تا چشم می‌خری؟","ConfirmText":"بخر"},"Tables":{"Table_1_v2":{"Enabled":true},"Table_2_v2":{"Enabled":true},"Table_2":{"Enabled":true},"Table_3":{"Enabled":true},"Table_4":{"Enabled":true},"Friendly":{"Enabled":true},"Tarneeb":false,"Shelem":false,"Coup":false,"Upside":false,"Treasure":false,"Thunder":false},"Events":[]};
 const LABELS = { Table_1_v2:['میز تک‌دستی','یک دست، سریع‌ترین بازی'], Table_2_v2:['میز ۳ برد','هر تیم زودتر ۳ دست ببرد'], Table_2:['میز ۳ برد (نسخهٔ قدیمی)','برای بازیکن‌هایی که هنوز این میز را دارند'], Table_3:['میز ۵ برد','هر تیم زودتر ۵ دست ببرد'], Table_4:['میز ۷ برد','طولانی‌ترین بازی'], Friendly:['بازی دوستانه','بازی با دوستان'], Tarneeb:['ترنیب',''], Shelem:['شلم',''], Coup:['کودتا',''], Upside:['دنیای وارونه',''], Treasure:['گنج و بمب',''], Thunder:['رعد و برق',''] };
-const KEY = 'partnerPeekConfig2';
+const KEY = 'partnerPeekConfig3';
 const $ = id => document.getElementById(id);
 const fa = n => Number(n).toLocaleString('fa-IR', { useGrouping:false });
 const money = n => n ? fa(n) + ' اسکناس' : 'مجانی';
 const copyOf = v => JSON.parse(JSON.stringify(v));
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const list = (v, d) => v == null || (Array.isArray(v) && !v.length) ? d : Array.isArray(v) ? v : [v];
-const at = (a, i) => a[Math.min(i, a.length - 1)];
+// Same defaults as the server script.
+const FALLBACK = { PackSize:5, PackCost:1, MaxPerMatch:0, RevealMs:1800 };
 const label = n => (LABELS[n] || [n])[0];
 const isOn = t => isObj(t) ? t.Enabled !== false : t === true;
 let cfg, base, live = [];
@@ -113,16 +115,11 @@ function el(tag, props, ...kids) {
 }
 
 // What the server would use: its own values, then the table or event, on top of Default.
-function rules(source, root = cfg) {
-  const d = root.Default, s = isObj(source) ? source : {}, get = (k, f) => s[k] ?? d[k] ?? f;
-  const stages = list(s.StageAt, list(d.StageAt, [33, 66])), n = stages.length + 1;
-  const fill = a => Array.from({ length:n }, (_, i) => at(a, i));
-  return { at:[...stages], base:fill(list(s.BaseCost, list(d.BaseCost, [1, 2, 3]))), step:fill(list(s.CostStep, list(d.CostStep, [1]))),
-    max:get('MaxCost', 0), per:get('MaxPerMatch', 0) };
+const value = (source, k, root = cfg) => (isObj(source) ? source[k] : undefined) ?? root.Default[k] ?? FALLBACK[k];
+// A table keeps only what differs from Default, so "all tables" still reaches the rest.
+function put(o, k, v) {
+  if (Object.values(cfg.Tables).includes(o) && v === value(null, k)) delete o[k]; else o[k] = v;
 }
-const price = (r, stage, use) => { const c = r.base[stage] + r.step[stage] * use; return r.max > 0 ? Math.min(c, r.max) : c; };
-const packed = a => a.every(v => v === a[0]) ? a[0] : a;
-const stageName = (i, n) => n === 1 ? 'کل بازی' : n === 3 ? ['اوایل بازی', 'وسط بازی', 'اواخر بازی'][i] : 'مرحلهٔ ' + fa(i + 1);
 
 function stepper(name, get, set, o = {}) {
   const out = el('output'), minus = el('button', { type:'button', textContent:'−', 'aria-label':'کم کردن ' + name }), plus = el('button', { type:'button', textContent:'+', 'aria-label':'زیاد کردن ' + name });
@@ -146,50 +143,35 @@ function toggle(text, value, set) {
 const free = v => v ? fa(v) : 'مجانی';
 const noLimit = v => v ? fa(v) : 'ندارد';
 
-// "was" returns the rules the reviewer started from, to mark changed numbers.
-function priceLines(o, was) {
-  const n = rules(o).base.length, old = f => was && (() => { const w = was(); return w ? f(w) : undefined; });
-  const hints = ['وقتی بازی تازه شروع شده', 'وقتی تیم جلوتر نزدیک نصف راه است', 'وقتی یک تیم نزدیک برد است'];
-  const rows = Array.from({ length:n }, (_, i) => line(stageName(i, n), n === 3 ? hints[i] : '',
-    stepper('قیمت ' + stageName(i, n), () => rules(o).base[i], v => { const b = rules(o).base; b[i] = v; o.BaseCost = b; }, { show:free, was:old(w => w.base[i]) })));
-  const same = new Set(rules(o).step).size === 1;
-  const steps = same
-    ? [line('گران‌تر شدن بعد از هر استفاده', 'هر بار که در همان بازی دوباره بزند', stepper('افزایش قیمت', () => rules(o).step[0], v => { o.CostStep = v; }, { was:old(w => packed(w.step)) }))]
-    : Array.from({ length:n }, (_, i) => line('گران‌تر شدن، ' + stageName(i, n), 'بعد از هر استفاده',
-      stepper('افزایش ' + stageName(i, n), () => rules(o).step[i], v => { const s = rules(o).step; s[i] = v; o.CostStep = s; }, { was:old(w => w.step[i]) })));
-  return [...rows, ...steps];
+function packLines(o, was) {
+  const row = (name, hint, k, opt) => line(name, hint, stepper(name, () => value(o, k), v => put(o, k, v), { ...opt, was:was && (() => was(k)) }));
+  return [row('تعداد چشم در هر بسته', '', 'PackSize', { min:1, max:1000 }), row('قیمت هر بسته', 'اسکناس', 'PackCost', { show:free })];
+}
+const limitLine = (o, was) => line('بیشترین استفاده در هر بازی', 'صفر یعنی هرچقدر چشم داشت', stepper('بیشترین استفاده', () => value(o, 'MaxPerMatch'), v => put(o, 'MaxPerMatch', v), { show:noLimit, was:was && (() => was('MaxPerMatch')) }));
+function summary(o) {
+  const box = el('div', { className:'example' });
+  live.push(() => { const c = value(o, 'PackCost'); box.textContent = c ? 'با ' + money(c) + '، ' + fa(value(o, 'PackSize')) + ' چشم می‌گیرد.' : fa(value(o, 'PackSize')) + ' چشم مجانی می‌گیرد؛ هر وقت تمام شد، دوباره.'; });
+  return box;
+}
+function allCard() {
+  const d = cfg.Default, was = k => value(null, k, base);
+  $('all').replaceChildren(el('p', { className:'dim', textContent:'این عددها برای هر میزی است که پایین‌تر عدد جدا نگرفته باشد.' }), ...packLines(d, was), limitLine(d, was), summary(d));
 }
 function tableCard(name) {
   const t = isObj(cfg.Tables[name]) ? cfg.Tables[name] : (cfg.Tables[name] = { Enabled:true });
-  const was = () => base.Tables[name] === undefined ? null : rules(base.Tables[name], base);
-  const example = el('div', { className:'example' }), grid = el('table');
-  live.push(() => { const r = rules(t), last = r.base.length - 1;
-    const second = r.per === 1 ? 'بیشتر از یک بار نمی‌شود.' : 'بار دوم ' + money(price(r, 0, 1)) + '.';
-    example.textContent = 'مثال: ' + stageName(0, last + 1) + '، بار اول ' + money(price(r, 0, 0)) + ' و ' + second;
-    const uses = r.per > 0 ? Math.min(5, r.per) : 5, cols = Array.from({ length:uses }, (_, u) => u);
-    grid.replaceChildren(el('tr', {}, el('th'), ...cols.map(u => el('th', { textContent:'بار ' + fa(u + 1) }))),
-      ...r.base.map((_, s) => el('tr', {}, el('th', { textContent:stageName(s, last + 1) }), ...cols.map(u => el('td', { textContent:free(price(r, s, u)) }))))); });
+  const was = k => value(base.Tables[name], k, base);
   return el('article', { className:'card' },
     el('div', { className:'top' }, el('div', {}, el('h3', { textContent:label(name) }), el('div', { className:'dim', textContent:(LABELS[name] || [])[1] || '' })),
       toggle('روشن', true, v => t.Enabled = v)),
-    ...priceLines(t, was), example,
-    el('details', {}, el('summary', { textContent:'جدول قیمت و سقف‌ها' }), grid,
-      line('بیشترین قیمت', '', stepper('بیشترین قیمت', () => rules(t).max, v => t.MaxCost = v, { show:noLimit, was:() => (was() || {}).max })),
-      line('بیشترین تعداد در هر بازی', '', stepper('بیشترین تعداد', () => rules(t).per, v => t.MaxPerMatch = v, { show:noLimit, was:() => (was() || {}).per }))));
+    ...packLines(t, was), limitLine(t, was), summary(t));
 }
 function general() {
-  const d = cfg.Default, r = rules(d), n = r.at.length;
-  const input = el('input', { value:d.RefundMessage || '', placeholder:'خالی = بدون پیام' });
-  input.oninput = () => { d.RefundMessage = input.value; update(); };
-  const stages = r.at.map((_, i) => line('شروع ' + stageName(i + 1, n + 1), 'چند درصد از راه برد',
-    stepper('شروع ' + stageName(i + 1, n + 1), () => rules(d).at[i], v => { const a = rules(d).at; a[i] = v; d.StageAt = a; }, { min:1, max:99, show:v => fa(v) + '٪' })));
-  const buttons = el('div', { className:'chips' },
-    el('button', { textContent:'+ مرحله', disabled:r.at[n - 1] >= 98, onclick() { d.StageAt = [...r.at, Math.ceil((r.at[n - 1] + 99) / 2)]; render(); } }),
-    n > 1 ? el('button', { textContent:'حذف آخرین مرحله', onclick() { d.StageAt = r.at.slice(0, -1); render(); } }) : null);
-  $('general').replaceChildren(el('h3', { textContent:'کلی' }), ...stages, buttons,
-    line('مدت نمایش کارت', 'ثانیه', stepper('مدت نمایش', () => d.RevealMs ?? 1800, v => d.RevealMs = v, { by:100, min:500, max:10000, show:v => fa(v / 1000) })),
-    line('برگشت پول', 'اگر خرید ولی کارتی ندید', toggle('', d.RefundUnused !== false, v => d.RefundUnused = v)),
-    el('label', { className:'field' }, 'پیام برگشت پول', input));
+  const d = cfg.Default;
+  const text = (k, name, rows) => { const x = el('textarea', { value:d[k] || '', rows, style:'direction:rtl;text-align:right;font-family:inherit;height:auto' });
+    x.oninput = () => { d[k] = x.value; update(); }; return el('label', { className:'field' }, name, x); };
+  $('general').replaceChildren(el('h3', { textContent:'کلی' }),
+    line('مدت نمایش کارت', 'ثانیه', stepper('مدت نمایش', () => value(null, 'RevealMs'), v => d.RevealMs = v, { by:100, min:500, max:10000, show:v => fa(v / 1000) })),
+    text('PopupMessage', 'متن پنجرهٔ خرید ({count} تعداد چشم و {cost} قیمت می‌شود)', 3), text('ConfirmText', 'متن دکمهٔ خرید', 1));
 }
 function events() {
   $('events').replaceChildren(...cfg.Events.map((e, i) => {
@@ -197,15 +179,15 @@ function events() {
     const state = el('select', {}, new Option('فرقی نکند', ''), new Option('میز روشن شود', '1'), new Option('میز خاموش شود', '0'));
     state.value = e.Enabled == null ? '' : e.Enabled ? '1' : '0';
     state.onchange = () => { if (state.value) e.Enabled = state.value === '1'; else delete e.Enabled; update(); };
-    const names = list(e.Tables, []), all = names.includes('*'), own = 'BaseCost' in e || 'CostStep' in e;
+    const names = list(e.Tables, []), all = names.includes('*'), own = 'PackSize' in e || 'PackCost' in e;
     const chip = (name, on, set) => el('button', { type:'button', textContent:name, 'aria-pressed':String(on), onclick() { set(); render(); } });
     return el('div', { style:'border-top:1px solid var(--line);margin-top:14px' },
       text('Name', 'نام', 'مثلاً نوروز'), text('From', 'از تاریخ', '1406/01/01'), text('To', 'تا تاریخ', '1406/01/13'),
       el('label', { className:'field' }, 'روشن یا خاموش بودن', state),
       el('div', { className:'chips' }, chip('همهٔ میزها', all, () => e.Tables = all ? [] : '*'),
         ...(all ? [] : Object.keys(cfg.Tables).map(n => chip(label(n), names.includes(n), () => e.Tables = names.includes(n) ? names.filter(x => x !== n) : [...names, n])))),
-      line('قیمت مخصوص', '', toggle('', own, v => { if (v) { const r = rules(e); e.BaseCost = r.base; e.CostStep = packed(r.step); } else { delete e.BaseCost; delete e.CostStep; } })),
-      ...(own ? priceLines(e) : []),
+      line('قیمت مخصوص', '', toggle('', own, v => { if (v) { e.PackSize = value(null, 'PackSize'); e.PackCost = value(null, 'PackCost'); } else { delete e.PackSize; delete e.PackCost; } })),
+      ...(own ? packLines(e) : []),
       el('button', { textContent:'حذف مناسبت', style:'margin-top:8px', onclick() { cfg.Events.splice(i, 1); render(); } }));
   }));
 }
@@ -217,7 +199,7 @@ function render() {
   // A switch without visible text still needs a name.
   off.forEach((n, i) => $('off').querySelectorAll('input')[i].setAttribute('aria-label', 'روشن کردن ' + label(n)));
   $('offWrap').hidden = !off.length;
-  general(); events(); update();
+  allCard(); general(); events(); update();
 }
 
 function changes() {
@@ -226,20 +208,19 @@ function changes() {
     const a = base.Tables[n], b = cfg.Tables[n], was = isOn(a), now = isOn(b);
     if (was !== now) out.push(label(n) + ': ' + (now ? 'روشن شد' : 'خاموش شد'));
     if (!now) continue;
-    const x = rules(a, base), y = rules(b), diff = (name, p, q, f) => { if (p !== q) out.push(label(n) + '، ' + name + ': از ' + f(p) + ' به ' + f(q)); };
-    y.base.forEach((v, i) => diff(stageName(i, y.base.length), at(x.base, i), v, free));
-    if (JSON.stringify(packed(x.step)) !== JSON.stringify(packed(y.step))) out.push(label(n) + '، افزایش هر استفاده: از ' + list(packed(x.step)).map(fa).join('، ') + ' به ' + list(packed(y.step)).map(fa).join('، '));
-    diff('بیشترین قیمت', x.max, y.max, noLimit); diff('بیشترین تعداد', x.per, y.per, noLimit);
+    for (const [k, name, f] of [['PackSize', 'چشم در هر بسته', fa], ['PackCost', 'قیمت بسته', free], ['MaxPerMatch', 'بیشترین استفاده', noLimit]]) {
+      const x = value(a, k, base), y = value(b, k);
+      if (x !== y) out.push(label(n) + '، ' + name + ': از ' + f(x) + ' به ' + f(y));
+    }
   }
   const g = (name, k) => { if (JSON.stringify(base.Default[k]) !== JSON.stringify(cfg.Default[k])) out.push(name + ' عوض شد'); };
-  g('شروع مرحله‌ها', 'StageAt'); g('مدت نمایش کارت', 'RevealMs'); g('برگشت پول', 'RefundUnused'); g('پیام برگشت پول', 'RefundMessage');
+  g('مدت نمایش کارت', 'RevealMs'); g('متن پنجره', 'PopupMessage'); g('متن دکمه', 'ConfirmText');
   if (JSON.stringify(base.Events) !== JSON.stringify(cfg.Events)) out.push('مناسبت‌ها عوض شد');
   return out;
 }
 function problems() {
   const p = [], date = /^\s*1[34]\d\d[/-]\d{1,2}[/-]\d{1,2}(\s+\d{1,2}:\d{2})?\s*$/;
   const latin = s => (s || '').replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
-  if (rules(cfg.Default).at.some((v, i, a) => i && v <= a[i - 1])) p.push('درصد شروع مرحله‌ها باید از کم به زیاد باشد.');
   cfg.Events.forEach((e, i) => { const n = e.Name || 'مناسبت ' + fa(i + 1);
     if (!date.test(latin(e.From)) || !date.test(latin(e.To))) p.push(n + ': تاریخ را مثل 1406/01/13 بنویسید.');
     if (!list(e.Tables, []).length) p.push(n + ': یک میز انتخاب کنید.'); });
@@ -257,6 +238,9 @@ function update() {
 function valid(v) {
   if (!isObj(v) || !isObj(v.Default) || !isObj(v.Tables)) throw new Error('bad config');
   if (!Array.isArray(v.Events)) v.Events = [];
+  // Fields of the older per-use prices; the server ignores them.
+  for (const o of [v.Default, ...Object.values(v.Tables), ...v.Events])
+    if (isObj(o)) for (const k of ['BaseCost', 'CostStep', 'StageAt', 'MaxCost', 'RefundUnused', 'RefundMessage']) delete o[k];
   return v;
 }
 function open(value, from) { cfg = valid(value); base = from ? valid(from) : copyOf(cfg); render(); }
@@ -276,7 +260,7 @@ $('send').onclick = async () => {
   const bad = problems();
   if (bad.length) { $('warn').scrollIntoView({ block:'center' }); toast(bad[0]); return; }
   const c = changes();
-  const text = 'نتیجهٔ بررسی قیمت چشم\n' + (c.length ? c.map(x => '• ' + x).join('\n') : 'همهٔ قیمت‌ها خوب است؛ تغییری ندادم.') + '\n\n' + JSON.stringify(cfg);
+  const text = 'نتیجهٔ بررسی چشم\n' + (c.length ? c.map(x => '• ' + x).join('\n') : 'همه‌چیز خوب است؛ تغییری ندادم.') + '\n\n' + JSON.stringify(cfg);
   if (navigator.share) {
     try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
