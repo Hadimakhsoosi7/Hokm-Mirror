@@ -5,12 +5,11 @@ $server = $server.Replace('public class EntityCode', 'public class PalaceLikesPr
 $pricedServer = $server.Replace('public class PalaceLikesProbe', 'public class PricedPalaceLikesProbe').Replace('private const int LikeCost = 1;', 'private const int LikeCost = 3;')
 if ($pricedServer -eq $server -or !$pricedServer.Contains('private const int LikeCost = 3;')) { throw 'Missing server price test configuration' }
 $leaderboard = Get-Content (Join-Path $root 'ServerUpdates/Entities/Manager/Leaderboard/Leaderboard.cs') -Raw
-$start = $leaderboard.IndexOf('    private const string RichBoardId')
-$end = $leaderboard.IndexOf('    private static readonly System.Collections.Generic.Dictionary<string, System.Threading.Tasks.Task> RichWrites', $start)
-if ($start -lt 0 -or $end -lt 0) { throw 'Missing all-time leaderboard block' }
-$read = [regex]::Match($leaderboard, '(?ms)^    private (?:async )?void ReadPlayerLeaderboard\(.*?^    }').Value
-if (!$read) { throw 'Missing production leaderboard reader' }
-$probe = "public partial class LeaderboardProbe {`n" + $leaderboard.Substring($start, $end - $start) + $read + "`n}"
+$start = $leaderboard.IndexOf('    private System.Globalization.PersianCalendar pc')
+$end = $leaderboard.IndexOf('    // ===== Monthly leaderboard cash prizes', $start)
+$gate = [regex]::Match($leaderboard, '(?ms)^    private object CashHistoryGate\(.*?^    }').Value
+if ($start -lt 0 -or $end -lt 0 -or !$gate) { throw 'Missing production leaderboard methods' }
+$probe = "public partial class LeaderboardProbe {`n" + $leaderboard.Substring($start, $end - $start) + $gate + "`n}"
 $avatar = (Get-Content (Join-Path $root 'ServerUpdates/Entities/Manager/Avatar/Avatar.cs') -Raw).Replace('public class EntityCode', 'public class AvatarProbe')
 $code = (Get-Content (Join-Path $PSScriptRoot 'Host.cs') -Raw) + "`n" + $server + "`n" + $pricedServer + "`n" + $probe + "`n" + $avatar + "`n" + (Get-Content (Join-Path $PSScriptRoot 'Checks.cs') -Raw)
 $references = (Get-ChildItem (Join-Path $PSHOME 'ref/*.dll')).FullName + [Newtonsoft.Json.Linq.JObject].Assembly.Location
