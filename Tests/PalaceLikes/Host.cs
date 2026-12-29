@@ -10,12 +10,21 @@ public class RPCAttribute : Attribute { }
 public class RPCResponse
 {
     public readonly TaskCompletionSource<JObject> Completion = new TaskCompletionSource<JObject>();
-    public void Echo(object value) { if (!Completion.TrySetResult((JObject)value)) throw new Exception("Duplicate RPC reply"); }
+    public bool ThrowOnEcho;
+    public int EchoAttempts;
+    public void Echo(object value)
+    {
+        Interlocked.Increment(ref EchoAttempts);
+        if (ThrowOnEcho) throw new ObjectDisposedException("Disconnected RPC");
+        if (!Completion.TrySetResult((JObject)value)) throw new Exception("Duplicate RPC reply");
+    }
 }
 public class FlexData
 {
     private readonly Dictionary<string,FlexData> fields = new Dictionary<string,FlexData>();
     public FlexData this[string name] { get { if (!fields.ContainsKey(name)) fields[name] = new FlexData(); return fields[name]; } }
+    public JObject ToJObject() { return new JObject(); }
+    public string AsStringDef(string fallback) { return asStringDef(fallback); }
     public string asString;
     public int asInt;
     public bool asBool;
@@ -25,7 +34,7 @@ public class FlexData
 }
 public class User
 {
-    public string Id;
+    public string Id, UniqueId, Nickname;
     public double Version = 1.80;
     public FlexData ProfileFlexData = new FlexData();
     public FlexData ClientFlexData = new FlexData();
@@ -36,11 +45,30 @@ public class User
 }
 public static class UserManager
 {
+    public static int UniqueLookups;
+    public static bool DropUniqueCallbacks;
+    public static bool DelayUniqueCallback;
+    public static Action<User> PendingLookup;
+    public static void Get_by_uniqueId(string id, Action<User> callback)
+    {
+        Interlocked.Increment(ref UniqueLookups);
+        if (DelayUniqueCallback) { PendingLookup = callback; return; }
+        if (!DropUniqueCallbacks) callback(Users.Values.FirstOrDefault(user => user.UniqueId == id));
+    }
     public static readonly ConcurrentDictionary<string,User> Users = new ConcurrentDictionary<string,User>();
     public static void Get(string id,Action<User> callback) { User user; Users.TryGetValue(id,out user); callback(user); }
 }
 public class Entity
 {
+    public static bool FailLeaderboardConfig;
+    public static readonly FlexData Exclusions = new FlexData();
+    public bool HasProperty(string key)
+    {
+        if (name != "Leaderboard" || key != "ExcludedUniqueIds") throw new InvalidOperationException(key);
+        if (FailLeaderboardConfig) throw new InvalidOperationException("Config unavailable");
+        return Exclusions.asString != null;
+    }
+    public FlexData this[string key] { get { return Exclusions; } }
     public static bool FailDebitBefore, FailDebitAfter;
     private readonly string name;
     public Entity(string value) { name=value; }
@@ -59,7 +87,14 @@ public class Entity
         throw new Exception("Unexpected server invocation "+name+"."+method);
     }
 }
-public static class Debug { public static void Log(object value) { } }
+public static class Debug
+{
+    public static bool FailLogging;
+    public static void Log(object value)
+    {
+        if (FailLogging) throw new InvalidOperationException("Log unavailable");
+    }
+}
 public class StoredRow { public string Id, Metadata; public float Score; }
 namespace TetraGameServerEngine.modules.custom_leaderboard.logic
 {
@@ -96,15 +131,21 @@ namespace TetraGameServerEngine.modules.custom_leaderboard.logic
 public class CustomLeaderboardRow {public string entityId,metaData;public int rank,deltaRank;public float score;}
 public class CustomLeaderboard
 {
+    public static int RankBase;
+    public static bool FailPages;
+    public static Action<List<CustomLeaderboardRow>> DelayedPage;
+    public static bool DelayPage;
     private readonly string board;
     public CustomLeaderboard(string id){board=id;}
     private List<CustomLeaderboardRow> Rows()
     {
-        return TetraGameServerEngine.modules.custom_leaderboard.logic.CustomLeaderboardManager.Instance.Sorted(board).Select((r,i)=>new CustomLeaderboardRow {entityId=r.Id,metaData=r.Metadata,score=r.Score,rank=i}).ToList();
+        return TetraGameServerEngine.modules.custom_leaderboard.logic.CustomLeaderboardManager.Instance.Sorted(board).Select((r,i)=>new CustomLeaderboardRow {entityId=r.Id,metaData=r.Metadata,score=r.Score,rank=i+RankBase}).ToList();
     }
     public void TopList(int count,Action<List<CustomLeaderboardRow>> callback){callback(Rows().Take(count).ToList());}
     public void GetPagination(int page,int size,Action<List<CustomLeaderboardRow>> callback)
     {
+        if (FailPages) throw new InvalidOperationException("Storage unavailable");
+        if (DelayPage) { DelayedPage = callback; return; }
         callback(Rows().Skip((page-1)*size).Take(size).ToList());
     }
     public void GetItem(string id,Action<CustomLeaderboardRow> callback){callback(Rows().FirstOrDefault(r=>r.entityId==id));}
@@ -118,12 +159,11 @@ public static class CustomLeaderboardManager
 }
 public partial class LeaderboardProbe
 {
-    private string GenerateLeaderboardMetaData(User user,long coins)
+    public void Read(RPCResponse response, User user, string board, int page = 1)
     {
-        return new JObject {{"Nickname","Player "+user.Id},{"UniqueId",user.Id},{"PalaceCoinsSpent",coins},{"ProfileFlexData",new JObject()}}.ToString();
+        var request = new FlexData();
+        request["Type"].asString = board == RichBoardId ? "rich" : board == PalaceLikesBoardId ? "palace_likes" : board;
+        request["Page"].asInt = page;
+        Global(response, user, request);
     }
-    private void EchoLeaderboardWithAccountXp(RPCResponse response,JObject result,JArray rows){response.Echo(result);}
-    private JObject RichResult(){return new JObject {{"Type","rich"},{"MyRank",null},{"MyScore",null}};}
-    public void Read(RPCResponse response,User user,string board){ReadPlayerLeaderboard(response,user,board);}
-    public void Open(RPCResponse response,User user){OpenPalaceLikesLeaderboard(response,user);}
 }
