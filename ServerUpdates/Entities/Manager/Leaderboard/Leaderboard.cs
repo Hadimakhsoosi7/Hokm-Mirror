@@ -300,7 +300,7 @@ public class EntityCode
                     await TetraGameServerEngine.modules.custom_leaderboard.logic.CustomLeaderboardManager.Instance
                         .SetValue(PalaceLikesBoardId, accountId, total, json).ConfigureAwait(false);
                 }
-                catch (System.Exception error) { Debug.Log("Palace likes leaderboard pending: " + error.Message); }
+                catch (System.Exception error) { LogLeaderboardFailure("palace likes write pending", error); }
             });
             PalaceLikesWrites[accountId] = write;
             write.ContinueWith(done =>
@@ -312,28 +312,6 @@ public class EntityCode
                 }
             }, System.Threading.Tasks.TaskScheduler.Default);
             return write;
-        }
-    }
-
-    private async void OpenPalaceLikesLeaderboard(RPCResponse response, User user)
-    {
-        try
-        {
-            var service = user.GetEntity("PalaceLikes", "Manager");
-            if (service != null)
-            {
-                var sync = service.Invoke("SyncLeaderboard", new object[] { user }) as System.Threading.Tasks.Task;
-                if (sync != null) await System.Threading.Tasks.Task.WhenAny(sync, System.Threading.Tasks.Task.Delay(1500));
-            }
-            ReadPlayerLeaderboard(response, user, PalaceLikesBoardId);
-        }
-        catch (System.Exception error)
-        {
-            Debug.Log("Palace likes leaderboard read: " + error.Message);
-            var result = PalaceLikesResult();
-            result["rows"] = new Newtonsoft.Json.Linq.JArray();
-            result["Status"] = "Error";
-            response.Echo(result);
         }
     }
 
@@ -380,7 +358,7 @@ public class EntityCode
                 }
                 catch (System.Exception error)
                 {
-                    Debug.Log("Rich leaderboard pending: " + error.Message);
+                    LogLeaderboardFailure("rich write pending", error);
                 }
             });
             RichWrites[id] = write;
@@ -396,28 +374,21 @@ public class EntityCode
         }
     }
 
-    private async void OpenRichLeaderboard(RPCResponse response, User user)
+    private System.Threading.Tasks.Task SyncAllTimeScore(User user, string targetId)
     {
-        try
+        if (targetId == PalaceLikesBoardId)
         {
-            System.Threading.Tasks.Task sync;
-            lock (CashHistoryGate(user))
-            {
-                string raw = user.ServerFlexData["GachaSafe"]["InventoryJson"].asStringDef("");
-                long total = string.IsNullOrEmpty(raw) ? 0L :
-                    (long?)Newtonsoft.Json.Linq.JObject.Parse(raw)["PalaceCoinsSpent"] ?? 0L;
-                sync = QueueRichScore(user, total, true);
-            }
-            await System.Threading.Tasks.Task.WhenAny(sync, System.Threading.Tasks.Task.Delay(1500));
-            ReadPlayerLeaderboard(response, user, RichBoardId);
+            var service = user.GetEntity("PalaceLikes", "Manager");
+            return service == null ? null :
+                service.Invoke("SyncLeaderboard", new object[] { user }) as System.Threading.Tasks.Task;
         }
-        catch (System.Exception error)
+
+        lock (CashHistoryGate(user))
         {
-            Debug.Log("Rich leaderboard read: " + error.Message);
-            var result = RichResult();
-            result["rows"] = new Newtonsoft.Json.Linq.JArray();
-            result["Status"] = "Error";
-            response.Echo(result);
+            string raw = user.ServerFlexData["GachaSafe"]["InventoryJson"].asStringDef("");
+            long total = string.IsNullOrEmpty(raw) ? 0L :
+                (long?)Newtonsoft.Json.Linq.JObject.Parse(raw)["PalaceCoinsSpent"] ?? 0L;
+            return QueueRichScore(user, total, true);
         }
     }
 
@@ -451,21 +422,9 @@ public class EntityCode
         }
 
         int page = System.Math.Max(1, System.Math.Min(request["Page"].asIntDef(1), int.MaxValue / 50));
-        if (page > 1 && (requestedType == "rich" || requestedType == "palace_likes"))
+        if (requestedType == "rich" || requestedType == "palace_likes")
         {
-            ReadPlayerLeaderboard(response, user, requestedType == "rich" ? RichBoardId : PalaceLikesBoardId, false, page);
-            return;
-        }
-
-        if (requestedType == "rich")
-        {
-            OpenRichLeaderboard(response, user);
-            return;
-        }
-
-        if (requestedType == "palace_likes")
-        {
-            OpenPalaceLikesLeaderboard(response, user);
+            ReadPlayerLeaderboard(response, user, requestedType == "rich" ? RichBoardId : PalaceLikesBoardId, page == 1, page);
             return;
         }
 
@@ -499,187 +458,370 @@ public class EntityCode
         ReadPlayerLeaderboard(response, user, targetId, !requestedType.StartsWith("previous_") && page == 1, page);
     }
 
-    private async void ReadPlayerLeaderboard(RPCResponse response, User user, string targetId, bool includeSelf = true, int page = 1)
+    private static void LogLeaderboardFailure(string stage, System.Exception error)
     {
-        bool rich = targetId == RichBoardId;
+        try { Debug.Log("Leaderboard " + stage + ": " + error); }
+        catch (System.Exception) { } // Logging must not escape the RPC boundary.
+    }
+
+    private static void ObserveLateFailure(System.Threading.Tasks.Task operation)
+    {
+        operation.ContinueWith(done => LogLeaderboardFailure("late operation", done.Exception),
+            System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted);
+    }
+
+    private static async System.Threading.Tasks.Task<T> ReadWithTimeout<T>(System.Threading.Tasks.Task<T> operation)
+    {
+        if (!operation.IsCompleted)
+        {
+            using (var timer = new System.Threading.CancellationTokenSource())
+            {
+                var timeout = System.Threading.Tasks.Task.Delay(2000, timer.Token);
+                if (await System.Threading.Tasks.Task.WhenAny(operation, timeout).ConfigureAwait(false) != operation)
+                {
+                    ObserveLateFailure(operation);
+                    throw new System.TimeoutException("Leaderboard read timed out");
+                }
+                timer.Cancel();
+            }
+        }
+        return await operation.ConfigureAwait(false);
+    }
+
+    // SDK callbacks only complete a task. All parsing and reply logic runs inside the guarded reader.
+    private static System.Threading.Tasks.Task<T> ReadCallback<T>(System.Action<System.Action<T>> begin)
+    {
+        var source = new System.Threading.Tasks.TaskCompletionSource<T>(
+            System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
+        begin(value => source.TrySetResult(value));
+        return ReadWithTimeout(source.Task);
+    }
+
+    private static System.Collections.Generic.HashSet<string> ReadExcludedUniqueIds(User user)
+    {
+        var ids = new System.Collections.Generic.HashSet<string>(System.StringComparer.Ordinal);
+        var config = user.GetEntity("Leaderboard", "Manager");
+        if (config == null || !config.HasProperty("ExcludedUniqueIds")) return ids;
+        var csv = config["ExcludedUniqueIds"].AsStringDef("") ?? "";
+        foreach (string entry in csv.Split(',', '\u060C', '\r', '\n'))
+        {
+            string id = entry.Trim().TrimStart('#').Trim();
+            if (id.Length > 0) ids.Add(id);
+        }
+        return ids;
+    }
+
+    // Share only ID mappings across requests. A configuration change invalidates the cache immediately.
+    private static readonly object ExclusionGate = new object();
+    private static string exclusionKey;
+    private static System.DateTime exclusionExpiry;
+    private static System.Threading.Tasks.Task<System.Collections.Generic.HashSet<string>> exclusionLookup;
+
+    private static System.Threading.Tasks.Task<System.Collections.Generic.HashSet<string>> ExcludedAccounts(
+        System.Collections.Generic.HashSet<string> ids)
+    {
+        var ordered = new System.Collections.Generic.List<string>(ids);
+        ordered.Sort(System.StringComparer.Ordinal);
+        string key = string.Join(",", ordered);
+        lock (ExclusionGate)
+        {
+            if (exclusionLookup != null && key == exclusionKey && !exclusionLookup.IsFaulted &&
+                !exclusionLookup.IsCanceled && (!exclusionLookup.IsCompleted || System.DateTime.UtcNow < exclusionExpiry))
+                return exclusionLookup;
+
+            exclusionKey = key;
+            exclusionExpiry = System.DateTime.UtcNow.AddSeconds(30);
+            exclusionLookup = LookupAccounts(ordered);
+            return exclusionLookup;
+        }
+    }
+
+    private static async System.Threading.Tasks.Task<System.Collections.Generic.HashSet<string>> LookupAccounts(
+        System.Collections.Generic.List<string> ids)
+    {
+        var accounts = new System.Collections.Generic.HashSet<string>(System.StringComparer.Ordinal);
+        foreach (string id in ids)
+        {
+            var account = await ReadCallback<User>(done => UserManager.Get_by_uniqueId(id, done)).ConfigureAwait(false);
+            if (account != null && !string.IsNullOrEmpty(account.Id)) accounts.Add(account.Id);
+        }
+        return accounts;
+    }
+
+    private static System.Threading.Tasks.Task<System.Collections.Generic.List<CustomLeaderboardRow>> ReadPage(
+        CustomLeaderboard board, int page)
+    {
+        return ReadCallback<System.Collections.Generic.List<CustomLeaderboardRow>>(
+            done => board.GetPagination(page, 50, done));
+    }
+
+    private static Newtonsoft.Json.Linq.JObject RowMetadata(CustomLeaderboardRow row)
+    {
+        if (!string.IsNullOrEmpty(row.metaData))
+        {
+            try { return Newtonsoft.Json.Linq.JObject.Parse(row.metaData); }
+            catch (Newtonsoft.Json.JsonException) { }
+        }
+        return new Newtonsoft.Json.Linq.JObject();
+    }
+
+    private sealed class LeaderboardFilter
+    {
+        public readonly System.Collections.Generic.HashSet<string> Accounts =
+            new System.Collections.Generic.HashSet<string>(System.StringComparer.Ordinal);
+        public readonly System.Collections.Generic.List<int> Ranks = new System.Collections.Generic.List<int>();
+    }
+
+    private static async System.Threading.Tasks.Task ResolveExclusions(
+        LeaderboardFilter filter, CustomLeaderboard board, System.Collections.Generic.List<CustomLeaderboardRow> firstPage,
+        System.Collections.Generic.HashSet<string> ids, User viewer)
+    {
+        // Both all-time boards store the public UniqueId in their row snapshots.
+        foreach (var row in firstPage)
+        {
+            if (row == null || string.IsNullOrEmpty(row.entityId)) continue;
+            var data = RowMetadata(row);
+            var id = data["UniqueId"] ?? data["uniqueId"];
+            if (id != null && ids.Remove(id.ToString()) && filter.Accounts.Add(row.entityId))
+                filter.Ranks.Add(row.rank);
+        }
+
+        // Look up only IDs outside the first page or missing from older snapshots.
+        if (ids.Count > 0)
+        {
+            var remaining = new System.Collections.Generic.HashSet<string>(
+                await ExcludedAccounts(ids).ConfigureAwait(false), System.StringComparer.Ordinal);
+            if (ids.Contains(viewer.UniqueId ?? "")) remaining.Add(viewer.Id);
+            foreach (string account in remaining)
+            {
+                if (!filter.Accounts.Add(account)) continue;
+                var entry = await ReadCallback<CustomLeaderboardRow>(done => board.GetItem(account, done)).ConfigureAwait(false);
+                if (entry != null && entry.entityId == account && entry.rank >= firstPage[0].rank)
+                    filter.Ranks.Add(entry.rank);
+            }
+        }
+        filter.Ranks.Sort();
+    }
+
+    private static long AllTimeScore(CustomLeaderboardRow row, Newtonsoft.Json.Linq.JObject metadata, string key)
+    {
+        long exact;
+        var value = metadata[key];
+        if (value != null && long.TryParse(value.ToString(), out exact)) return exact;
+        return System.Convert.ToInt64(row.score);
+    }
+
+    private static Newtonsoft.Json.Linq.JObject LeaderboardPlayerInfo(
+        CustomLeaderboardRow lRow, Newtonsoft.Json.Linq.JObject metaData)
+    {
+        var profileData = metaData["ProfileFlexData"] ?? metaData["AvatarFlexData"];
+
+        long userXp = 0;
+        try
+        {
+            if (profileData != null && profileData.Type != Newtonsoft.Json.Linq.JTokenType.String)
+            {
+                if (profileData["Progress"] != null && profileData["Progress"]["XP"] != null)
+                {
+                    userXp = System.Convert.ToInt64(profileData["Progress"]["XP"]);
+                }
+                else if (profileData["Stats"] != null && profileData["Stats"]["XP"] != null)
+                {
+                    userXp = System.Convert.ToInt64(profileData["Stats"]["XP"]);
+                }
+            }
+            else if (metaData["xp"] != null)
+            {
+                userXp = System.Convert.ToInt64(metaData["xp"]);
+            }
+        }
+        catch { }
+
+        var playerInfo = new Newtonsoft.Json.Linq.JObject();
+
+        playerInfo["AccountId"] = lRow.entityId;
+        playerInfo["UniqueId"] = metaData["UniqueId"] ?? metaData["uniqueId"] ?? "";
+        playerInfo["Nickname"] = metaData["Nickname"] ?? metaData["nickname"] ?? "Unknown";
+
+        if (profileData != null && profileData.Type != Newtonsoft.Json.Linq.JTokenType.String)
+        {
+            playerInfo["AvatarFlexData"] = profileData;
+            playerInfo["ProfileFlexData"] = profileData;
+        }
+        else
+        {
+            var fallbackProfile = new Newtonsoft.Json.Linq.JObject();
+
+            var fallbackAvatarNode = new Newtonsoft.Json.Linq.JObject();
+            string stringAvatar = (metaData["avatar"] != null) ? metaData["avatar"].ToString() : "Avatar01";
+            fallbackAvatarNode["SelectedAvatar"] = stringAvatar;
+            fallbackProfile["Avatar"] = fallbackAvatarNode;
+
+            var fallbackProgressNode = new Newtonsoft.Json.Linq.JObject();
+            fallbackProgressNode["XP"] = userXp;
+            fallbackProfile["Progress"] = fallbackProgressNode;
+
+            playerInfo["AvatarFlexData"] = fallbackProfile;
+            playerInfo["ProfileFlexData"] = fallbackProfile;
+        }
+
+        if (metaData["Badges"] != null)
+        {
+            playerInfo["Badges"] = metaData["Badges"];
+        }
+        else
+        {
+            playerInfo["Badges"] = new Newtonsoft.Json.Linq.JObject();
+        }
+        return playerInfo;
+    }
+
+    private Newtonsoft.Json.Linq.JObject LeaderboardResult(string targetId)
+    {
+        var result = targetId == PalaceLikesBoardId ? PalaceLikesResult() :
+            targetId == RichBoardId ? RichResult() : new Newtonsoft.Json.Linq.JObject();
+        result["rows"] = new Newtonsoft.Json.Linq.JArray();
+        return result;
+    }
+
+    private async void ReadPlayerLeaderboard(RPCResponse response, User user, string targetId, bool includeSelf, int page)
+    {
+        // The RPC is void. Keep the entire operation, including its error reply, inside this boundary.
+        try
+        {
+            Newtonsoft.Json.Linq.JObject result;
+            try
+            {
+                result = await BuildLeaderboard(user, targetId, includeSelf, page).ConfigureAwait(false);
+            }
+            catch (System.Exception error)
+            {
+                LogLeaderboardFailure("read " + targetId, error);
+                result = LeaderboardResult(targetId);
+                result["Status"] = "Error";
+            }
+
+            // A disconnect may throw even after a successful write. Never retry a reply.
+            response.Echo(result);
+        }
+        catch (System.Exception error)
+        {
+            LogLeaderboardFailure("reply " + targetId, error);
+        }
+    }
+
+    private async System.Threading.Tasks.Task<Newtonsoft.Json.Linq.JObject> BuildLeaderboard(
+        User user, string targetId, bool includeSelf, int page)
+    {
         bool palaceLikes = targetId == PalaceLikesBoardId;
-        bool allTime = rich || palaceLikes;
+        bool allTime = targetId == RichBoardId || palaceLikes;
         string scoreKey = palaceLikes ? "PalaceLikes" : "PalaceCoinsSpent";
+        var result = LeaderboardResult(targetId);
+        var rowJArray = (Newtonsoft.Json.Linq.JArray)result["rows"];
+        var ids = allTime ? ReadExcludedUniqueIds(user) : null;
+        bool selfExcluded = false;
+
+        if (allTime && includeSelf)
+        {
+            var sync = SyncAllTimeScore(user, targetId);
+            if (sync != null)
+            {
+                if (await System.Threading.Tasks.Task.WhenAny(sync, System.Threading.Tasks.Task.Delay(1500)).ConfigureAwait(false) == sync)
+                    await sync.ConfigureAwait(false);
+                else
+                    ObserveLateFailure(sync);
+            }
+        }
+
         long total = 0;
-        if (page == 1 && includeSelf)
+        if (includeSelf)
         {
             try
             {
-                total = await TetraGameServerEngine.modules.custom_leaderboard.logic.CustomLeaderboardManager.Instance.GetEntriesCount(targetId);
+                total = await ReadWithTimeout(TetraGameServerEngine.modules.custom_leaderboard.logic.CustomLeaderboardManager.Instance
+                    .GetEntriesCount(targetId)).ConfigureAwait(false);
             }
-            catch (System.Exception error) { Debug.Log("Leaderboard count: " + error.Message); }
+            catch (System.Exception error) { LogLeaderboardFailure("count", error); }
         }
-        CustomLeaderboardManager.Get(targetId, (CustomLeaderboard leaderboard) =>
+        var board = await ReadCallback<CustomLeaderboard>(done => CustomLeaderboardManager.Get(targetId, done)).ConfigureAwait(false);
+        if (board == null) return result;
+
+        int firstRank = 0;
+        var filter = new LeaderboardFilter();
+        System.Collections.Generic.List<CustomLeaderboardRow> firstPage = null;
+        long offset = (page - 1L) * 50;
+        if (allTime && ids.Count > 0)
         {
-            if (leaderboard == null)
+            firstPage = await ReadPage(board, 1).ConfigureAwait(false);
+            if (firstPage == null || firstPage.Count == 0) return result;
+            firstRank = firstPage[0].rank;
+            await ResolveExclusions(filter, board, firstPage, ids, user).ConfigureAwait(false);
+            selfExcluded = filter.Accounts.Contains(user.Id);
+            if (selfExcluded) result["SelfExcluded"] = true;
+
+            // Shift the requested window by the number of hidden rows up to its first visible entry.
+            foreach (int hiddenRank in filter.Ranks)
+                if ((long)hiddenRank - firstRank <= offset) offset++;
+        }
+
+        int rank = (page - 1) * 50 + 1;
+        bool listed = false;
+        int rawPage = (int)(offset / 50) + 1;
+        int skip = (int)(offset % 50);
+        int pagesLeft = 1 + (skip + filter.Accounts.Count + 49) / 50;
+        while (rowJArray.Count < 50 && pagesLeft-- > 0 && rawPage <= int.MaxValue / 50)
+        {
+            var rows = rawPage == 1 && firstPage != null ? firstPage : await ReadPage(board, rawPage).ConfigureAwait(false);
+            if (rows == null) break;
+            for (int i = skip; i < rows.Count && rowJArray.Count < 50; i++)
             {
-                var emptyResult = palaceLikes ? PalaceLikesResult() : rich ? RichResult() : new Newtonsoft.Json.Linq.JObject();
-                emptyResult["rows"] = new Newtonsoft.Json.Linq.JArray();
-                response.Echo(emptyResult);
-                return;
+                var lRow = rows[i];
+                if (lRow == null || filter.Accounts.Contains(lRow.entityId)) continue;
+                var metaData = RowMetadata(lRow);
+                var rowObject = new Newtonsoft.Json.Linq.JObject();
+                rowObject["Rank"] = rank;
+                rowObject["Delta"] = lRow.deltaRank;
+                if (rank == 1 && filter.Ranks.Count == 0) firstRank = lRow.rank;
+                if (allTime)
+                {
+                    rowObject["Score"] = AllTimeScore(lRow, metaData, scoreKey);
+                }
+                else rowObject["Score"] = System.Convert.ToInt32(lRow.score);
+                if (includeSelf && !selfExcluded && lRow.entityId == user.Id)
+                {
+                    listed = true;
+                    result["MyRank"] = rank;
+                    result["MyScore"] = rowObject["Score"];
+                    result["MyDelta"] = lRow.deltaRank;
+                }
+                rowObject["PlayerInfo"] = LeaderboardPlayerInfo(lRow, metaData);
+                rowJArray.Add(rowObject);
+                rank++;
             }
+            if (rows.Count < 50) break;
+            rawPage++;
+            skip = 0;
+        }
 
-            leaderboard.GetPagination(page, 50, (rowsResult) =>
+        result["LeaderboardId"] = targetId;
+        if (includeSelf) result["TotalRows"] = System.Math.Max(total - filter.Ranks.Count, rowJArray.Count);
+        if (includeSelf && !selfExcluded && !listed && rowJArray.Count > 0)
+        {
+            var own = await ReadCallback<CustomLeaderboardRow>(done => board.GetItem(user.Id, done)).ConfigureAwait(false);
+            if (own != null && own.entityId == user.Id && own.rank >= firstRank)
             {
-                var result = palaceLikes ? PalaceLikesResult() : rich ? RichResult() : new Newtonsoft.Json.Linq.JObject();
-                var rowJArray = new Newtonsoft.Json.Linq.JArray();
-                int firstRank = 0;
-                bool listed = false;
-
-                if (rowsResult != null)
-                {
-                    int rank = (page - 1) * 50 + 1;
-
-                    foreach (var lRow in rowsResult)
-                    {
-                        if (rank > page * 50)
-                        {
-                            break;
-                        }
-
-                        Newtonsoft.Json.Linq.JObject metaData = new Newtonsoft.Json.Linq.JObject();
-
-                        if (!string.IsNullOrEmpty(lRow.metaData))
-                        {
-                            try
-                            {
-                                metaData = Newtonsoft.Json.Linq.JObject.Parse(lRow.metaData);
-                            }
-                            catch
-                            {
-                                metaData = new Newtonsoft.Json.Linq.JObject();
-                            }
-                        }
-
-                        var profileData = metaData["ProfileFlexData"] ?? metaData["AvatarFlexData"];
-
-                        long userXp = 0;
-                        try
-                        {
-                            if (profileData != null && profileData.Type != Newtonsoft.Json.Linq.JTokenType.String)
-                            {
-                                if (profileData["Progress"] != null && profileData["Progress"]["XP"] != null)
-                                {
-                                    userXp = System.Convert.ToInt64(profileData["Progress"]["XP"]);
-                                }
-                                else if (profileData["Stats"] != null && profileData["Stats"]["XP"] != null)
-                                {
-                                    userXp = System.Convert.ToInt64(profileData["Stats"]["XP"]);
-                                }
-                            }
-                            else if (metaData["xp"] != null)
-                            {
-                                userXp = System.Convert.ToInt64(metaData["xp"]);
-                            }
-                        }
-                        catch { }
-
-                        var rowObject = new Newtonsoft.Json.Linq.JObject();
-                        var playerInfo = new Newtonsoft.Json.Linq.JObject();
-
-                        playerInfo["AccountId"] = lRow.entityId;
-                        playerInfo["UniqueId"] = metaData["UniqueId"] ?? metaData["uniqueId"] ?? "";
-                        playerInfo["Nickname"] = metaData["Nickname"] ?? metaData["nickname"] ?? "Unknown";
-
-                        if (profileData != null && profileData.Type != Newtonsoft.Json.Linq.JTokenType.String)
-                        {
-                            playerInfo["AvatarFlexData"] = profileData; 
-                            playerInfo["ProfileFlexData"] = profileData; 
-                        }
-                        else
-                        {
-                            var fallbackProfile = new Newtonsoft.Json.Linq.JObject();
-                            
-                            var fallbackAvatarNode = new Newtonsoft.Json.Linq.JObject();
-                            string stringAvatar = (metaData["avatar"] != null) ? metaData["avatar"].ToString() : "Avatar01";
-                            fallbackAvatarNode["SelectedAvatar"] = stringAvatar;
-                            fallbackProfile["Avatar"] = fallbackAvatarNode;
-                            
-                            var fallbackProgressNode = new Newtonsoft.Json.Linq.JObject();
-                            fallbackProgressNode["XP"] = userXp;
-                            fallbackProfile["Progress"] = fallbackProgressNode;
-                            
-                            playerInfo["AvatarFlexData"] = fallbackProfile;
-                            playerInfo["ProfileFlexData"] = fallbackProfile;
-                        }
-
-                        if (metaData["Badges"] != null)
-                        {
-                            playerInfo["Badges"] = metaData["Badges"];
-                        }
-                        else
-                        {
-                            playerInfo["Badges"] = new Newtonsoft.Json.Linq.JObject();
-                        }
-
-                        rowObject["Rank"] = rank;
-                        rowObject["Delta"] = lRow.deltaRank;
-                        if (rank == 1) firstRank = lRow.rank;
-                        if (allTime)
-                        {
-                            rowObject["Score"] = (long?)metaData[scoreKey] ?? System.Convert.ToInt64(lRow.score);
-                        }
-                        else rowObject["Score"] = System.Convert.ToInt32(lRow.score);
-                        if (includeSelf && lRow.entityId == user.Id)
-                        {
-                            listed = true;
-                            result["MyRank"] = rank;
-                            result["MyScore"] = rowObject["Score"];
-                            result["MyDelta"] = lRow.deltaRank;
-                        }
-                        rowObject["PlayerInfo"] = playerInfo;
-
-                        rowJArray.Add(rowObject);
-                        rank++;
-                    }
-                }
-
-                result["rows"] = rowJArray;
-                result["LeaderboardId"] = targetId;
-                if (includeSelf) result["TotalRows"] = System.Math.Max(total, rowJArray.Count);
-                System.Action echo = () =>
-                {
-                    if (user.Version >= 1.81 && rowJArray.Count > 0)
-                        EchoLeaderboardWithAccountXp(response, result, rowJArray);
-                    else
-                        response.Echo(result);
-                };
-                if (includeSelf && !listed && rowJArray.Count > 0)
-                {
-                    leaderboard.GetItem(user.Id, own =>
-                    {
-                        if (own != null && own.entityId == user.Id && own.rank >= firstRank)
-                        {
-                            result["MyRank"] = own.rank - firstRank + 1;
-                            result["MyDelta"] = own.deltaRank;
-                            long score = System.Convert.ToInt64(own.score);
-                            if (allTime)
-                            {
-                                try
-                                {
-                                    var metadata = Newtonsoft.Json.Linq.JObject.Parse(own.metaData ?? "{}");
-                                    score = (long?)metadata[scoreKey] ?? score;
-                                }
-                                catch { }
-                            }
-                            result["MyScore"] = score;
-                        }
-                        echo();
-                    });
-                }
-                else echo();
-            });
-        });
+                int hiddenBefore = filter.Ranks.Count(hidden => hidden < own.rank);
+                result["MyRank"] = own.rank - firstRank + 1 - hiddenBefore;
+                result["MyDelta"] = own.deltaRank;
+                result["MyScore"] = allTime ? AllTimeScore(own, RowMetadata(own), scoreKey) : System.Convert.ToInt64(own.score);
+            }
+        }
+        if (user.Version >= 1.81 && rowJArray.Count > 0)
+            await AddLeaderboardAccountXp(rowJArray).ConfigureAwait(false);
+        return result;
     }
 
-    
-    private async void EchoLeaderboardWithAccountXp(
-        RPCResponse response, Newtonsoft.Json.Linq.JObject result, Newtonsoft.Json.Linq.JArray rows)
+    private async System.Threading.Tasks.Task AddLeaderboardAccountXp(Newtonsoft.Json.Linq.JArray rows)
     {
         const int batchSize = 8;
         const int lookupBudgetMs = 1500;
@@ -733,15 +875,14 @@ public class EntityCode
         }
         catch (System.Exception ex)
         {
-            Debug.Log("Leaderboard account XP: " + ex.Message);
+            LogLeaderboardFailure("account XP", ex);
         }
-
-        response.Echo(result);
     }
 
     private System.Threading.Tasks.Task<int?> ReadLeaderboardAccountXp(string accountId)
     {
-        var completion = new System.Threading.Tasks.TaskCompletionSource<int?>();
+        var completion = new System.Threading.Tasks.TaskCompletionSource<int?>(
+            System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
         if (string.IsNullOrEmpty(accountId))
         {
             completion.SetResult(null);

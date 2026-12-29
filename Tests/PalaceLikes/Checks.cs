@@ -7,7 +7,7 @@ public static class Checks
     private static void Check(bool value,string label){assertions++;if(!value)throw new System.Exception(label);}
     private static User NewUser(string id,int completion)
     {
-        var user=new User{Id=id};user.ProfileFlexData["Stats"]["PalaceCompletionPercent"].asInt=completion;user.ClientFlexData["Resource"]["Cash"].asInt=100;UserManager.Users[id]=user;return user;
+        var user=new User{Id=id,UniqueId="uid-"+id};user.ProfileFlexData["Stats"]["PalaceCompletionPercent"].asInt=completion;user.ClientFlexData["Resource"]["Cash"].asInt=100;UserManager.Users[id]=user;return user;
     }
     private static async System.Threading.Tasks.Task<Newtonsoft.Json.Linq.JObject> Call(User viewer,string id,bool like)
     {
@@ -79,9 +79,156 @@ public static class Checks
         Check((long)board["rows"][0]["Score"]==16777217,"Exact integer survives float leaderboard storage");
         Store.Rows.Clear();response=new RPCResponse();Board.Read(response,a,"palace_likes_all_time");board=await response.Completion.Task;Check(((Newtonsoft.Json.Linq.JArray)board["rows"]).Count==0 && (long)board["MyScore"]==0,"Empty leaderboard contract");
         await Store.SetValue("rich_all_time",a.Id,100,"{\"PalaceCoinsSpent\":123,\"Nickname\":\"A\"}");
-        response=new RPCResponse();Board.Read(response,a,"rich_all_time");board=await response.Completion.Task;Check((long)board["rows"][0]["Score"]==123 && (string)board["Type"]=="rich","Rich leaderboard behavior preserved");
+        response=new RPCResponse();Board.Read(response,b,"rich_all_time");board=await response.Completion.Task;Check((long)board["rows"][0]["Score"]==123 && (string)board["Type"]=="rich","Rich leaderboard behavior preserved");
+        await LeaderboardChecks();
         System.Console.WriteLine(assertions+" palace likes server checks passed.");
     }
+    private static async Task<JObject> FetchBoard(User viewer, string board, int page = 1)
+    {
+        var response = new RPCResponse();
+        Board.Read(response, viewer, board, page);
+        var reply = response.Completion.Task;
+        Check(await Task.WhenAny(reply, Task.Delay(5000)) == reply, "Leaderboard reply deadline");
+        Check(response.EchoAttempts == 1, "Exactly one reply");
+        return await reply;
+    }
+
+    private static async Task LeaderboardChecks()
+    {
+        const string rich = "rich_all_time";
+        const string popular = "palace_likes_all_time";
+        Store.Rows.Clear();
+        var users = new List<User>();
+        for (int index = 0; index < 115; index++)
+        {
+            var player = NewUser("player" + index, 50);
+            player.UniqueId = (1000 + index).ToString();
+            player.ProfileFlexData["Progress"]["AccountXP"].asInt = index + 120;
+            int score = 1000 - index;
+            player.ServerFlexData["GachaSafe"]["InventoryJson"].asString = new JObject { { "PalaceCoinsSpent", score } }.ToString();
+            users.Add(player);
+            foreach (string id in new[] { rich, popular })
+            {
+                Store.Rows[id + "/" + player.Id] = new StoredRow {
+                    Id = player.Id, Score = score, Metadata = new JObject { { "UniqueId", player.UniqueId } }.ToString()
+                };
+            }
+        }
+
+        var hidden = new[] { 0, 2, 49, 50, 51, 85, 114 };
+        var visible = users.Where((user, i) => !hidden.Contains(i)).ToList();
+        Entity.Exclusions.asString = " #1000,1002, 1049,1050\u060C1051,1085,1114,1000,,missing ";
+        int before = UserManager.UniqueLookups;
+        foreach (string board in new[] { popular, rich })
+        {
+            CustomLeaderboard.RankBase = board == popular ? 0 : 1;
+            var viewer = users[100];
+            viewer.Version = board == popular ? 1.84 : 1.80;
+            for (int page = 1; page <= 3; page++)
+            {
+                var result = await FetchBoard(viewer, board, page);
+                var rows = (JArray)result["rows"];
+                int offset = (page - 1) * 50;
+                Check(rows.Count == Math.Min(50, visible.Count - offset), "Filtered page is full up to the last row");
+                Check(rows.Select(row => (string)row["PlayerInfo"]["AccountId"])
+                    .SequenceEqual(visible.Skip(offset).Take(50).Select(player => player.Id)), "Exact order across hidden boundaries");
+                Check(rows.Select(row => (int)row["Rank"]).SequenceEqual(Enumerable.Range(offset + 1, rows.Count)), "Continuous ranks");
+                if (page != 1) continue;
+                Check((int)result["TotalRows"] == visible.Count, "Only ranked exclusions affect the total");
+                Check((int)result["MyRank"] == visible.IndexOf(viewer) + 1 && (long)result["MyScore"] == 900, "Own rank outside page");
+                var xp = rows[0]["PlayerInfo"]["AccountXP"];
+                Check(viewer.Version >= 1.81 ? (int)xp == 121 : xp == null, "Real XP path respects the client version");
+            }
+            var excluded = await FetchBoard(users[0], board);
+            Check((bool)excluded["SelfExcluded"] && (int?)excluded["MyRank"] == null, "Excluded requester has no rank");
+            Check(!excluded["rows"].Any(row => (string)row["PlayerInfo"]["AccountId"] == users[0].Id), "Own sync cannot reinsert an excluded row");
+            Check(Store.Rows[board + "/" + users[0].Id].Score == 1000, "Exclusion keeps the original score");
+        }
+        Check(UserManager.UniqueLookups - before == hidden.Count(i => i >= 50) + 1, "Only unresolved IDs need a shared account lookup");
+        int lookupCount = UserManager.UniqueLookups;
+        Entity.Exclusions.asString = "1001";
+        var changed = await FetchBoard(users[0], popular);
+        Check((int)changed["MyRank"] == 1 && (int)changed["TotalRows"] == 114, "Edited list applies immediately");
+        Check(UserManager.UniqueLookups == lookupCount, "First page exclusions need no account lookup");
+        Entity.Exclusions.asString = "";
+        var reset = await FetchBoard(users[1], popular);
+        Check((int)reset["MyRank"] == 2 && (int)reset["TotalRows"] == 115, "Clearing exclusions restores ranks");
+        Entity.Exclusions.asString = string.Join(",", users.Take(56).Select(user => user.UniqueId));
+        var many = await FetchBoard(users[56], popular);
+        Check((int)many["MyRank"] == 1 && many["rows"].Count() == 50, "More than one hidden page");
+        var last = await FetchBoard(users[56], popular, 2);
+        Check(last["rows"].Count() == 9 && (string)last["rows"][0]["PlayerInfo"]["AccountId"] == users[106].Id, "Second page after 56 exclusions");
+
+        Entity.FailLeaderboardConfig = true;
+        Debug.FailLogging = true;
+        foreach (string board in new[] { rich, popular })
+        {
+            var failed = await FetchBoard(users[1], board);
+            Check((string)failed["Status"] == "Error" && !failed["rows"].Any(), "Config fault cannot leak unfiltered rows");
+            var closed = new RPCResponse { ThrowOnEcho = true };
+            Board.Read(closed, users[1], board);
+            Check(closed.EchoAttempts == 1, "Config failure plus disconnect and logger failure");
+        }
+        foreach (string board in new[] { "daily", "weekly", "monthly", "previous_monthly" })
+        {
+            var regular = await FetchBoard(users[1], board);
+            Check(regular["Status"] == null && regular["SelfExcluded"] == null, "Other boards ignore the settings");
+        }
+        Entity.FailLeaderboardConfig = false;
+        Entity.Exclusions.asString = "1000";
+        foreach (double version in new[] { 1.80, 1.84 })
+        {
+            users[1].Version = version;
+            var closed = new RPCResponse { ThrowOnEcho = true };
+            Board.Read(closed, users[1], popular);
+            await Task.Delay(100);
+            Check(closed.EchoAttempts == 1, "Disconnected reader is never retried");
+        }
+        Debug.FailLogging = false;
+        CustomLeaderboard.FailPages = true;
+        Check((string)(await FetchBoard(users[1], rich))["Status"] == "Error", "Page exception contained");
+        CustomLeaderboard.FailPages = false;
+        CustomLeaderboard.DelayPage = true;
+        var pending = new RPCResponse();
+        Board.Read(pending, users[1], popular);
+        var reply = pending.Completion.Task;
+        Check(await Task.WhenAny(reply, Task.Delay(4000)) == reply && (string)reply.Result["Status"] == "Error", "Missing page callback times out");
+        CustomLeaderboard.DelayPage = false;
+        CustomLeaderboard.DelayedPage(new List<CustomLeaderboardRow>());
+        await Task.Delay(50);
+        Check(pending.EchoAttempts == 1, "Late page callback cannot send another reply");
+        Entity.Exclusions.asString = "1092";
+        UserManager.DropUniqueCallbacks = true;
+        Check((string)(await FetchBoard(users[1], popular))["Status"] == "Error", "Missing lookup callback times out");
+        UserManager.DropUniqueCallbacks = false;
+        var recovered = await FetchBoard(users[1], popular);
+        Check((int)recovered["TotalRows"] == 114, "A failed lookup is retried on the next request");
+
+        // A concurrent refresh can outlive its configuration. Keep both snapshots independent.
+        Entity.Exclusions.asString = "1055";
+        UserManager.DelayUniqueCallback = true;
+        int lookups = UserManager.UniqueLookups;
+        var requests = new List<RPCResponse>();
+        for (int i = 0; i < 12; i++)
+        {
+            var rpc = new RPCResponse();
+            requests.Add(rpc);
+            Board.Read(rpc, users[1], i % 2 == 0 ? rich : popular, 2);
+        }
+        Check(UserManager.UniqueLookups == lookups + 1, "Concurrent requests share the same lookup");
+        UserManager.DelayUniqueCallback = false;
+        Entity.Exclusions.asString = "1056";
+        var latest = await FetchBoard(users[1], popular, 2);
+        Check((string)latest["rows"][5]["PlayerInfo"]["UniqueId"] == "1055", "Changed configuration applies while a lookup is pending");
+        var callback = UserManager.PendingLookup;
+        await Task.Run(() => { callback(users[55]); callback(users[56]); });
+        var completed = Task.WhenAll(requests.Select(rpc => rpc.Completion.Task));
+        Check(await Task.WhenAny(completed, Task.Delay(4000)) == completed, "Concurrent reads completed");
+        Check(completed.Result.All(data => (string)data["rows"][5]["PlayerInfo"]["UniqueId"] == "1056"),
+            "Duplicate callback cannot replace the original lookup");
+        Check(requests.All(rpc => rpc.EchoAttempts == 1), "One reply for every concurrent read");
+    }
+
     private static async System.Threading.Tasks.Task PaymentChecks()
     {
         var owner=NewUser("paid-owner",50);var payer=NewUser("paid-payer",0);
