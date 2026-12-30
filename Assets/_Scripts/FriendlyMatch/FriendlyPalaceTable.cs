@@ -347,7 +347,7 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
         {
             if (piece.uid == null)
             {
-                piece.image.sprite = piece.source.GetOwnAppearance(Mathf.Max(1, stage), 1, palace["RoomColor"].asStringDef(""));
+                piece.source.GetOwnAppearance(Mathf.Max(1, stage), 1, palace["RoomColor"].asStringDef("")).Apply(piece.image);
                 continue;
             }
 
@@ -383,9 +383,9 @@ public sealed class FriendlyPalaceTable : MonoBehaviour
             piece.node.gameObject.SetActive(owned || essential);
             if (!owned && !essential) continue;
             int startLevel = item["StartLevel"].asIntDef(1);
-            piece.image.sprite = appearance.GetOwnAppearance(
+            appearance.GetOwnAppearance(
                 owned ? item["Level"].asIntDef(startLevel) : startLevel, startLevel,
-                owned ? item["Color"].asStringDef("") : null);
+                owned ? item["Color"].asStringDef("") : null).Apply(piece.image);
         }
 
         view.gameObject.SetActive(true);

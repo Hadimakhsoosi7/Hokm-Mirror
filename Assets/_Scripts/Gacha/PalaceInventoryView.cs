@@ -39,7 +39,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         public int previousLevel;
         public Coroutine routine;
         public bool playingLocalEffect;
-        public readonly Dictionary<PalaceUpgradeItem, Sprite> previousSprites = new();
+        public readonly Dictionary<PalaceUpgradeItem, PalaceUpgradeItem.Appearance> previousAppearances = new();
     }
 
     private readonly Dictionary<int, PendingItemReveal> pendingItemReveals = new();
@@ -429,7 +429,9 @@ public sealed class PalaceInventoryView : MonoBehaviour
             view.levelSprites == null || view.levelSprites.Length == 0) return;
 
         string preview = GetColorPreview(view.itemId);
-        view.itemImage.sprite = unlocked ? view.GetAppearance(level, startLevel, preview ?? selectedColor) : view.GetAppearance(startLevel, startLevel);
+        var appearance = unlocked ? view.GetAppearance(level, startLevel, preview ?? selectedColor)
+            : view.GetAppearance(startLevel, startLevel);
+        appearance.Apply(view.itemImage);
     }
 
     private string GetColorPreview(int itemId) => itemId == RoomViewId
@@ -675,8 +677,8 @@ public sealed class PalaceInventoryView : MonoBehaviour
         string color = (string)snapshot?["PalaceColors"]?[key]?["Selected"];
         // A retried receipt can arrive after another refresh already showed the new level.
         if (reveal.previousLevel != fromLevel)
-            foreach (var target in reveal.previousSprites.Keys.ToArray())
-                if (target) reveal.previousSprites[target] = ItemUpgradePanel.Appearance(target, fromLevel, color);
+            foreach (var target in reveal.previousAppearances.Keys.ToArray())
+                if (target) reveal.previousAppearances[target] = ItemUpgradePanel.Appearance(target, fromLevel, color);
         RestoreHeldAppearance(reveal);
         if (!upgradeEffect)
         {
@@ -704,8 +706,8 @@ public sealed class PalaceInventoryView : MonoBehaviour
 
     private static void RestoreHeldAppearance(PendingItemReveal reveal)
     {
-        foreach (var pair in reveal.previousSprites)
-            if (pair.Key && pair.Key.itemImage) pair.Key.itemImage.sprite = pair.Value;
+        foreach (var pair in reveal.previousAppearances)
+            if (pair.Key && pair.Key.itemImage) pair.Value.Apply(pair.Key.itemImage);
     }
 
     private void HoldItemAppearance(int itemId)
@@ -725,7 +727,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         };
         foreach (var view in items)
             if (view && view.itemId == itemId && view.itemImage)
-                reveal.previousSprites[view] = preview == null ? view.itemImage.sprite :
+                reveal.previousAppearances[view] = preview == null ? PalaceUpgradeItem.Appearance.Capture(view.itemImage) :
                     view.GetAppearance(reveal.previousLevel, startLevel, selectedColor);
         pendingItemReveals[itemId] = reveal;
     }
@@ -746,11 +748,11 @@ public sealed class PalaceInventoryView : MonoBehaviour
     {
         reveal.playingLocalEffect = true;
         bool playedEffect = false;
-        foreach (var pair in reveal.previousSprites)
+        foreach (var pair in reveal.previousAppearances)
         {
             var view = pair.Key;
             if (!view || !view.itemImage) continue;
-            view.itemImage.sprite = pair.Value;
+            pair.Value.Apply(view.itemImage);
             var effect = view.itemImage.GetComponent<PalaceItemFlashUpgradeEffect>();
             if (effect && effect.isActiveAndEnabled)
             {
@@ -783,7 +785,7 @@ public sealed class PalaceInventoryView : MonoBehaviour
         if (!pendingItemReveals.TryGetValue(itemId, out var reveal)) return;
         pendingItemReveals.Remove(itemId);
         if (reveal.routine != null) StopCoroutine(reveal.routine);
-        foreach (var pair in reveal.previousSprites)
+        foreach (var pair in reveal.previousAppearances)
         {
             var view = pair.Key;
             if (!view || !view.itemImage) continue;
