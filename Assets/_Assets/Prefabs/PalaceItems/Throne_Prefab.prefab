@@ -120,6 +120,113 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!1 &710600000000000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 710600000000000002}
+  m_Layer: 5
+  m_Name: VisualRoot
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &710600000000000002
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 710600000000000001}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 710700000000000002}
+  - {fileID: 6232344962304264199}
+  - {fileID: 890863626182948072}
+  m_Father: {fileID: 4384645091588663920}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1 &710700000000000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 710700000000000002}
+  - component: {fileID: 710700000000000003}
+  - component: {fileID: 710700000000000004}
+  m_Layer: 5
+  m_Name: UpgradeGlow
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!224 &710700000000000002
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 710700000000000001}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 710600000000000002}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 132, y: 132}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &710700000000000003
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 710700000000000001}
+  m_CullTransparentMesh: 1
+--- !u!114 &710700000000000004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 710700000000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73c5eb3a4da546e6a30c8753cf05f854, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AvrinGames.Palace.PalaceUpgradeGlow
+  m_Material: {fileID: 2100000, guid: 4eb224d97c01413aa60d6e4272d324de, type: 2}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  sourceImage: {fileID: 1561572363258667939}
+  silhouetteBakeShader: {fileID: 4800000, guid: 57d4ae6c382d4ef6b9a963b64105f486, type: 3}
+  glowRadius: 36
+  phaseOffset: 0.244
 --- !u!1 &755627914297427833
 GameObject:
   m_ObjectHideFlags: 0
@@ -622,6 +729,7 @@ GameObject:
   - component: {fileID: 4886223568519650478}
   - component: {fileID: 1561572363258667939}
   - component: {fileID: 1579854300368933214}
+  - component: {fileID: 2905270246648500194}
   m_Layer: 5
   m_Name: ThroneItemImage
   m_TagString: Untagged
@@ -707,7 +815,6 @@ MonoBehaviour:
   useUnscaledTime: 1
   enableGlow: 1
   glowColor: {r: 1, g: 0.75, b: 0.25, a: 1}
-  silhouetteBakeShader: {fileID: 4800000, guid: 57d4ae6c382d4ef6b9a963b64105f486, type: 3}
   glowRadius: 16
   glowIntensity: 2
   onPeak:
@@ -716,6 +823,28 @@ MonoBehaviour:
   onFinished:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &2905270246648500194
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7987726609243176344}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc703d32dd41d5b86ecfc0bda04d90, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Hokm.Shaders.SelectiveHueSaturationImage
+  effectShader: {fileID: 4800000, guid: a61f28ef0273410699ddd12023d95880, type: 3}
+  colorVariation: {fileID: 11400000, guid: 9744be109e72aae40b26a3ee908df305, type: 2}
+  targetColor: {r: 0.34901962, g: 0.4431373, b: 0, a: 1}
+  fullStrengthWidth: 30
+  fadeIn: 30
+  fadeOut: 30
+  featherMode: 0
+  hueShift: 0
+  saturationShift: 15
+  lightness: 15
 --- !u!1 &8383600449788367900
 GameObject:
   m_ObjectHideFlags: 0
@@ -808,36 +937,10 @@ MonoBehaviour:
   - {fileID: 6542961071846743678, guid: 2de8bf4d8070f9848973a7a98c3b1fa8, type: 3}
   - {fileID: 4685617918686539305, guid: 2de8bf4d8070f9848973a7a98c3b1fa8, type: 3}
   colorAppearances:
-  - color: green
-    firstLevel: 9
-    sprites:
-    - {fileID: -8443823018959281383, guid: d4c0851f00837fe43addfb4535973909, type: 3}
-    - {fileID: -1991961824868068395, guid: d4c0851f00837fe43addfb4535973909, type: 3}
-    - {fileID: 5151898131861206482, guid: d4c0851f00837fe43addfb4535973909, type: 3}
-    - {fileID: -3643646937091525031, guid: d4c0851f00837fe43addfb4535973909, type: 3}
-    - {fileID: 3846973719844572117, guid: d4c0851f00837fe43addfb4535973909, type: 3}
-    - {fileID: -3252710527552789316, guid: d4c0851f00837fe43addfb4535973909, type: 3}
-    - {fileID: -3498838357163301297, guid: d4c0851f00837fe43addfb4535973909, type: 3}
-  - color: purple
-    firstLevel: 9
-    sprites:
-    - {fileID: -1032629573238041301, guid: 2c98fd559e2b2c74fb2555e25e209444, type: 3}
-    - {fileID: 287951287114866315, guid: 2c98fd559e2b2c74fb2555e25e209444, type: 3}
-    - {fileID: 6845912501788818551, guid: 2c98fd559e2b2c74fb2555e25e209444, type: 3}
-    - {fileID: -5199309156862019165, guid: 2c98fd559e2b2c74fb2555e25e209444, type: 3}
-    - {fileID: -6392866551297645086, guid: 2c98fd559e2b2c74fb2555e25e209444, type: 3}
-    - {fileID: 6841264594775037370, guid: 2c98fd559e2b2c74fb2555e25e209444, type: 3}
-    - {fileID: -622720532294714749, guid: 2c98fd559e2b2c74fb2555e25e209444, type: 3}
-  - color: cyan
-    firstLevel: 9
-    sprites:
-    - {fileID: -3792970624414080918, guid: 95d115f7b7538e2478eecc0cbe92b3a3, type: 3}
-    - {fileID: -2662874986179938558, guid: 95d115f7b7538e2478eecc0cbe92b3a3, type: 3}
-    - {fileID: 2206994949700477176, guid: 95d115f7b7538e2478eecc0cbe92b3a3, type: 3}
-    - {fileID: -437748066417481917, guid: 95d115f7b7538e2478eecc0cbe92b3a3, type: 3}
-    - {fileID: 8729910879315918561, guid: 95d115f7b7538e2478eecc0cbe92b3a3, type: 3}
-    - {fileID: 5743801556277263104, guid: 95d115f7b7538e2478eecc0cbe92b3a3, type: 3}
-    - {fileID: 4703878671843065724, guid: 95d115f7b7538e2478eecc0cbe92b3a3, type: 3}
+    red: {fileID: 11400000, guid: 9744be109e72aae40b26a3ee908df305, type: 2}
+    green: {fileID: 11400000, guid: d2850fc34e3b45718f85ea1ef5b70164, type: 2}
+    purple: {fileID: 11400000, guid: 68950f9426ab15a4491ca47c3009d6a9, type: 2}
+    cyan: {fileID: 11400000, guid: 3b7d3573ec114d17a87ecc2169494bd1, type: 2}
   lockedOverlay: {fileID: 7194191394073151003}
   lockImageBackground: {fileID: 9153496395620798123}
   unlockPalaceLevelLabel: {fileID: 3715312087496767023}
@@ -1043,110 +1146,3 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 3833196878496853877, guid: b6aeae5f7f99d684ca07623b3c183481, type: 3}
   m_PrefabInstance: {fileID: 4771414424047760890}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &710600000000000001
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 710600000000000002}
-  m_Layer: 5
-  m_Name: VisualRoot
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!224 &710600000000000002
-RectTransform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 710600000000000001}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 710700000000000002}
-  - {fileID: 6232344962304264199}
-  - {fileID: 890863626182948072}
-  m_Father: {fileID: 4384645091588663920}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
-  m_Pivot: {x: 0.5, y: 0.5}
---- !u!1 &710700000000000001
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 710700000000000002}
-  - component: {fileID: 710700000000000003}
-  - component: {fileID: 710700000000000004}
-  m_Layer: 5
-  m_Name: UpgradeGlow
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 0
---- !u!224 &710700000000000002
-RectTransform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 710700000000000001}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 710600000000000002}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 132, y: 132}
-  m_Pivot: {x: 0.5, y: 0.5}
---- !u!222 &710700000000000003
-CanvasRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 710700000000000001}
-  m_CullTransparentMesh: 1
---- !u!114 &710700000000000004
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 710700000000000001}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 73c5eb3a4da546e6a30c8753cf05f854, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::AvrinGames.Palace.PalaceUpgradeGlow
-  m_Material: {fileID: 2100000, guid: 4eb224d97c01413aa60d6e4272d324de, type: 2}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 0
-  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
-  m_Maskable: 1
-  m_OnCullStateChanged:
-    m_PersistentCalls:
-      m_Calls: []
-  phaseOffset: 0.2440
-  sourceImage: {fileID: 1561572363258667939}
-  silhouetteBakeShader: {fileID: 4800000, guid: 57d4ae6c382d4ef6b9a963b64105f486, type: 3}
-  glowRadius: 36

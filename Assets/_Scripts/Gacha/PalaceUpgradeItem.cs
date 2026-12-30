@@ -1,3 +1,4 @@
+using Hokm.Shaders;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -26,10 +27,41 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
     public TMP_Text levelLabel;
     [Tooltip("Optional sprite per level, starting at the catalog StartLevel. Empty keeps the prefab sprite.")]
     public Sprite[] levelSprites;
-    [SerializeField] private ColorAppearance[] colorAppearances;
+    [SerializeField] private ColorPresets colorAppearances;
+    [SerializeField] private RoomColorAppearance[] roomColorAppearances;
+    internal bool HasColorPresets => colorAppearances.red || colorAppearances.green ||
+        colorAppearances.purple || colorAppearances.cyan;
 
     [System.Serializable]
-    private sealed class ColorAppearance
+    private struct ColorPresets
+    {
+        public SelectiveHueSaturationVariation red, green, purple, cyan;
+
+        public SelectiveHueSaturationVariation Resolve(int id, int level, string color)
+        {
+            // Match GachaInventory.PalaceColorRules even for previews and remote profiles.
+            var (minimum, fallback) = id switch
+            {
+                1 or 3 => (10, green),
+                6 => (9, red),
+                13 => (10, purple),
+                _ => (int.MaxValue, null)
+            };
+            if (level < minimum) return fallback;
+            var selected = color switch
+            {
+                "red" => red,
+                "green" => green,
+                "purple" => purple,
+                "cyan" => cyan,
+                _ => null
+            };
+            return selected ? selected : fallback;
+        }
+    }
+
+    [System.Serializable]
+    private sealed class RoomColorAppearance
     {
         public string color = string.Empty;
         public int firstLevel = 1;
@@ -76,7 +108,7 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
         if (itemImage)
         {
             profileItemColor ??= itemImage.color;
-            itemImage.sprite = GetAppearance(level, startLevel, color);
+            GetAppearance(level, startLevel, locked ? null : color).Apply(itemImage);
             itemImage.enabled = !showOverlay;
             // Some furniture has no lock artwork. Dim its base sprite so it still appears in the layout.
             itemImage.color = locked && !showOverlay
@@ -92,30 +124,53 @@ public sealed class PalaceUpgradeItem : MonoBehaviour
         gameObject.SetActive(true);
     }
 
-    private bool TryGetColorAppearance(int level, string color, out Sprite sprite)
+    internal readonly struct Appearance
     {
-        if (!string.IsNullOrEmpty(color) && colorAppearances != null)
-            foreach (var appearance in colorAppearances)
+        public readonly Sprite Sprite;
+        private readonly SelectiveHueSaturationVariation variation;
+
+        public Appearance(Sprite sprite, SelectiveHueSaturationVariation variation = null)
+        {
+            Sprite = sprite;
+            this.variation = variation;
+        }
+
+        public static Appearance Capture(Image image) =>
+            new Appearance(image.sprite, image.TryGetComponent(out SelectiveHueSaturationImage effect)
+                && effect.enabled ? effect.ColorVariation : null);
+
+        public void Apply(Image image)
+        {
+            image.sprite = Sprite;
+            // Gameplay, layout editing and the shared preview create their own Images.
+            if (!image.TryGetComponent(out SelectiveHueSaturationImage effect))
             {
-                if (appearance.color != color || appearance.sprites == null || appearance.sprites.Length == 0) continue;
-                sprite = appearance.sprites[Mathf.Clamp(level - appearance.firstLevel, 0, appearance.sprites.Length - 1)];
-                return sprite != null;
+                if (!variation) return;
+                effect = image.gameObject.AddComponent<SelectiveHueSaturationImage>();
             }
-        sprite = null;
-        return false;
+            if (effect.ColorVariation != variation) effect.SetColorVariation(variation);
+            effect.enabled = variation != null;
+        }
     }
 
-    internal Sprite GetAppearance(int level, int startLevel, string color = null) =>
+    internal Appearance GetAppearance(int level, int startLevel, string color = null) =>
         (viewSource ? viewSource : this).GetOwnAppearance(level, startLevel, color);
 
     /// <summary>The prefab's own artwork, ignoring the chair rotation.</summary>
-    internal Sprite GetOwnAppearance(int level, int startLevel, string color = null)
+    internal Appearance GetOwnAppearance(int level, int startLevel, string color = null)
     {
-        if (TryGetColorAppearance(level, color, out var sprite)) return sprite;
-        if (levelSprites == null || levelSprites.Length == 0)
-            return itemImage ? itemImage.sprite : null;
+        if (itemId == PalaceInventoryView.RoomViewId && roomColorAppearances != null)
+            foreach (var room in roomColorAppearances)
+            {
+                if (room.color != color || level < room.firstLevel || room.sprites == null || room.sprites.Length == 0) continue;
+                var sprite = room.sprites[Mathf.Min(level - room.firstLevel, room.sprites.Length - 1)];
+                if (sprite) return new Appearance(sprite);
+            }
 
-        return levelSprites[Mathf.Clamp(level - startLevel, 0, levelSprites.Length - 1)];
+        var artwork = levelSprites != null && levelSprites.Length > 0
+            ? levelSprites[Mathf.Clamp(level - startLevel, 0, levelSprites.Length - 1)]
+            : itemImage ? itemImage.sprite : null;
+        return new Appearance(artwork, colorAppearances.Resolve(itemId, level, color));
     }
 
     private CanvasGroup inputGroup;

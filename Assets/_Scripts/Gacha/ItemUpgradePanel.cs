@@ -351,13 +351,13 @@ public sealed class ItemUpgradePanel : MonoBehaviour
     private static JObject Catalog(int id) =>
         (GachaService.CatalogSnapshot?["Items"] as JArray)?.OfType<JObject>().FirstOrDefault(i => (int)i["ItemId"] == id);
 
-    public static Sprite Appearance(PalaceUpgradeItem view, int level, string color = null)
+    internal static PalaceUpgradeItem.Appearance Appearance(PalaceUpgradeItem view, int level, string color = null)
     {
         int start = (int?)Catalog(view.itemId)?["StartLevel"] ?? 1;
         return view.GetAppearance(level, start, color);
     }
 
-    public static Sprite Icon(PalaceUpgradeItem view, int level) => view.icon ? view.icon : Appearance(view, level);
+    public static Sprite Icon(PalaceUpgradeItem view, int level) => view.icon ? view.icon : Appearance(view, level).Sprite;
 
     private void RefreshQuote(bool showCoinShortage = false)
     {
@@ -367,9 +367,9 @@ public sealed class ItemUpgradePanel : MonoBehaviour
         int level = (int?)state?["Level"] ?? 0;
         int generation = ++quoteGeneration;
         quote = null;
-        var palette = colorSelectionPanel ? snapshot?["PalaceColors"]?[id.ToString()] : null;
+        var palette = snapshot?["PalaceColors"]?[id.ToString()];
         selectedColor = (string)palette?["Selected"];
-        colorOptions = palette?["Options"] as JArray;
+        colorOptions = colorSelectionPanel ? palette?["Options"] as JArray : null;
         UpdateItemSection();
         if ((bool?)state?["Owned"] != true)
         {
@@ -526,9 +526,10 @@ public sealed class ItemUpgradePanel : MonoBehaviour
 
     private void RenderColorSelection(int level)
     {
-        currentImage.sprite = colorOptions != null
+        var appearance = item.HasColorPresets
             ? item.GetOwnAppearance(level, GachaService.GetItemLevels(item.itemId).startLevel, previewColor ?? selectedColor)
-            : Icon(item, level);
+            : new PalaceUpgradeItem.Appearance(Icon(item, level));
+        appearance.Apply(currentImage);
         if (!colorSelectionPanel || colorOptions == null) return;
         for (int i = 0; i < colorButtons.Length; i++)
         {
