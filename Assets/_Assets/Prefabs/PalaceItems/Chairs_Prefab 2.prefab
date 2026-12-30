@@ -33,7 +33,7 @@ RectTransform:
   m_Father: {fileID: 710600000000000002}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: -0.6867596, y: -0.25299117}
-  m_AnchorMax: {x: 1.46008044, y: 1.1270584}
+  m_AnchorMax: {x: 1.4600804, y: 1.1270584}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -75,311 +75,6 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
---- !u!1 &7194191394073151000
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 7194191394073151001}
-  - component: {fileID: 7194191394073151002}
-  - component: {fileID: 7194191394073151003}
-  m_Layer: 5
-  m_Name: LockedOverlay
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 0
---- !u!224 &7194191394073151001
-RectTransform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7194191394073151000}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 4384645091588663920}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
-  m_Pivot: {x: 0.5, y: 0.5}
---- !u!222 &7194191394073151002
-CanvasRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7194191394073151000}
-  m_CullTransparentMesh: 1
---- !u!114 &7194191394073151003
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7194191394073151000}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
-  m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 0
-  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
-  m_Maskable: 1
-  m_OnCullStateChanged:
-    m_PersistentCalls:
-      m_Calls: []
-  m_Sprite: {fileID: 0}
-  m_Type: 0
-  m_PreserveAspect: 1
-  m_FillCenter: 1
-  m_FillMethod: 4
-  m_FillAmount: 1
-  m_FillClockwise: 1
-  m_FillOrigin: 0
-  m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
---- !u!1 &7987726609243176344
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 890863626182948072}
-  - component: {fileID: 4886223568519650478}
-  - component: {fileID: 1561572363258667939}
-  - component: {fileID: 5241317399816784594}
-  m_Layer: 5
-  m_Name: ChairsItemImage
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!224 &890863626182948072
-RectTransform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7987726609243176344}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 710500000000000002}
-  m_Father: {fileID: 710600000000000002}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
-  m_Pivot: {x: 0.5, y: 0.5}
---- !u!222 &4886223568519650478
-CanvasRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7987726609243176344}
-  m_CullTransparentMesh: 1
---- !u!114 &1561572363258667939
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7987726609243176344}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
-  m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 0
-  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
-  m_Maskable: 1
-  m_OnCullStateChanged:
-    m_PersistentCalls:
-      m_Calls: []
-  m_Sprite: {fileID: 1728480584706263746, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
-  m_Type: 0
-  m_PreserveAspect: 1
-  m_FillCenter: 1
-  m_FillMethod: 4
-  m_FillAmount: 1
-  m_FillClockwise: 1
-  m_FillOrigin: 0
-  m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
---- !u!114 &5241317399816784594
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7987726609243176344}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8483522927f894a4e971c0b7b17e685a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PalaceItemFlashUpgradeEffect
-  effectMaterial: {fileID: 2100000, guid: fb9dcfa570054f946be6a9aedc25e2ae, type: 2}
-  riseDuration: 0.22
-  holdDuration: 0.14
-  fadeDuration: 0.55
-  flashColor: {r: 1, g: 0.96, b: 0.8, a: 1}
-  useUnscaledTime: 1
-  enableGlow: 1
-  glowColor: {r: 1, g: 0.75, b: 0.25, a: 1}
-  silhouetteBakeShader: {fileID: 4800000, guid: 57d4ae6c382d4ef6b9a963b64105f486, type: 3}
-  glowRadius: 16
-  glowIntensity: 2
-  onPeak:
-    m_PersistentCalls:
-      m_Calls: []
-  onFinished:
-    m_PersistentCalls:
-      m_Calls: []
---- !u!1 &8383600449788367900
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 4384645091588663920}
-  - component: {fileID: 7954588952045721957}
-  - component: {fileID: 4277598274237011784}
-  - component: {fileID: 1804934286493062246}
-  m_Layer: 5
-  m_Name: Chairs_Prefab 2
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!224 &4384645091588663920
-RectTransform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8383600449788367900}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 710600000000000002}
-  - {fileID: 7194191394073151001}
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.12477973, y: 0.69282085}
-  m_AnchorMax: {x: 0.34535578, y: 0.79568017}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
-  m_Pivot: {x: 0.5, y: 0.5}
---- !u!222 &7954588952045721957
-CanvasRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8383600449788367900}
-  m_CullTransparentMesh: 1
---- !u!114 &4277598274237011784
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8383600449788367900}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 86710e43de46f6f4bac7c8e50813a599, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
-  m_AspectMode: 2
-  m_AspectRatio: 1
---- !u!114 &1804934286493062246
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8383600449788367900}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8cdd7d2bd6a9b6946a5693546a797cde, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PalaceUpgradeItem
-  itemId: 13
-  itemImage: {fileID: 1561572363258667939}
-  visualRoot: {fileID: 710600000000000002}
-  clickArea: {fileID: 710500000000000005}
-  upgradeBadge: {fileID: 0}
-  upgradeGlow: {fileID: 710700000000000004}
-  icon: {fileID: 21300000, guid: 1964955a1e7cea54a97d15f773767a57, type: 3}
-  levelLabel: {fileID: 0}
-  levelSprites:
-  - {fileID: 5278029277473788019, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
-  - {fileID: -8734076752193811971, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
-  - {fileID: -8959605734521219632, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
-  - {fileID: 1820422384777883120, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
-  - {fileID: 330220665420731237, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
-  - {fileID: 7326419727366937384, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
-  - {fileID: 4142146629329326990, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
-  - {fileID: -2948014384919645135, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
-  - {fileID: -3594397174079000354, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
-  - {fileID: -6672104307033046780, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
-  - {fileID: -2233672202671679231, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
-  - {fileID: -212886624392669083, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
-  - {fileID: 8879879079938851454, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
-  - {fileID: 6438800891504008323, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
-  - {fileID: 1728480584706263746, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
-  colorAppearances:
-  - color: red
-    firstLevel: 11
-    sprites:
-    - {fileID: -5658987434018595583, guid: c5d30395e4df351408c1bb3facd4b6ff, type: 3}
-    - {fileID: 1243961531388978952, guid: c5d30395e4df351408c1bb3facd4b6ff, type: 3}
-    - {fileID: -4027457012742514928, guid: c5d30395e4df351408c1bb3facd4b6ff, type: 3}
-    - {fileID: 7907454720336822425, guid: c5d30395e4df351408c1bb3facd4b6ff, type: 3}
-    - {fileID: 5345253148245320741, guid: c5d30395e4df351408c1bb3facd4b6ff, type: 3}
-  - color: green
-    firstLevel: 11
-    sprites:
-    - {fileID: -7485718554256607516, guid: 9e43dec97a99c1c4b878a3470af5eb0a, type: 3}
-    - {fileID: 8341258100990303922, guid: 9e43dec97a99c1c4b878a3470af5eb0a, type: 3}
-    - {fileID: -4013647825471485582, guid: 9e43dec97a99c1c4b878a3470af5eb0a, type: 3}
-    - {fileID: -3424242464438829974, guid: 9e43dec97a99c1c4b878a3470af5eb0a, type: 3}
-    - {fileID: -8118805271320635016, guid: 9e43dec97a99c1c4b878a3470af5eb0a, type: 3}
-  - color: cyan
-    firstLevel: 11
-    sprites:
-    - {fileID: -7284931530482284029, guid: 55f5f3ecbacaaf84e9561971183a1d33, type: 3}
-    - {fileID: -3904443636074538870, guid: 55f5f3ecbacaaf84e9561971183a1d33, type: 3}
-    - {fileID: 6035251206904343578, guid: 55f5f3ecbacaaf84e9561971183a1d33, type: 3}
-    - {fileID: -2789407454808817768, guid: 55f5f3ecbacaaf84e9561971183a1d33, type: 3}
-    - {fileID: -2519319137006083570, guid: 55f5f3ecbacaaf84e9561971183a1d33, type: 3}
-  lockedOverlay: {fileID: 7194191394073151003}
 --- !u!1 &710500000000000001
 GameObject:
   m_ObjectHideFlags: 0
@@ -436,7 +131,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-  m_Name: ''
+  m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 0}
@@ -466,7 +161,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
-  m_Name: ''
+  m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
   m_Navigation:
     m_Mode: 0
@@ -593,7 +288,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 73c5eb3a4da546e6a30c8753cf05f854, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AvrinGames.Palace.PalaceUpgradeGlow
   m_Material: {fileID: 2100000, guid: 4eb224d97c01413aa60d6e4272d324de, type: 2}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -603,7 +298,316 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  phaseOffset: 0.4730
   sourceImage: {fileID: 1561572363258667939}
   silhouetteBakeShader: {fileID: 4800000, guid: 57d4ae6c382d4ef6b9a963b64105f486, type: 3}
   glowRadius: 36
+  phaseOffset: 0.473
+--- !u!1 &7194191394073151000
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7194191394073151001}
+  - component: {fileID: 7194191394073151002}
+  - component: {fileID: 7194191394073151003}
+  m_Layer: 5
+  m_Name: LockedOverlay
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!224 &7194191394073151001
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7194191394073151000}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4384645091588663920}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &7194191394073151002
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7194191394073151000}
+  m_CullTransparentMesh: 1
+--- !u!114 &7194191394073151003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7194191394073151000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 0}
+  m_Type: 0
+  m_PreserveAspect: 1
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!1 &7987726609243176344
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 890863626182948072}
+  - component: {fileID: 4886223568519650478}
+  - component: {fileID: 1561572363258667939}
+  - component: {fileID: 5241317399816784594}
+  - component: {fileID: 3300116111812617126}
+  m_Layer: 5
+  m_Name: ChairsItemImage
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &890863626182948072
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7987726609243176344}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 710500000000000002}
+  m_Father: {fileID: 710600000000000002}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &4886223568519650478
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7987726609243176344}
+  m_CullTransparentMesh: 1
+--- !u!114 &1561572363258667939
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7987726609243176344}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 1728480584706263746, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 1
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!114 &5241317399816784594
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7987726609243176344}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8483522927f894a4e971c0b7b17e685a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PalaceItemFlashUpgradeEffect
+  effectMaterial: {fileID: 2100000, guid: fb9dcfa570054f946be6a9aedc25e2ae, type: 2}
+  riseDuration: 0.22
+  holdDuration: 0.14
+  fadeDuration: 0.55
+  flashColor: {r: 1, g: 0.96, b: 0.8, a: 1}
+  useUnscaledTime: 1
+  enableGlow: 1
+  glowColor: {r: 1, g: 0.75, b: 0.25, a: 1}
+  glowRadius: 16
+  glowIntensity: 2
+  onPeak:
+    m_PersistentCalls:
+      m_Calls: []
+  onFinished:
+    m_PersistentCalls:
+      m_Calls: []
+--- !u!114 &3300116111812617126
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7987726609243176344}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc703d32dd41d5b86ecfc0bda04d90, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Hokm.Shaders.SelectiveHueSaturationImage
+  effectShader: {fileID: 4800000, guid: a61f28ef0273410699ddd12023d95880, type: 3}
+  colorVariation: {fileID: 11400000, guid: 7487d1cc37b20774c93fc911e8842fe0, type: 2}
+  targetColor: {r: 1, g: 0, b: 0, a: 1}
+  fullStrengthWidth: 30
+  fadeIn: 30
+  fadeOut: 30
+  featherMode: 0
+  hueShift: 0
+  saturationShift: 0
+  lightness: 0
+--- !u!1 &8383600449788367900
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4384645091588663920}
+  - component: {fileID: 7954588952045721957}
+  - component: {fileID: 4277598274237011784}
+  - component: {fileID: 1804934286493062246}
+  m_Layer: 5
+  m_Name: Chairs_Prefab 2
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &4384645091588663920
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8383600449788367900}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 710600000000000002}
+  - {fileID: 7194191394073151001}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.12477973, y: 0.69282085}
+  m_AnchorMax: {x: 0.34535578, y: 0.79568017}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &7954588952045721957
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8383600449788367900}
+  m_CullTransparentMesh: 1
+--- !u!114 &4277598274237011784
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8383600449788367900}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86710e43de46f6f4bac7c8e50813a599, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
+  m_AspectMode: 2
+  m_AspectRatio: 1
+--- !u!114 &1804934286493062246
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8383600449788367900}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8cdd7d2bd6a9b6946a5693546a797cde, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PalaceUpgradeItem
+  itemId: 13
+  itemImage: {fileID: 1561572363258667939}
+  visualRoot: {fileID: 710600000000000002}
+  clickArea: {fileID: 710500000000000005}
+  upgradeBadge: {fileID: 0}
+  upgradeGlow: {fileID: 710700000000000004}
+  icon: {fileID: 21300000, guid: 1964955a1e7cea54a97d15f773767a57, type: 3}
+  levelLabel: {fileID: 0}
+  levelSprites:
+  - {fileID: 5278029277473788019, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
+  - {fileID: -8734076752193811971, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
+  - {fileID: -8959605734521219632, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
+  - {fileID: 1820422384777883120, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
+  - {fileID: 330220665420731237, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
+  - {fileID: 7326419727366937384, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
+  - {fileID: 4142146629329326990, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
+  - {fileID: -2948014384919645135, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
+  - {fileID: -3594397174079000354, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
+  - {fileID: -6672104307033046780, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
+  - {fileID: -2233672202671679231, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
+  - {fileID: -212886624392669083, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
+  - {fileID: 8879879079938851454, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
+  - {fileID: 6438800891504008323, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
+  - {fileID: 1728480584706263746, guid: 7b2599930cfb08545a863a33f0c5c5f3, type: 3}
+  colorAppearances:
+    red: {fileID: 11400000, guid: 86e254c635b817541a31acfdc8f52680, type: 2}
+    green: {fileID: 11400000, guid: 17cac247d8621b64aad8febc3a846120, type: 2}
+    purple: {fileID: 11400000, guid: 7487d1cc37b20774c93fc911e8842fe0, type: 2}
+    cyan: {fileID: 11400000, guid: f27dc0f2f86cd144f8342cf6949fc2f9, type: 2}
+  lockedOverlay: {fileID: 7194191394073151003}
+  lockImageBackground: {fileID: 0}
+  unlockPalaceLevelLabel: {fileID: 0}
