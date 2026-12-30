@@ -117,6 +117,7 @@ public class MatchmakingManager : MonoBehaviour
         inputFlexData["WinsNeeded"].asInt = handsCount;
 
         // استفاده از اسم میزی که در سرور برای بازی دوستانه ساختی
+        TraceSearch("request", "FriendlyMatch");
         TetraServer.Match.Make("FriendlyMatch", inputFlexData,
             (matchResult) =>
             {
@@ -129,7 +130,7 @@ public class MatchmakingManager : MonoBehaviour
                 else if (leavingFriendlyRoom) friendlyRequestEnded = true;
                 else
                 {
-                    Debug.LogError($"[Matchmaking] Friendly Match Failed! Status: {matchResult.Status}");
+                    ReportSearchFailure("FriendlyMatch", matchResult);
                     FailMatchmaking("server");
                 }
             },
@@ -282,6 +283,7 @@ public class MatchmakingManager : MonoBehaviour
         FlexData inputFlexData = new FlexData();
         inputFlexData["ModeName"].asString = selectedMode.modeName;
         inputFlexData[HokmGameSession.MatchIntroVersionInputKey].asInt = HokmGameSession.MatchIntroVersion;
+        inputFlexData[HokmGameSession.PalaceIntroVersionInputKey].asInt = HokmGameSession.PalaceIntroVersion;
         inputFlexData["WinsNeeded"].asInt = winsNeeded;
 
         if (selectedMode.modeName == CoupRules.ModeName)
@@ -330,6 +332,7 @@ public class MatchmakingManager : MonoBehaviour
         else if (selectedMode.modeName == LiarsGame.ModeName) matchKey = "match_liars";
 
         AnalyticsManager.Track("matchmaking_started", new { mode = SearchMode });
+        TraceSearch("request", matchKey);
         TetraServer.Match.Make(matchKey, inputFlexData,
             (matchResult) =>
             {
@@ -341,12 +344,94 @@ public class MatchmakingManager : MonoBehaviour
                 }
                 else
                 {
+                    ReportSearchFailure(matchKey, matchResult);
                     AnalyticsManager.Track("matchmaking_failed", new { mode = SearchMode, stage = "server", schema_v = 2, wait = SearchWait, wait_ms = SearchWaitMs });
                     ResetMatchmaking();
                 }
                 CurrencyManager.Refresh();
             },
             (lobby) => { if (this != null && generation == searchGeneration) HandleActiveLobby(lobby); });
+    }
+
+    [System.Diagnostics.Conditional("UNITY_EDITOR")]
+    private void TraceSearch(string stage, string queue)
+    {
+#if UNITY_EDITOR
+        if (stage == "request")
+        {
+            StopResponseTrace();
+            traceFailure = false;
+            foreach (var server in Resources.FindObjectsOfTypeAll<TetraServer>())
+                if (server.gameObject.name == "TETRA" && server.gameConnection != null)
+                {
+                    traceConnection = server.gameConnection;
+                    traceConnection.OnRecievedString += TraceMatchResponse;
+                    break;
+                }
+        }
+#endif
+        Debug.Log($"[Matchmaking] {stage} queue={queue} elapsed={SearchWaitMs}ms members={currentLobby?.Members?.Count ?? 0}");
+    }
+
+#if UNITY_EDITOR
+    private Tetra.Core.GameConnection traceConnection;
+    private bool traceFailure;
+
+    private void StopResponseTrace()
+    {
+        if (traceConnection != null) traceConnection.OnRecievedString -= TraceMatchResponse;
+        traceConnection = null;
+    }
+
+    // The SDK invokes Match.Make's callback synchronously before this listener on the same packet.
+    private void TraceMatchResponse(string message)
+    {
+        if (!traceFailure) return;
+        traceFailure = false;
+        try
+        {
+            var envelope = JObject.Parse(message)["data"] as JObject;
+            var result = envelope?["result"] as JObject;
+            // Record the schema only. Never dump player records, request IDs or the full packet.
+            string Shape(JObject obj)
+            {
+                if (obj == null) return "missing";
+                if (obj.Count == 0) return "empty";
+                var fields = new List<string>();
+                foreach (var field in obj.Properties())
+                {
+                    if (fields.Count == 12) break;
+                    string name = System.Text.RegularExpressions.Regex.IsMatch(field.Name, @"^[A-Za-z_]{1,32}$")
+                        ? field.Name : "?";
+                    fields.Add(name + ":" + field.Value.Type);
+                }
+                return string.Join(",", fields);
+            }
+            string Field(JObject obj, string key)
+            {
+                var token = obj?.GetValue(key, StringComparison.OrdinalIgnoreCase);
+                if (token is not JValue) return "-";
+                var value = token.ToString();
+                return System.Text.RegularExpressions.Regex.IsMatch(value, @"^[a-zA-Z0-9_ .-]{1,80}$") ? value : "[omitted]";
+            }
+            var data = result?.GetValue("Data", StringComparison.OrdinalIgnoreCase) as JObject;
+            Debug.LogError($"[Matchmaking] envelope={Shape(envelope)} result={Shape(result)} data={Shape(data)} " +
+                $"status={Field(result, "Status")} error={Field(result, "Error")} " +
+                $"reason={Field(result, "Reason")} message={Field(result, "Message")} code={Field(result, "Code")} " +
+                $"dataStatus={Field(data, "Status")} dataError={Field(data, "Error")} dataMessage={Field(data, "Message")}");
+        }
+        catch (Newtonsoft.Json.JsonException) { Debug.LogWarning("[Matchmaking] Unrecognized response."); }
+    }
+#endif
+
+    private void ReportSearchFailure(string queue, TetraServer.MatchResult result)
+    {
+        string message = $"[Matchmaking] Match.Make failed queue={queue} status={result.Status} " +
+            $"elapsed={SearchWaitMs}ms lobby={currentLobby != null} members={currentLobby?.Members?.Count ?? 0}";
+#if UNITY_EDITOR
+        traceFailure = traceConnection != null;
+#endif
+        Debug.LogError(message);
     }
 
     // ==========================================
@@ -363,6 +448,7 @@ public class MatchmakingManager : MonoBehaviour
         }
 
         currentLobby = lobby;
+        TraceSearch("lobby", SearchMode);
         currentLobby.OnEnterMember += OnPlayerJoined;
         currentLobby.OnExitMember += OnPlayerLeft;
         currentLobby.OnReceivedMessage += OnLobbyMessageReceived;
@@ -466,6 +552,7 @@ public class MatchmakingManager : MonoBehaviour
 
     private IEnumerator WaitForGameSession(int generation)
     {
+        TraceSearch("success", SearchMode);
         float timeout = 20f;
 
         while (!TetraServer.HasGameSession && timeout > 0)
@@ -569,6 +656,9 @@ public class MatchmakingManager : MonoBehaviour
 
     private void CleanupLobby()
     {
+#if UNITY_EDITOR
+        StopResponseTrace();
+#endif
         onLobbyUpdatedCallback = null;
         if (currentLobby != null)
         {
