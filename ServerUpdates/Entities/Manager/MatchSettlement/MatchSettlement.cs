@@ -87,6 +87,17 @@ public class EntityCode
             while(snapshots.Count>8) snapshots.Properties().First().Remove();
             ledger["Starts"].asString=snapshots.ToString(Newtonsoft.Json.Formatting.None);
         }
+        // Publish only the seat identity, never the reward roster. Begin runs once per human.
+        if (atStart) try {
+            var info = session.ClientFlexData["MatchInfo"];
+            if (info["PalaceHostPlayerId"].asIntDef(-1) < 0)
+            {
+                var host = roster.Where(p => !(bool)p["Bot"])
+                    .OrderByDescending(p => (int)p["Trophy"])
+                    .ThenBy(p => (int)p["Player"]).FirstOrDefault();
+                if (host != null) info["PalaceHostPlayerId"].asInt = (int)host["Player"];
+            }
+        } catch(Exception e) { Debug.Log("Palace host " + e.Message); }
         if (atStart) try {
             user.GetEntity("Guinness","Manager").Invoke("Begin",new object[]{session,mode});
         } catch(Exception e) { Debug.Log("Guinness begin " + e.Message); }
