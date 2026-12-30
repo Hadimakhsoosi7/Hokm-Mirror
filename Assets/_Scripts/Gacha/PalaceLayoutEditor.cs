@@ -213,7 +213,7 @@ internal sealed class PalaceLayoutEditor
         foreach (var pair in items)
         {
             var view = pair.Value.itemId == changedItem ? board.GetView(pair.Key) : null;
-            if (view) view.Visual.sprite = pair.Value.itemImage.sprite;
+            if (view) PalaceUpgradeItem.Appearance.Capture(pair.Value.itemImage).Apply(view.Visual);
         }
     }
 
@@ -233,7 +233,7 @@ internal sealed class PalaceLayoutEditor
         }
         if (!Editing) return;
         var view = board.GetView(uid);
-        view.Visual.sprite = item.itemImage.sprite;
+        PalaceUpgradeItem.Appearance.Capture(item.itemImage).Apply(view.Visual);
         view.Visual.preserveAspect = item.itemImage.preserveAspect;
         view.ShowCover(!item.itemImage.enabled && cover && cover.gameObject.activeSelf ? cover : null);
         float alpha = inventoryGroups.TryGetValue(group, out var original) ? original.alpha : group.alpha;
