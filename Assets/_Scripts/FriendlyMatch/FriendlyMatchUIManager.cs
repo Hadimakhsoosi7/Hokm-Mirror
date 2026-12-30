@@ -706,7 +706,7 @@ public class FriendlyMatchUIManager : MonoBehaviour
         }
         ready = complete && matched == lobby.Members.Count && hostSeat >= 0;
         // The match opens inside the host's palace, so have it before the game scene loads.
-        if (ready && hostSeat < seats.Length) FriendlyPalaceTable.Preload(seats[hostSeat], lobby.Members);
+        if (ready && hostSeat < seats.Length) MatchPalaceTable.Preload(seats[hostSeat], lobby.Members);
         DrawSeats();
         RefreshControls();
     }

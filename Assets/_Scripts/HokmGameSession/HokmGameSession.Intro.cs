@@ -9,7 +9,7 @@ public partial class HokmGameSession
     public const float MatchIntroAnimationSeconds = 2.3f;
     public const float MatchIntroPostDelaySeconds = 0.5f;
 
-    // Friendly tables where every human understands this protocol follow the badges with a zoom into the host's palace.
+    // Only extend the shared deal clock when every human supports the palace zoom.
     public const string PalaceIntroVersionInputKey = "PalaceIntroVersion";
     public const int PalaceIntroVersion = 1;
     public const string FriendlyHostInputKey = "FriendlyHost";
@@ -55,18 +55,26 @@ public partial class HokmGameSession
             CardInteraction.CanAllCardsInteract = false;
     }
 
-    // Decided only from the shared member inputs, so every client waits for exactly the same time.
+    // Only shared session data may affect the deal clock. Never wait on a local profile to choose a host.
     private void PreparePalaceIntro()
     {
         PalaceHostAccountId = null;
         bool allSupport = true;
+        bool lobbyHost = activeModeName == "Friendly";
+        // Regular matches publish a stable PlayerId after the season rollover, including on replay.
+        int hostId = !IsTutorial && !lobbyHost && ClientFlexData != null
+            ? ClientFlexData["MatchInfo"]["PalaceHostPlayerId"].asIntDef(-1) : -1;
         if (!IsTutorial && Members != null)
             foreach (SessionMember member in Members)
             {
                 if (member == null || member.Type != MemberType.Player) continue;
-                if (member.InputFlexData == null) { allSupport = false; continue; }
-                if (member.InputFlexData[PalaceIntroVersionInputKey].asIntDef(0) != PalaceIntroVersion) allSupport = false;
-                if (PalaceHostAccountId == null && member.InputFlexData[FriendlyHostInputKey].asIntDef(0) == 1)
+                var input = member.InputFlexData;
+                if (input == null || input[PalaceIntroVersionInputKey].asIntDef(0) != PalaceIntroVersion)
+                    allSupport = false;
+                bool isHost = lobbyHost
+                    ? input != null && input[FriendlyHostInputKey].asIntDef(0) == 1
+                    : hostId >= 0 && member.PlayerId == hostId;
+                if (PalaceHostAccountId == null && isHost)
                     PalaceHostAccountId = member.AccountId;
             }
 
